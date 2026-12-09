@@ -6,6 +6,8 @@
 //   (G) 결과물 스캔이 실제로 파일을 읽는다(아래 폴더까지) · 같은 규칙(키 머리 · 이 PC 폴더) · 훑는 자리 자신 · 바이너리엔 이 PC 규칙만
 //   (latin1 · utf16le 짝 · 홀 자리) · CLI 종료 코드(걸림 1 · 읽은 파일 0 = 2) · 출력에 값이 없다 · 추적 파일 게이트와 같은 훑기 길
 //   (G3 = 두 게이트가 함께 빨강)
+//   (R) the public repository: every tracked file is in the scope · README.md is in it · `public --check` · .md links resolve
+//   (folders count · code spans do not) · the two READMEs link to each other
 // ⚠️ 바꿀 글에 주소 · 경로 · 키 머리를 글자 그대로 넣지 않는다(이 파일도 공개 트리 안).
 // 돌리기 = npm run mutate -- export-gate
 import type { MutationBundle } from './types';
@@ -26,6 +28,56 @@ export default {
       edits: [{ file: M, from: '  PUBLIC_SCOPE.include.some((r) => r.test(file)) && !PUBLIC_SCOPE.exclude.some((r) => r.test(file));', to: '  PUBLIC_SCOPE.include.some((r) => r.test(file));' }],
       tests: TM,
       expect: [/^① /, /^⑥ /],
+    },
+    // ─── (R) public repository invariants — every tracked file in scope · README.md in scope · .md links · repository shape ───
+    {
+      id: 'R1',
+      name: 'README.md 가 다시 공개 범위 밖이다(위생 게이트가 영어 README 를 안 본다)',
+      edits: [{ file: M, from: '    /^CLAUDE\\.local\\.md$/,\n', to: '    /^CLAUDE\\.local\\.md$/,\n    /^README\\.md$/,\n' }],
+      tests: [...TM, 'test/tree-hygiene.test.ts'],
+      expect: [/^① /, /^⑥ /],
+    },
+    {
+      id: 'R2',
+      name: '공개 범위 밖 추적 파일(커밋한 비공개 노트)을 모른다',
+      edits: [{ file: M, from: '  return tracked.filter((f) => !inPublicScope(f));', to: '  return tracked.filter((f) => f === "");' }],
+      tests: TM,
+      expect: [/^① /, /^⑥ /],
+    },
+    {
+      id: 'R3',
+      name: 'CLI public --check 가 아무것도 더 보지 않는다',
+      edits: [{ file: M, from: '    if (check) {', to: '    if (check && files.length < 0) {' }],
+      tests: TM,
+      expect: [/^⑥ /],
+    },
+    {
+      id: 'R4',
+      name: '.md 링크가 공개 트리 밖을 가리켜도 모른다',
+      edits: [{ file: M, from: '      if (!out.has(target) && !dirs.has(target)) problems.push(', to: '      if (target === "") problems.push(' }],
+      tests: TM,
+      expect: [/^⑥ /, /^⑩ /],
+    },
+    {
+      id: 'R5',
+      name: '폴더를 가리키는 .md 링크를 깨진 것으로 본다',
+      edits: [{ file: M, from: '      if (!out.has(target) && !dirs.has(target)) problems.push(', to: '      if (!out.has(target)) problems.push(' }],
+      tests: TM,
+      expect: [/^⑩ /],
+    },
+    {
+      id: 'R6',
+      name: '코드 칸 안의 .md 링크까지 본다',
+      edits: [{ file: M, from: '      .replace(/`[^`\\n]*`/g, \'\');', to: '      .replace(/^$/g, \'\');' }],
+      tests: TM,
+      expect: [/^⑩ /],
+    },
+    {
+      id: 'R7',
+      name: '한국어 README 의 언어 고리가 없는 파일을 가리킨다',
+      edits: [{ file: 'README.ko.md', from: '[English](README.md) · **한국어**', to: '[English](README.en.md) · **한국어**' }],
+      tests: TM,
+      expect: [/^⑨ /, /^⑩ /],
     },
     {
       id: 'M2',

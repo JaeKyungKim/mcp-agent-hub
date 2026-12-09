@@ -300,8 +300,8 @@ describe('③ 기억 — localStorage(허브 주소마다 · O3)', () => {
 });
 
 describe('④ 다른 PC 명령 · 허브 주소', () => {
-  test('⭐ 명령 꼴 = README.en.md "Connect a client PC"(옵션까지) — PowerShell · macOS · Linux', () => {
-    const readme = read('../../README.en.md');
+  test('⭐ 명령 꼴 = README.md "Connect a client PC"(옵션까지) — PowerShell · macOS · Linux', () => {
+    const readme = read('../../README.md');
     const c = setupCommands('<hub-address>', DEFAULT_REST_PORT);
     assert.ok(readme.includes(`\n${c.ps1}\n`), `README 에 없는 PowerShell 꼴: ${c.ps1}`);
     assert.ok(readme.includes(`\n${c.sh}\n`), `README 에 없는 sh 꼴: ${c.sh}`);

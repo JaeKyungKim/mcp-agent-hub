@@ -2,13 +2,12 @@
 // 표식이 있어 개발 저장소의 입력을 건너뛰지 않는다(공개 계획 #3466 · 12-01).
 //   ① 표식은 공개 범위 밖 — 공개 트리에는 없다(새면 공개 트리에서도 "개발 저장소"로 읽혀 건너뛰기가 안 된다)
 //   ② 판정 — 표식이 있는 자리 = 개발 저장소(입력이 없으면 던진다) · 없는 자리 = 까닭 글(무엇 · 자리)
-//   ③ 개발 저장소(git 이 docs/claude 를 추적 — 표식과 따로인 신호)에서는 건너뛰지 않는다 — 쓰는 두 입력(루트 CLAUDE.local.md · plugin 사본)을 실제로 본다
+//   ③ 개발 체크아웃(운영 노트 폴더 docs/claude 가 작업 폴더에 있다 — 표식과 따로인 신호)에서는 건너뛰지 않는다 — 쓰는 두 입력(루트 CLAUDE.local.md · plugin 사본)을 실제로 본다
 //   ④ 배선 — 쓰는 두 시험(admin-page · i18n-scripts)이 skip 을 devOnly 에서 받는다
 // 돌연변이 = npm run mutate -- public-export-skip
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -40,14 +39,16 @@ test('② 판정 — 표식이 있으면 건너뛰지 않는다(입력이 없으
   }
 });
 
-// 표식과 따로 가르는 둘째 신호 — git 이 운영 노트(docs/claude)를 추적하면 개발 저장소다. 표식 파일만 옮기거나 지워도(이름 바꿈 등) 여기서 빨개진다.
-const trackedOps = (spawnSync('git', ['-C', ROOT, 'ls-files', '--', 'docs/claude'], { encoding: 'utf8' }).stdout ?? '').trim();
+// A second signal, apart from the marker file: the private notes folder (docs/claude) is on disk. On the maintainer's machine it
+// sits untracked next to the public tree; a fresh clone does not have it. If only the marker file is moved or renamed, ③ turns red.
+// (It used to be "git tracks docs/claude", which is never true in this repository, so ③ was always skipped.)
+const opsNotes = existsSync(join(ROOT, 'docs', 'claude'));
 
 test(
-  '③ 개발 저장소(git 이 docs/claude 를 추적)에서는 건너뛰지 않는다 — 표식이 있고 루트 CLAUDE.local.md · plugin 사본을 실제로 본다',
-  { skip: trackedOps ? false : '공개 내보내기(또는 git 없음) — git 이 docs/claude 를 추적하지 않는다' },
+  '③ 개발 체크아웃(운영 노트 docs/claude 가 작업 폴더에 있다)에서는 건너뛰지 않는다 — 표식이 있고 루트 CLAUDE.local.md · plugin 사본을 실제로 본다',
+  { skip: opsNotes ? false : '공개 저장소를 새로 받은 자리 — 운영 노트(docs/claude)가 없다' },
   () => {
-    assert.equal(isDevRepo(ROOT), true, `git 이 docs/claude 를 추적하는데 ${DEV_MARKER} 가 없다 — 공개 내보내기 건너뛰기가 개발 저장소에서 돌아 시험이 빈다`);
+    assert.equal(isDevRepo(ROOT), true, `docs/claude 가 있는데 ${DEV_MARKER} 가 없다 — 공개 내보내기 건너뛰기가 개발 체크아웃에서 돌아 시험이 빈다`);
     assert.equal(devOnly(ROOT, 'CLAUDE.local.md', '운영 규칙'), false);
     assert.equal(devOnly(ROOT, 'plugin/lan-agent-hub/scripts', '설정 플러그인 사본'), false);
   },

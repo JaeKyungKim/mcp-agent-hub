@@ -1,15 +1,15 @@
 // 내보낼 목록(scripts/export-manifest.ts · ADR-005 #3170 ①) — 한 정의에서 두 목록: (가) 공개 트리(D4) · (나) 꾸러미 입력(D9)
-// 지키는 것: ① 공개 트리 = 범위 안 추적 파일만(위생 게이트가 보는 목록과 같은 함수) ② 꾸러미 소스 입력 = 정의마다 하나 이상 ·
+// 지키는 것: ① 공개 트리 = 범위 안 추적 파일만(위생 게이트가 보는 목록과 같은 함수) · every tracked file is inside the scope (no private
+//   note committed by mistake) · README.md is in the scope ② 꾸러미 소스 입력 = 정의마다 하나 이상 ·
 //   추적 입력은 공개 트리 안(밖이면 problems) · 빌드 결과는 폴더째 · 없으면 problems ③ 네이티브 닫힘(실제 lock) = D9 이름 그대로(OS 마다 —
 //   바뀌면 D9 를 다시 본다) ④ 닫힘 규칙(가짜 lock): os · cpu · libc · `!` · 안쪽 node_modules 먼저 · 깔 때만 쓰는 것 빼기 · lock 에 없는
 //   딸림 · dev ⑤ 이 PC 의 node_modules 에 이 PC OS 의 네이티브가 그 판으로 있다 ⑥ CLI: stdout 목록(가지치기 뒤) · --scan · 종료 0 · 1 · 2
 //   (임시 저장소 --root) ⑦ 가지치기 규칙: 빌드 · 문서 · 시험 전용은 빼고 라이선스 · 고지 · package.json · 바이너리는 꼭 남긴다 · 안쪽
 //   node_modules 는 뺀다 · 실행 파일 목록 · 입구 · 라이선스가 빠지면 problems ⑧ 이 PC node_modules(실제): 가지치기 뒤 실행 파일이 남고
 //   결과물 위생 게이트의 걸림 0 · better-sqlite3 의 prebuild 는 이 OS 판 하나만(13.x 는 여덟 OS 판이 다 온다 · #3566 04 ③).
-// ⑨ 내보낼 때 이름 바꾸기(12-01 1g) — 원본이 공개 트리에 있다 · 겹치는 자리(대소문자 무시) · 두 README 의 언어 고리가 바꾼 이름을 가리킨다 ·
-//   공개용 CLAUDE.md 원본은 AGENTS.md 를 부른다 ⑩ 공개 저장소의 .md 상대 링크가 공개 저장소 안 ⑪ 공개 트리가 스스로 닫혀 있다 — 공개 트리의
+// ⑨ the shape of the public repository — the two READMEs link to each other · CLAUDE.md loads AGENTS.md · CLAUDE.local.md is not
+//   tracked ⑩ relative .md links resolve to tracked files ⑪ 공개 트리가 스스로 닫혀 있다 — 공개 트리의
 //   돌연변이 묶음이 고치는 파일 · 돌리는 시험이 모두 공개 트리 안(밖이면 공개 저장소의 npm test 가 빨갛다)
-//   ⚠️ 공개 저장소(내보낸 결과)에선 ① 뒤쪽 · ⑨ · ⑩ 을 건너뛴다(IS_SOURCE — 원본이 없다)
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -19,11 +19,9 @@ import { dirname, join } from 'node:path';
 import {
   DOCS_PUBLIC,
   entryFiles,
-  EXPORT_RENAMES,
-  exportLinkProblems,
-  exportMap,
   fits,
   inPublicScope,
+  mdLinkProblems,
   nativeClosure,
   nativePacks,
   nativePresence,
@@ -31,6 +29,7 @@ import {
   packageSources,
   PACKAGE_SOURCES,
   packProblems,
+  privateTracked,
   prunePack,
   publicList,
   readLock,
@@ -45,12 +44,6 @@ import { realCtx, scanFiles } from '../scripts/hygiene-scan';
 import { loadBundles, testsOf } from './mutations/core';
 
 const ROOT = join(__dirname, '..');
-/**
- * 이 저장소가 내보내기 원본(비공개 개발 저장소)인가 — 공개 저장소는 내보낸 결과라 운영 노트(docs/claude) · 이름 바꾸기 전 파일이 없다.
- * 거기선 내보내기 입력을 보는 단언(① 뒤쪽 · ⑨ · ⑩)을 건너뛴다(12-01 공개판 흉내에서 이 셋이 빨갛던 것).
- */
-const IS_SOURCE = trackedFiles(ROOT).some((f) => f.startsWith('docs/claude/'));
-const SOURCE_ONLY: false | string = IS_SOURCE ? false : '공개 저장소 — 내보내기 원본(이름 바꾸기 전 파일 · 비공개 파일)이 없다';
 const tmp = mkdtempSync(join(os.tmpdir(), 'export-manifest-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 const put = (dir: string, rel: string, text: string) => {
@@ -59,12 +52,14 @@ const put = (dir: string, rel: string, text: string) => {
   writeFileSync(f, text);
 };
 
-test('① 공개 트리 — 범위 안 추적 파일만 · 밖 = 폴더 CLAUDE.md · CLAUDE.local.md · 지금 README · 운영 노트 docs · 플러그인 · 재접속 기준표 · PDF · docs 는 허용 목록', () => {
+test('① 공개 트리 — 추적 파일이 모두 범위 안(비공개 노트를 커밋하지 않았다) · README.md 포함 · 밖 = 폴더 CLAUDE.md · CLAUDE.local.md · 운영 노트 docs · 플러그인 · 재접속 기준표 · PDF · docs 는 허용 목록', () => {
   const tracked = trackedFiles(ROOT);
   const pub = publicList(ROOT, tracked);
   assert.ok(pub.length >= 400, `공개 트리 ${pub.length} — 탐색기 고장?`);
   assert.deepEqual(pub, tracked.filter(inPublicScope), '추적 파일 중 범위 안 것 그대로(순서까지)');
+  assert.deepEqual(privateTracked(tracked), [], '공개 범위 밖 추적 파일 — 운영 노트는 git 밖(겹친 노트)에 둔다 · 빼려면 git rm --cached');
   for (const must of [
+    'README.md',
     'src/index.ts',
     'package.json',
     'LICENSE',
@@ -83,23 +78,41 @@ test('① 공개 트리 — 범위 안 추적 파일만 · 밖 = 폴더 CLAUDE.m
     '.github/workflows/ci.yml',
   ])
     assert.ok(pub.includes(must), must);
-  assert.deepEqual(
-    pub.filter((f) => /\/CLAUDE\.md$|^CLAUDE\.local\.md$|^README\.md$|^test\/reconnect\/baselines\/|\.pdf$|^plugin\/|^bridge\//i.test(f)),
-    [],
-    '내보내지 않는 것',
-  );
   assert.deepEqual(pub.filter((f) => f.startsWith('docs/') && !DOCS_PUBLIC.test(f)), [], 'docs 는 허용 목록(DOCS_PUBLIC)만');
-  if (!IS_SOURCE) return; // 공개 저장소 — 아래는 내보내기 원본에만 있는 것
-  for (const must of Object.keys(EXPORT_RENAMES)) assert.ok(pub.includes(must), `${must}(이름 바꾸기 원본)`);
-  // 견줄 거리가 추적에 있다 — 위 검사가 빈 검사가 아니다
-  for (const has of [/^docs\/claude\//, /^docs\/sql-test-scenarios\//, /^plugin\//, /^test\/reconnect\/baselines\//, /^CLAUDE\.md$/, /^README\.md$/])
-    assert.ok(tracked.some((f) => has.test(f)), String(has));
-  // 12-01 #3464 C2 — 시험 안내 · 번역 용어집은 공개 쪽(기준표만 밖) · 플러그인 · bridge 만 보는 시험 · 폴더 CLAUDE.md 크기 시험은 밖(공개판엔 그 파일이 없다)
-  for (const keep of ['test/reconnect/README.md', 'test/i18n-exp/translate-guide.md', 'test/auth-client/README.md']) assert.ok(pub.includes(keep), keep);
-  for (const out of ['test/plugin-c2.test.ts', 'test/claude-md-budget.test.ts', 'test/auth-client/e2e-plugin.ts', 'test/hub-bridge.test.ts']) {
-    assert.ok(tracked.includes(out), `${out} 가 추적에 없다(이름이 바뀌었으면 PUBLIC_SCOPE 도)`);
-    assert.ok(!pub.includes(out), out);
-  }
+  // The scope itself, on a made-up list: the repository tracks none of the private files, so the check above alone would
+  // still pass if the scope let everything in. Test guides and the glossary are public; only the baselines are not (#3464 C2).
+  const priv = [
+    'src/x/CLAUDE.md',
+    'CLAUDE.local.md',
+    'docs/claude/deploy.md',
+    'docs/a.md',
+    'docs/sql-test-scenarios/x.md',
+    'plugin/p/README.md',
+    'bridge/hub-bridge.cjs',
+    'test/reconnect/baselines/x.json',
+    'ADR-002.docx.pdf',
+    'nginx.conf.example',
+    'test/plugin-c2.test.ts',
+    'test/claude-md-budget.test.ts',
+    'test/auth-client/e2e-plugin.ts',
+    'test/hub-bridge.test.ts',
+    'RestAPI/x.http',
+  ];
+  const pubs = [
+    'README.md',
+    'README.ko.md',
+    'CLAUDE.md',
+    'AGENTS.md',
+    'src/x/a.ts',
+    'docs/README.md',
+    'docs/DESIGN-x.md',
+    'docs/history/RUN_GUIDE.md',
+    'test/reconnect/README.md',
+    'test/i18n-exp/translate-guide.md',
+    'test/auth-client/README.md',
+    '.github/workflows/ci.yml',
+  ];
+  assert.deepEqual(privateTracked([...pubs, ...priv]), priv, '공개 범위 — 비공개 노트만 밖');
 });
 
 test('② 꾸러미 소스 입력 — 정의마다 하나 이상 · 추적 입력은 공개 트리 안 · 빌드 결과는 폴더째(없으면 problems)', () => {
@@ -259,12 +272,23 @@ test('⑥ CLI — public · package(--os · --root · --scan) · stdout = 실을
 
   const pub = cli('public', '--root', r);
   assert.equal(pub.status, 0, pub.all);
-  assert.deepEqual(pub.lines.sort(), ['LICENSE', 'docs/DESIGN-x.md', 'drizzle/0000_x.sql', 'package-lock.json', 'package.json', 'src/a.ts', 'src/agent-scripts/a.sh', 'src/agent-scripts/b.ps1']);
-  // --map — 이름 바꾸기 원본이 없으면 1(목록은 그대로 낸다) · 줄 = 원본<탭>공개 이름
-  const noSrc = cli('public', '--map', '--root', r);
-  assert.equal(noSrc.status, 1, noSrc.all);
-  assert.match(noSrc.err, /README\.en\.md — 이름 바꾸기 원본인데 공개 트리에 없다/);
-  assert.ok(noSrc.lines.includes('src/a.ts\tsrc/a.ts'), noSrc.all);
+  assert.deepEqual(pub.lines.sort(), ['LICENSE', 'README.md', 'docs/DESIGN-x.md', 'drizzle/0000_x.sql', 'package-lock.json', 'package.json', 'src/a.ts', 'src/agent-scripts/a.sh', 'src/agent-scripts/b.ps1']);
+  // --check — private files are tracked in this made-up repository: exit 1, the list is printed all the same
+  const chk = cli('public', '--check', '--root', r);
+  assert.equal(chk.status, 1, chk.all);
+  for (const f of ['src/x/CLAUDE.md', 'plugin/p/README.md', 'docs/a.md', 'docs/claude/y.md'])
+    assert.match(chk.err, new RegExp(`${f.replace(/[./]/g, (c) => `\\${c}`)} — 추적 파일인데 공개 범위\\(PUBLIC_SCOPE\\) 밖이다`), f);
+  assert.doesNotMatch(chk.err, /^🔴 README\.md — 추적 파일인데/m, 'README.md 는 공개 범위 안');
+  assert.deepEqual([...chk.lines].sort(), pub.lines, '--check 도 목록은 그대로');
+  execFileSync('git', ['-C', r, 'rm', '-q', '--cached', 'src/x/CLAUDE.md', 'plugin/p/README.md', 'docs/a.md', 'docs/claude/y.md'], { stdio: 'ignore' });
+  const clean = cli('public', '--check', '--root', r);
+  assert.equal(clean.status, 0, clean.all);
+  put(r, 'README.md', '[guide](docs/DESIGN-x.md) [notes](docs/claude/y.md)\n');
+  const link = cli('public', '--check', '--root', r);
+  assert.equal(link.status, 1, link.all);
+  assert.match(link.err, /README\.md — 링크 docs\/claude\/y\.md 가 공개 트리 밖을 가리킨다/);
+  assert.ok(!link.err.includes('링크 docs/DESIGN-x.md'), link.all);
+  put(r, 'README.md', 'x\n');
 
   const win = cli('package', '--os', 'win32-x64', '--root', r);
   assert.equal(win.status, 0, win.all);
@@ -304,7 +328,7 @@ test('⑥ CLI — public · package(--os · --root · --scan) · stdout = 실을
   assert.equal(noDist.status, 1, noDist.all);
   assert.match(noDist.err, /hub-ui\/dist\/ 가 없다/);
 
-  for (const bad of [[], ['nope'], ['package', '--os', 'win32-arm64', '--root', r], ['public', '--os', 'win32-x64'], ['public', '--scan'], ['package', '--map'], ['package', '--root'], ['public', '-x', '1']])
+  for (const bad of [[], ['nope'], ['package', '--os', 'win32-arm64', '--root', r], ['public', '--os', 'win32-x64'], ['public', '--scan'], ['package', '--check'], ['public', '--map'], ['package', '--root'], ['public', '-x', '1']])
     assert.equal(cli(...bad).status, 2, bad.join(' '));
   const notRepo = join(tmp, 'not-repo');
   mkdirSync(notRepo, { recursive: true });
@@ -371,49 +395,32 @@ test('⑧ 이 PC node_modules(실제) — 가지치기 뒤 실행 파일이 남�
   );
 });
 
-test('⑨ 내보낼 때 이름 바꾸기 — 원본이 공개 트리에 · 겹침(대소문자 무시) · 언어 고리 · 공개용 CLAUDE.md', { skip: SOURCE_ONLY }, () => {
-  const pub = publicList(ROOT);
-  const { map, problems } = exportMap(pub);
-  assert.deepEqual(problems, [], '이름 바꾸기 문제');
-  assert.equal(map.length, pub.length);
-  const to = new Map(map.map((m) => [m.from, m.to]));
-  assert.equal(to.get('README.en.md'), 'README.md');
-  assert.equal(to.get('CLAUDE.md'), 'CLAUDE.md', '공개용 한 줄 CLAUDE.md 는 이름 그대로');
-  assert.ok(!pub.includes('CLAUDE.local.md'), '루트 운영 규칙(CLAUDE.local.md)이 공개 트리에 들었다');
-  assert.equal(to.get('src/index.ts'), 'src/index.ts', '나머지는 그대로');
-  for (const [from, dest] of Object.entries(EXPORT_RENAMES)) {
-    assert.ok(!inPublicScope(dest) || !pub.includes(dest), `${dest} 가 공개 트리에 따로 있다 — ${from} 와 겹친다`);
-  }
-  // 겹침 — 같은 자리 · 대소문자만 다른 자리
-  assert.ok(exportMap(['README.en.md', 'CLAUDE.md', 'README.md']).problems.some((p) => p.startsWith('README.md — README.en.md 와 README.md')));
-  assert.ok(exportMap(['README.en.md', 'CLAUDE.md', 'readme.md']).problems.some((p) => p.includes('같은 자리')), '대소문자만 다르다');
-  assert.ok(exportMap(['CLAUDE.md']).problems.some((p) => p.startsWith('README.en.md — 이름 바꾸기 원본인데')));
-  // 언어 고리 — 영어 README 는 내보낼 이름(README.md)으로 불린다
-  const en = readFileSync(join(ROOT, 'README.en.md'), 'utf8');
-  const ko = readFileSync(join(ROOT, 'README.ko.md'), 'utf8');
-  assert.match(en.split('\n').slice(0, 5).join('\n'), /\*\*English\*\* · \[한국어\]\(README\.ko\.md\)/, '영어 README 머리의 언어 고리');
-  assert.match(ko.split('\n').slice(0, 5).join('\n'), new RegExp(`\\[English\\]\\(${EXPORT_RENAMES['README.en.md'].replace('.', '\\.')}\\) · \\*\\*한국어\\*\\*`), '한국어 README 머리의 언어 고리');
+test('⑨ 공개 저장소 모양 — 두 README 의 언어 고리 · 공개용 CLAUDE.md 는 AGENTS.md 를 부른다 · CLAUDE.local.md 는 추적 밖', () => {
+  const tracked = trackedFiles(ROOT);
+  for (const f of ['README.md', 'README.ko.md', 'CLAUDE.md', 'AGENTS.md', 'CONTRIBUTING.md']) assert.ok(tracked.includes(f), f);
+  assert.ok(!tracked.includes('CLAUDE.local.md'), '루트 운영 규칙(CLAUDE.local.md)을 추적한다 — 이 PC 운영 노트는 공개 저장소에 넣지 않는다');
+  const head = (f: string) => readFileSync(join(ROOT, f), 'utf8').split('\n').slice(0, 5).join('\n');
+  assert.match(head('README.md'), /\*\*English\*\* · \[한국어\]\(README\.ko\.md\)/, '영어 README 머리의 언어 고리');
+  assert.match(head('README.ko.md'), /\[English\]\(README\.md\) · \*\*한국어\*\*/, '한국어 README 머리의 언어 고리');
   assert.match(readFileSync(join(ROOT, 'CLAUDE.md'), 'utf8'), /@AGENTS\.md/, '공개용 CLAUDE.md 는 AGENTS.md 를 부른다');
-  assert.ok(pub.includes('AGENTS.md'));
 });
 
-test('⑩ 공개 저장소의 .md 상대 링크가 공개 저장소 안을 가리킨다(이름 바꾸기 뒤) · 코드 칸 · 주소 · 앵커는 안 본다', { skip: SOURCE_ONLY }, () => {
+test('⑩ .md 상대 링크가 공개 트리 안을 가리킨다 · 코드 칸 · 주소 · 앵커는 안 본다', () => {
   const pub = publicList(ROOT);
-  const { map } = exportMap(pub);
-  const real = exportLinkProblems(map, (f) => readFileSync(join(ROOT, f), 'utf8'));
+  const real = mdLinkProblems(pub, (f) => readFileSync(join(ROOT, f), 'utf8'));
   assert.ok(real.checked >= 20, `본 링크 ${real.checked} — 탐색기 고장?`);
-  assert.deepEqual(real.problems, [], '깨질 링크');
+  assert.deepEqual(real.problems, [], '깨진 링크');
   const fake = new Map<string, string>([
-    ['README.en.md', '[a](docs/README.md) [b](CLAUDE.md) [c](plugin/x/README.md) [d](https://e.example/x) [e](#top) `[f](nope.md)` [g](docs/) [h](docs/README.md#x)'],
+    ['README.md', '[a](docs/README.md) [b](CLAUDE.md) [c](plugin/x/README.md) [d](https://e.example/x) [e](#top) `[f](nope.md)` [g](docs/) [h](docs/README.md#x)'],
     ['docs/README.md', '[up](../README.md) [s](DESIGN-x.md) [gone](claude/deploy.md)\n```\n[code](nope.md)\n```'],
     ['docs/DESIGN-x.md', ''],
     ['CLAUDE.md', ''],
   ]);
-  const r = exportLinkProblems(exportMap([...fake.keys()]).map, (f) => fake.get(f) ?? '');
+  const r = mdLinkProblems([...fake.keys()], (f) => fake.get(f) ?? '');
   assert.deepEqual(
     r.problems.map((p) => p.split(' — ')[1]),
-    ['링크 plugin/x/README.md 가 공개 저장소 밖을 가리킨다(plugin/x/README.md)', '링크 claude/deploy.md 가 공개 저장소 밖을 가리킨다(docs/claude/deploy.md)'],
-    'CLAUDE.md = 공개 트리에 있다 · 폴더 · 앵커 꼬리 · 위 폴더(../README.md = 바꾼 이름)',
+    ['링크 plugin/x/README.md 가 공개 트리 밖을 가리킨다(plugin/x/README.md)', '링크 claude/deploy.md 가 공개 트리 밖을 가리킨다(docs/claude/deploy.md)'],
+    'CLAUDE.md = 공개 트리에 있다 · 폴더 · 앵커 꼬리 · 위 폴더',
   );
   assert.equal(r.checked, 8, 'a b c g h · up s gone');
 });

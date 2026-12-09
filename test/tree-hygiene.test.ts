@@ -102,7 +102,7 @@ test('⑤ 개인 키 머리 — PEM 의 PRIVATE KEY 머리줄(종류 무관) · 
   assert.deepEqual(rules('BEGIN PRIVATE' + ' KEY'), [], '머리줄 꼴이 아니면');
 });
 
-test('⑥ 범위 · 허용 목록 — 코드 · 공개 문서 · .github 는 안 · CLAUDE.md · 운영 노트 docs · 루트 README · 플러그인은 밖 · 낡은 허용 줄', () => {
+test('⑥ 범위 · 허용 목록 — 코드 · 공개 문서 · README · .github 는 안 · 폴더 CLAUDE.md · 운영 노트 docs · 플러그인은 밖 · 낡은 허용 줄', () => {
   for (const f of [
     'src/a.ts',
     'hub-ui/src/a.tsx',
@@ -117,7 +117,8 @@ test('⑥ 범위 · 허용 목록 — 코드 · 공개 문서 · .github 는 안
     'tsconfig.test.json',
     '.gitignore',
     'LICENSE',
-    'README.en.md',
+    'README.md',
+    'README.ko.md',
     'SECURITY.md',
     'CLAUDE.md',
     '.github/workflows/ci.yml',
@@ -141,7 +142,6 @@ test('⑥ 범위 · 허용 목록 — 코드 · 공개 문서 · .github 는 안
     'src/x/CLAUDE.md',
     'CLAUDE.local.md',
     'hub-ui/CLAUDE.md',
-    'README.md',
     'RestAPI/api-requests.http',
     'ADR-002.docx.pdf',
   ])

@@ -229,7 +229,7 @@ export function hubHostOf(hostname: string): string | null {
   return hostname.trim();
 }
 
-/** 설정 스크립트 한 줄(README.en.md "Connect a client PC" 와 같은 꼴 · 옵션까지 — 시험이 README 와 대조) */
+/** 설정 스크립트 한 줄(README.md "Connect a client PC" 와 같은 꼴 · 옵션까지 — 시험이 README 와 대조) */
 export function setupCommands(host: string, port: number): { ps1: string; sh: string } {
   const base = `http://${host}:${port}/scripts/setup-hub-tls`;
   return {

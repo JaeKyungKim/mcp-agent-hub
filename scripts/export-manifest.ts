@@ -3,21 +3,17 @@
 //   (나) 꾸러미 입력(D9) = 소스에서 꾸러미로 복사할 것(PACKAGE_SOURCES) + node_modules 에서 실을 네이티브와 딸림(OS 마다).
 //
 // ■ (가) 공개 트리 — 서버 · 대시보드 · 설정 스크립트 · 시험 · 루트 설정 · 공개 문서 · .github. 12-01 리포트 #3464 C1(소유자 "권고대로" ·
-//   공개 소스 관례 — 11-07 "빼고 가기"를 바꿈): 빼는 것 = 비밀 · 개인 · 이 PC 운영 노트 · 낡은 것뿐. 그래서
-//   • 밖: 폴더 CLAUDE.md · 루트 CLAUDE.local.md(이 PC 운영 규칙 — 12-09 공개 3단계: 루트 CLAUDE.md 는 공개용 한 줄(→ AGENTS.md · C7) ·
-//     Claude Code 가 CLAUDE.local.md 를 함께 싣는다) · 지금 README.md(한국어 옛 판 — 공개판은
-//     README.en.md → README.md · C6) · 설계 PDF · 재접속 기준표(test/reconnect/baselines — 실측 기록 · 코드가 안 읽음 · #3464 C2) ·
-//     비공개(11-25 소유자 "공개 하지 않습니다"): bridge/(보류 시제품) · 루트 nginx.conf.example ·
-//     설정 플러그인 plugin/(공개 계획 #3466 P4 — 첫 공개에서 뺀다 · 12-01 1e) 과 그것만 보는 시험 둘(plugin-c2 · auth-client/e2e-plugin) ·
-//     bridge 만 보는 시험(hub-bridge — bridge/ 가 비공개라 공개판에선 typecheck 부터 깨진다 · 12-01 공개판 흉내에서 찾음) ·
-//     폴더 CLAUDE.md 크기 시험(claude-md-budget — 공개판엔 그 파일들이 없다)
-//   • docs 는 허용 목록(DOCS_PUBLIC — 12-01 1f): 색인 README · REST · 설계 DESIGN-* · 기록 history/(옛 넷 · 머리에 "기록(그때 기준)").
-//     밖에 남는 것 = docs/claude/(이 PC 운영 노트) · 세션 메모 · 백로그 · 미리보기 · 시험 결과 · a.md · sql-test-scenarios/ · PDF —
-//     새 문서는 이름이 목록에 맞을 때만 나간다(조용히 새지 않게 · 넣을 때 위생 게이트가 본다).
-//   목록에 없는 자리(RestAPI 등)도 밖 — 내보내는 것이 바뀌면 PUBLIC_SCOPE 만 고친다. 저장소엔 그대로 있다(비공개 개발) · 공개 트리 ·
-//   추적 파일 위생 게이트 범위에서만 빠진다.
-// ■ 내보낼 때 이름 바꾸기(EXPORT_RENAMES · 12-01 1g · C6) — 공개 트리 안 원본 → 공개 저장소의 이름. 루트 README.md 는
-//   이 저장소에선 옛 한국어 판이라 공개용 원본은 다른 이름으로 둔다(README.en.md).
+//   공개 소스 관례 — 11-07 "빼고 가기"를 바꿈): 빼는 것 = 비밀 · 개인 · 이 PC 운영 노트 · 낡은 것뿐.
+//   Since development moved to this public repository the scope is a guard rather than a filter: every tracked file must be
+//   inside it (privateTracked · `public --check` · test/export-manifest.test.ts ①). What falls outside is the maintainer's
+//   private notes, kept untracked next to the public tree on the maintainer's machine and never committed here:
+//   • folder CLAUDE.md files · the root CLAUDE.local.md (the root CLAUDE.md is the public one-liner that loads AGENTS.md) ·
+//     design PDFs · reconnect baselines (test/reconnect/baselines — measurement records no code reads) · bridge/ (paused
+//     prototype) · the root nginx.conf.example · the settings plugin plugin/ · and the tests that only exercise those
+//     (plugin-c2 · auth-client/e2e-plugin · hub-bridge · claude-md-budget).
+//   • docs/ is an allow list (DOCS_PUBLIC): the README index · REST · DESIGN-* · history/. A new document is public only when
+//     its name matches, so nothing leaks quietly and the hygiene gate sees it when it is added.
+//   Paths outside the include list (RestAPI and the like) are outside too — when that changes, change PUBLIC_SCOPE only.
 // ■ (나) 꾸러미 입력 — 복사할 것만. 묶은 판(허브 hub.cjs · UI 서버 · 운영 스크립트 넷)과 stamp.json 은 ③ 빌드가 만든다(여기 밖).
 //   • 추적 파일 입력은 모두 (가) 안이어야 한다(아니면 problems) — 그래야 추적 파일 위생 게이트가 이미 본 것만 싣는다.
 //     추적 밖 입력(빌드 결과 hub-ui/dist · node_modules)은 결과물 게이트(scripts/hygiene-scan.ts)로 본다.
@@ -31,7 +27,8 @@
 //     뺀 뒤 실행에 꼭 필요한 파일(RUNTIME_FILES · package.json 의 입구)이 남았는지 본다 — 빠졌으면 problems.
 //     sharp 의 .mjs 는 남긴다 — src/api/routes/images.ts 가 import('sharp') 로 부른다(import 조건 = dist/index.mjs).
 // ■ CLI:
-//     npx tsx scripts/export-manifest.ts public  [--root <저장소>] [--map]   (--map = 줄마다 "원본<탭>공개 저장소 이름" — 이름 바꾸기 뒤)
+//     npx tsx scripts/export-manifest.ts public  [--root <저장소>] [--check]   (--check = every tracked file is in the public scope ·
+//                                                                             relative .md links point at tracked files)
 //     npx tsx scripts/export-manifest.ts package [--os win32-x64|linux-x64|darwin-arm64] [--root <저장소>] [--scan]   (--os 기본 = 이 PC)
 //   stdout = 실을 파일 한 줄씩(저장소 기준 · 가지치기 뒤 · 이 node_modules 에 없는 꾸러미는 폴더째 끝에 /) · stderr = 요약 · 꾸러미마다
 //   실음 · 뺌(수 · 크기) · 빠진 것. --scan = 실을 파일 모두에 결과물 위생 게이트(scripts/hygiene-scan.ts 와 같은 함수 · 값은 안 찍는다).
@@ -53,7 +50,6 @@ export const PUBLIC_SCOPE = {
   exclude: [
     /\/CLAUDE\.md$/,
     /^CLAUDE\.local\.md$/,
-    /^README\.md$/,
     /^test\/reconnect\/baselines\//,
     /\.pdf$/i,
     /^nginx\.conf\.example$/,
@@ -74,44 +70,25 @@ export function publicList(root = REPO_ROOT, tracked = trackedFiles(root)): stri
   return tracked.filter(inPublicScope);
 }
 
-/** 내보낼 때 이름 바꾸기 — 공개 트리 안 원본 → 공개 저장소 이름(머리 주석 (가) · 12-01 1g) */
-export const EXPORT_RENAMES: Readonly<Record<string, string>> = Object.freeze({
-  'README.en.md': 'README.md',
-});
-export const exportPath = (file: string): string => EXPORT_RENAMES[file] ?? file;
-
-/**
- * 공개 저장소에 쓸 자리 — 공개 트리의 파일마다 { from(이 저장소) · to(공개 저장소) }.
- * problems = 바꾸기 원본이 공개 트리에 없다(이름을 바꿨나 · 범위 밖) · 두 파일이 같은 자리로 간다.
- */
-export function exportMap(files: string[]): { map: { from: string; to: string }[]; problems: string[] } {
-  const problems: string[] = [];
-  for (const from of Object.keys(EXPORT_RENAMES))
-    if (!files.includes(from)) problems.push(`${from} — 이름 바꾸기 원본인데 공개 트리에 없다(→ ${EXPORT_RENAMES[from]})`);
-  const map = files.map((from) => ({ from, to: exportPath(from) }));
-  const seen = new Map<string, string>();
-  for (const m of map) {
-    const key = m.to.toLowerCase(); // 대소문자를 안 가리는 파일 시스템(Windows · macOS)에서도 겹치지 않게
-    const had = seen.get(key);
-    if (had !== undefined) problems.push(`${m.to} — ${had} 와 ${m.from} 가 같은 자리로 간다`);
-    else seen.set(key, m.from);
-  }
-  return { map, problems };
+/** Tracked files outside the public scope — there must be none here (a private note committed by mistake). */
+export function privateTracked(tracked: string[]): string[] {
+  return tracked.filter((f) => !inPublicScope(f));
 }
 
 /**
- * 공개 저장소의 .md 상대 링크가 공개 저장소 안을 가리키나(이름 바꾸기 뒤 자리 기준) — 코드 블록 · 코드 칸 · 주소(scheme:) · #앵커는 안 본다.
- * 공개 트리 밖(운영 노트 · 플러그인 …)을 가리키는 링크는 내보내면 깨진다.
+ * Relative links in the .md files that do not resolve to one of the files or folders given — code blocks, code spans,
+ * URLs (scheme:) and #anchors are skipped. A link into the private notes works on the maintainer's machine and is broken
+ * for everyone who clones the repository.
  */
-export function exportLinkProblems(map: { from: string; to: string }[], read: (from: string) => string): { checked: number; problems: string[] } {
-  const out = new Set(map.map((m) => m.to));
+export function mdLinkProblems(files: string[], read: (file: string) => string): { checked: number; problems: string[] } {
+  const out = new Set(files);
   const dirs = new Set<string>();
   for (const t of out) for (let d = posix.dirname(t); d !== '.'; d = posix.dirname(d)) dirs.add(d);
   const problems: string[] = [];
   let checked = 0;
-  for (const m of map) {
-    if (!/\.md$/i.test(m.from)) continue;
-    const text = read(m.from)
+  for (const f of files) {
+    if (!/\.md$/i.test(f)) continue;
+    const text = read(f)
       .replace(/```[\s\S]*?```/g, '')
       .replace(/`[^`\n]*`/g, '');
     for (const x of text.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
@@ -121,12 +98,12 @@ export function exportLinkProblems(map: { from: string; to: string }[], read: (f
       try {
         p = decodeURIComponent(p);
       } catch {
-        // 그대로 본다
+        // keep it as written
       }
       if (!p) continue;
       checked++;
-      const target = posix.normalize(posix.join(posix.dirname(m.to), p)).replace(/\/+$/, '');
-      if (!out.has(target) && !dirs.has(target)) problems.push(`${m.from} — 링크 ${href} 가 공개 저장소 밖을 가리킨다(${target})`);
+      const target = posix.normalize(posix.join(posix.dirname(f), p)).replace(/\/+$/, '');
+      if (!out.has(target) && !dirs.has(target)) problems.push(`${f} — 링크 ${href} 가 공개 트리 밖을 가리킨다(${target})`);
     }
   }
   return { checked, problems };
@@ -411,7 +388,7 @@ export function packageList(root: string, target: OsTarget): { files: string[]; 
 export const shippedFiles = (r: { files: string[]; packs: Pack[] }): string[] => [...r.files, ...r.packs.flatMap((p) => p.keep.map((f) => `${p.native.path}/${f}`))];
 
 // ─── CLI ─────────────────────────────────────────────
-const USAGE = `usage: npx tsx scripts/export-manifest.ts public|package [--os ${Object.keys(OS_TARGETS).join('|')}] [--root <저장소>] [--scan] [--map]`;
+const USAGE = `usage: npx tsx scripts/export-manifest.ts public|package [--os ${Object.keys(OS_TARGETS).join('|')}] [--root <저장소>] [--scan] [--check]`;
 const kb = (n: number) => `${(n / 1024).toFixed(0)}KB`;
 
 export function main(argv: string[]): number {
@@ -426,35 +403,36 @@ export function main(argv: string[]): number {
   const here = `${process.platform}-${process.arch}`;
   let os: string | undefined = here in OS_TARGETS ? here : undefined;
   let scan = false;
-  let map = false;
+  let check = false;
   for (let i = 0; i < rest.length; i += 2) {
     const [k, v] = [rest[i], rest[i + 1]];
     if (k === '--scan' && what === 'package') {
       scan = true;
       i--;
-    } else if (k === '--map' && what === 'public') {
-      map = true;
+    } else if (k === '--check' && what === 'public') {
+      check = true;
       i--;
     } else if (k === '--root' && v) root = v;
     else if (k === '--os' && v && what === 'package') os = v;
     else return usage(`모르는 인자: ${k}`);
   }
   if (what === 'public') {
-    let files: string[];
+    let tracked: string[];
     try {
-      files = publicList(root);
+      tracked = trackedFiles(root);
     } catch {
       return usage('git ls-files 를 못 돌렸다(저장소가 아닌가)');
     }
+    const files = publicList(root, tracked);
     const problems = files.filter((f) => !existsSync(join(root, f))).map((f) => `${f} — 추적 파일인데 작업 폴더에 없다`);
     if (files.length === 0) problems.push('공개 트리가 0 파일이다(저장소를 잘못 짚었나)');
-    if (map) {
-      // 내보낼 때만 이름 바꾸기를 본다(원본이 없는 저장소 — 시험의 가짜 · 옛 커밋 — 에서도 목록은 그대로 낸다)
-      const m = exportMap(files);
-      problems.push(...m.problems, ...exportLinkProblems(m.map, (f) => readFileSync(join(root, f), 'utf8')).problems);
-      m.map.forEach((x) => out(`${x.from}\t${x.to}`));
-    } else files.forEach((f) => out(f));
-    err(`공개 트리(D4): 파일 ${files.length}${map ? ` · 이름 바꾸기 ${Object.keys(EXPORT_RENAMES).length}` : ''}`);
+    if (check) {
+      // The list is printed either way; --check adds the two repository invariants to the exit code.
+      problems.push(...privateTracked(tracked).map((f) => `${f} — 추적 파일인데 공개 범위(PUBLIC_SCOPE) 밖이다(비공개 노트를 커밋했나)`));
+      problems.push(...mdLinkProblems(files, (f) => (existsSync(join(root, f)) ? readFileSync(join(root, f), 'utf8') : '')).problems);
+    }
+    files.forEach((f) => out(f));
+    err(`공개 트리(D4): 파일 ${files.length}`);
     problems.forEach((p) => err(`🔴 ${p}`));
     return problems.length ? 1 : 0;
   }
