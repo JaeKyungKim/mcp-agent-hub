@@ -3,6 +3,7 @@ import { deliverDirect } from '../messaging/direct';
 import { requireNoUnreadArg, unreadRefusal } from '../messaging/unread-guard';
 import { SECRET_DESCRIPTION_NOTE, SECRET_REMEDY, checkSecrets, secretWarningsField } from '../util/secret-shapes';
 import { ok, err } from './_response';
+import { noteCallerMismatch } from './caller-check';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { log } from '../util/log';
 import { EV } from '../util/log-events';
@@ -52,9 +53,11 @@ export function registerSendDirectMessage(server: McpServer) {
         SECRET_DESCRIPTION_NOTE,
       inputSchema: sendDirectMessageInputSchema,
     },
-    async ({ from_agent_id, targets, content, type, require_no_unread }) => {
+    async ({ from_agent_id, targets, content, type, require_no_unread }, extra?: { sessionId?: string }) => {
       const refused = unreadRefusal(from_agent_id, require_no_unread);
       if (refused) return refused;
+      // Record a mismatch with this session's identity (never blocks yet — audit #3780 M8 · caller-check.ts noteCallerMismatch)
+      noteCallerMismatch({ tool: 'send_direct_message', agentId: from_agent_id, extra });
 
       const outcome = deliverDirect({ fromAgentId: from_agent_id, targets, content, type });
       if (!outcome.ok) return err(outcome.code, outcome.message);

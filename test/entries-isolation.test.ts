@@ -105,6 +105,7 @@ describe('① ack_entry — 인수자의 워크스페이스 엔트리만', () =>
     const viaAck = await call('ack_entry', { entry_id: id, by_agent_id: X });
     assert.equal(viaGet.error, 'entry_workspace_mismatch');
     assert.equal(viaAck.error, viaGet.error);
+    assert.ok(!viaGet.message.includes(' wa'), `거절 글이 주인 워크스페이스 이름을 알려 준다(audit #3780 C1-6): ${viaGet.message}`);
     assert.ok(
       String(viaAck.message).startsWith(String(viaGet.message)),
       `${viaAck.message} / ${viaGet.message}`,

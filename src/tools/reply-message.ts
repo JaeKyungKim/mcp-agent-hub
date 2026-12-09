@@ -8,6 +8,7 @@ import { requireNoUnreadArg, unreadRefusal } from '../messaging/unread-guard';
 import { systemNoReply } from '../messaging/system';
 import { SECRET_DESCRIPTION_NOTE, SECRET_REMEDY, checkSecrets, secretWarningsField } from '../util/secret-shapes';
 import { ok, err } from './_response';
+import { noteCallerMismatch } from './caller-check';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { log } from '../util/log';
 import { EV } from '../util/log-events';
@@ -32,9 +33,11 @@ export function registerReplyMessage(server: McpServer) {
         require_no_unread: requireNoUnreadArg,
       },
     },
-    async ({ ref_msg_id, from_agent_id, targets, content, type, require_no_unread }) => {
+    async ({ ref_msg_id, from_agent_id, targets, content, type, require_no_unread }, extra?: { sessionId?: string }) => {
       const refused = unreadRefusal(from_agent_id, require_no_unread);
       if (refused) return refused;
+      // Record a mismatch with this session's identity (never blocks yet — audit #3780 M8 · caller-check.ts noteCallerMismatch)
+      noteCallerMismatch({ tool: 'reply_message', agentId: from_agent_id, extra });
 
       // ref_msg_id 유효성 검증 → 원본 메시지의 워크스페이스로 답변(workspace 유도).
       const refMsg = db.select().from(messages).where(eq(messages.id, ref_msg_id)).get();

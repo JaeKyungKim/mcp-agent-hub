@@ -22,6 +22,9 @@ export const agents: Msgs = {
   // src/tools/delete-agent.ts:43
   "이미 삭제된 에이전트입니다.":
     "This agent is already deleted.",
+  // src/tools/delete-agent.ts:61
+  "에이전트 {0} 는 머신 잠금을 쥐고 있거나 줄에 서 있습니다({1}) — 다른 에이전트의 잠금은 delete_agent 로 끝내지 않습니다. 그 에이전트가 스스로 풀거나 사람이 대시보드 머신 탭에서 강제 해제한 뒤 지우세요.":
+    "Agent {0} holds or waits for machine locks ({1}) — delete_agent does not end another agent's locks. Let that agent release them, or have a person force-release them on the dashboard's Machines tab, then delete it.",
   // src/tools/delete-agent.ts:65
   "에이전트가 숨김 처리되었습니다. 과거 메시지는 보존됩니다. 동일 ID로 재등록은 불가합니다.":
     "The agent has been hidden. Past messages are kept. The same ID cannot be registered again.",

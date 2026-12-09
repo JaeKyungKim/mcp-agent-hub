@@ -69,7 +69,7 @@ export default {
       id: 'G9',
       name: '계정이 0개여도 막는다(D3 어김)',
       tests: ['test/auth-gate.test.ts'],
-      edits: [{ file: 'src/auth/gate.ts', from: "  if (accountCount() === 0) return { pass: true, why: 'no_account' };\n", to: '' }],
+      edits: [{ file: 'src/auth/gate.ts', from: "  if (accounts === 0) return { pass: true, why: 'no_account' };\n", to: '' }],
       expect: [/계정 0개 = 아무것도 안 막는다/],
     },
     {
@@ -90,7 +90,7 @@ export default {
       id: 'G12',
       name: 'LAN 평문 허브가 계정이 있어도 열려 있다',
       tests: ['test/auth-gate.test.ts'],
-      edits: [{ file: 'src/auth/gate.ts', from: "  if (mode === 'https_required')\n    return {", to: "  if (mode === ('never' as LoginMode))\n    return {" }],
+      edits: [{ file: 'src/auth/gate.ts', from: '  if (closedForHttps(mode, accounts)) return { pass: false, status: 401, ...httpsRequiredBody() };', to: "  if (closedForHttps(mode, accounts)) return { pass: true, why: 'open' };" }],
       expect: [/LAN 평문 \+ 계정/],
     },
     {

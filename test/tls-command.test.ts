@@ -70,7 +70,7 @@ test('② 명령 글자는 tls-command.ts 한 곳 — src · hub-ui/src 의 코�
 test('③ 읽는 곳이 실제로 읽는다', () => {
   const src = (p: string) => readFileSync(path.join(REPO, p), 'utf8');
   const want: [string, RegExp[]][] = [
-    ['src/auth/gate.ts', [/인증서를 만들고\(\$\{TLS_CMD\.cmd\}\) 다시 띄우세요/]],
+    ['src/auth/login-guide.ts', [/인증서를 만들고\(\$\{TLS_CMD\.cmd\}\) 다시 띄우세요/]],
     ['src/i18n/en/rest.ts', [/인증서를 만들고\(\{0\}\) 다시 띄우세요":/, /on the hub PC \(\{0\}\) and restart"/]],
     ['src/auth/login.ts', [/허브 PC 에서 \$\{TLS_CMD\.cmd\} 로 인증서를/, /create a certificate with \$\{TLS_CMD\.cmd\} and restart/, /tlsCmd: TLS_CMD\.cmd/]],
     ['src/auth/setup.ts', [/허브 PC 에서 <code>\$\{TLS_CMD\.cmd\}<\/code> 로 인증서를/, /create a certificate with <code>\$\{TLS_CMD\.cmd\}<\/code>/]],

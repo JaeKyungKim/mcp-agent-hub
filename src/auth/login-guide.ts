@@ -7,7 +7,16 @@
 //   { error, error_description } + error_uri(RFC 6749 의 칸 이름 — 사람이 읽는 안내 주소 · 4001 /help/login).
 // 글 = 정보 + 할 일의 주인(사람 · 그 기기) · 언어 = tr(MCP 쪽 = 허브 언어 · REST 쪽 = 요청 Accept-Language › 허브 언어) · ⛔ 비밀 0 · NFKC 로 바뀌는 글자 0.
 import { tr } from '../i18n';
+import { TLS_CMD } from '../util/tls-command';
 import { HELP_LOGIN_PATH, helpLoginUrl } from './help-login';
+
+/** Body of every refusal while the hub is closed for HTTPS (mode.ts closedForHttps) — one text for all four doors. */
+export function httpsRequiredBody(): { error: 'https_required'; message: string } {
+  return {
+    error: 'https_required',
+    message: tr`이 허브는 사람 로그인이 켜졌지만 HTTPS 가 아니라 로그인할 수 없습니다 — 허브 PC 에서 인증서를 만들고(${TLS_CMD.cmd}) 다시 띄우세요`,
+  };
+}
 
 /** 셸 쓰기(4001 · 머신 감싸기 넷 · POST /images)의 401 본문 — REST 꼴(camelCase · error + message) · 안내 주소 = 같은 원점의 경로 */
 export function shellLoginRequiredBody(): { error: 'login_required'; message: string; helpUrl: string } {

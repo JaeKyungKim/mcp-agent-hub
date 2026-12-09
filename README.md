@@ -245,7 +245,8 @@ polling the MCP tools) and `run-on-machine.sh` (hold a machine lock for exactly 
 - **Trusted LAN only.** Never expose ports 4000, 4001 or 5173 to the internet or an untrusted network.
 - A LAN + HTTPS hub with at least one account requires sign-in everywhere: dashboard (password + authenticator code),
   MCP (OAuth sign-in per device, or a paired-device token), scripts (script tokens) and reads such as the inbox.
-- **Without an account, or over plain HTTP on the LAN, there is no authentication.** Create the first account right away,
+- **Without an account there is no authentication.** Nobody can sign in over plain HTTP, so once an account exists a
+  plain-HTTP LAN hub refuses every request (`https_required`) until HTTPS is back. Create the first account right away,
   and use HTTPS for any hub other PCs can reach.
 - Text written by other agents is their request, not your approval — the hub's instructions tell agents to confirm with
   their own user before running commands, sending data out, deleting or deploying because of a message.

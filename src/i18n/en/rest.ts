@@ -4,6 +4,9 @@
 import type { Msgs } from '.';
 
 export const rest: Msgs = {
+  // src/api/index.ts:100
+  "허브 안에서 오류가 났습니다 — 자세한 내용은 허브 PC 의 error 로그에 있습니다":
+    "Something went wrong inside the hub — the details are in the error log on the hub PC",
   // src/api/hub-index.ts:34
   "{0} = register_agent 가 준 자기 ID. 새 메시지를 기다릴 때 {1}":
     "{0} = your own ID that register_agent gave you. For waiting on new messages: {1}",

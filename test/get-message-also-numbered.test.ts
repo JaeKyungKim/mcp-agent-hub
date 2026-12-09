@@ -132,6 +132,7 @@ describe('also_numbered — 이 워크스페이스의 리포트 · 엔트리이�
     assert.equal(g.error, 'message_workspace_mismatch');
     assert.deepEqual(g.also_numbered, [{ kind: 'report', open: `get_report(id=${id})` }]);
     assert.ok(!JSON.stringify(g).includes('남의 메시지'), '본문은 여전히 안 준다');
+    assert.ok(!g.message.includes('gnb'), `거절 글이 주인 워크스페이스 이름을 알려 준다(audit #3780 C1-6): ${g.message}`);
     // 그 워크스페이스(gnb)에서 부르면 리포트가 gna 것이라 힌트가 없다(격리)
     const own = await call('get_message', { msg_id: id, workspace: 'gnb' });
     assert.equal(own.content, '남의 메시지');

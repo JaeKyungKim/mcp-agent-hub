@@ -7,6 +7,7 @@ import {
   claimBadge,
   eventDot,
   eventLabel,
+  forceReasonOrStop,
   forceWarning,
   groupByDay,
   hhmm,
@@ -234,7 +235,9 @@ function MachineView({
 
   const force = async (h: ForceTarget) => {
     if (!window.confirm(forceWarning(name, h))) return;
-    const reason = window.prompt(L.reasonPrompt, '') ?? '';
+    const asked = forceReasonOrStop(window.prompt(L.reasonPrompt, ''));
+    if (!asked.go) return; // cancel = stop (audit #3780 M11)
+    const reason = asked.reason;
     setBusy(true);
     setMsg(null);
     try {

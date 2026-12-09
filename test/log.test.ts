@@ -345,10 +345,12 @@ describe('§5 REST — 공통 오류 처리기 · 4xx 셈', () => {
     await app?.close();
   });
 
-  test('⭐ 던진 5xx = error 줄 + 스택 · 응답은 Fastify 기본 그대로', async () => {
+  test('⭐ 던진 5xx = error 줄 + 스택 · 응답은 같은 꼴에 일반 글(원문은 로그에만 — 4차 점검 B-4)', async () => {
     const res = await app.inject({ method: 'GET', url: '/__test/boom' });
     assert.equal(res.statusCode, 500);
-    assert.deepEqual(res.json(), { statusCode: 500, error: 'Internal Server Error', message: '터진 라우트' });
+    const body = res.json() as { statusCode: number; error: string; message: string };
+    assert.deepEqual({ statusCode: body.statusCode, error: body.error }, { statusCode: 500, error: 'Internal Server Error' });
+    assert.ok(body.message.length > 0 && !body.message.includes('터진 라우트'), `원문 오류가 응답에 실렸다: ${body.message}`);
     assert.match(errs[0], /^\[HTTP\] GET \/__test\/boom → 500: 터진 라우트 \(ip=127\.0\.0\.1\) · code=rest\.server_error$/);
     assert.ok(errs[1].startsWith('Error: 터진 라우트'));
     assert.equal(errs.filter((l) => l.startsWith('[HTTP]')).length, 1, '오류 처리기 · onResponse 가 두 번 찍지 않는다');

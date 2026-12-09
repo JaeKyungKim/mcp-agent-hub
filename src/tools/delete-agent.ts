@@ -7,7 +7,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { log } from '../util/log';
 import { EV } from '../util/log-events';
 import { tr } from '../i18n';
-import { endClaimsOfDeletedAgent } from '../machines/store';
+import { activeClaimsOf, endClaimsOfDeletedAgent } from '../machines/store';
+import { resolvePrincipal } from '../auth/principal';
 
 /**
  * Soft delete an agent: marks status='deleted' so it disappears from
@@ -30,7 +31,7 @@ export function registerDeleteAgent(server: McpServer) {
         reason: z.string().optional().describe('삭제 사유 (선택, 로그/role_desc 보강용)'),
       },
     },
-    async ({ agent_id, reason }) => {
+    async ({ agent_id, reason }, extra?: { sessionId?: string }) => {
       const agent = db.select().from(agents).where(eq(agents.id, agent_id)).get();
       if (!agent) {
         return err('agent_not_found', tr`에이전트 ${agent_id}가 존재하지 않습니다.`);
@@ -43,6 +44,23 @@ export function registerDeleteAgent(server: McpServer) {
           already_deleted: true,
           note: tr`이미 삭제된 에이전트입니다.`,
         });
+      }
+
+      // Deleting an agent ends the machine locks it holds or waits for. Doing that to another agent would be a force release through
+      // MCP, and force release is for a person in the dashboard only (audit #3780 M9). So: this session's own agent or a role derived
+      // from it may go with its locks; any other agent (or a session whose identity is not known yet) is refused while it has locks.
+      const claims = activeClaimsOf(agent_id);
+      if (claims.length) {
+        const who = resolvePrincipal({ claimedAgent: agent_id, sessionId: extra?.sessionId }).agent;
+        const own = who.kind === 'declared' && who.session !== undefined;
+        if (!own) {
+          const list = claims.map((c) => `${c.machine}:${c.claimId}(${c.status})`).join(', ');
+          log(EV.machines.deleteAgentRefused, { agent: agent_id, session: who.kind === 'mismatch' ? who.session : '-', claims: list });
+          return err(
+            'agent_holds_machine_claims',
+            tr`에이전트 ${agent_id} 는 머신 잠금을 쥐고 있거나 줄에 서 있습니다(${list}) — 다른 에이전트의 잠금은 delete_agent 로 끝내지 않습니다. 그 에이전트가 스스로 풀거나 사람이 대시보드 머신 탭에서 강제 해제한 뒤 지우세요.`,
+          );
+        }
       }
 
       // status='deleted'로 마킹(옛 sse_connected=0 쓰기는 걷었다 — 그 칸을 1 로 쓰는 코드가 10-28 부터 없다 · 리포트 #2211 하 7.7)

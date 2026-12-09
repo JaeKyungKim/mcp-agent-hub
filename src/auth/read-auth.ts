@@ -22,9 +22,9 @@ import { hubPcDirect } from './hub-pc';
 import { shellAuthOf } from './principal';
 import { liveSession, parseCookies, SESSION_COOKIE } from './web-session';
 import { addReadAuthCounts, readDailyStored, type ReadAuthCount, type ReadAuthKind, type ReadRoute } from './oauth/store';
-import type { LoginMode } from './mode';
+import { closedForHttps, type LoginMode } from './mode';
 import { accountCount } from './users';
-import { readLoginRequiredBody, shellInvalidTokenBody } from './login-guide';
+import { httpsRequiredBody, readLoginRequiredBody, shellInvalidTokenBody } from './login-guide';
 import { blockedClientOf, noteBlockedConnection, resolveBlockedConnection } from './blocked-notice';
 
 type Req = { socket: { remoteAddress?: string }; headers: Record<string, string | string[] | undefined> };
@@ -81,9 +81,17 @@ export const READ_ACCEPTS: Readonly<Record<ReadRoute, readonly ReadAuthKind[]>> 
 
 const unavailable = () => ({ status: 503 as const, body: { error: 'auth_unavailable', message: tr`허브가 인증을 잠시 확인하지 못했습니다 — 곧 다시 시도하세요` } });
 
-/** 거절 본문(401 · 503) — 받으면 null. 로그인 모드 session + 계정 ≥ 1 일 때만 거절한다(그 밖 = 지금과 같다 · shell-auth.ts shellRefusal 과 같은 꼴) */
+/** 거절 본문(401 · 503) — 받으면 null. 로그인 모드 session + 계정 ≥ 1 일 때 거절한다 · 평문 LAN + 계정 ≥ 1 은 모두 401 https_required(mode.ts closedForHttps · shell-auth.ts shellRefusal 과 같은 꼴) */
 export function readRefusal(v: ReadVerdict, route: ReadRoute, mode: LoginMode, ip: string): { status: 401 | 503; body: Record<string, string> } | null {
-  if (mode !== 'session') return null;
+  if (mode === 'off') return null;
+  if (mode === 'https_required') {
+    try {
+      return closedForHttps(mode, accountCount()) ? { status: 401, body: httpsRequiredBody() } : null;
+    } catch (e) {
+      log(EV.auth.readAuthFailed, { route, ip, message: errorMessage(e) }, { group: 'read-auth' });
+      return unavailable();
+    }
+  }
   if (READ_ACCEPTS[route].includes(v.kind)) return null;
   try {
     if (accountCount() === 0) return null;
@@ -111,7 +119,7 @@ export function gateRead(req: Req, reply: Reply, route: ReadRoute, mode: LoginMo
     return null;
   }
   log(EV.auth.readRejected, { status: r.status, route, kind: v.kind, ip }, { group: ip });
-  if (v.kind === 'none' && r.status === 401) noteBlockedConnection({ ip, client: blockedClientOf(undefined, req.headers['user-agent']), readRoute: route }, now);
+  if (v.kind === 'none' && r.status === 401 && r.body.error !== 'https_required') noteBlockedConnection({ ip, client: blockedClientOf(undefined, req.headers['user-agent']), readRoute: route }, now);
   reply.status(r.status);
   reply.header('cache-control', 'no-store');
   if (r.status === 401) reply.header('www-authenticate', 'Bearer');

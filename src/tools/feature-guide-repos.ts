@@ -67,7 +67,6 @@ export function registerRegisterFeatureGuideRepo(server: McpServer) {
       },
     },
     async ({ workspace, project, remote_url, branch, from_agent_id }, extra) => {
-      if (from_agent_id) touchAgent(from_agent_id);
       const ws = db.select().from(workspaces).where(eq(workspaces.id, workspace)).get();
       if (!ws) return err('workspace_not_found', tr`워크스페이스 ${workspace}가 존재하지 않습니다.`);
       const url = remote_url.trim();
@@ -82,6 +81,8 @@ export function registerRegisterFeatureGuideRepo(server: McpServer) {
       // ① 신원 — 밝힌 from_agent_id 가 그 워크스페이스의 에이전트이고 이 세션 신원과 같아야(남의 ID 로 주인 행세를 못 하게)
       const refused = refuseCaller({ tool: 'register_feature_guide_repo', agentId: from_agent_id, extra, ws: workspace });
       if (refused) return refused;
+      // liveness only after the identity checks — a refused call must not mark someone else online (caller-check.ts head · audit #3780 C1-4)
+      if (from_agent_id) touchAgent(from_agent_id);
       const proj = project ?? ''; // '' = 워크스페이스 기본 repo (approved design: 생략='')
       const taken = overwriteRefusal(workspace, proj, url, from_agent_id ?? null); // ① 남의 등록 덮어쓰기
       if (taken) {

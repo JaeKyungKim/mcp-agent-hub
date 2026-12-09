@@ -1,6 +1,8 @@
 // 2a-1 ④ /mcp 고르는 문(docs/DESIGN-auth-2a-1.md 6 절) — 4000 의 POST · GET · DELETE /mcp 가 맨 먼저 부른다(src/index.ts).
 //
-// 판정(로그인 모드 session = LAN + HTTPS 일 때만 · 그 밖엔 지금과 같다):
+// Plain-HTTP LAN hub with accounts (https_required + accounts ≥ 1): every request is refused with 401 https_required — the same
+// verdict as the REST gate (mode.ts closedForHttps · audit #3780 M7). Loopback-only hubs (off) have no door.
+// 판정(로그인 모드 session = LAN + HTTPS):
 //   Authorization 있음 → Bearer 만 · OAuth access(hubat_) · 기기 토큰(hubdev_ · 묶인 IP) · 스크립트 토큰(hubst_ · 2a-2 ② · 가족과 함께 끝 ·
 //                         받아 간 주소 밖이면 기록 + 경고만) · 운영 토큰(허브 PC 직접만) 중 하나로 해석 —
 //                         맞으면 통과 · **틀리면 401**(⛔ 틀린 키를 무인증으로 내리지 않는다 — principal.ts 머리 규칙 · invalid ≠ absent ·
@@ -23,10 +25,10 @@ import { errorMessage, log } from '../util/log';
 import { EV } from '../util/log-events';
 import { hubPcDirect } from './hub-pc';
 import { bearerOf } from './bearer';
-import { reqUa, type LoginMode } from './mode';
+import { closedForHttps, reqUa, type LoginMode } from './mode';
 import { opsTokenOk } from './ops-token';
 import { accountCount, recordAuthEvent } from './users';
-import { mcpLoginRequiredBody } from './login-guide';
+import { httpsRequiredBody, mcpLoginRequiredBody } from './login-guide';
 import { blockedClientOf, noteBlockedConnection } from './blocked-notice';
 import { verifyDeviceToken } from './oauth/devices';
 import { verifyScriptToken } from './oauth/script-tokens';
@@ -52,7 +54,7 @@ const NONE: McpAuth = { kind: 'none' };
 export type GateVerdict =
   | { ok: true; auth: McpAuth }
   /** headless = 머리도 토큰도 없이 온 요청(2a-3) — 본문에 할 일 · 막힌 연결 알림 거리 */
-  | { ok: false; status: 401; reason: string; invalidToken: boolean; otherIp?: { tokenId: string; boundIp: string }; headless?: true }
+  | { ok: false; status: 401; reason: string; invalidToken: boolean; otherIp?: { tokenId: string; boundIp: string }; headless?: true; httpsRequired?: true }
   /** 끝난 로그인의 GET 스트림(11-14 · ENDED_STREAM) — 자격은 알아보지만 이 스트림은 다시 열지 않는다(로그인은 다음 요청이 연다) */
   | { ok: false; status: 403; reason: string }
   | { ok: false; status: 503; reason: string; message: string };
@@ -81,7 +83,16 @@ export const ENDED_STREAM = {
 
 /** 판정만(부수 효과 = 기기 토큰 · 가족의 마지막 사용 칸뿐) — 응답 · 로그는 gateMcp */
 export function mcpGateVerdict(req: Req, mode: LoginMode, now = new Date()): GateVerdict {
-  if (mode !== 'session') return { ok: true, auth: NONE };
+  if (mode === 'off') return { ok: true, auth: NONE };
+  if (mode === 'https_required') {
+    // Closed for HTTPS (mode.ts closedForHttps) — no token is honoured over plain HTTP; a hub without accounts stays open as before.
+    try {
+      if (!closedForHttps(mode, accountCount())) return { ok: true, auth: NONE };
+    } catch (e) {
+      return { ok: false, status: 503, reason: 'auth_unavailable', message: errorMessage(e) };
+    }
+    return { ok: false, status: 401, reason: 'https_required', invalidToken: false, httpsRequired: true };
+  }
   const raw = req.headers.authorization;
   if (raw !== undefined) {
     const token = bearerOf(raw);
@@ -166,6 +177,12 @@ export function gateMcp(req: Request, res: Response, mode: LoginMode, origin: st
   log(EV.auth.mcpRejected, { status: v.status, reason: v.reason, method: req.method, ip }, { group: ip });
   if (v.status === 403) {
     res.status(403).json(ENDED_STREAM);
+    return null;
+  }
+  if (v.httpsRequired) {
+    // No resource metadata: there is no login to start over plain HTTP (a client would only loop on an OAuth flow that cannot finish).
+    const b = httpsRequiredBody();
+    res.status(401).set('www-authenticate', 'Bearer').json({ error: b.error, error_description: b.message });
     return null;
   }
   if (v.otherIp) {

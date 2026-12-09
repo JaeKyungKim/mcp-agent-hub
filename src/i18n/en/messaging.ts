@@ -40,8 +40,8 @@ export const messaging: Msgs = {
   "메시지 #{0} 는 허브 알림이고 워크스페이스 {1} 의 에이전트가 받은 것이 아닙니다.":
     "Message #{0} is a hub notice and was not received by an agent of workspace {1}.",
   // src/messaging/read-one.ts:63
-  "메시지 #{0} 는 워크스페이스 {1} 의 것입니다(요청: {2}).":
-    "Message #{0} belongs to workspace {1} (requested: {2}).",
+  "메시지 #{0} 는 워크스페이스 {1} 의 것이 아닙니다(다른 워크스페이스의 메시지는 열 수 없습니다).":
+    "Message #{0} is not in workspace {1} (messages of another workspace cannot be opened).",
   // src/messaging/system.ts:33
   "머신 잠금":
     "Machine lock",

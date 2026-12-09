@@ -132,6 +132,14 @@ export const EV = {
     // 11-16 #2211 리포트-6 · 결정 ② — 신원 대조가 없던 다섯 툴에서 callerRefusal 이 거절했을 호출(**거절하지 않는다** · 1주 센 뒤 따로 · src/tools/caller-check.ts)
     // 다섯 툴(create_entry · ack_entry · set_tech_usage · register_report 저자 · verify_feature_guide)의 신원 대조 거절 — 11-16 ~ 11-21 은
     // 기록만(mcp.caller_would_refuse · "신원 대조(기록만 · 거절 안 함)") · 리포트 #2211 리포트-6 · src/tools/caller-check.ts refuseCaller
+    // The message tools (send_message · send_direct_message · reply_message · read_messages) only record a mismatch for now — audit
+    // #3780 M8 · Q1 (owner 12-09): a week of records first, then refuseCaller like the five tools · src/tools/caller-check.ts noteCallerMismatch
+    callerWouldRefuse: event<{ tool: V; claimed: V; session: V; ws: V }>(
+      'mcp.caller_would_refuse',
+      'warn',
+      'MCP',
+      (f) => `신원 대조(기록만 · 거절 안 함): tool=${f.tool} claimed=${f.claimed} session=${f.session} ws=${f.ws}`,
+    ),
     callerRefused: event<{ tool: V; code: V; claimed: V; session: V; ws: V }>(
       'mcp.caller_refused',
       'warn',
@@ -500,6 +508,13 @@ export const EV = {
       (f) => `claim(REST): ${f.machine} ${f.mode} -> ${f.status}${f.position ? ` #${f.position}` : ''}${f.already ? ' (already)' : ''} (${f.claimId}, ${f.agent})`,
     ),
     // 11-16 #2211 머신-4 — delete_agent 가 그 에이전트의 쥔 · 줄 선 잠금을 끝냈다(있을 때만)
+    // audit #3780 M9 — delete_agent refused to end another agent's machine locks (the MCP path around "no force-release tool")
+    deleteAgentRefused: event<{ agent: V; session: V; claims: V }>(
+      'machines.delete_agent_refused',
+      'warn',
+      'Machines',
+      (f) => `남의 잠금을 쥔 에이전트 지우기 거절: ${f.agent} — 세션 ${f.session} · ${f.claims}`,
+    ),
     deletedAgentClaims: event<{ agent: V; claims: V }>(
       'machines.deleted_agent_claims',
       'info',

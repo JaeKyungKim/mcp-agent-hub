@@ -8,9 +8,10 @@ install packages are not patched. Upgrade to the latest release before reporting
 ## Threat model in one paragraph
 
 The hub is built for a **trusted LAN**. It is not designed to be reachable from the internet, and running it that way is
-out of scope. A hub that has **no account yet**, or that serves **plain HTTP** to other PCs, has no authentication by
-design (the README says so) — that is a configuration to fix, not a vulnerability. A LAN + HTTPS hub with at least one
-account is expected to require sign-in for the dashboard, the REST API, the MCP endpoint and script calls.
+out of scope. A hub that has **no account yet** has no authentication by design (the README says so) — that is a
+configuration to fix, not a vulnerability. Once an account exists, a hub that serves **plain HTTP** to other PCs refuses
+every request until HTTPS is back, and a LAN + HTTPS hub is expected to require sign-in for the dashboard, the REST API,
+the MCP endpoint and script calls.
 
 Examples of what we want to hear about:
 

@@ -112,12 +112,12 @@ const verdict = (r: FakeReq, ms = 60_000) => mcpGateVerdict(r, 'session', at(ms)
 const denied = (v: ReturnType<typeof verdict>) => (v.ok ? 'passed' : `${v.status} ${v.reason}`);
 
 describe('⭐ 고르는 문 — 판정 표', () => {
-  test('⭐ 머리 없는 머신은 401 no_login(2a-3 강제 · 옛 ⑤) · 로그인 모드가 session 이 아니면 문이 없다(무엇을 실어도)', () => {
+  test('⭐ 머리 없는 머신은 401 no_login(2a-3 강제 · 옛 ⑤) · off 엔 문이 없다 · https_required + 계정은 무엇을 실어도 401 https_required', () => {
     assert.equal(denied(verdict(req())), '401 no_login');
     const heads: Array<Record<string, string>> = [{}, bearer('junk'), { [AUTH_START_HEADER]: 'oauth' }, bearer(access)];
-    for (const mode of ['off', 'https_required'] as const) {
-      for (const h of heads)
-        assert.deepEqual(mcpGateVerdict(req(h), mode, at()), { ok: true, auth: { kind: 'none' } }, `${mode}`);
+    for (const h of heads) {
+      assert.deepEqual(mcpGateVerdict(req(h), 'off', at()), { ok: true, auth: { kind: 'none' } }, 'off');
+      assert.equal(denied(mcpGateVerdict(req(h), 'https_required', at())), '401 https_required', 'https_required');
     }
   });
 

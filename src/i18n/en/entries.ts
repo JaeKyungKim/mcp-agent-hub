@@ -41,8 +41,8 @@ export const entries: Msgs = {
   "entry {0}가 존재하지 않습니다.":
     "Entry {0} does not exist.",
   // src/entries/read.ts:19
-  "entry {0}는 워크스페이스 {1}에 속합니다 (요청: {2}).":
-    "Entry {0} belongs to workspace {1} (requested: {2}).",
+  "entry {0}는 워크스페이스 {1} 의 것이 아닙니다(다른 워크스페이스의 엔트리는 열 수 없습니다).":
+    "Entry {0} is not in workspace {1} (entries of another workspace cannot be opened).",
   // src/entries/repeat.ts:159
   "decided · pending · next_actions 글의 {0}%({1}자 · 항목 {2}개)가 ":
     "{0}% of the decided · pending · next_actions text ({1} characters · {2} items) ",

@@ -83,8 +83,8 @@ export default {
       edits: [
         {
           file: SHELL,
-          from: "  if (mode !== 'session') return null;\n",
-          to: "  if (mode !== 'session' && a.kind !== 'invalid') return null;\n",
+          from: "  if (mode === 'off') return null;\n",
+          to: "  if (mode === 'off' && a.kind !== 'invalid') return null;\n",
         },
       ],
       tests: R,

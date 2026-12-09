@@ -12,12 +12,12 @@
 import { clientIpOf } from '../util/client-ip';
 import { errorMessage, log } from '../util/log';
 import { EV } from '../util/log-events';
-import { reqUa, type LoginMode } from './mode';
+import { closedForHttps, reqUa, type LoginMode } from './mode';
 import { countShellAuth, type ShellAuthKind, type ShellRoute } from './oauth/store';
 import { shellAuthOf, type ShellAuth } from './principal';
 import { noteScriptOtherIp } from './script-warn';
 import { accountCount } from './users';
-import { shellInvalidTokenBody, shellLoginRequiredBody } from './login-guide';
+import { httpsRequiredBody, shellInvalidTokenBody, shellLoginRequiredBody } from './login-guide';
 import { blockedClientOf, noteBlockedConnection, resolveBlockedConnection } from './blocked-notice';
 import { tr } from '../i18n';
 
@@ -60,9 +60,17 @@ export function noteShellAuth(req: Req, route: ShellRoute, now = new Date()): Sh
 type Reply = { status(code: number): unknown; header(name: string, value: string): unknown };
 type GateReq = Req & { query?: unknown };
 
-/** 거절 본문(401 · 503) — 받으면 null. 로그인 모드 session + 계정 ≥ 1 일 때만 거절한다(그 밖 = 지금과 같다) */
+/** 거절 본문(401 · 503) — 받으면 null. 로그인 모드 session + 계정 ≥ 1 일 때 거절한다 · 평문 LAN + 계정 ≥ 1 은 모두 401 https_required(mode.ts closedForHttps) */
 export function shellRefusal(a: ShellAuth, req: GateReq, mode: LoginMode): { status: 401 | 503; body: Record<string, string> } | null {
-  if (mode !== 'session') return null;
+  if (mode === 'off') return null;
+  if (mode === 'https_required') {
+    try {
+      return closedForHttps(mode, accountCount()) ? { status: 401, body: httpsRequiredBody() } : null;
+    } catch (e) {
+      log(EV.auth.shellAuthFailed, { route: '-', ip: clientIpOf(req), message: errorMessage(e) });
+      return { status: 503, body: { error: 'auth_unavailable', message: tr`허브가 인증을 잠시 확인하지 못했습니다 — 곧 다시 시도하세요` } };
+    }
+  }
   if (a.kind === 'script' || a.kind === 'device' || a.kind === 'ops') return null;
   try {
     if (accountCount() === 0) return null;
@@ -90,7 +98,7 @@ export function gateShellWrite(req: GateReq, reply: Reply, route: ShellRoute, mo
   }
   log(EV.auth.shellRejected, { status: r.status, route, kind: a.kind, ip }, { group: ip });
   // 2a-3 ④ 막힌 연결 알림 — 머리 없는 셸 쓰기만((주소 · 클라이언트) 하루 첫 번 · blocked-notice.ts)
-  if (a.kind === 'none' && r.status === 401) noteBlockedConnection({ ip, client: blockedClientOf(undefined, req.headers['user-agent']), shellRoute: route }, now);
+  if (a.kind === 'none' && r.status === 401 && r.body.error !== 'https_required') noteBlockedConnection({ ip, client: blockedClientOf(undefined, req.headers['user-agent']), shellRoute: route }, now);
   reply.status(r.status);
   reply.header('cache-control', 'no-store');
   if (r.status === 401) reply.header('www-authenticate', 'Bearer');

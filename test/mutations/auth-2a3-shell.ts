@@ -54,7 +54,7 @@ export default {
     {
       id: 'SH7',
       name: '로그인 모드 off 에도 막는다',
-      edits: [{ file: SHELL, from: "  if (mode !== 'session') return null;\n", to: "  if (mode === 'https_required') return null;\n" }],
+      edits: [{ file: SHELL, from: "  if (mode === 'off') return null;\n  if (mode === 'https_required') {", to: "  if (mode === 'https_required') {" }],
       expect: [/로그인 모드 off 엔 문이 없다/],
     },
     {

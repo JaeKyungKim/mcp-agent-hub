@@ -124,7 +124,6 @@ export function registerRegisterReport(server: McpServer) {
       if (trimmedName?.startsWith('#'))
         return err('report_name_invalid', tr`name 은 '#' 으로 시작할 수 없습니다 — 이름 없는 리포트의 주소(#<번호>)와 겹칩니다.`, { name: trimmedName });
       const reportName = trimmedName ? trimmedName : undefined;
-      if (from_agent_id) touchAgent(from_agent_id);
 
       const ws = db.select().from(workspaces).where(eq(workspaces.id, workspace)).get();
       if (!ws) {
@@ -146,6 +145,8 @@ export function registerRegisterReport(server: McpServer) {
       // 저자(from_agent_id) — 그 워크스페이스 구성원 · 세션 신원 대조 — 거절(리포트 #2211 리포트-6 · 11-16 기록만 → 11-21 거절 · 저자 없이 = 그대로 · src/tools/caller-check.ts refuseCaller)
       const refused = refuseCaller({ tool: 'register_report', agentId: from_agent_id, extra, ws: workspace });
       if (refused) return refused;
+      // liveness only after the identity checks — a refused call must not mark someone else online (caller-check.ts head · audit #3780 C1-4)
+      if (from_agent_id) touchAgent(from_agent_id);
 
       // 템플릿(기획 #2785) — 준 값 › 같은 name 의 직전 판 템플릿(빼고 다시 올려도 종류 · 대분류가 바뀌지 않게) › design-report(일반).
       // 목록 밖 값도 그대로 저장한다(지금처럼 · 거절하면 다른 팀 등록이 깨진다) — 경고 + 대분류 일반.

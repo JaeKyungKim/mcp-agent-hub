@@ -60,7 +60,8 @@ export function readMessage(msgId: number, workspace: string): MessageLookup {
       message:
         msg.workspaceId === null
           ? tr`메시지 #${msgId} 는 허브 알림이고 워크스페이스 ${workspace} 의 에이전트가 받은 것이 아닙니다.`
-          : tr`메시지 #${msgId} 는 워크스페이스 ${msg.workspaceId} 의 것입니다(요청: ${workspace}).`,
+          : // Does not name the owner workspace (read-one.ts alsoNumbered: "있는지조차 흘리지 않는다" · audit #3780 C1-6)
+            tr`메시지 #${msgId} 는 워크스페이스 ${workspace} 의 것이 아닙니다(다른 워크스페이스의 메시지는 열 수 없습니다).`,
     };
   }
   return { ok: true, msg, targets };

@@ -140,3 +140,17 @@ export function refuseCaller(c: CallerCall & { ws?: string }): ToolResult | null
   });
   return err(v.code, v.message());
 }
+
+/**
+ * Identity check that only records (audit #3780 M8 · Q1 — owner 12-09). The message tools (send_message · send_direct_message ·
+ * reply_message · read_messages) never compared the claimed agent with this session's identity, so a session could send as another
+ * agent or mark another agent's unread messages as read. Like the five tools in 11-16, they first record a mismatch
+ * (mcp.caller_would_refuse) and move to refuseCaller after a week of records. Same verdict as the others (resolvePrincipal — the
+ * session identity or a role derived from it passes) · never blocks · an empty ID is not checked (the tool's own checks answer it).
+ */
+export function noteCallerMismatch(c: CallerCall & { ws?: string }): void {
+  if (!c.agentId) return;
+  const who = resolvePrincipal({ claimedAgent: c.agentId, sessionId: c.extra?.sessionId }).agent;
+  if (who.kind !== 'mismatch') return;
+  log(EV.mcp.callerWouldRefuse, { tool: c.tool, claimed: c.agentId, session: who.session, ws: c.ws ?? '-' });
+}

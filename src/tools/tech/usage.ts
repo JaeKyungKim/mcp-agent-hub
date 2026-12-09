@@ -26,7 +26,6 @@ export function registerSetTechUsage(server: McpServer) {
       },
     },
     async ({ tech_key, from_agent_id, note }, extra: { sessionId?: string } | undefined) => {
-      touchAgent(from_agent_id);
       const agent = db.select().from(agents).where(eq(agents.id, from_agent_id)).get();
       if (!agent) return err('agent_not_found', tr`${from_agent_id}가 존재하지 않습니다.`);
       if (agent.status === 'deleted') return err('agent_deleted', tr`${from_agent_id}는 삭제됨.`);
@@ -36,6 +35,8 @@ export function registerSetTechUsage(server: McpServer) {
       // 세션 신원 대조 — 거절(리포트 #2211 리포트-6 · 11-16 기록만 → 11-21 거절 · src/tools/caller-check.ts refuseCaller)
       const refused = refuseCaller({ tool: 'set_tech_usage', agentId: from_agent_id, extra });
       if (refused) return refused;
+      // liveness only after the identity checks — a refused call must not mark someone else online (caller-check.ts head · audit #3780 C1-4)
+      touchAgent(from_agent_id);
 
       const ws = agent.workspaceId;
       const project = agent.projectId;
@@ -72,7 +73,6 @@ export function registerRemoveTechUsage(server: McpServer) {
       },
     },
     async ({ tech_key, from_agent_id }, extra: { sessionId?: string } | undefined) => {
-      touchAgent(from_agent_id);
       const agent = db.select().from(agents).where(eq(agents.id, from_agent_id)).get();
       if (!agent) return err('agent_not_found', tr`${from_agent_id}가 존재하지 않습니다.`);
       if (agent.status === 'deleted') return err('agent_deleted', tr`${from_agent_id}는 삭제됨.`);
@@ -82,6 +82,8 @@ export function registerRemoveTechUsage(server: McpServer) {
       // 세션 신원 대조 — set_tech_usage 와 같은 거절(12-03 툴 설명 감사 C3 — 없으면 남의 ID 로 남의 usage 를 지웠다)
       const refused = refuseCaller({ tool: 'remove_tech_usage', agentId: from_agent_id, extra });
       if (refused) return refused;
+      // liveness only after the identity checks — a refused call must not mark someone else online (caller-check.ts head · audit #3780 C1-4)
+      touchAgent(from_agent_id);
 
       const usageWhere = and(
         eq(techUsage.techId, node.id),

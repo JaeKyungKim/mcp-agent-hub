@@ -14,11 +14,11 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { REST_ACCESS, type Access } from './access';
 import { accountCount } from './users';
 import { csrfOk, stepUpFresh } from './web-session';
-import { sessionOf, type LoginMode } from './mode';
+import { closedForHttps, sessionOf, type LoginMode } from './mode';
 import { hubPcDirect } from './hub-pc';
 import { opsTokenOk, OPS_HEADER } from './ops-token';
+import { httpsRequiredBody } from './login-guide';
 import { tr } from '../i18n';
-import { TLS_CMD } from '../util/tls-command';
 
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -40,14 +40,9 @@ export function gateVerdict(req: FastifyRequest, mode: LoginMode, now = new Date
   const a = accessOf(req);
   if (a === 'unrouted') return { pass: true, why: 'unrouted' };
   if (a && !a.today.includes('session')) return { pass: true, why: 'open' };
-  if (accountCount() === 0) return { pass: true, why: 'no_account' };
-  if (mode === 'https_required')
-    return {
-      pass: false,
-      status: 401,
-      error: 'https_required',
-      message: tr`이 허브는 사람 로그인이 켜졌지만 HTTPS 가 아니라 로그인할 수 없습니다 — 허브 PC 에서 인증서를 만들고(${TLS_CMD.cmd}) 다시 띄우세요`,
-    };
+  const accounts = accountCount();
+  if (accounts === 0) return { pass: true, why: 'no_account' };
+  if (closedForHttps(mode, accounts)) return { pass: false, status: 401, ...httpsRequiredBody() };
   // 허브 PC 운영 스크립트 — 직접(루프백 + 프록시 표시 없음) + 키 폴더의 운영 토큰 머리(C1 · src/auth/ops-token.ts)
   if (hubPcDirect(req) && opsTokenOk(req.headers[OPS_HEADER])) return { pass: true, why: 'ops' };
   const live = sessionOf(req);

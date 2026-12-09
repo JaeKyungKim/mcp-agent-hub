@@ -12,7 +12,7 @@ import { SAFE_HREF } from '../reports/Md';
 // XSS-safety mirrors <Md>:
 //  • skipHtml drops raw HTML nodes outright (no rehype-raw) → `<script>` arrives as text.
 //  • JSX auto-escapes all text → author strings cannot inject markup.
-//  • images are disallowed (unwrapped to alt text) → no remote fetch / tracking pixel.
+//  • images are disallowed (dropped) → no remote fetch / tracking pixel.
 //  • links are scheme-checked (http/https/mailto only); anything else falls back to
 //    plain text, and safe links open in a new tab with rel="noopener".
 //  • fenced code is rendered verbatim inside <pre><code> — no syntax-highlight injection.

@@ -16,7 +16,8 @@ export function readEntry(id: number, workspace: string): EntryLookup {
     return {
       ok: false,
       code: 'entry_workspace_mismatch',
-      message: tr`entry ${id}는 워크스페이스 ${row.workspaceId}에 속합니다 (요청: ${workspace}).`,
+      // Does not name the owner workspace — a mistaken number must not hand over the value that opens it (audit #3780 C1-6)
+      message: tr`entry ${id}는 워크스페이스 ${workspace} 의 것이 아닙니다(다른 워크스페이스의 엔트리는 열 수 없습니다).`,
     };
   }
   return { ok: true, row };

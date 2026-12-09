@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { hhmm, holderEnd, queueEnd, statusHeadline } from '../src/components/machines/machinesView';
+import { forceReasonOrStop, hhmm, holderEnd, queueEnd, statusHeadline } from '../src/components/machines/machinesView';
 
 const now = Date.parse('2026-10-11T05:00:00.000Z');
 
@@ -126,4 +126,17 @@ test('⭐ 배선 — 화면은 판정한 끝만 본다(임대 끝 · lastSeenAt 
     /olderThan|\.lastSeenAt\b/,
     '규칙 파일에도 lastSeenAt 판정이 없다(뷰 칸 이름만)',
   );
+});
+
+test('⭐ force release — cancelling the reason prompt stops it (audit #3780 M11) · an empty answer is an empty reason', () => {
+  assert.deepEqual(forceReasonOrStop(null), { go: false });
+  assert.deepEqual(forceReasonOrStop(''), { go: true, reason: '' });
+  assert.deepEqual(forceReasonOrStop('drill'), { go: true, reason: 'drill' });
+  // wiring — the page asks through the helper and returns on cancel, before anything is sent
+  const page = readFileSync(new URL('../src/components/machines/MachinesPage.tsx', import.meta.url), 'utf8');
+  const at = page.indexOf('const asked = forceReasonOrStop(window.prompt(');
+  assert.ok(at > 0, 'the page asks through forceReasonOrStop');
+  const stop = page.indexOf('if (!asked.go) return;', at);
+  const post = page.indexOf('/force-release', at);
+  assert.ok(stop > at && post > stop, 'returns on cancel before the force-release request');
 });

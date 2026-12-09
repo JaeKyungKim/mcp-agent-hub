@@ -41,7 +41,7 @@ export default {
     {
       id: 'G5',
       name: '로그인 모드 off 에서도 막는다',
-      edits: [{ file: READ, from: "  if (mode !== 'session') return null;\n  if (READ_ACCEPTS[route]", to: '  if (READ_ACCEPTS[route]' }],
+      edits: [{ file: READ, from: "  if (mode === 'off') return null;\n  if (mode === 'https_required') {", to: "  if (mode === 'https_required') {" }],
       expect: [/로그인 모드 off 엔 문이 없다/],
     },
     {
@@ -65,13 +65,13 @@ export default {
     {
       id: 'G9',
       name: '머리 없는 401 에 막힌 연결 알림을 안 연다',
-      edits: [{ file: READ, from: "  if (v.kind === 'none' && r.status === 401) noteBlockedConnection(", to: '  if (false) noteBlockedConnection(' }],
+      edits: [{ file: READ, from: "  if (v.kind === 'none' && r.status === 401 && r.body.error !== 'https_required') noteBlockedConnection(", to: '  if (false) noteBlockedConnection(' }],
       expect: [/막힌 연결 알림/],
     },
     {
       id: 'G10',
       name: '틀린 토큰 · 허브 꼴 아닌 Bearer 에도 막힌 연결 알림을 연다',
-      edits: [{ file: READ, from: "  if (v.kind === 'none' && r.status === 401) noteBlockedConnection(", to: '  if (r.status === 401) noteBlockedConnection(' }],
+      edits: [{ file: READ, from: "  if (v.kind === 'none' && r.status === 401 && r.body.error !== 'https_required') noteBlockedConnection(", to: "  if (r.status === 401 && r.body.error !== 'https_required') noteBlockedConnection(" }],
       expect: [/막힌 연결 알림/],
     },
     {

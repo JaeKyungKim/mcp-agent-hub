@@ -1,6 +1,6 @@
 // 사람 로그인 2a-3 ① ② — /mcp 고르는 문 강제 + 401 안내(src/auth/mcp-gate.ts · login-guide.ts · 리포트 #2484 05 · 05b 빈칸 ① · 11-17 소유자 "11-20 으로 진행").
 // 지키는 것: 로그인 모드 session + 계정 ≥ 1 이면 머리도 토큰도 없는 /mcp(POST · GET · DELETE)는 401 no_login · **계정 0개 허브는 지금과 같다**(D3 · Q1) ·
-//   off · https_required 엔 문이 없다 · 머리 = X-Hub-Auth 길과 바이트까지 같은 `Bearer resource_metadata="…"`(Claude Code · mcp-remote 가 같은 길로
+//   off 엔 문이 없다(https_required + 계정 = 모두 https_required — test/auth-https-closed.test.ts) · 머리 = X-Hub-Auth 길과 바이트까지 같은 `Bearer resource_metadata="…"`(Claude Code · mcp-remote 가 같은 길로
 //   로그인을 연다) · 본문 = OAuth 꼴 { error: login_required, error_description: 할 일, error_uri: /help/login } · X-Hub-Auth 401 본문은 그대로 ·
 //   허브 언어 en 이면 한글 0 · 로그 줄에 reason no_login.
 // 판정 표의 나머지 갈래(OAuth · 기기 · 스크립트 · 운영 · 끝난 GET 403)는 test/auth-mcp-gate.test.ts 그대로.
@@ -77,10 +77,11 @@ describe('⭐ 2a-3 — 머리도 토큰도 없는 /mcp', () => {
     assert.equal(denied(mcpGateVerdict(req({ [AUTH_START_HEADER]: 'oauth' }), 'session')), '401 login_required');
   });
 
-  test('⭐ 계정이 생기면 401 no_login — POST · GET · DELETE 모두 · off · https_required 엔 문이 없다', () => {
+  test('⭐ 계정이 생기면 401 no_login — POST · GET · DELETE 모두 · off 엔 문이 없다 · https_required 는 닫힌다', () => {
     createOrResetOwner({ id: newUserId(), login: 'owner', passwordHash: 'h', totpBox: 'b', totpStep: 0 });
     for (const m of ['POST', 'GET', 'DELETE']) assert.equal(denied(mcpGateVerdict(req({}, m), 'session')), '401 no_login', m);
-    for (const mode of ['off', 'https_required'] as const) assert.equal(denied(mcpGateVerdict(req(), mode)), 'passed none', mode);
+    assert.equal(denied(mcpGateVerdict(req(), 'off')), 'passed none', 'off');
+    assert.equal(denied(mcpGateVerdict(req(), 'https_required')), '401 https_required', 'https_required — closed for HTTPS (mode.ts closedForHttps)');
     // X-Hub-Auth 의 다른 값도 머리 없음과 같다 · oauth 는 예전 그대로(login_required · 머리 없음 갈래가 아니다)
     assert.equal(denied(mcpGateVerdict(req({ [AUTH_START_HEADER]: 'none' }), 'session')), '401 no_login');
     const v = mcpGateVerdict(req({ [AUTH_START_HEADER]: 'oauth' }), 'session');

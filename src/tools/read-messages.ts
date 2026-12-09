@@ -11,10 +11,11 @@ import { normalizeTs, localIso } from '../util/local-time';
 import { fitMessages, cutOf, type CutFields, type WireMessage } from '../messaging/read-budget';
 import { RESPONSE_SAFE_CHARS } from './response-budget';
 import { ok, err } from './_response';
+import { noteCallerMismatch } from './caller-check';
 import { tr } from '../i18n';
 
 /** SDK 가 싣는 HTTP 요청 정보(테스트 하네스는 안 줄 수 있다) — 0건 응답의 주소를 그 호스트로 만든다. */
-type Extra = { requestInfo?: { url?: URL } } | undefined;
+type Extra = { requestInfo?: { url?: URL }; sessionId?: string } | undefined;
 
 // 시각: created_at = UTC(ISO+Z · 정본) · created_at_local = 허브 현지 시각(오프셋 포함 · 읽는 사람용) — src/util/local-time.ts
 
@@ -136,6 +137,8 @@ export function registerReadMessages(server: McpServer) {
           tr`에이전트 ${agent_id} 는 지워졌습니다(delete_agent) — 받은편지함을 읽을 수 없고 새 메시지도 오지 않습니다. 같은 ID 로는 다시 등록할 수 없습니다(새 ID = register_agent).`,
         );
       }
+      // Record a mismatch with this session's identity (never blocks yet — audit #3780 M8 · caller-check.ts noteCallerMismatch)
+      noteCallerMismatch({ tool: 'read_messages', agentId: agent_id, extra });
       touchAgent(agent_id);
       // ⛔ 조용히 무시하지 않는다 — 기본 호출(미읽)은 **항상** 읽음 처리라 mark_read 로 달라지는 게
       //    없는데, 넘긴 사람은 달라진다고 믿는다. 그 믿음을 침묵으로 남기면 나중에 못 찾는다.

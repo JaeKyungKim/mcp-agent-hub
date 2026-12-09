@@ -27,9 +27,9 @@ export default {
     },
     {
       id: 'AG3',
-      name: 'https_required(평문 LAN) 에서도 막는다',
-      edits: [{ file: GATE, from: "  if (mode !== 'session') return { ok: true, auth: NONE };", to: "  if (mode === 'off') return { ok: true, auth: NONE };" }],
-      expect: [/off · https_required 엔 문이 없다/],
+      name: 'https_required(평문 LAN) + 계정을 다시 연다(옛 동작 — 4차 점검 M7 전)',
+      edits: [{ file: GATE, from: "    return { ok: false, status: 401, reason: 'https_required', invalidToken: false, httpsRequired: true };", to: '    return { ok: true, auth: NONE };' }],
+      expect: [/off 엔 문이 없다 · https_required 는 닫힌다/],
     },
     {
       id: 'AG4',

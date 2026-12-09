@@ -71,6 +71,8 @@ describe('다섯 툴 — 세션 신원 대조 거절', () => {
       usage: count('SELECT COUNT(*) AS n FROM tech_usage'),
       reports: count('SELECT COUNT(*) AS n FROM reports'),
     };
+    // a refused call must not mark the other agent alive (liveness only after the checks — audit #3780 C1-4)
+    sqlite.prepare("UPDATE agents SET status = 'offline', last_seen = '2000-01-01T00:00:00.000Z' WHERE id = ?").run(B);
     lines.length = 0;
     const e = await callIn('sid-a', 'create_entry', { workspace: WS, kind: 'handoff', from_agent_id: B, to_role: 'default', summary: '남의 ID 로' });
     const ack = await callIn('sid-a', 'ack_entry', { entry_id: mine.entry_id, by_agent_id: B });
@@ -88,6 +90,11 @@ describe('다섯 툴 — 세션 신원 대조 거절', () => {
       },
       before,
       '거절된 호출은 아무것도 안 쓴다',
+    );
+    assert.deepEqual(
+      sqlite.prepare('SELECT status, last_seen AS lastSeen FROM agents WHERE id = ?').get(B),
+      { status: 'offline', lastSeen: '2000-01-01T00:00:00.000Z' },
+      '거절된 호출은 남의 에이전트를 online 으로 만들지 않는다',
     );
     assert.equal((sqlite.prepare('SELECT status FROM entries WHERE id = ?').get(mine.entry_id) as { status: string }).status, 'active', '남의 ID 로 인수 확인 안 됨');
     const w = refusedLines();

@@ -133,8 +133,6 @@ export function registerVerifyFeatureGuide(server: McpServer) {
       },
     },
     async ({ workspace, feature_key, from_agent_id, commit }, extra: { sessionId?: string } | undefined) => {
-      touchAgent(from_agent_id);
-
       const ws = db.select().from(workspaces).where(eq(workspaces.id, workspace)).get();
       if (!ws) return err('workspace_not_found', tr`워크스페이스 ${workspace}가 존재하지 않습니다.`);
 
@@ -144,6 +142,11 @@ export function registerVerifyFeatureGuide(server: McpServer) {
       const node = resolvePathToNode(workspace, feature_key);
       if (!node) return err('guide_not_found', tr`${workspace}/${feature_key} 가이드가 없습니다.`);
       if (!isGuideNode(node)) return err('not_a_guide', tr`${workspace}/${feature_key}는 검증 대상 guide 노드가 아닙니다(folder이거나 anchor 없음).`);
+
+      // Identity before any git work (clone · fetch) and liveness after it — audit #3780 C1-4
+      const refused = refuseCaller({ tool: 'verify_feature_guide', agentId: from_agent_id, extra, ws: workspace });
+      if (refused) return refused;
+      touchAgent(from_agent_id);
 
       const proj = node.project ?? '';
       const { ref } = await resolveWorkspaceRepoRef(workspace, proj);
@@ -169,9 +172,6 @@ export function registerVerifyFeatureGuide(server: McpServer) {
       if (!gate.ok) return gate.error;
       const { repoPath, reg } = gate;
 
-      // 세션 신원 대조 — 거절(리포트 #2211 리포트-6 · 11-16 기록만 → 11-21 거절 · src/tools/caller-check.ts refuseCaller)
-      const refused = refuseCaller({ tool: 'verify_feature_guide', agentId: from_agent_id, extra, ws: workspace });
-      if (refused) return refused;
       const now = new Date().toISOString();
       // 읽은 뒤 git 을 기다리는 사이(저장소 해석 · tip · 게이트 — 등록 원격이면 fetch 까지) 들어온 편집에 "검증됨"을 붙이지 않는다 —
       // 읽은 때의 updated_at 이 그대로일 때만 쓴다(리포트 #2211 리포트-8 · 개연). 편집(set_feature_guide)은 검증을 지우고 updated_at 을

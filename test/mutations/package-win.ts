@@ -623,7 +623,7 @@ export default {
     {
       id: 'P6',
       name: '로그인 관문의 HTTPS 글이 인증서 명령을 글자로 다시 적는다',
-      edits: [{ file: 'src/auth/gate.ts', from: '인증서를 만들고(${TLS_CMD.cmd}) 다시 띄우세요`', to: '인증서를 만들고(npx tsx scripts/make-hub-tls.ts) 다시 띄우세요`' }],
+      edits: [{ file: 'src/auth/login-guide.ts', from: '인증서를 만들고(${TLS_CMD.cmd}) 다시 띄우세요`', to: '인증서를 만들고(npx tsx scripts/make-hub-tls.ts) 다시 띄우세요`' }],
       tests: TT,
       expect: [/^② 명령 글자는/],
     },

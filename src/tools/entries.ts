@@ -164,8 +164,6 @@ export function registerCreateEntry(server: McpServer) {
       },
     },
     async ({ workspace, kind, from_agent_id, to_role, summary, decided, pending, next_actions, pointers, supersedes }, extra: { sessionId?: string } | undefined) => {
-      touchAgent(from_agent_id);
-
       const sender = db.select().from(agents).where(eq(agents.id, from_agent_id)).get();
       if (!sender) return err('agent_not_found', tr`작성자 ${from_agent_id}가 존재하지 않습니다.`);
       if (sender.status === 'deleted') return err('agent_deleted', tr`작성자 ${from_agent_id}는 삭제됨.`);
@@ -228,6 +226,8 @@ export function registerCreateEntry(server: McpServer) {
       // 세션 신원 대조 — 거절(리포트 #2211 리포트-6 · 11-16 기록만 → 11-21 거절 · src/tools/caller-check.ts refuseCaller)
       const refused = refuseCaller({ tool: 'create_entry', agentId: from_agent_id, extra, ws: workspace });
       if (refused) return refused;
+      // liveness only after the identity checks — a refused call must not mark someone else online (caller-check.ts head · audit #3780 C1-4)
+      touchAgent(from_agent_id);
 
       // 응답 경고(막지 않음 · src/entries/repeat.ts) — 바로 앞 엔트리는 이 쓰기 전에 읽는다.
       const warnings = warningsFor({ workspace, kind, to_role }, { decided, pending, next_actions }, ceiling);
@@ -435,8 +435,6 @@ export function registerAckEntry(server: McpServer) {
       },
     },
     async ({ entry_id, by_agent_id }, extra: { sessionId?: string } | undefined) => {
-      touchAgent(by_agent_id);
-
       // 조회 · 격리 판정 = get_entry · REST GET /entries/:id 와 같은 함수(src/entries/read.ts) — **인수자의 워크스페이스**로 연다.
       // 그동안 번호로만 찾아 남의 워크스페이스 인계를 소비(acked · 그 인수자의 get_latest 에서 사라짐)하고 본문까지 줬다(M2 · 리포트 #2211).
       const agent = db.select().from(agents).where(eq(agents.id, by_agent_id)).get();
@@ -451,6 +449,8 @@ export function registerAckEntry(server: McpServer) {
       // 세션 신원 대조 — 거절(리포트 #2211 리포트-6 · 11-16 기록만 → 11-21 거절 · src/tools/caller-check.ts refuseCaller)
       const refused = refuseCaller({ tool: 'ack_entry', agentId: by_agent_id, extra });
       if (refused) return refused;
+      // liveness only after the identity checks — a refused call must not mark someone else online (caller-check.ts head · audit #3780 C1-4)
+      touchAgent(by_agent_id);
 
       if (entry.status !== 'active') {
         return ok({

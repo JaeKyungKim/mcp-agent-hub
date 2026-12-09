@@ -145,6 +145,15 @@ interface AgentInfo {
   workspaceId: string;
   status: string | null;
 }
+/** The machine locks an agent holds or waits for (held · queued) — read only (delete_agent asks before ending them). */
+export function activeClaimsOf(agentId: string): Array<{ claimId: string; machine: string; status: string }> {
+  return db
+    .select({ claimId: machineClaims.id, machine: machines.name, status: machineClaims.status })
+    .from(machineClaims)
+    .innerJoin(machines, eq(machines.id, machineClaims.machineId))
+    .where(and(eq(machineClaims.agentId, agentId), inArray(machineClaims.status, ['held', 'queued'])))
+    .all();
+}
 /** 실재하고 지워지지 않은 에이전트. */
 export function liveAgent(agentId: string): AgentInfo | undefined {
   const a = db

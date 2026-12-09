@@ -33,8 +33,13 @@ export default function MessageContent({ content, collapsible = true }: Props) {
         className="md-body text-xs text-gray-100 leading-relaxed overflow-hidden"
         style={{ maxHeight: !collapsible || expanded || !overflowing ? 'none' : COLLAPSE_THRESHOLD_PX }}
       >
+        {/* Message and context text is written by other agents: images are not loaded (dropped). A same-origin
+            image such as ![](/api/...) would otherwise send a GET with the owner's session the moment the owner opens the message
+            (audit #3780 M10) — the same rule as TechMd. */}
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
+          disallowedElements={['img']}
+          unwrapDisallowed
           components={{
             // Headers: smaller hierarchy fitting the card
             h1: ({ children }) => <h1 className="text-sm font-bold text-white mt-2 mb-1 first:mt-0">{children}</h1>,

@@ -246,6 +246,14 @@ const EVENT_LABEL = liveTable((d): Record<string, string> => ({
 }));
 export const eventLabel = (kind: string): string => own(EVENT_LABEL, kind) ?? kind;
 
+/**
+ * The reason for a force release, asked after the confirmation (window.prompt answer). Cancel (null) stops the release — before, it
+ * was turned into an empty reason and the irreversible release went ahead (audit #3780 M11). An empty answer is an empty reason.
+ */
+export function forceReasonOrStop(answer: string | null): { go: false } | { go: true; reason: string } {
+  return answer === null ? { go: false } : { go: true, reason: answer };
+}
+
 /** 강제 해제 확인 문구 — 누구의 무엇을 끊는지, 그리고 이게 사용자 전용 동작이라는 것. */
 export function forceWarning(
   machine: string,

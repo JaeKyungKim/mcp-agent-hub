@@ -15,6 +15,14 @@ export function loginMode(o: { tls: boolean; bindHost: string }): LoginMode {
   return o.tls ? 'session' : 'https_required';
 }
 
+/**
+ * A LAN hub without HTTPS that has accounts: logging in cannot work there (cookies and tokens would travel in clear), so every door
+ * refuses until certificates are back — the REST gate (gate.ts), /mcp (mcp-gate.ts), shell writes (shell-auth.ts) and reads
+ * (read-auth.ts) all ask this one question. Before, only the REST gate closed, so a hub that lost its certificates looked locked in the
+ * dashboard while /mcp stayed open (audit #3780 M7). The caller reads the account count (and answers 503 when it cannot).
+ */
+export const closedForHttps = (mode: LoginMode, accounts: number): boolean => mode === 'https_required' && accounts > 0;
+
 type Req = {
   socket: { remoteAddress?: string };
   headers: Record<string, string | string[] | undefined>;

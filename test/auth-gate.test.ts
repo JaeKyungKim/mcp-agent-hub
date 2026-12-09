@@ -190,7 +190,8 @@ describe('관문 — 표가 정본', () => {
       assert.equal(r1.statusCode, 401);
       assert.equal(r1.json().error, 'https_required');
       const open = await plain.inject({ method: 'GET', url: '/agents/nobody/inbox', remoteAddress: '192.168.1.110' });
-      assert.notEqual(open.statusCode, 401, '열린 줄은 평문에서도 그대로(에이전트 무변화)');
+      assert.equal(open.statusCode, 401, '읽기 줄도 닫힌다 — 평문 LAN + 계정 = 모든 문(mode.ts closedForHttps · 4차 점검 M7)');
+      assert.equal(open.json().error, 'https_required');
       const r2 = await off.inject({ method: 'GET', url: '/messages?workspace=w', remoteAddress: '127.0.0.1' });
       assert.equal(r2.statusCode, 200, '루프백 전용은 관문이 없다');
       const login = await off.inject({ method: 'POST', url: '/auth/login', payload: { login: 'owner', password: PASSWORD, code: '000000' } });

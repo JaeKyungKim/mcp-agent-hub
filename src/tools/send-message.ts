@@ -3,6 +3,7 @@ import { deliverMessage } from '../messaging/deliver';
 import { requireNoUnreadArg, unreadRefusal } from '../messaging/unread-guard';
 import { SECRET_DESCRIPTION_NOTE, SECRET_REMEDY, checkSecrets, secretWarningsField } from '../util/secret-shapes';
 import { ok, err } from './_response';
+import { noteCallerMismatch } from './caller-check';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 export const sendMessageInputSchema = {
@@ -25,9 +26,11 @@ export function registerSendMessage(server: McpServer) {
         SECRET_DESCRIPTION_NOTE,
       inputSchema: sendMessageInputSchema,
     },
-    async ({ from_agent_id, targets, content, type, workspace, require_no_unread }) => {
+    async ({ from_agent_id, targets, content, type, workspace, require_no_unread }, extra?: { sessionId?: string }) => {
       const refused = unreadRefusal(from_agent_id, require_no_unread);
       if (refused) return refused;
+      // Record a mismatch with this session's identity (never blocks yet — audit #3780 M8 · caller-check.ts noteCallerMismatch)
+      noteCallerMismatch({ tool: 'send_message', agentId: from_agent_id, extra, ws: workspace });
 
       // 워크스페이스 격리 검증 + 단일 immediate 트랜잭션(messages+targets+edges) + SSE = deliverMessage.
       const outcome = deliverMessage({ fromAgentId: from_agent_id, workspace, content, type, targets });

@@ -67,7 +67,7 @@ export default {
     {
       id: 'BN9',
       name: '셸 쓰기 거절은 알리지 않는다',
-      edits: [{ file: SHELL, from: "  if (a.kind === 'none' && r.status === 401) noteBlockedConnection(", to: '  if (false) noteBlockedConnection(' }],
+      edits: [{ file: SHELL, from: "  if (a.kind === 'none' && r.status === 401 && r.body.error !== 'https_required') noteBlockedConnection(", to: '  if (false) noteBlockedConnection(' }],
       expect: [/셸 쓰기 — 토큰 없음 = 알림/],
     },
     {

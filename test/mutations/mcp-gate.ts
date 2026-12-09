@@ -16,8 +16,8 @@ export default {
     {
       id: 'MG1',
       name: '로그인 모드가 session 이 아니어도 문을 건다(루프백 · 평문 허브가 바뀐다)',
-      edits: [{ file: GATE, from: "  if (mode !== 'session') return { ok: true, auth: NONE };\n", to: '' }],
-      expect: [/로그인 모드가 session 이 아니면 문이 없다/],
+      edits: [{ file: GATE, from: "  if (mode === 'off') return { ok: true, auth: NONE };\n", to: '' }],
+      expect: [/off 엔 문이 없다 · https_required \+ 계정은/],
     },
     {
       id: 'MG2',
@@ -46,7 +46,7 @@ export default {
     {
       id: 'MG6',
       name: '판정 중 예외를 401 로(그 머신의 토큰이 지워진다 — I2)',
-      edits: [{ file: GATE, from: "      return { ok: false, status: 503, reason: 'auth_unavailable', message: errorMessage(e) };", to: "      return { ok: false, status: 401, reason: 'auth_unavailable', invalidToken: true };" }],
+      edits: [{ file: GATE, from: "      return { ok: false, status: 401, reason: 'unknown_token', invalidToken: true };\n    } catch (e) {\n      return { ok: false, status: 503, reason: 'auth_unavailable', message: errorMessage(e) };", to: "      return { ok: false, status: 401, reason: 'unknown_token', invalidToken: true };\n    } catch (e) {\n      return { ok: false, status: 401, reason: 'auth_unavailable', invalidToken: true };" }],
       expect: [/503 이지 401 이 아니다/],
     },
     {

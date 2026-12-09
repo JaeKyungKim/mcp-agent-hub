@@ -77,7 +77,7 @@ export const TOOL_ACCESS: Readonly<Record<string, Access>> = {
   create_entry: tm,
   delete_agent: {
     ...tm,
-    note: '남의 에이전트도 지울 수 있다(소프트 삭제) — 인증 뒤엔 자기·계보·관리자로 좁힐 후보',
+    note: '남의 에이전트도 지울 수 있다(소프트 삭제) — 단 머신 잠금을 쥐었거나 줄 선 남의 에이전트는 거절(강제 해제는 사람만 · 12-09 #3780 M9) · 인증 뒤엔 자기·계보·관리자로 좁힐 후보',
   },
   delete_context: tm,
   delete_feature_guide: tm,

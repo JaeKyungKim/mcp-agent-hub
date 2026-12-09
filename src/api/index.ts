@@ -52,7 +52,7 @@ import { sinceNodeStart } from '../util/boot-timing';
 import { createPlainRestGuide } from './plain-guide';
 import { log, errorMessage, guardJob } from '../util/log';
 import { requestLang } from './req-lang';
-import { withLang } from '../i18n';
+import { tr, withLang } from '../i18n';
 import { EV } from '../util/log-events';
 
 /** 오류 처리기가 이미 찍은 요청 — onResponse 가 같은 5xx 를 두 번 찍지 않게(WeakSet · 요청이 끝나면 사라진다) */
@@ -84,14 +84,21 @@ export async function buildApiApp(
     opts.tls ? Fastify({ logger: false, https: { key: opts.tls.key, cert: opts.tls.cert } }) : Fastify({ logger: false })
   ) as unknown as FastifyInstance;
   if (opts.onRoute) app.addHook('onRoute', opts.onRoute);
-  // 공통 오류 처리기(10-28) — 그 전엔 Fastify 로거가 꺼져 던진 오류의 5xx 가 아무 데도 안 남았다. 응답은 Fastify 기본 그대로
-  // (reply.send(err) = 기본과 바이트까지 같다 — 실측 · test/log.test.ts) · 4xx(검증 실패 등)는 아래 onResponse 가 센다.
+  // 공통 오류 처리기(10-28) — 그 전엔 Fastify 로거가 꺼져 던진 오류의 5xx 가 아무 데도 안 남았다 · 4xx(검증 실패 등)는 아래 onResponse 가 센다.
+  // 5xx: the original error text (SQLite messages, absolute paths of the data, key or mirror folders) goes to the error log only; the
+  // response keeps Fastify's shape { statusCode, error, message } with a generic message (audit #3780 B-4 · the MCP side already hides
+  // it — src/mcp/transport-errors.ts). 4xx stay Fastify's default (reply.send(err) — validation messages help the caller).
   app.setErrorHandler((err, req, reply) => {
     const status = (err as { statusCode?: number }).statusCode ?? 500;
     if (status >= 500) {
       serverErrorLogged.add(req);
       const route = req.routeOptions?.url ?? String(req.url).split('?')[0];
       log(EV.rest.serverError, { method: req.method, route, status, ip: req.ip, message: errorMessage(err) }, { err, group: `${req.method} ${route}` });
+      return reply.code(status).send({
+        statusCode: status,
+        error: http.STATUS_CODES[status] ?? 'Internal Server Error',
+        message: tr`허브 안에서 오류가 났습니다 — 자세한 내용은 허브 PC 의 error 로그에 있습니다`,
+      });
     }
     reply.send(err);
   });
