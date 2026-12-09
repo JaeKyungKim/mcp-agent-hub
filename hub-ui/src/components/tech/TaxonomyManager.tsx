@@ -11,6 +11,13 @@ type Cat = { category: string; count: number; title: string | null };
 type Msg = { text: string; tone: 'ok' | 'err' };
 type ErrData = { error?: string; childCount?: number; memberCount?: number };
 
+/** The category list, sorted — an empty list when it cannot be read. */
+const fetchCats = (): Promise<Cat[]> =>
+  axios
+    .get<{ data: Cat[] }>('/api/tech/categories')
+    .then(({ data }) => [...data.data].sort((a, b) => a.category.localeCompare(b.category)))
+    .catch(() => []);
+
 export default function TaxonomyManager({ onChanged }: { onChanged: () => void }) {
   const [cats, setCats] = useState<Cat[] | null>(null);
   const [newPath, setNewPath] = useState('');
@@ -23,16 +30,19 @@ export default function TaxonomyManager({ onChanged }: { onChanged: () => void }
   const L = t().tech.taxonomy;
 
   const load = useCallback(async () => {
-    try {
-      const { data } = await axios.get<{ data: Cat[] }>('/api/tech/categories');
-      setCats([...data.data].sort((a, b) => a.category.localeCompare(b.category)));
-    } catch {
-      setCats([]);
-    }
+    setCats(await fetchCats());
   }, []);
+  // First load: set state only once the response is in, never synchronously in the effect body
+  // (react-hooks/set-state-in-effect), and drop a response that arrives after the panel is gone.
   useEffect(() => {
-    void load();
-  }, [load]);
+    let alive = true;
+    void fetchCats().then((list) => {
+      if (alive) setCats(list);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const afterWrite = async () => {
     await load();

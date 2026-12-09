@@ -1,7 +1,7 @@
 // The report blocks rendered natively in React (no iframe, no server HTML).
 // Structure mirrors the former *.mustache partials; all agent text flows through
 // <Md> (bold/code only) or plain JSX children, both auto-escaped.
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import Md from './Md';
 import Label from './Label';
 import { labelText } from './labelParts';
@@ -527,6 +527,8 @@ function Code({ b }: { b: CodeBlock }) {
 // mermaid is heavy → load it lazily (only when a report actually has a diagram).
 let mermaidSeq = 0;
 let mermaidReady = false;
+/** A page-unique element id for one diagram — used as a useState initializer, so it runs once per diagram, not on every render. */
+const nextMermaidId = (): string => `mmd-${(mermaidSeq += 1)}`;
 
 /** 머메이드를 못 그렸을 때(11-14 #2211 묶음 I 아홉째) — 둘을 가른다(옛 화면은 둘 다 원문 글로 내려앉아 "그림 글이 틀렸다"로 보였다):
  *  load = 그림 조각을 못 불러옴(대시보드 새 판 · frame/newBuild.ts) → 안내 + [새로 고침] · 원문은 접어 둔다 ·
@@ -564,7 +566,7 @@ export function MermaidFallback({ kind, source, onReload = () => window.location
 function Mermaid({ b }: { b: MermaidBlock }) {
   const [svg, setSvg] = useState('');
   const [failed, setFailed] = useState<'load' | 'parse' | null>(null);
-  const idRef = useRef(`mmd-${(mermaidSeq += 1)}`);
+  const [mermaidId] = useState(nextMermaidId);
   useEffect(() => {
     let cancelled = false;
     import('mermaid')
@@ -573,7 +575,7 @@ function Mermaid({ b }: { b: MermaidBlock }) {
           mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'dark' });
           mermaidReady = true;
         }
-        return mermaid.render(idRef.current, b.content);
+        return mermaid.render(mermaidId, b.content);
       })
       .then(({ svg: out }) => {
         if (!cancelled) {
@@ -589,7 +591,7 @@ function Mermaid({ b }: { b: MermaidBlock }) {
     return () => {
       cancelled = true;
     };
-  }, [b.content]);
+  }, [b.content, mermaidId]);
 
   return (
     <div className="sub-section">
