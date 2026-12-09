@@ -32,11 +32,13 @@ import {
   type ExportOpts,
   type TreeEntry,
 } from '../scripts/export-public';
-import { exportMap, inPublicScope } from '../scripts/export-manifest';
+import { exportMap, inPublicScope, trackedFiles } from '../scripts/export-manifest';
 import type { Ctx } from '../scripts/hygiene-scan';
-import { devOnly } from './_public-export';
 
 const ROOT = join(__dirname, '..');
+// ① 은 이 저장소 HEAD 를 실제로 내보낸다 — 내보내기 원본(git 이 운영 노트 docs/claude 를 추적하는 개발 저장소)에서만 돈다.
+// 공개 저장소(운영 노트가 있어도 추적 밖)에선 이름 바꾸기 원본(README.en.md)이 없어 건너뛴다 — export-manifest 시험의 SOURCE_ONLY 와 같은 신호.
+const IS_SOURCE = trackedFiles(ROOT).some((f) => f.startsWith('docs/claude/'));
 const tmp = mkdtempSync(join(os.tmpdir(), 'export-public-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 let seq = 0;
@@ -138,7 +140,7 @@ function makeRepo(files: Record<string, string | Buffer>, extra: { link?: string
 }
 
 // ─── ① ───────────────────────────────────────────────
-test('① 이 저장소 HEAD → 저장소 밖 임시 폴더 — 대조 여섯 · 커밋 하나 · author = committer · 원격 없음 · 작업 트리 깨끗', { skip: devOnly(ROOT, 'README.en.md', '이름 바꾸기 원본') }, () => {
+test('① 이 저장소 HEAD → 저장소 밖 임시 폴더 — 대조 여섯 · 커밋 하나 · author = committer · 원격 없음 · 작업 트리 깨끗', { skip: IS_SOURCE ? false : '공개 저장소 — 내보내기 원본(이름 바꾸기 전 파일)이 없다' }, () => {
   const out = fresh('head');
   const r = run({ out });
   assert.equal(r.code, 0, r.text);

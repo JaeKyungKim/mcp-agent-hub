@@ -63,7 +63,7 @@ export default {
       id: 'L1',
       name: '공개 범위를 안 거른다(커밋의 모든 파일)',
       edits: [{ file: S, from: '    const pub = lsTree(top, commit).filter((e) => inPublicScope(e.path));', to: '    const pub = lsTree(top, commit);' }],
-      expect: [/^① /, /^③ /],
+      expect: [/^③ /], // ① 도 빨개지지만 ① 은 내보내기 원본에서만 돈다(공개 저장소에선 건너뜀) — 두 꼴 모두에서 잡는 ③ 만 기대
     },
     {
       id: 'L2',
@@ -119,13 +119,13 @@ export default {
       id: 'W3',
       name: '인덱스에 원본 모드 대신 100644(실행 비트를 잃는다)',
       edits: [{ file: S, from: '    g([\'update-index\', \'-z\', \'--index-info\'], map.map((m, i) => `${byPath.get(m.from)!.mode} ${hashed[i]}', to: "    g(['update-index', '-z', '--index-info'], map.map((m, i) => `100644 ${hashed[i]}" }],
-      expect: [/^① /, /^③ /],
+      expect: [/^③ /], // ① 도 빨개지지만 ① 은 내보내기 원본에서만 돈다(공개 저장소에선 건너뜀) — 두 꼴 모두에서 잡는 ③ 만 기대
     },
     {
       id: 'W4',
       name: 'committer 를 --author 로 정하지 않는다(이 PC 의 git 설정이 들어간다)',
       edits: [{ file: S, from: ', GIT_COMMITTER_NAME: author.name, GIT_COMMITTER_EMAIL: author.email };', to: ' };' }],
-      expect: [/^① /, /^③ /],
+      expect: [/^③ /], // ① 도 빨개지지만 ① 은 내보내기 원본에서만 돈다(공개 저장소에선 건너뜀) — 두 꼴 모두에서 잡는 ③ 만 기대
     },
     // ─── (V) 대조 ───
     {
