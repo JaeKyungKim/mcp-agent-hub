@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+/*
+ * 화면 틀 토큰 — 위 막대 · 허브 공지 · 브랜드 배너 · 상태 바(기획 "홈 화면 상·하단 UI 개편" 11-14 · docs/claude/frame.md).
+ * 색은 여기 한 곳 — 화면에는 이름(bg-frame-base · text-frame-muted …)만 쓴다(시험 frame-options 가 값을 읽어 대비를 잰다).
+ * 주황(notice · action) = 사람이 할 일에만 · 파랑(accent) = 지금 자리 · 키보드 포커스에만 · 구분 = 그림자 대신 1px 선 + 면 명도.
+ */
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji";
+
+  /* 반응형 — 기획 "960px 이하 · 720px 이하 숨김" = 그보다 넓으면 보인다(hidden over960:inline …) */
+  --breakpoint-over720: 45.0625rem;
+  --breakpoint-over960: 60.0625rem;
+
+  --color-frame-base: #040711;
+  --color-frame-surface: #121827;
+  --color-frame-raised: #202937;
+  --color-frame-line: #384151;
+  --color-frame-strong: #ffffff;
+  --color-frame-primary: #e5e7eb;
+  --color-frame-secondary: #d2d5db;
+  --color-frame-muted: #9ba1ad;
+  /* 구분자(/) · 꺼진 점 — 읽는 글자에는 쓰지 않는다 */
+  --color-frame-subtle: #6b7281;
+  --color-notice-bg: #382420;
+  --color-notice-line: #7e4115;
+  --color-notice-text: #fcf3cb;
+  --color-action: #d37709;
+  --color-accent: #65a0fd;
+  --color-success: #4fc65f;
+
+  /* 결정 ② 대비 4곳 — 기본 = 제안(WCAG 2.1 AA) · 원본은 아래 [data-contrast='original'] */
+  --color-control-line: #6b7281;
+  --color-on-action: #040711;
+  --color-agent-role-dim: #a78bd6;
+  --color-chip-dim-text: #9ba1ad;
+  /* 꺼진 에이전트 줄 — 원본은 줄 전체를 60% 로 흐렸다(대비 둘이 미달인 까닭) · 제안은 흐리지 않고 색으로(이름 = 옛 60% 와 같은 색) */
+  --color-agent-dim: #91949d;
+  --color-chip-dim: #293140;
+}
+
+:root {
+  --agent-dim-opacity: 1;
+}
+
+/* 결정 ② "원본 유지" — <html data-contrast="original">(frame/frameOptions.ts) · 지금 화면과 같은 색(기획의 실측 1.96 · 3.27 · 3.07 · 4.31:1) */
+:root[data-contrast='original'] {
+  --color-control-line: #384151;
+  --color-on-action: #ffffff;
+  --color-agent-role-dim: var(--color-purple-400, oklch(71.4% 0.203 305.504));
+  --color-chip-dim-text: var(--color-gray-200, oklch(92.8% 0.006 264.531));
+  --color-agent-dim: var(--color-gray-200, oklch(92.8% 0.006 264.531));
+  --color-chip-dim: var(--color-gray-700, oklch(37.3% 0.034 259.733));
+  --agent-dim-opacity: 0.6;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}

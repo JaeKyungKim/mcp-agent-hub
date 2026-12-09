@@ -1,0 +1,29 @@
+// English dictionary — menu · top bar · phone bar (nav/*)
+import type { Dict } from '..';
+
+export const nav: Dict['nav'] = {
+  label: {
+    flow: 'Flow',
+    explorer: 'Explorer',
+    reports: 'Reports',
+    files: 'Files',
+    guides: 'Guides',
+    machines: 'Machines',
+    tech: 'Tech',
+    tools: 'Tools',
+    admin: 'Admin',
+    devices: 'Devices',
+    search: 'Search',
+  },
+  group: { workspace: 'Workspace', hub: 'Hub-wide' },
+  pinned: 'Pinned',
+  other: 'Other',
+  menu: 'Menu',
+  allMenus: 'All menus',
+  more: 'More',
+  waitingTitle: 'New browsers waiting for approval',
+  waitingSr: 'Waiting for approval ',
+  search: 'Search',
+  searchTitle: 'Search (Ctrl K)',
+  langSwitch: (name) => `Display language — ${name}`,
+};

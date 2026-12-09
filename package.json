@@ -1,0 +1,59 @@
+{
+  "name": "mcphub",
+  "version": "1.0.0",
+  "description": "LAN 기반 멀티 워크스페이스 에이전트 허브 — Claude 에이전트 간 타겟 지정 메시지 & 플로우차트 Web UI",
+  "main": "index.js",
+  "scripts": {
+    "dev": "node scripts/dev.cjs",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "typecheck:ui": "npm --prefix hub-ui run typecheck",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "lint:ui": "npm --prefix hub-ui run lint",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
+    "test": "tsx --import ./test/_env.ts --test test/*.test.ts",
+    "test:ui": "npm --prefix hub-ui test",
+    "mutate": "tsx scripts/mutate.ts",
+    "check": "npm run typecheck && npm run typecheck:ui && npm run lint && npm run lint:ui && npm run test && npm run test:ui"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.28.0",
+    "@types/express": "^5.0.6",
+    "better-sqlite3": "^13.2.0",
+    "drizzle-orm": "^0.45.2",
+    "express": "^5.2.1",
+    "fastify": "^5.8.4",
+    "qrcode-generator": "^2.0.4",
+    "sharp": "^0.35.2",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^25.5.0",
+    "drizzle-kit": "^0.31.10",
+    "eslint": "^10.5.0",
+    "prettier": "^3.8.4",
+    "tsx": "^4.22.4",
+    "typescript": "^6.0.2",
+    "typescript-eslint": "^8.61.1"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.1": true,
+    "better-sqlite3": false
+  }
+}

@@ -1,0 +1,21 @@
+-- messages.workspace_id 색인 (2026-10-21 · B9 · 조사 리포트 hub-bug-verification).
+--
+-- ── 왜 ───────────────────────────────────────────────────────────────────────────
+-- GET /workspaces/summary 가 "워크스페이스별 마지막 메시지 시각"을 MAX(created_at) GROUP BY workspace_id 로 구했다 —
+-- messages 를 전부 훑고(created_at 은 content 뒤 칸이라 본문 넘침 페이지까지) 임시 B-tree 로 묶는다. 라이브 사본
+-- 7,785건에서 64~69ms 동안 허브 이벤트 루프가 멈췄다(REST 와 MCP 가 한 프로세스). 메시지가 쌓일수록 커진다.
+-- 이 색인으로 워크스페이스마다 MAX(id) 를 색인 끝에서 찾는다(src/api/routes/workspaces.ts · 같은 사본 1.0ms · 같은 답).
+--
+-- ── 왜 (workspace_id, created_at) 가 아닌가 ─────────────────────────────────────────
+-- 그 색인이면 지금 SQL 그대로 1.6ms 지만, Flow 탭의 GET /messages?workspace=X(ORDER BY id DESC LIMIT n)가 그 색인을
+-- 골라 X 의 행을 다 읽고 따로 정렬한다 — 같은 사본 team_a 1.47 → 118ms(80배). (workspace_id) 하나면 색인 안에서
+-- 같은 workspace_id 끼리 rowid 순이라 ORDER BY id DESC 를 색인을 거꾸로 걸어 바로 채운다(1.0ms · 작은 워크스페이스
+-- 38.5 → 0.1ms). test/workspaces-summary.test.ts 가 두 질의의 실행 계획을 지킨다.
+--
+-- ── 순서 — ⛔ DB 먼저 ─────────────────────────────────────────────────────────────
+-- 옛 코드와 함께 있어도 안전하다(색인만 더한다 · 옛 summary 질의는 계획만 바뀌고 시간은 같다 · /messages 는 빨라진다).
+-- ⚠️ 거꾸로는 나쁘다 — 새 코드가 이 색인 없이 돌면 워크스페이스마다 MAX(id) 가 rowid 를 위에서부터 걸어 내려가 summary 가
+-- 281ms(사본 · 옛 64ms 보다 느리다). deploy-live.sh 가 새 drizzle 이면 종료 2 로 멈추니 그 순서를 지킨다.
+-- 만들기는 한 번 messages 를 읽는다(사본 0.2초대 · 그동안 쓰기 잠금) — 백업 → apply-sql → deploy-live.sh <커밋> --migrated.
+CREATE INDEX IF NOT EXISTS `idx_messages_workspace_id`
+  ON `messages` (`workspace_id`);

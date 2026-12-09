@@ -1,0 +1,10 @@
+node_modules
+dist
+hub-ui/dist
+hub-ui/node_modules
+drizzle
+logs
+hub.db
+hub.db-shm
+hub.db-wal
+*.md

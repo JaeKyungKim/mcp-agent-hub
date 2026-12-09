@@ -1,0 +1,83 @@
+# CI — the same checks as `npm run check` (typecheck → lint → tests, server and dashboard).
+#
+# It runs only when asked, to keep GitHub Actions minutes down (a full Windows run takes up to ~45 minutes and
+# Windows minutes count double):
+#   - by hand: Actions → CI → Run workflow (pick the OS — Windows by default — and the Node major — 26 by default),
+#     or `gh workflow run ci.yml --ref <branch> -f os=windows -f node=24`
+#   - on a pull request: add the label `run-ci` (Windows). Without the label the job is skipped and uses no minutes —
+#     this also keeps Dependabot pull requests from running the suite on every update.
+# Pushes (main included) do not run it.
+#
+# Windows is the primary platform: the test suite is developed on Windows. Linux (Ubuntu) runs the same suite and a
+# Linux failure fails the run. Tests for Windows-only pieces skip themselves on Linux: the Windows install navigator
+# (PowerShell 5.1), the PowerShell setup-script tests, and the maintainer's live deploy scripts (deploy-live.sh ·
+# warm-boot.sh — they use netstat -ano, tasklist and taskkill). The Linux install navigator tests run only on Linux.
+# On Ubuntu the setup-script tests use python3 and the runner's git; nothing installs pm2 (tests use a fake one).
+#
+# Supported Node = 24 and 26 (both LTS; the install package's stamp lists them). The default run uses 26; pick 24 by
+# hand when it matters, instead of a Node matrix that would double the minutes. Pull requests use 26.
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Runner OS
+        type: choice
+        options: [windows, ubuntu, both]
+        default: windows
+      node:
+        description: Node major (supported = 24 · 26)
+        type: choice
+        options: ['26', '24']
+        default: '26'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # Manual runs always; pull requests only with the `run-ci` label (and only when that label is the one just added,
+    # so adding some other label does not start a run).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.pull_request.labels.*.name, 'run-ci') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'run-ci'))
+    name: check (${{ matrix.os }} · node ${{ inputs.node || '26' }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os == 'both' && '["windows-latest","ubuntu-latest"]' || inputs.os == 'ubuntu' && '["ubuntu-latest"]' || '["windows-latest"]') }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node || '26' }}
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            hub-ui/package-lock.json
+
+      - name: Install (server)
+        run: npm ci --no-fund --no-audit
+
+      - name: Install (dashboard)
+        run: npm --prefix hub-ui ci --no-fund --no-audit
+
+      - name: Typecheck, lint and test
+        # The Windows runner's own TEMP is in the 8.3 short form (RUNNER~1) while git and the shells report the
+        # long name, so tests that compare paths would see two spellings of one folder — use the runner's long-named temp
+        # folder (the runner context is only available at step level).
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        run: npm run check

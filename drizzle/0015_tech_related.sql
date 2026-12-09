@@ -1,0 +1,12 @@
+-- FEAT: tech_nodes에 related 컬럼 추가 — tech↔tech "관련(see-also)" 링크(feature_guides.related 대칭).
+-- 조직 지식 그래프를 팻(fat) 노드 대신 "집중 노드 + 상호참조"로 구성하게 한다: 한 노드는 자기 주제에
+-- 집중하고, 겹치는 이웃 주제는 related로 잇는다(예: mcp-node-server → mcp · streamable-http-transport).
+--
+-- JSON [tech_id] 배열로 저장 — 담기는 값이 불변 tech_id(hex)라 rename_tech(tech_key 변경)에도 링크가
+-- 깨지지 않는다(supersedes_id·tech_guide_links와 동일한 stable-id 원리). 산문으로 "mcp 노드 참조"라
+-- 쓰던 것과 달리 대상이 rename돼도 유효하다. read-time에 loadRelated가 현재 title/status로 렌더하고
+-- 삭제된 대상 id는 조용히 스킵한다(FK 아님 → dangling은 무해). delete_tech가 누적 방지로 스크럽.
+--
+-- 순수 additive: ALTER ADD COLUMN 한 줄, nullable(NULL = 링크 없음, parseJsonArray가 []로 해석).
+-- 0014(feature_guide branch)와 동일하게 테이블 재생성/FK 재배선 없음.
+ALTER TABLE `tech_nodes` ADD COLUMN `related` text;

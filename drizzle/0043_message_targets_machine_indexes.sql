@@ -1,0 +1,44 @@
+-- 받은 쪽 최신 · 머신 상세 색인 넷 (2026-11-12 · 3차 코드 점검 리포트 #2211 묶음 D — 02 절 중-11 · 03 절 메시지 하 · 머신 잠금 하 첫 줄).
+--
+-- ── 왜 ───────────────────────────────────────────────────────────────────────────────────────
+-- ① read_messages(last_n) 가 `ORDER BY messages.id DESC LIMIT n` 이라 그 에이전트가 받은 메시지를 **전부 본문째** 읽어 임시 B-tree 로
+--    정렬했다(content 는 넘침 페이지 — src/messaging/CLAUDE.md "messages 전량 스캔"). 11-12 배포 백업 사본(받은 2,877 건 · 따뜻한 캐시 중앙값):
+--    last_n=5 11ms · 20 16.5ms · 0 52ms. (to_agent_id, message_id) 를 거꾸로 걸으면 실을 n 건만 읽는다 → 0.18 · 0.5ms(0 은 다 실으니 45ms)
+--    · 행 · 순서 · 응답 바이트 같음(사본 6 에이전트 × 5 인자). 질의는 정렬 · before_id 를 `message_targets.message_id` 로(src/tools/read-messages.ts).
+--    같은 색인 끝 한 번으로: inbox 의 latestMsgId(src/messaging/inbox.ts · 0.9 → 0.08ms) · `/agents` 받은 쪽 MAX(last-message.ts · 150명 7.4 → 2.4ms)
+--    · get_session_summary 의 since 수(session-counts.ts).
+-- ② 머신 상세(GET /machines/:name · get_machines(machine) — 대시보드가 15초마다)가 부를 때마다 그 머신의 사건 · 잠금을 끝까지 걸었다:
+--    · 규칙 이력(kind IN created · rules_changed — 맞는 줄 2)이 LIMIT 20 을 못 채워 (machine_id, id) 를 끝까지 → (machine_id, kind, id) · kind 마다 한 문장
+--    · 끝난 잠금 20 이 그 머신의 끝난 잠금 전부를 임시 B-tree 로 정렬 → (machine_id, ended_at DESC, status) 를 앞에서부터 20 건
+--    · 구성원의 마지막 잡은 시각(GROUP BY agent_id) · 오늘 잡힌 수가 잠금 행을 전부 → (machine_id, agent_id, granted_at) 덮는 색인(표 행을 안 읽는다)
+--    상세(진짜 함수 · 중앙값): 사본(잠금 615 · 사건 2,395) 6.5 → 3.0ms · 10배 사본(잠금 6,150 · 사건 23,887) 20.9 → 4.5ms(색인만 = 12.8).
+--    · 구성원은 상세가 두 번 물었다(요약 · memberList) → 한 번(src/machines/store.ts).
+--
+-- ── 왜 이 모양인가 ──────────────────────────────────────────────────────────────────────────────
+-- · ended_at **DESC** + status: 앞에서부터 걸으면 (ended_at 내림 · status 오름 · rowid 오름) — 옛 계획((machine_id, status) 를 IN 순서로 걷고
+--   안정 정렬)이 내던 **동률 순서와 같다**(같은 판정에서 함께 끝난 잠금은 ended_at 이 같다). 그냥 (machine_id, ended_at) 이면 동률이 rowid 내림으로
+--   바뀐다(합성 동률로 확인 · 옛 코드 그대로여도). 새 코드는 정렬에 status · rowid 를 밝혀 계획과 무관하게 같은 순서다.
+-- · message_targets 는 (to_agent_id, message_id) 만 — (to_agent_id, message_id DESC, status) 같은 덮는 꼴은 read_messages 기본(미읽) 길 · inbox 의
+--   pending 수가 그 색인을 골라 받은 행을 전부 걸었다(0.1 → 0.37ms · 사본). 같은 (to_agent_id, message_id) 두 줄은 앱이 만들지 않는다
+--   (격리 배달 = targets_not_found · DM = 중복 제거 · 라이브 0) — 그래서 last_n 의 정렬은 message_id 하나로 정해진다.
+-- · 판단은 sqlite_stat1 없이(라이브는 ANALYZE 를 안 돌린다) — 기본 추정으로 고른 계획을 test/targets-machine-indexes.test.ts 가 지킨다.
+--
+-- ── 순서 — ⛔ DB 먼저 ──────────────────────────────────────────────────────────────────────────
+-- 색인만 더한다(표 · 행 · 트리거 · write_gen 그대로). 옛 코드(2cd8339)와 함께 있어도 응답이 같다 — 사본에서 옛 코드를 색인 있는 · 없는 사본에
+-- 돌려 read_messages · inbox · 머신 상세 · /agents 마지막 메시지 바이트 대조. 옛 코드의 계획이 바뀌는 곳: 순서 없는 `message_id` 목록(/agents/:id/
+-- conversations · /messages — 둘 다 id 로 다시 정렬 · IN 으로만 써서 결과 같음) · 잃음 알림의 뒤 잠금 목록(sweepLostNotices — grantedAt 으로 다시
+-- 정렬해 같은 ms 동률만 · 라이브 lost_notice 0 · 새 코드는 status · rowid 로 옛 순서를 밝힌다).
+-- 거꾸로(코드 먼저)도 답은 같다 — 새 질의는 옛 색인으로도 같은 행을 내고 느리기만 하다(규칙 이력은 kind 마다 사건을 끝까지 → 10배 사본 상세 24.9ms).
+-- 그래서 배포는 종료 2 길: 백업 → `npx tsx scripts/apply-sql.ts drizzle/0043_message_targets_machine_indexes.sql` → deploy-live.sh <커밋> --migrated.
+-- 만들기는 message_targets 를 한 번 읽는다 — 사본 한 트랜잭션 약 0.26초(그동안 쓰기 잠금 · apply-sql 은 tsx 기동까지 약 2초) · DB 약 +1MB.
+--
+-- ── 되돌리기 ───────────────────────────────────────────────────────────────────────────────────
+-- 필요 없다 — 옛 코드는 이 색인이 있어도 같은 답을 낸다(위). 그래도 걷으려면 넷을 DROP INDEX 하고 `_migrations` 에서 이 이름 줄을 지운다
+-- (줄을 남기면 apply-sql 이 다시 깔지 않는다).
+CREATE INDEX IF NOT EXISTS `idx_message_targets_to_agent_message` ON `message_targets` (`to_agent_id`, `message_id`);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS `idx_machine_events_machine_kind` ON `machine_events` (`machine_id`, `kind`, `id`);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS `idx_machine_claims_machine_ended` ON `machine_claims` (`machine_id`, `ended_at` DESC, `status`);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS `idx_machine_claims_machine_agent_granted` ON `machine_claims` (`machine_id`, `agent_id`, `granted_at`);

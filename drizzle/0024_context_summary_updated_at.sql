@@ -1,0 +1,18 @@
+-- FEAT: shared_context 에 summary_updated_at 추가 — **요약이 마지막으로 바뀐 시점**.
+--
+-- 왜: patch_context 는 summary 를 보존하면서 updated_at 만 올린다. 그래서 값을 여러 번 고쳐
+-- 요약이 낡아도 타임스탬프는 오늘이고, list_context·Explorer 로 훑는 사람에게 **낡음을 알릴
+-- 신호가 하나도 없다**(낡은 타임스탬프면 의심이라도 하는데, 신선한 타임스탬프 + 낡은 요약은
+-- 더 나쁘다). 실측 2026-09-07: 스냅샷 보유 42키 중 현재 행이 남은 14키에서 4건이
+-- "요약 고정 · 값 20%+ 이동"(최대 51%).
+--
+-- ⛔ **백필하지 않는다.** updated_at 으로 채우면 거짓이 된다 — 그건 *값*이 바뀐 시점이지
+--    요약이 바뀐 시점이 아니다. NULL = "모름"이 정직하고, 오늘 이후 편집분부터 신호가 살아난다.
+--    (0014 의 branch 는 DEFAULT '' 로 백필했지만 그건 ''가 곧 "기존 동작"이라 참이었다.)
+--
+-- ⛔ context_snapshots 에는 안 넣는다. 스냅샷은 **값**을 되찾기 위한 것이고, 복구는 set_context
+--    로 되쓰므로 요약 축은 그때 다시 계산된다. 컬럼을 늘릴 이유가 없다.
+--
+-- 0013(PK 변경 → 테이블 재생성)과 달리 순수 additive: ALTER ADD COLUMN 한 줄. nullable 이라
+-- 기존 159행은 그대로 두고, 코드만 revert 해도 이 컬럼은 무해하게 남는다(실무 롤백 1단계).
+ALTER TABLE `shared_context` ADD COLUMN `summary_updated_at` text;

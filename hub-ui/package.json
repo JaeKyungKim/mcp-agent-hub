@@ -1,0 +1,45 @@
+{
+  "name": "hub-ui",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "lint": "eslint .",
+    "preview": "node serve-ui.cjs",
+    "test": "tsc -p tsconfig.test.json && tsx --tsconfig tsconfig.app.json --test --test-force-exit test/report-blocks-render.test.tsx test/report-label.test.tsx test/report-version-panel.test.tsx test/search-page.test.tsx test/tech-scope.test.ts test/poll-policy.test.ts test/live-policy.test.ts test/files-view.test.tsx test/machines-view.test.tsx test/machines-ends.test.ts test/devices-view.test.tsx test/auth-panels.test.tsx test/auth-view.test.ts test/session-clock.test.ts test/report-status-view.test.tsx test/report-card-head.test.tsx test/report-list-cut.test.ts test/report-category-view.test.ts test/code-highlight.test.tsx test/preview-dual-port.test.ts test/ui-server.test.ts test/ui-proxy.test.ts test/hub-tls-config.test.ts test/proxy-close.test.ts test/proxy-xfwd.test.ts test/setup-via-proxy.test.ts test/auth-client.test.ts test/csp.test.ts test/setup-banner.test.tsx test/live-reconnect.test.ts test/workspace-list.test.ts test/nav-menu.test.ts test/nav-view.test.tsx test/main-view.test.ts test/main-page.test.tsx test/workspace-pick.test.ts test/guide-freshness.test.tsx test/guide-sync.test.ts test/i18n-format.test.ts test/i18n-dict.test.ts test/i18n-en.test.ts test/i18n-lang.test.ts test/i18n-smoke.test.tsx test/frame-status.test.ts test/frame-options.test.ts test/frame-view.test.tsx test/admin-view.test.ts test/admin-page.test.tsx test/start-view.test.ts test/start-dialog.test.tsx"
+  },
+  "dependencies": {
+    "axios": "^1.14.0",
+    "highlight.js": "~11.11.0",
+    "lowlight": "^3.3.0",
+    "mermaid": "^12.2.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "zustand": "^5.0.12"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.4",
+    "@tailwindcss/vite": "^4.2.2",
+    "@types/node": "^24.12.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "eslint": "^9.39.4",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "eslint-plugin-react-refresh": "^0.5.2",
+    "globals": "^17.4.0",
+    "tailwindcss": "^4.2.2",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.57.0",
+    "vite": "^8.0.1"
+  }
+}

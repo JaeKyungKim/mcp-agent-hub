@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in the hub, the dashboard, the setup scripts or the install package does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Security problems go through private reporting, not here** — see SECURITY.md.
+        Before you paste logs or screenshots, remove tokens, codes, passwords, addresses and names you do not want public.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release, or the commit if you run from source. `/health` on the hub PC shows both.
+      placeholder: e.g. 0.1.0 or a1b2c3d
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How the hub runs
+      options:
+        - Windows install package
+        - From source (pm2)
+        - From source (npm run dev)
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Hub OS · Node.js version · HTTPS on or off · accounts set up or not · the client (Claude Code version, desktop app, other).
+      placeholder: Windows 11 · Node 26.x · HTTPS · 1 account · Claude Code 2.1.x
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Include the relevant lines of the hub's error log (logs are rotated at midnight; start with the error log).
+    validations:
+      required: true

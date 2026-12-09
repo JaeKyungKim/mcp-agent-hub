@@ -1,0 +1,73 @@
+# Dependencies
+node_modules/
+hub-ui/node_modules/
+
+# Build output
+dist/
+hub-ui/dist/
+
+# Database
+hub.db
+hub.db-shm
+hub.db-wal
+# 배포 전 백업 사본(hub.db.pre-*) — 라이브 DB 사본이라 커밋되면 타 워크스페이스 콘텐츠가 통째로 들어간다
+hub.db.*
+
+# Drizzle migrations (generated)
+
+# Logs
+logs/
+hub-ui/logs/
+*.log
+
+# pm2
+.pm2/
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Claude Code 로컬 설정(권한 허용 목록 — 머신마다 다르고 개인 경로가 든다 · 11-07 공개 준비 #2202 §03 에서 추적 해제)
+.claude/settings.local.json
+
+# Environment
+.env
+.env.*
+
+# build artifacts
+*.tsbuildinfo
+
+# 검증 스크립트가 만드는 격리 DB — 라이브 사본이라 절대 커밋되면 안 된다.
+# (2026-08-14: `git add -A` 로 .wal-verify/*.db 가 실제로 딸려 들어갔다가 제거했다)
+.wal-verify/
+*.db
+*.db-wal
+*.db-shm
+
+# 재접속 시험대 실행 결과(test/reconnect/run.ts) — 커밋마다 다시 뽑는 산출물. 기준표는 따로 남긴다.
+test/reconnect/results/
+test/auth-client/results/
+# 다국어 2단계 앞 조건 실험(test/i18n-exp · 리포트 #2374 D6) — 격리 허브 DB · 헤드리스 출력 · 집계(커밋하지 않는다)
+test/i18n-exp/results/
+# 메인 화면 실행 시험(test/main-page/main-shots.ts) — 라이브 사본 위의 화면 그림 · 응답 요약(본문은 흐리게 · 사본은 저장소 밖 임시 폴더 · 끝나면 지움)
+test/main-page/results/
+# 화면 틀 그림(test/frame/frame-shots.ts) — 격리 허브 · 대시보드의 그림 · 재기(계정 · 키 · Chrome 프로필은 끝에 지움)
+test/frame/results/
+
+# 인증서 · 키 — 정본은 저장소 밖 ../mcphub-tls/(src/util/hub-tls.ts · CA 개인 키 포함). 누가 HUB_TLS_DIR 를 저장소 안으로
+# 잡거나 make-hub-tls 를 여기서 돌려도 딸려 들어가지 않게 기본으로 무시한다(10-20 점검). 예외 없음 — 시험 인증서는 시험이
+# 그때 만든다(test/tls-fixture.ts · 임시 폴더 · 11-07 공개 준비 #2202 §03 에서 고정 키를 걷었다).
+*.key
+*.pem
+*.crl
+mcphub-tls/
+
+# 돌연변이 실행기 일지(돌연변이를 넣은 동안만 있다 — npm run mutate · #1117 ⑧)
+test/mutations/.journal.json

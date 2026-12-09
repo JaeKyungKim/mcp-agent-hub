@@ -1,0 +1,15 @@
+# hub-ui 프로세스(대시보드 운영 서버 ui-server.ts · 11-26 ADR-005 D8)가 **뜰 때만** 읽는 저장소 파일 — 한 줄에 하나 · 저장소 기준 경로.
+# 바뀌면 hub-ui 를 다시 띄워야 실린다 — 배포는 UI 만 빌드하고 hub-ui 를 안 건드린다(src 쪽이 바뀌면 허브는 재기동되지만 hub-ui 는 그대로).
+# 읽는 곳 = scripts/deploy-live.sh(목표 커밋의 이 파일 · 없으면 바탕의 것 — 바뀐 것이 있으면 경고 한 줄 · 멈추지 않는다)
+# ⛔ 손으로만 맞추지 마라 — hub-ui/test/ui-server.test.ts ⑬ 이 serve-ui.cjs 에서 따라간 import 닫힘(저장소 파일)과 같은지 본다.
+hub-ui/serve-ui.cjs
+hub-ui/ui-server.ts
+hub-ui/hub-tls-config.ts
+hub-ui/preview-dual-port.ts
+src/util/dual-port.ts
+src/util/host-check.ts
+src/util/data-dir.ts
+src/util/bind-host.ts
+src/util/ports.ts
+src/util/accept-language.ts
+src/i18n/lang.ts

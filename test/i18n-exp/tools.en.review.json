@@ -1,0 +1,211 @@
+{
+  "_meta": {
+    "note": "번역 초안에서 소유자가 뜻을 봐야 할 곳(초안을 만든 에이전트의 메모)"
+  },
+  "notes": [
+    {
+      "part": "A",
+      "tool": "read_messages",
+      "where": "description",
+      "note": "'To do' line: the hub notice body literally writes its own Korean label for this line (src/messaging/system.ts formats '[hub notice · label] title / body / to-do: ...' in Korean). In English mode that label in the notice body must be translated too, or this line points at a label the agent will not see. machines.ts:294 has the same phrase."
+    },
+    {
+      "part": "A",
+      "tool": "search_hub",
+      "where": "description",
+      "note": "The Korean examples were replaced: particle forms shown as `freshness`+particle, `snapshot`+particle, `code-only`+particle; the Korean phrase example (body 'immediately searched-and' vs query 'immediately search') became an English analog with the same mechanics (body \"immediately searchable\" vs `\"immediately search\"`, `search` ≠ `searchable` - true for English too, tokenizer is unicode61 with no stemming, drizzle/0021); OR/AND samples became `handover OR handoff`, `value AND contract`. Please confirm the analogs, and whether the Korean-particle sentence should stay in English mode (it describes Korean content in the hub)."
+    },
+    {
+      "part": "A",
+      "tool": "patch_context",
+      "where": "description",
+      "note": "Last line: the Korean literally says 'if only one place must be fixed'. Translated as 'If only one of the occurrences must change', following the source comment in src/tools/patch-context.ts ('only one of N' -> get_context + set_context). A literal rendering would suggest that a single-occurrence edit (expected_count=1) must not use patch_context."
+    },
+    {
+      "part": "A",
+      "tool": "set_context_summary",
+      "where": "description",
+      "note": "'(37x on average in live data)' is as terse as the Korean. Per the source comment it is total value chars / total summary chars (722,239 / 19,674, 2026-09-07), i.e. the resend is about 37x the summary. Reword in both languages if the ratio should be explicit."
+    },
+    {
+      "part": "A",
+      "tool": "create_entry",
+      "where": "description | args.from_agent_id | args.to_role",
+      "note": "Terms not in the guide list: the one taking over a handoff = 'receiver' (also get_latest, get_entry, ack_entry), the one handing off = 'predecessor'; the receipt check = 'receipt acknowledgment'. The slogan 'data is overwritten, events pile up' = \"overwrite data, accumulate events\" (same in set_context; delete_context variant 'delete data, accumulate events'). Align with parts B/C."
+    },
+    {
+      "part": "A",
+      "tool": "send_message",
+      "where": "description",
+      "note": "The Korean word for a follow-up message here is the notify type (enum notify · question · answer · context), translated 'notification' (same in reply_message). The placeholder 're #number' became \"re #<number>\" and get_message's '#number' became \"#<number>\" so agents see a placeholder, not a literal."
+    },
+    {
+      "part": "A",
+      "tool": "get_flow_graph",
+      "where": "description",
+      "note": "'before_id (in all mode, limit edges from the newest · to continue, next_before_id from the response)' is a faithful rendering, but the Korean puts the paging rule of limit ('limit edges from the newest') under before_id. Consider rewording in both languages."
+    },
+    {
+      "part": "A",
+      "tool": "get_context",
+      "where": "description | args.fields",
+      "note": "Sample field names in fields=[...] were translated ('assignee', 'verdict'): they are sample user-JSON field names, not server literals."
+    },
+    {
+      "part": "A",
+      "tool": "read_messages",
+      "where": "description",
+      "note": "Line 7: the Korean 'until the next unread call' (a call without last_n) became 'until the next call that fetches unread' - check it reads as intended."
+    },
+    {
+      "part": "A",
+      "tool": "send_message",
+      "where": "description",
+      "note": "The secrets warning is worded identically in send_message, reply_message, set_context, send_direct_message: '⛔ Do not put API keys · tokens · private keys in it — they stay in the hub DB as plain text (if something looks like one, it is still written and the response flags it in warnings).' Other parts carry the same Korean sentence; use one wording at merge."
+    },
+    {
+      "part": "B",
+      "tool": "get_report",
+      "where": "description",
+      "note": "\"판에 따라\" is read as \"depending on the client version\" (the MCP client's version: older clients rejected the whole result, Claude Code 2.1.321 diverts results over 50,000 characters to a file — src/tools/CLAUDE.md \"response budget\"), not \"depending on the report version\"."
+    },
+    {
+      "part": "B",
+      "tool": "set_feature_guide_anchor",
+      "where": "description",
+      "note": "\"감시 파일이 이동했지만\" literally says the watched files \"moved\"; translated as \"changed\". The code comment in src/tools/feature-guide/patch.ts says the code moved on while the map is still valid (drift). If the files were relocated, the code map (key_files paths) would no longer be correct, so a re-anchor would be the wrong tool."
+    },
+    {
+      "part": "B",
+      "tool": "set_report_status",
+      "where": "description",
+      "note": "The status list is generated from STATE_SPECS (src/reports/status.ts statesForDescription: code(label — meaning · 필수 X)). Phase 2 needs English label/meaning there, or the English description and the rules will drift apart. \"필수 X\" is rendered \"requires X\"."
+    },
+    {
+      "part": "B",
+      "tool": "set_report_status",
+      "where": "description, args.target, args.decider, args.review_at, args.reason",
+      "note": "Where the Korean pairs a display name with its code (\"확정(confirmed)\", \"이관(transferred)\", \"결정 대기(awaiting_decision)\" ...), the English keeps the code alone, because the English display name is the same word; only the status list keeps \"code (Label — meaning)\", as requested. args.reason \"보류·폐기·철회\" (display names only) became plain words \"on hold · discarded · retracted\", not the codes; switch to on_hold · discarded · retracted if the agent should see exact enum values."
+    },
+    {
+      "part": "B",
+      "tool": "register_report",
+      "where": "description, args.status",
+      "note": "Sample title texts (\"[초안]\", \"결정 대기\", and in set_report_status \"[폐기]\", \"보류\", \"→ #155 통합\") were translated (\"[draft]\", \"awaiting decision\", \"[discarded]\", \"on hold\", \"→ merged into #155\"). grep shows the server does not match them (they appear only in tool descriptions)."
+    },
+    {
+      "part": "B",
+      "tool": "update_report_blocks",
+      "where": "description",
+      "note": "base_conflict \"(최신 판 번호·저자)\" is rendered \"(latest version id · author)\": the error carries latest_id · latest_agent · latest_at (src/tools/report-update.ts), so \"번호\" here is the report id, not the 1-based version number of list_report_versions."
+    },
+    {
+      "part": "B",
+      "tool": "update_report_blocks",
+      "where": "args.name",
+      "note": "\"새 판의 주소다\" (literally \"it is the new version's address\") is rendered \"the new version goes under this name\". It is not a URL: each version's URL is /reports/:id."
+    },
+    {
+      "part": "B",
+      "tool": "get_feature_guide",
+      "where": "description",
+      "note": "\"🔴 diverged/bad_anchor(롤백·이탈)\": \"이탈\" is rendered \"branch departure\", following src/feature-guides/CLAUDE.md (롤백·브랜치이탈·기준 브랜치 불일치)."
+    },
+    {
+      "part": "B",
+      "tool": "register_feature_guide_repo",
+      "where": "description",
+      "note": "\"anchor 미도달 시\" is rendered \"when the anchor is not yet reachable\" (git sense: the anchor commit is not yet in the hub's mirror)."
+    },
+    {
+      "part": "B",
+      "tool": "register_project",
+      "where": "description",
+      "note": "\"발신자 미존재 시 agent_not_found\" is kept as \"If the sender does not exist\"; the sender is from_agent_id (src/tools/hub-projects.ts calls it 등록자, the registering agent). Consider \"If from_agent_id does not exist\" for clarity."
+    },
+    {
+      "part": "C",
+      "tool": "sync_feature_guide_repo",
+      "where": "description",
+      "note": "(\"패치\") rendered as (\"fetch\"). 패치 normally means \"patch\", but src/feature-guides/CLAUDE.md uses \"자동 패치\" for the automatic fetch, so fetch was assumed — confirm the intended word."
+    },
+    {
+      "part": "C",
+      "tool": "sync_feature_guide_repo",
+      "where": "description",
+      "note": "\"anchor 미도달 시\" rendered as \"when the anchor is not in the mirror yet\" (set_feature_guide fetches once when the anchor commit is missing)."
+    },
+    {
+      "part": "C",
+      "tool": "claim_machine",
+      "where": "description",
+      "note": "\"허브가 갈래만 센다\" rendered as \"the hub only counts which kind of header arrives\" — per src/auth/shell-auth.ts the hub counts shell writes per header kind (none · script · device · invalid · other) and does not change the answer yet (2a-2)."
+    },
+    {
+      "part": "C",
+      "tool": "claim_machine",
+      "where": "description",
+      "note": "\"본문의 '할 일' 줄\" rendered as \"the 'To do' line in the body\" — the notice body literally starts that line with the Korean label (src/messaging/system.ts formatNotice). If notice bodies stay Korean when tool text is English, the agent is pointed at a label it will not find; translate the label together or point at 'the last line'."
+    },
+    {
+      "part": "C",
+      "tool": "claim_machine",
+      "where": "description",
+      "note": "The Korean constant WAIT_HOWTO (src/tools/machines.ts) ends without a trailing space, so the source runs two sentences together before \"minutes(임대)\"; the English adds the space. The Korean text has the same glitch."
+    },
+    {
+      "part": "C",
+      "tool": "claim_machine",
+      "where": "description · args.note",
+      "note": "\"착수 통지\" rendered as \"start notice\" — the old practice of messaging that you are starting to use the machine (src/machines/CLAUDE.md, 착수·END·철회)."
+    },
+    {
+      "part": "C",
+      "tool": "get_machines",
+      "where": "description",
+      "note": "\"사용 기록\" (rendered \"usage records\", 50) is the detail's events list (src/machines/store.ts .limit(50)), while the same text calls events \"사건\" (include_events). The English keeps two words (\"usage records\" vs \"events\") like the source — consider one word in both languages."
+    },
+    {
+      "part": "C",
+      "tool": "link_tech",
+      "where": "description",
+      "note": "\"unresolved로 리포트\" kept as \"reported as unresolved\", but the response field is unresolved_links (src/tools/tech/curate.ts)."
+    },
+    {
+      "part": "C",
+      "tool": "delete_tech",
+      "where": "description",
+      "note": "The text says only supersedes pointers are scrubbed, but the code also removes this node from other nodes' related arrays (scrubbed.related_from in the response). Source and English are both incomplete; translated as written."
+    },
+    {
+      "part": "C",
+      "tool": "set_tech_status",
+      "where": "args.status · description",
+      "note": "Pure glosses of English code values were dropped because the English would repeat the same word: Adopt(채택)|Trial(시험)|Assess(평가)|Hold(보류). Same in set_machine_modes for exclusive(배타 ...) / shared(공유) / reason(이유) — the explanation after 배타 was kept. \"stance 신뢰\" → \"trust in the stance\" (the ring as the adoption stance, as in the dashboard ringNote)."
+    },
+    {
+      "part": "C",
+      "tool": "join_machine",
+      "where": "description",
+      "note": "\"이 컴퓨터를 허브의 머신에 등록\" rendered as \"Registers this computer as a hub machine ... creates the machine and registers you\" — 등록 here is the agent's membership on the machine (claim_machine needs it). Confirm the reading."
+    },
+    {
+      "part": "C",
+      "tool": "request_file_upload",
+      "where": "description · args",
+      "note": "First-person 나 / 내 계보 rendered as you / your lineage; 공용 / 자신만 rendered as shared / private to match the dashboard Files tab (scopeWorkspace / scopeAgent). Same in request_file_update and list_files."
+    },
+    {
+      "part": "C",
+      "tool": "issue_script_token",
+      "where": "description · args.note",
+      "note": "\"(그 사용자만)\" rendered as \"(that user only)\" — the file is readable only by that OS user (umask 077 in pickupCommand). \"60자\" rendered as \"up to 60 chars\" (z.string().max(60))."
+    },
+    {
+      "part": "C",
+      "tool": "extend_claim",
+      "where": "description",
+      "note": "\"minutes 분으로\" rendered as \"to `minutes` minutes\" — backticks added so the argument name is not read as a plain word."
+    }
+  ]
+}
