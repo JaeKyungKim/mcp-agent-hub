@@ -57,7 +57,7 @@ jobs:
       matrix:
         os: ${{ fromJSON(inputs.os == 'both' && '["windows-latest","ubuntu-latest"]' || inputs.os == 'ubuntu' && '["ubuntu-latest"]' || '["windows-latest"]') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
