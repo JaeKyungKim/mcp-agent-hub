@@ -17,6 +17,13 @@ updates:
       # The hub and its install package are built for one Node.js major (better-sqlite3 is native) — move it on purpose.
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
+      # Compiler and linter majors change what the code must look like — move them on purpose, in their own change.
+      - dependency-name: "typescript"
+        update-types: [version-update:semver-major]
+      - dependency-name: "eslint"
+        update-types: [version-update:semver-major]
+      - dependency-name: "@eslint/js"
+        update-types: [version-update:semver-major]
 
   # Dashboard (hub-ui/package.json)
   - package-ecosystem: npm
@@ -30,6 +37,13 @@ updates:
         update-types: [minor, patch]
     ignore:
       - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+      # As above. eslint and @eslint/js move together (a lone @eslint/js major does not match eslint).
+      - dependency-name: "typescript"
+        update-types: [version-update:semver-major]
+      - dependency-name: "eslint"
+        update-types: [version-update:semver-major]
+      - dependency-name: "@eslint/js"
         update-types: [version-update:semver-major]
 
   # Workflow actions
