@@ -56,6 +56,8 @@ export const admin: Dict['admin'] = {
     bootsSkipped: 'Boot table missing (deploy window)',
     env: 'Run folder .env',
     envPkg: 'Package .env',
+    envSrc: 'Source install .env (optional)',
+    envSrcNote: 'Not required — every setting has a default (README Configuration) · deploy rules apply to run folders only',
     envNote: 'Key presence only — values are never shown',
     envNoFile: 'No .env — starting without DB_PATH creates an empty DB (deploys will stop)',
     envNoFilePkg: 'No .env — the next start (pm2 start) will stop · run node install.cjs in the package folder',

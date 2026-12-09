@@ -122,8 +122,24 @@ bash init.sh
 > Do **not** create the database with `drizzle-kit migrate` — that path skips the triggers the hub relies on
 > (append-only reports, protected entries, search index sync).
 
-To let other PCs connect, set `HUB_HOST=0.0.0.0` in `.env` (the default `127.0.0.1` accepts only this PC) and restart
-with `pm2 delete` + `pm2 start ecosystem.config.js` — pm2 only re-reads `.env` that way.
+To let other PCs connect:
+
+1. In step ④ answer **y** to both questions (create the certificates · other PCs too) so the certificate carries this
+   PC's LAN addresses. Already made certificates for this PC only? Run `npx tsx scripts/make-hub-tls.ts --renew-server`.
+2. Set `HUB_HOST=0.0.0.0` in `.env` (the default `127.0.0.1` accepts only this PC).
+3. Restart with `pm2 delete mcp-hub hub-ui` + `pm2 start ecosystem.config.js` — pm2 only re-reads `.env` that way.
+
+Where a source install keeps its data unless `HUB_DATA_DIR` puts all of it in one folder (see [Configuration](#configuration)):
+
+| What | Default place |
+|------|---------------|
+| Database | `hub.db` in the clone |
+| Certificates | `mcphub-tls/` next to the clone |
+| Sign-in keys (one-time setup code, key box) | `mcphub-keys/` next to the clone |
+| File store | `mcphub-files/` next to the clone |
+| Feature-guide git mirrors | `mcphub-repos/` next to the clone |
+
+Two clones in the same parent folder share the sibling folders — give each its own `HUB_DATA_DIR`.
 
 ## HTTPS
 
@@ -141,9 +157,11 @@ certificate for this PC's names and addresses, and a revocation list. The CA is 
 As soon as a LAN + HTTPS hub is up, create the first account — **until it exists, anyone on the LAN can use the hub.**
 The moment the first account exists, the dashboard, the REST API and the MCP endpoint all require sign-in.
 
-1. On the hub PC, open `https://localhost:4001/setup` (it only opens from the hub PC itself).
+1. On the hub PC, open `https://127.0.0.1:4001/setup` (it only opens from the hub PC itself).
 2. Enter the one-time code from the key folder's `setup-code.txt` (the hub's start-up log points to the file; a new code on every start).
 3. Choose an ID and a password (10+ characters), scan the QR code with an authenticator app and enter the 6-digit code.
+4. Open the dashboard on the same address name, `https://127.0.0.1:5173` — the sign-in belongs to the name in the
+   address bar, so `localhost` would ask again.
 
 A hub PC without a screen (for example a Linux server): from another PC, open an SSH tunnel such as
 `ssh -L 14001:127.0.0.1:4001 <user>@<hub-pc>` and browse to `https://localhost:14001/setup` there (any free local port
@@ -206,7 +224,9 @@ not add separate port rules. On Linux with ufw enabled, allow the three ports, p
 
 ## Configuration
 
-Set these in `.env` next to `ecosystem.config.js` (pm2 passes them to the hub and the dashboard).
+Set these in `.env` next to `ecosystem.config.js` — pm2 passes every variable in this table to the hub (and the ones it
+needs to the dashboard). After changing `.env`, restart with `pm2 delete mcp-hub hub-ui` + `pm2 start ecosystem.config.js`;
+`pm2 stop` / `start` keeps the old values.
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
@@ -260,9 +280,9 @@ polling the MCP tools) and `run-on-machine.sh` (hold a machine lock for exactly 
   navigator sets up the systemd unit from `pm2 startup`, so the hub starts at boot without a log-on.
 - **Restart without `pm2 restart`:** use `pm2 stop mcp-hub`, check that ports 4000 / 4001 are free, then `pm2 start mcp-hub`.
   `pm2 restart` once left two hub processes running.
-- **Restarts:** keep the hub away for less than about 16 seconds and every Claude Code version reconnects on its next
-  call. If it is refused for longer, Claude Code 2.1.325 and older retry in the background and give up after about
-  10–13 minutes (the session loses the hub's tools until `/mcp`); 2.1.326 and newer reconnect on the next tool call.
+- **Restarts:** keep them short. Current Claude Code versions reconnect on their next tool call; older versions retry in
+  the background and can give up while the hub keeps refusing connections (the session then loses the hub's tools until
+  `/mcp`).
   A client that starts while the hub is unreachable does not connect by itself — reconnect it with `/mcp`.
 - **Backups:** `npx tsx scripts/backup-db.ts hub.db.pre-<name>` (uses `VACUUM INTO`). Do not copy `hub.db` with `cp` — the
   WAL file would be left behind.

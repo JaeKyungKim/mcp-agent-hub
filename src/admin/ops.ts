@@ -2,7 +2,8 @@
 //
 // 무엇: 이 허브 프로세스가 어느 코드로 · 어떻게 떴나(/health 와 **같은 함수** restHealthBody) · 마지막 기동과 그 전 부재(hub_boots ·
 //   src/mcp/hub-boots.ts 의 hubBootsBetween) · 실행 폴더 .env 규칙(**키가 있나만 · 값 0**) · node_modules 가 package-lock 과 같은가.
-// 갈래 둘(mode — IN_PACKAGE 로만 가른다 · src/util/package-mode.ts):
+// 갈래 셋(mode = opsModeOf — 12-09 · source added, audit #3780 M5):
+//   source  = any other checkout (public source install) — README rules only: .env optional · dirty and tsx normal · lock check stays
 //   run     = 이 PC 의 실행 폴더(배포 규칙 · ENV_RULES · node_modules ↔ lock) — 11-18 그대로
 //   package = 설치 꾸러미(ADR-005 #3171 ③ · scripts/package/) — 꾸러미 .env 규칙(PACKAGE_ENV_RULES · 자리 규칙) · 꾸러미 파일 ↔ 도장(sha256) ·
 //             도장의 커밋 시각 · OS · Node 와 이 PC 가 맞나. 규칙은 꾸러미의 start.cjs 가 내보내는 검사를 그대로 부른다(packageKit — 다시 짜지 않는다).
@@ -28,9 +29,26 @@ export type Tone = 'ok' | 'warn' | 'bad' | 'unknown';
  */
 export const RUN_DIR = path.join(__dirname, '..', '..');
 
-/** 어느 규칙으로 보나 — run = 이 PC 의 실행 폴더(배포 규칙) · package = 설치 꾸러미(꾸러미 규칙) */
-export type OpsMode = 'run' | 'package';
-export const OPS_MODE: OpsMode = IN_PACKAGE ? 'package' : 'run';
+/**
+ * Which rules apply — run = a deploy run folder (deploy rules) · package = the install package (package rules) ·
+ * source = any other checkout, e.g. a public source install: README rules only (.env optional · dirty and tsx are normal).
+ * Before 12-09 every non-package install got the run-folder rules and showed red (audit #3780 M5).
+ */
+export type OpsMode = 'run' | 'source' | 'package';
+type LiveBundleKit = { detachedHead: (root: string) => string | null; bundlePaths: (root: string) => { dir: string } };
+let liveBundle: LiveBundleKit | null = null;
+/** Loaded on first use, never in the install package (it does not ship src/boot — loading it at start broke the packaged hub) */
+const bundleKit = (): LiveBundleKit => (liveBundle ??= createRequire(__filename)('../boot/live-bundle.cjs') as LiveBundleKit);
+/**
+ * A run folder = detached HEAD + the bundle folder the deploy builds (src/boot/live-bundle.cjs · scripts/deploy-live.sh) —
+ * a checked-out tag alone is not one. Read on every call: after a deploy that swaps node_modules the hub starts before
+ * the bundle is rebuilt, so a value fixed at start would call the live folder "source" until the next restart.
+ */
+export function opsModeOf(root: string, inPackage: boolean = IN_PACKAGE): OpsMode {
+  if (inPackage) return 'package';
+  const kit = bundleKit();
+  return kit.detachedHead(root) !== null && existsSync(kit.bundlePaths(root).dir) ? 'run' : 'source';
+}
 
 // ─── .env 규칙 ──────────────────────────────────────────────────────────────
 /**
@@ -105,13 +123,19 @@ export interface EnvView {
   tone: Tone;
 }
 
-export function envView(keys: Map<string, boolean> | null, rules: ReadonlyArray<EnvRule> = ENV_RULES, places: Tone | null = null): EnvView {
+export function envView(
+  keys: Map<string, boolean> | null,
+  rules: ReadonlyArray<EnvRule> = ENV_RULES,
+  places: Tone | null = null,
+  /** source installs: no .env is fine (every setting has a default — README Configuration) */
+  fileRequired = true,
+): EnvView {
   const rows: EnvRow[] = rules.map((r) => {
     const present = keys?.get(r.key) === true;
     const ok = r.want === 'present' ? present : !present;
     return { key: r.key, want: r.want, present, tone: keys === null ? 'unknown' : ok ? 'ok' : r.miss };
   });
-  const tones: Tone[] = [keys === null ? 'bad' : 'ok', ...rows.map((r) => r.tone), places ?? 'ok'];
+  const tones: Tone[] = [keys === null && fileRequired ? 'bad' : 'ok', ...rows.map((r) => r.tone), places ?? 'ok'];
   return { file: keys !== null, rows, places, tone: worst(tones) };
 }
 
@@ -405,7 +429,7 @@ export interface OpsInput {
   runDir?: string;
   /** 시험용 — 기본은 hub_boots(없으면 skipped) */
   boots?: () => HubBootRow[];
-  /** 시험용 — 기본은 OPS_MODE(IN_PACKAGE · 묶을 때 정해진다) */
+  /** for tests — default = opsModeOf(runDir) */
   mode?: OpsMode;
 }
 
@@ -437,13 +461,14 @@ export function opsView(o: OpsInput): OpsView {
   }
   const recent = rows.slice(-RECENT_BOOTS).reverse().map(bootView);
 
-  const mode = o.mode ?? OPS_MODE;
+  const mode = o.mode ?? opsModeOf(runDir);
   const p = mode === 'package' ? packageParts(runDir) : null;
-  const tone = p ? packageBuildTone(h.commit, h.dirty, p.pkg) : buildTone(h.commit, h.dirty, h.boot);
+  const source = mode === 'source';
+  const tone = p ? packageBuildTone(h.commit, h.dirty, p.pkg) : source ? (h.commit === null ? 'unknown' : 'ok') : buildTone(h.commit, h.dirty, h.boot);
   const build = { commit: h.commit, dirty: h.dirty, startedAt: h.started_at, boot: h.boot, version: h.version, node: process.version, tone };
   const expiry = h.tls_expiry ? { what: h.tls_expiry.what, at: h.tls_expiry.at, daysLeft: h.tls_expiry.days_left } : null;
   const tls = { on: h.tls, expiry, warnDays: TLS_EXPIRY_WARN_DAYS, tone: tlsTone(h.tls, expiry?.daysLeft ?? null) };
-  const env = p ? p.env : envView(envKeysOf(path.join(runDir, '.env')));
+  const env = p ? p.env : source ? envView(envKeysOf(path.join(runDir, '.env')), [], null, false) : envView(envKeysOf(path.join(runDir, '.env')));
   const deps = p ? p.deps : [depsView(runDir, '.'), depsView(runDir, 'hub-ui')];
   return {
     mode,

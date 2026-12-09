@@ -26,7 +26,9 @@ import { hubApiPort, hubUiPort } from '../util/ports';
 import { pickLang, type PageLang } from '../util/accept-language';
 
 /** 등록 주소 — 허브 PC 의 브라우저가 여는 곳(REST 포트 = PORT_API · 기동 때 고정) */
-export const SETUP_URL = `https://localhost:${hubApiPort()}/setup`;
+// 127.0.0.1, not localhost: the login cookie belongs to the address name, and every install path prints the dashboard as
+// 127.0.0.1 (init.sh · dev · install package) — signing up on one name and opening the dashboard on the other looked logged out (audit #3780 A-7).
+export const SETUP_URL = `https://127.0.0.1:${hubApiPort()}/setup`;
 /** ①(코드 · ID · 비밀번호) 뒤 ②(6자리)까지 메모리에 두는 시간 — OAuth 승인 진행의 PENDING_MS(oauth/pending.ts)와는 다른 것(이름이 같았다 · #2211 §06 G2) */
 const SETUP_PENDING_MS = 10 * 60 * 1000;
 const FORM_TOKEN_MS = 30 * 60 * 1000;

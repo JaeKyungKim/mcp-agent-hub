@@ -70,7 +70,7 @@ export default {
     {
       id: 'AB10',
       name: '폴더 읽기가 하위 폴더도 백업으로 센다',
-      edits: [{ file: B, from: '    if (!st.isFile()) continue;\n    out.push', to: '    out.push' }],
+      edits: [{ file: B, from: '      if (!st.isFile()) continue;\n      out.push', to: '      out.push' }],
       expect: [/pre-\*` 파일만/],
     },
     {

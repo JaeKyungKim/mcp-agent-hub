@@ -25,7 +25,7 @@ import { restHealthBody } from '../src/api/routes/misc';
 import { devOnly } from './_public-export';
 import {
   ENV_RULES,
-  OPS_MODE,
+  opsModeOf,
   PACKAGE_ENV_RULES,
   PACKAGE_OWN_FILES,
   RUN_DIR,
@@ -44,7 +44,7 @@ import {
   type PackageStamp,
 } from '../src/admin/ops';
 import { nodeInfo, writeStamp } from '../scripts/build-package';
-import { diskTone, fileGroup, imageScanOf, pm2LogDirs, resetImageScanForTest, storageView, usageTone } from '../src/admin/storage';
+import { diskTone, fileGroup, imageScanOf, mergeGroups, pm2LogDirs, resetImageScanForTest, storageView, usageTone } from '../src/admin/storage';
 import { filesConfig, storageOf } from '../src/files/store';
 import { imageStats, imageTotals } from '../src/reports/image-stats';
 import { HISTORY_SQL, historyView, hubHistoryView, type HistoryLine } from '../src/flow/history';
@@ -168,7 +168,7 @@ describe('① 운영 카드', () => {
     assert.equal(o.build.version, h.version);
     assert.equal(o.toolCount, h.tools);
     assert.equal(o.tls.on, h.tls);
-    const v = opsView({ health: health({ tls_expiry: { what: 'server', file: 'D:/secret/dir/hub.pem', at: D(0), days_left: 12 } }) });
+    const v = opsView({ mode: 'run', health: health({ tls_expiry: { what: 'server', file: 'D:/secret/dir/hub.pem', at: D(0), days_left: 12 } }) });
     assert.deepEqual(v.tls.expiry, { what: 'server', at: D(0), daysLeft: 12 });
     assert.ok(!JSON.stringify(v).includes('secret/dir'), '인증서 파일 자리가 실렸다');
   });
@@ -200,7 +200,7 @@ describe('① 운영 카드', () => {
     const prev = process.env.HUB_TOKEN;
     process.env.HUB_TOKEN = SECRET;
     try {
-      const v = opsView({ health: health(), runDir: runDir('env-ok3', { env: GOOD_ENV }) });
+      const v = opsView({ mode: 'run', health: health(), runDir: runDir('env-ok3', { env: GOOD_ENV }) });
       assert.equal(v.env.tone, 'ok', '프로세스 env 의 값은 판정에 안 들어간다(파일 규칙만)');
       assert.ok(!('processHubToken' in v.env), '옛 칸 걷음');
       assert.ok(!JSON.stringify(v).includes(SECRET));
@@ -272,7 +272,7 @@ describe('① 운영 카드', () => {
       { id: 1, startedAt: D(1), buildCommit: 'aaa', buildDirty: 0, bootKind: 'tsx', buildVersion: null, prevAliveAt: null },
       { id: 2, startedAt: D(7), buildCommit: 'abc1234', buildDirty: 1, bootKind: 'bundle', buildVersion: '1.0.0', prevAliveAt: D(6, 55) },
     ];
-    const v = opsView({ health: health(), boots: () => rows, runDir: runDir('boots', { env: GOOD_ENV }) });
+    const v = opsView({ mode: 'run', health: health(), boots: () => rows, runDir: runDir('boots', { env: GOOD_ENV }) });
     assert.deepEqual(v.boots.recent.map((b) => [b.startedAt, b.downMs, b.dirty]), [
       [D(7), 5 * 60_000, true],
       [D(1), null, false],
@@ -393,7 +393,7 @@ describe("①' 운영 카드 — 설치 꾸러미 갈래", () => {
     noLeak(v, [dir, p.data, TMP]);
   });
 
-  test('실행 폴더 갈래는 그대로 — 같은 폴더도 run 이면 ENV_RULES · lock 대조 · package = null · 기본 = OPS_MODE(tsx = run)', () => {
+  test('실행 폴더 갈래는 그대로 — 같은 폴더도 run 이면 ENV_RULES · lock 대조 · package = null · 기본 = opsModeOf(runDir)', () => {
     const { dir } = fakePackage('run');
     writeFileSync(path.join(dir, '.env'), pkgEnvText(places('run')));
     const r = opsView({ mode: 'run', health: health(), runDir: dir, boots: () => [] });
@@ -401,8 +401,8 @@ describe("①' 운영 카드 — 설치 꾸러미 갈래", () => {
     assert.deepEqual(r.env.rows.map((x) => x.key), ENV_RULES.map((x) => x.key));
     assert.equal(r.env.rows.find((x) => x.key === 'DB_PATH')!.tone, 'bad', '실행 폴더 규칙이면 꾸러미 .env 는 DB_PATH 가 없어 빨강(그래서 갈래가 있다)');
     assert.deepEqual(r.deps.map((d) => [d.dir, d.state]), [['.', 'no_lock'], ['hub-ui', 'no_lock']]);
-    assert.equal(OPS_MODE, 'run', 'tsx 로 도는 시험 = 실행 폴더 갈래(IN_PACKAGE 는 꾸러미를 묶을 때만 참)');
-    assert.equal(opsView({ health: health(), runDir: dir, boots: () => [] }).mode, 'run');
+    // a plain folder (no detached HEAD · no deploy bundle) = source install · IN_PACKAGE only when the package is built
+    assert.equal(opsView({ health: health(), runDir: dir, boots: () => [] }).mode, 'source');
   });
 
   test('⭐ 꾸러미 파일 ↔ 도장 — 고친 것(같은 크기도) · 빠진 것 = 빨강(이름 = 도장의 것 · node_modules/ 뗌) · 꾸러미에만 = 노랑(이름 0) · 지난 값을 다시 써도 고친 것은 본다', () => {
@@ -533,6 +533,26 @@ describe('② 저장 공간', () => {
     assert.equal(v.logs?.bytes, 42);
     assert.equal(storageView({ sqlite, dbPath, logDirs: [] }).logs, null, 'pm2 밖 = 모른다');
     assert.equal(fileGroup(path.join(store, 'nope'), () => true), null);
+  });
+
+  test('⭐ backups = DB folder + the install package backups/ subfolder (audit #3780 M6) · mergeGroups', () => {
+    const sub = path.join(path.dirname(dbPath), 'backups');
+    mkdirSync(sub, { recursive: true });
+    const f = path.join(sub, `${path.basename(dbPath)}.pre-1.0.0-abc1234`);
+    writeFileSync(f, 'x'.repeat(500));
+    utimesSync(f, new Date(D(3)), new Date(D(3)));
+    try {
+      assert.deepEqual(view().backups, { count: 3, bytes: 3500, oldestAt: new Date(D(1)).toISOString(), newestAt: new Date(D(3)).toISOString() });
+    } finally {
+      rmSync(sub, { recursive: true, force: true });
+    }
+    const g = { count: 1, bytes: 5, oldestAt: '2026-01-02T00:00:00.000Z', newestAt: '2026-01-02T00:00:00.000Z' };
+    assert.equal(mergeGroups(null, null), null);
+    assert.deepEqual(mergeGroups(g, null), g);
+    assert.deepEqual(mergeGroups(null, g), g);
+    const h = { count: 2, bytes: 7, oldestAt: '2026-01-01T00:00:00.000Z', newestAt: '2026-01-03T00:00:00.000Z' };
+    assert.deepEqual(mergeGroups(g, h), { count: 3, bytes: 12, oldestAt: h.oldestAt, newestAt: h.newestAt });
+    assert.deepEqual(mergeGroups({ ...g, oldestAt: null, newestAt: null, count: 0, bytes: 0 }, h), { count: 2, bytes: 7, oldestAt: h.oldestAt, newestAt: h.newestAt });
   });
 
   test('⭐ 파일 보관소 = storageOf 그대로(워크스페이스마다 · 허브 합) · 상한 대비 판정', () => {
@@ -745,5 +765,39 @@ describe('④ 등급 · 갱신 · 값', () => {
     const before = changes();
     for (const u of [...URLS, '/admin/storage?images=scan']) assert.equal((await get(u)).statusCode, 200, u);
     assert.equal(changes(), before);
+  });
+});
+
+// ── source installs (12-09 · audit #3780 M5) ─────────────────────────────────
+describe('① source install — README rules only', () => {
+  /** a fake checkout: .git file pointing at a git dir whose HEAD is a commit (detached) or a branch · optional deploy bundle folder */
+  function checkout(name: string, o: { detached: boolean; bundle: boolean }): string {
+    const d = runDir(name, {});
+    const g = path.join(TMP, `${name}-gitdir`);
+    mkdirSync(g, { recursive: true });
+    writeFileSync(path.join(d, '.git'), `gitdir: ${g}\n`);
+    writeFileSync(path.join(g, 'HEAD'), o.detached ? `${'a'.repeat(40)}\n` : 'ref: refs/heads/main\n');
+    if (o.bundle) mkdirSync(path.join(d, 'node_modules', '.cache', 'hub-bundle'), { recursive: true });
+    return d;
+  }
+
+  test('⭐ which rules — run = detached HEAD + deploy bundle folder · a branch or a tag alone = source · package wins', () => {
+    assert.equal(opsModeOf(checkout('m-run', { detached: true, bundle: true })), 'run');
+    assert.equal(opsModeOf(checkout('m-tag', { detached: true, bundle: false })), 'source', 'a checked-out tag is not a run folder');
+    assert.equal(opsModeOf(checkout('m-branch', { detached: false, bundle: true })), 'source');
+    assert.equal(opsModeOf(runDir('m-zip', {})), 'source', 'no git at all (downloaded zip)');
+    assert.equal(opsModeOf(checkout('m-pkg', { detached: true, bundle: true }), true), 'package');
+  });
+
+  test('⭐ source — no .env is fine · dirty and tsx are normal · no run-folder rows · lock check stays', () => {
+    const dir = checkout('src-plain', { detached: false, bundle: false });
+    const v = opsView({ health: health({ dirty: true, boot: 'tsx' }), runDir: dir, boots: () => [] });
+    assert.equal(v.mode, 'source');
+    assert.deepEqual([v.env.file, v.env.rows.length, v.env.tone], [false, 0, 'ok'], 'README: .env is optional');
+    assert.equal(v.build.tone, 'ok', 'dirty · tsx are how a source checkout runs');
+    assert.deepEqual(v.deps.map((d) => d.dir), ['.', 'hub-ui']);
+    const run = opsView({ mode: 'run', health: health({ dirty: true, boot: 'tsx' }), runDir: dir, boots: () => [] });
+    assert.deepEqual([run.env.tone, run.build.tone], ['bad', 'bad'], 'the same folder under run rules = red (why the branch exists)');
+    assert.equal(opsView({ health: health({ commit: null }), runDir: dir, boots: () => [] }).build.tone, 'unknown', 'no commit = unknown, not red');
   });
 });

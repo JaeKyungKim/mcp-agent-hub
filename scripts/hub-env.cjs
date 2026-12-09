@@ -65,6 +65,20 @@ const dbOf = (e) => {
   const d = dataOf(e);
   return d ? { db: path.join(d, 'hub.db'), from: 'HUB_DATA_DIR' } : { db: path.join(cwd, 'hub.db'), from: '기본' };
 };
+// HUB_TOKEN: the ecosystem no longer passes it (the hub stopped reading it), so presence is read from the .env beside the
+// ecosystem itself — same parsing as the ecosystem's loadEnv. The value never leaves this function.
+function tokenInDotEnv() {
+  try {
+    const txt = require('fs').readFileSync(path.join(path.dirname(eco), '.env'), 'utf8');
+    for (const line of txt.split('\n')) {
+      const m = line.match(/^\s*([\w.]+)\s*=\s*(.*)\s*$/);
+      if (m && m[1] === 'HUB_TOKEN' && !line.trim().startsWith('#') && m[2].replace(/^["']|["']$/g, '').trim()) return true;
+    }
+  } catch {
+    /* no .env */
+  }
+  return false;
+}
 const data = dataOf(env);
 const { db, from } = dbOf(env);
 const tlsOver = String(process.env.HUB_TLS_DIR || '').trim();
@@ -80,7 +94,7 @@ const out = [
   ['DB_FROM', from],
   ['DATA', slash(data)],
   ['TLS', slash(tls)],
-  ['HUB_TOKEN', String(env.HUB_TOKEN || '').trim() ? 'set' : 'unset'],
+  ['HUB_TOKEN', String(env.HUB_TOKEN || '').trim() || tokenInDotEnv() ? 'set' : 'unset'],
 ];
 if (shell) {
   out.push(['DB_SHELL', slash(dbOf(process.env).db)]);

@@ -320,8 +320,8 @@ export default {
       edits: [
         {
           file: HENV,
-          from: "String(env.HUB_TOKEN || '').trim() ? 'set' : 'unset'",
-          to: "String(env.HUB_TOKEN || '') ? 'set' : 'unset'",
+          from: "String(env.HUB_TOKEN || '').trim() || tokenInDotEnv() ? 'set' : 'unset'",
+          to: "String(env.HUB_TOKEN || '') || tokenInDotEnv() ? 'set' : 'unset'",
         },
       ],
       tests: T_HENV,

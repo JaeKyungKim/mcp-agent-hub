@@ -318,7 +318,7 @@ start_app() {
   wait_port "$3" 60 || fail "$1 이 60초 안에 포트 $3 을 열지 않았습니다 — pm2 logs $1 로 까닭을 보세요"
 }
 
-command -v node > /dev/null 2>&1 || fail "node 가 없습니다 — Node.js 를 먼저 설치하세요(20.19 이상 · 22 는 22.12 이상)"
+command -v node > /dev/null 2>&1 || fail "node 가 없습니다 — Node.js 를 먼저 설치하세요(package.json engines 의 판 이상)"
 
 # 자리 · pm2 포트(머리 "자리" · 11-12 리포트 #2211 중-7) — scripts/hub-env.cjs 가 ecosystem 을 불러(그 파일이 .env 를 읽는다) 셸 env 위에 덮은 값
 HUB_ENV=$(node scripts/hub-env.cjs "$ECOSYSTEM" --shell 2>&1) || fail "$ECOSYSTEM 을 읽을 수 없습니다: $HUB_ENV"
@@ -343,9 +343,15 @@ if [ -n "$(hub_env SHELL_DB_SET)" ] && ! same_place "$(hub_env DB_SHELL)" "$DB";
 fi
 
 echo "MCP Agent Hub 준비 — $(pwd) · node $(node -v)"
-# 대시보드 vite 의 engines(^20.19.0 || >=22.12.0)가 가장 좁다 — 막지는 않는다(npm 도 경고만 한다)
-node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) || (a === 20 && b >= 19) ? 0 : 1)' ||
-  echo "⚠️ 이 Node 판으로는 대시보드(vite)가 안 뜰 수 있습니다 — 20.19 이상 · 22 는 22.12 이상을 권합니다"
+# Node major required = package.json "engines" (read, not copied here). npm ci only warns about it, and the install step
+# below hides warnings (--loglevel=error), so the check happens here: below it, native modules and the dashboard build can
+# fail half-way — ask before going on (default: stop).
+# INIT_PACKAGE_JSON = test hook (test/init-sh.test.ts) — another package.json to read the requirement from
+NODE_NEED=$(node -p 'const m = /[0-9]+/.exec(String((require(require("path").resolve(process.argv[1])).engines || {}).node || "")); m ? m[0] : ""' "${INIT_PACKAGE_JSON:-package.json}")
+if [ -n "$NODE_NEED" ] && [ "$(node -p 'process.versions.node.split(".")[0]')" -lt "$NODE_NEED" ]; then
+  echo "⚠️ Node $(node -v) — 이 저장소는 Node $NODE_NEED 이상이 필요합니다(package.json engines) · 네이티브 모듈 · 대시보드 빌드가 실패할 수 있습니다"
+  ask "  그래도 계속할까요?" N || fail "Node $NODE_NEED 이상으로 올린 뒤 다시"
+fi
 [ -n "$DATA" ] && echo "자료 폴더(HUB_DATA_DIR) = $DATA"
 echo
 
@@ -408,7 +414,7 @@ elif ask "④ HTTPS 인증서(로컬 CA) 만들기 — $TLS_DIR · 안 만들면
     tls_args=''
   fi
   # shellcheck disable=SC2086 # tls_args 는 비었거나 한 낱말
-  HUB_TLS_DIR="$TLS_DIR" npx tsx scripts/make-hub-tls.ts $tls_args --crl-port "$PORT_API"
+  HUB_TLS_DIR="$TLS_DIR" npx tsx scripts/make-hub-tls.ts $tls_args --crl-port "$P_API"
   case $? in
     0) ;;
     2) echo "  ⚠️ openssl 이 없어 건너뜁니다 — 평문 http 로 뜹니다" ;;
@@ -497,7 +503,7 @@ fi
 scheme=http
 tls_have && scheme=https
 if [ -n "$pm2_up" ]; then
-  echo "떴습니다(pm2): MCP $scheme://<이 PC>:$P_MCP/mcp · REST :$P_API · 대시보드 $scheme://localhost:$P_UI"
+  echo "떴습니다(pm2): MCP $scheme://<이 PC>:$P_MCP/mcp · REST :$P_API · 대시보드 $scheme://127.0.0.1:$P_UI"
   echo "  상태 = curl $scheme://127.0.0.1:$P_API/health · 로그 = pm2 logs · 멈춤 = pm2 stop mcp-hub hub-ui"
   echo "  pm2 save 로 목록을 저장하면 pm2 resurrect 로 다시 띄웁니다(재부팅 때 자동 시작 = pm2 startup — OS 마다 다름)"
 else
@@ -514,7 +520,7 @@ else
   devenv=$pre
   [ "$PORT_UI" != 5173 ] && devenv="${devenv}PORT_UI=$PORT_UI "
   echo "앞에서 띄우기($scheme) — 허브 → 포트 확인 → 대시보드 · Ctrl+C 로 둘 다(scripts/dev.cjs):"
-  echo "  ${devenv}${off}npm run dev   # MCP $scheme://<이 PC>:$PORT_MCP/mcp · REST :$PORT_API · 대시보드 $scheme://localhost:$PORT_UI(이 PC 에서만)"
+  echo "  ${devenv}${off}npm run dev   # MCP $scheme://<이 PC>:$PORT_MCP/mcp · REST :$PORT_API · 대시보드 $scheme://127.0.0.1:$PORT_UI(이 PC 에서만)"
   echo "  따로 띄우려면: ${pre}${off}npx tsx src/index.ts · cd hub-ui && ${ui}npm run dev"
 fi
 if [ -n "$pm2_up" ]; then bind_at=".env 에 HUB_HOST=0.0.0.0 뒤 pm2 delete + start"; else bind_at="명령 앞에 HUB_HOST=0.0.0.0"; fi
@@ -522,7 +528,7 @@ if [ "$scheme" = https ]; then
   api=$PORT_API
   [ -n "$pm2_up" ] && api=$P_API
   echo "  받는 주소 기본 = 127.0.0.1(이 PC 안에서만) — 다른 PC 가 붙게 하려면 $bind_at(src/util/bind-host.ts)"
-  echo "  → 그 뒤 곧바로 첫 계정: 이 PC 브라우저 https://localhost:$api/setup · 일회용 코드 = 기동 로그 \"계정이 아직 없다\" 줄의 파일(계정이 0 인 동안은 인증이 없어 같은 LAN 의 누구나 붙는다 · README \"첫 계정\")"
+  echo "  → 그 뒤 곧바로 첫 계정: 이 PC 브라우저 https://127.0.0.1:$api/setup · 일회용 코드 = 기동 로그 \"계정이 아직 없다\" 줄의 파일(계정이 0 인 동안은 인증이 없어 같은 LAN 의 누구나 붙는다 · README \"첫 계정\")"
   echo "  HTTPS — 클라이언트는 $TLS_DIR/ca.pem 을 믿어야 합니다(NODE_EXTRA_CA_CERTS · 다른 PC 는 setup-hub-tls.sh)"
 else
   echo "  받는 주소 기본 = 127.0.0.1(이 PC 안에서만) — 다른 PC 가 붙게 하려면 $bind_at(평문 = 인증이 없다 · 로그인은 HTTPS 허브만 · src/util/bind-host.ts)"

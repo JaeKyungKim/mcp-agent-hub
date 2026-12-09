@@ -120,7 +120,7 @@ async function waitPort(port, secs, alive) {
   const vitePkg = require.resolve('vite/package.json', { paths: [UI] });
   const viteBin = path.join(path.dirname(vitePkg), require(vitePkg).bin.vite);
   run('대시보드', [viteBin, '--strictPort', '--configLoader', 'bundle'], UI, { ...process.env, VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true' });
-  if (await waitPort(PORT_UI, 60, () => !closing)) say(`떴습니다 — 대시보드 localhost:${PORT_UI} · Ctrl+C 로 둘 다 내립니다`);
+  if (await waitPort(PORT_UI, 60, () => !closing)) say(`떴습니다 — 대시보드 127.0.0.1:${PORT_UI} · Ctrl+C 로 둘 다 내립니다`);
 })().catch((e) => {
   console.error('[dev] 실패:', e);
   process.exit(1);

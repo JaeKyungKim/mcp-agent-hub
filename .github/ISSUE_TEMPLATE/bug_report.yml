@@ -21,6 +21,7 @@ body:
       label: How the hub runs
       options:
         - Windows install package
+        - Linux install package
         - From source (pm2)
         - From source (npm run dev)
     validations:

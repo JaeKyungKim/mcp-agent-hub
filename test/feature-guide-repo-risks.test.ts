@@ -338,7 +338,7 @@ describe('④ pm2 길 — 실행 폴더 .env 의 두 칸이 허브에 닿는다'
   const ROOT = join(__dirname, '..');
   const src = readFileSync(join(ROOT, 'ecosystem.config.js'), 'utf8');
   /** 두 칸을 넘기기 전 판(목록에서 두 칸을 뺀 글) — git 판에 기대지 않는다 */
-  const before = src.replace("'FEATURE_GUIDE_REPO_PROTOCOLS', 'FEATURE_GUIDE_REPO_MAX_MB', ", '');
+  const before = src.replace("  'FEATURE_GUIDE_REPO_PROTOCOLS',\n  'FEATURE_GUIDE_REPO_MAX_MB',\n", '');
   /** 배포의 eco_same 꼴 — 같은 임시 폴더 · 같은 .env 에서 옛 · 새 판을 차례로 풀어 앱 설정 sha256 둘(cwd 가 앱 설정에 든다) */
   const appsShaPair = (oldText: string, newText: string, envText: string) => {
     const d = mkdtempSync(join(work, 'eco-'));

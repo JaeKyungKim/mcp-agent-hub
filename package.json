@@ -1,8 +1,8 @@
 {
   "name": "mcphub",
   "version": "1.0.0",
-  "description": "LAN 기반 멀티 워크스페이스 에이전트 허브 — Claude 에이전트 간 타겟 지정 메시지 & 플로우차트 Web UI",
-  "main": "index.js",
+  "private": true,
+  "description": "Self-hosted hub for Claude agents on one LAN: targeted messages, handoffs, shared context, reports and a web dashboard",
   "scripts": {
     "dev": "node scripts/dev.cjs",
     "typecheck": "tsc -p tsconfig.test.json",

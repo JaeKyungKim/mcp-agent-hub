@@ -120,7 +120,7 @@ test('② 게이트 — 기본 포트를 숫자로 쓰거나 PORT_* 를 직접 �
   assert.match(src('src/auth/help-login.ts'), /apiPort = hubApiPort\(\)\)/);
   assert.match(
     src('src/auth/setup.ts'),
-    /SETUP_URL = `https:\/\/localhost:\$\{hubApiPort\(\)\}\/setup`/,
+    /SETUP_URL = `https:\/\/127\.0\.0\.1:\$\{hubApiPort\(\)\}\/setup`/,
   );
   assert.match(src('src/auth/setup.ts'), /localhost:\$\{hubUiPort\(\)\}/);
   assert.match(src('src/files/store.ts'), /apiPort: hubApiPort\(env\),/);

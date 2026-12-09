@@ -9,6 +9,7 @@
 // 꾸러미(설치 꾸러미로 깐 허브) = 같은 것이 묶인 도구 — 꾸러미 폴더에서 `node tools/auth-reset.cjs --list | <ID> [--all]`(사용법 줄의 명령 글 = src/auth/reset-command.ts).
 // ⛔ 비밀번호를 명령 줄로 받지 않는다 — 새 비밀번호 · TOTP 는 허브 PC 의 localhost 화면에서 정한다(일회용 코드 = 키 폴더 파일).
 // 종료: 0 끝 · 1 그런 계정 없음 · 2 사용법
+import './use-hub-env'; // first: the hub's settings from .env (pm2), before anything reads DB_PATH · HUB_DATA_DIR · ports
 import { listAccounts, resetAccount } from '../src/auth/reset';
 import { RESET } from '../src/auth/reset-command';
 import { prepareKeysDir } from '../src/auth/key-folder';

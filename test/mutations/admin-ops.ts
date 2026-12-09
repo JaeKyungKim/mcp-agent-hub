@@ -34,7 +34,7 @@ export default {
     {
       id: 'AO4',
       name: '.env 가 없어도 빨강이 아니다',
-      edits: [{ file: OPS, from: "const tones: Tone[] = [keys === null ? 'bad' : 'ok', ", to: "const tones: Tone[] = ['ok', " }],
+      edits: [{ file: OPS, from: "const tones: Tone[] = [keys === null && fileRequired ? 'bad' : 'ok', ", to: "const tones: Tone[] = ['ok', " }],
       expect: [/\.env 가 없으면 빨강/],
     },
     // 옛 AO5 · AO6(프로세스 env 의 HUB_TOKEN 을 판정에 넣나)은 11-23 사람 로그인 3단계 ② B 에서 그 칸을 걷어 지켜야 할 것이 없어졌다
@@ -204,7 +204,7 @@ export default {
     {
       id: 'AO33',
       name: '묶은 꾸러미 판도 실행 폴더 갈래로(IN_PACKAGE 를 보지 않는다)',
-      edits: [{ file: OPS, from: "export const OPS_MODE: OpsMode = IN_PACKAGE ? 'package' : 'run';", to: "export const OPS_MODE: OpsMode = IN_PACKAGE ? 'run' : 'run';" }],
+      edits: [{ file: OPS, from: "  if (inPackage) return 'package';", to: "  if (inPackage) return 'run';" }],
       tests: ['test/package-build.test.ts'],
       expect: [/③/],
     },

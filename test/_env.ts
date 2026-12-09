@@ -16,6 +16,11 @@ delete process.env['HUB_LANG'];
 // 이 env 를 물려받는다. 영어 · 한국어를 고르는 시험(test/i18n-scripts.test.ts)은 자식 env 로 따로 준다.
 delete process.env['HUB_SCRIPT_LANG'];
 
+// ⚠️ Tools started by tests (make-hub-tls · auth-reset) read the shell only — scripts/use-hub-env.ts would otherwise copy this
+// checkout's .env over their env (a developer's HUB_LANG · PORT_API · DB_PATH), and a test that hands a tool an empty value
+// would see the .env value instead (test/ports.test.ts ④). test/use-hub-env.test.ts removes it for its own child processes.
+process.env['HUB_ENV_SHELL_ONLY'] = '1';
+
 // ⚠️ 로컬 git 시간 제한을 넓힌다(60초 · 허브 기본 10초 = src/git/run.ts). 전체 시험(`npm run check`)은 시험 파일을 한꺼번에
 // 돌려 git 한 번이 10초를 넘기도 한다 — 그러면 freshness 가 설계대로 "판정 불가(unknown)"로 답해 신선도 의미를 보는 시험이
 // 빨개진다(11-19 합친 check · test/one-source-g3.test.ts B1 · 로그 git.timeout). 시간 제한 자체는 test/git-run.test.ts ·

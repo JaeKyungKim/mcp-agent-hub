@@ -42,9 +42,10 @@ const PORT_UI = env.PORT_UI || '5173';
 const logFile = (name) => path.join(env.LOG_DIR, name);
 
 /** 허브가 읽는 자리 · 동작 env(있을 때만) — 개별 자리(HUB_TLS_DIR · HUB_FILES_DIR …)는 HUB_DATA_DIR 아래 기본을 바꿀 때만 */
-const HUB_PASS = ['HUB_DATA_DIR', 'HUB_KEYS_DIR', 'LOG_DIR', 'HUB_LANG', 'DB_PATH', 'HUB_TLS_DIR', 'HUB_FILES_DIR', 'FEATURE_GUIDE_CLONES_DIR', 'FEATURE_GUIDE_REPOS', 'HUB_ALLOWED_HOSTS', 'HUB_TRUSTED_PROXIES'];
+const HUB_PASS = ['HUB_DATA_DIR', 'HUB_KEYS_DIR', 'LOG_DIR', 'HUB_LANG', 'DB_PATH', 'HUB_TLS_DIR', 'HUB_FILES_DIR', 'FEATURE_GUIDE_CLONES_DIR', 'FEATURE_GUIDE_REPOS', 'HUB_ALLOWED_HOSTS', 'HUB_TRUSTED_PROXIES', 'HUB_TLS', 'MCP_BODY_LIMIT'];
 /** 대시보드 서버가 읽는 것 — 인증서 자리(HUB_TLS_DIR › HUB_DATA_DIR/tls) · 평문일 때의 Host 규칙 */
-const UI_PASS = ['HUB_DATA_DIR', 'HUB_TLS_DIR', 'LOG_DIR', 'HUB_ALLOWED_HOSTS'];
+// HUB_TLS · MCP_BODY_LIMIT: README Configuration lists them, so a value in .env is passed (a shell value is still dropped — SHELL_DROP).
+const UI_PASS = ['HUB_DATA_DIR', 'HUB_TLS_DIR', 'LOG_DIR', 'HUB_ALLOWED_HOSTS', 'HUB_TLS'];
 /**
  * pm2 start 를 부른 셸의 env 에서 걷는 칸(start.cjs SHELL_DROP — 이름에 들어 있으면) — pm2 는 그 셸 env 를 앱 env 아래에 깔고 pm2 save 로
  * dump 에 남긴다(셸의 DB_PATH 가 HUB_DATA_DIR 를 이기고 · HUB_TLS=off 가 LAN 을 평문으로 · 12-08 리뷰 I1). 값은 위 env(.env)에서만 온다.

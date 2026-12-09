@@ -62,6 +62,8 @@ export const admin = {
     bootsSkipped: '기동 기록 표 없음(배포 창)',
     env: '실행 폴더 .env',
     envPkg: '꾸러미 .env',
+    envSrc: '소스 설치 .env(선택)',
+    envSrcNote: '없어도 된다 — 칸마다 기본값이 있다(README Configuration) · 이 PC 의 배포 규칙은 실행 폴더에만',
     envNote: '키가 있나만 — 값은 싣지 않는다',
     envNoFile: '.env 없음 — DB_PATH 없이 뜨면 빈 DB 가 생긴다(배포가 멈춘다)',
     envNoFilePkg: '.env 없음 — 다음 기동(pm2 start)이 멈춘다 · 꾸러미 폴더에서 node install.cjs',

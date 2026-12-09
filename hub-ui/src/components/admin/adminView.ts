@@ -35,8 +35,8 @@ export interface DepsView {
   sample: string[];
   tone: Tone;
 }
-/** run = 이 PC 의 실행 폴더(배포 규칙) · package = 설치 꾸러미(꾸러미 규칙) — 고르는 것은 서버(IN_PACKAGE) · 화면은 글만 바꾼다 */
-export type OpsMode = 'run' | 'package';
+/** run = 이 PC 의 실행 폴더(배포 규칙) · source = 소스 설치(README 규칙만 · 12-09) · package = 설치 꾸러미(꾸러미 규칙) — 고르는 것은 서버(opsModeOf) · 화면은 글만 바꾼다 */
+export type OpsMode = 'run' | 'source' | 'package';
 export interface PackageView {
   stamp: boolean;
   commitDate: string | null;

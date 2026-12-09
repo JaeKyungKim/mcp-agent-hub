@@ -28,6 +28,13 @@ export const BACKUP_KEEP_RECENT = 10;
 export const MIGRATION_LABEL = /^\d{4}-/;
 /** 그 백업을 sqlite 로 열어 생긴 곁 파일 — 판정 밖(지우지 않는다) */
 export const COMPANION_LABEL = /-(wal|shm|journal)$/;
+/**
+ * The install package writes its upgrade backups one level down — `<data>/backups/hub.db.pre-<version>-<commit>`
+ * (scripts/package/install.cjs) — so they were neither shown nor pruned and piled up silently (audit #3780 M6).
+ * Both places are read; a backup from the subfolder carries this folder name in its label (`backups/1.0.0-abc1234`).
+ * The file to delete is still built only from a scanned label, never from request text.
+ */
+export const BACKUP_SUBDIR = 'backups';
 /** 한 번에 받는 이름 수 상한(요청 본문이 끝없이 크지 않게) */
 export const PRUNE_MAX_LABELS = 1000;
 
@@ -101,28 +108,41 @@ export function backupPlan(entries: readonly BackupEntry[], keepRecent = BACKUP_
   };
 }
 
-/** DB 옆 `<DB 이름>.pre-*` 파일(하위 폴더 · 폴더 이름은 안 본다). 폴더를 못 읽으면 null */
+/** The file behind a scanned label — DB folder, or BACKUP_SUBDIR for `backups/<tail>` labels */
+function backupFile(dbPath: string, label: string): string {
+  const dir = path.dirname(dbPath);
+  const prefix = `${path.basename(dbPath)}.pre-`;
+  const sub = `${BACKUP_SUBDIR}/`;
+  return label.startsWith(sub) ? path.join(dir, BACKUP_SUBDIR, prefix + label.slice(sub.length)) : path.join(dir, prefix + label);
+}
+
+/** `<DB 이름>.pre-*` 파일 — DB 옆 + 그 아래 backups/(설치 꾸러미 · 없으면 건너뜀) · 폴더 이름은 안 본다. DB 폴더를 못 읽으면 null */
 export function readBackups(dbPath: string = hubDbPath()): BackupEntry[] | null {
   const dir = path.dirname(dbPath);
   const prefix = `${path.basename(dbPath)}.pre-`;
-  let names: string[];
-  try {
-    names = readdirSync(dir);
-  } catch {
-    return null;
-  }
   const out: BackupEntry[] = [];
-  for (const n of names) {
-    if (!n.startsWith(prefix) || n.length === prefix.length) continue;
-    let st;
+  const scan = (folder: string, labelHead: string): boolean => {
+    let names: string[];
     try {
-      st = statSync(path.join(dir, n));
+      names = readdirSync(folder);
     } catch {
-      continue; // 그사이 지워졌다
+      return false;
     }
-    if (!st.isFile()) continue;
-    out.push({ label: n.slice(prefix.length), bytes: st.size, mtimeMs: st.mtimeMs, birthtimeMs: st.birthtimeMs });
-  }
+    for (const n of names) {
+      if (!n.startsWith(prefix) || n.length === prefix.length) continue;
+      let st;
+      try {
+        st = statSync(path.join(folder, n));
+      } catch {
+        continue; // 그사이 지워졌다
+      }
+      if (!st.isFile()) continue;
+      out.push({ label: labelHead + n.slice(prefix.length), bytes: st.size, mtimeMs: st.mtimeMs, birthtimeMs: st.birthtimeMs });
+    }
+    return true;
+  };
+  if (!scan(dir, '')) return null;
+  scan(path.join(dir, BACKUP_SUBDIR), `${BACKUP_SUBDIR}/`);
   return out;
 }
 
@@ -155,8 +175,6 @@ export function pruneBackups(
   o: { dbPath?: string; keepRecent?: number; unlink?: (file: string) => void } = {},
 ): PruneResult {
   const dbPath = o.dbPath ?? hubDbPath();
-  const dir = path.dirname(dbPath);
-  const prefix = `${path.basename(dbPath)}.pre-`;
   const unlink = o.unlink ?? unlinkSync;
   const want = new Set(labels);
   const now = backupPlan(readBackups(dbPath) ?? [], o.keepRecent);
@@ -167,7 +185,7 @@ export function pruneBackups(
     if (!want.has(t.label)) continue; // 미리 보기 목록 밖 — 손대지 않는다
     want.delete(t.label);
     try {
-      unlink(path.join(dir, prefix + t.label));
+      unlink(backupFile(dbPath, t.label));
       deleted.push({ label: t.label, bytes: t.bytes });
     } catch (e) {
       failed.push({ label: t.label, code: (e as NodeJS.ErrnoException)?.code ?? 'error' });

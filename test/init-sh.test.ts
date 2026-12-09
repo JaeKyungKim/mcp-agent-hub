@@ -189,6 +189,21 @@ describe('init.sh', () => {
     assert.doesNotMatch(r.out, /\/setup(?![-\w])/);
   });
 
+  test('⭐ Node below package.json engines — warns and asks · default = stop before any step · y = go on (audit #3780 A-4)', () => {
+    const db = fwd(join(T, 'none-node.db'));
+    const pkg = join(T, 'pkg-node99.json');
+    writeFileSync(pkg, JSON.stringify({ engines: { node: '>=99' } }));
+    const stop = run('\n', { DB_PATH: db, INIT_PACKAGE_JSON: fwd(pkg) });
+    assert.equal(stop.status, 1, stop.out);
+    assert.match(stop.out, /Node 99 이상이 필요합니다\(package\.json engines\)/);
+    assert.doesNotMatch(stop.out, /① 서버 의존성/, 'stops before the first step');
+    const go = run(say('y', 'n', 'n', 'n', 'n', 'n', 'n'), { DB_PATH: db, INIT_PACKAGE_JSON: fwd(pkg) });
+    assert.equal(go.status, 0, go.out);
+    assert.match(go.out, /① 서버 의존성/);
+    const real = run(say('n', 'n', 'n', 'n', 'n', 'n'), { DB_PATH: db });
+    assert.doesNotMatch(real.out, /이상이 필요합니다/, "this repo's own engines — no warning on the Node running the tests");
+  });
+
   test('① 엔터(기본) — npm ci 둘 · DB 표 · 인증서는 안 만듦 · 빌드 · pm2 로 허브 → 대시보드', async () => {
     const db = fwd(join(T, 'enter.db'));
     const [mcp, api, ui] = [await freePort(), await freePort(), await freePort()];
@@ -510,7 +525,8 @@ describe('init.sh', () => {
     assert.match(r.out, /앞에서 띄우기\(https\)/);
     assert.match(r.out, /ca\.pem 을 믿어야/);
     // 11-25 #3096 · 백로그 96판 §08: HTTPS 허브의 다음 할 일 = 첫 계정(계정이 0 인 동안은 인증이 없다)
-    assert.match(r.out, /첫 계정: 이 PC 브라우저 https:\/\/localhost:\d+\/setup/);
+    // 127.0.0.1 = the same address name as the dashboard line and the hub's SETUP_URL (login cookie per name · audit #3780 A-7)
+    assert.match(r.out, /첫 계정: 이 PC 브라우저 https:\/\/127\.0\.0\.1:\d+\/setup/);
     assert.match(r.out, /계정이 아직 없다/);
     assert.doesNotMatch(r.out, /평문 = 인증이 없다/);
     // 다시 돌리면 묻지 않고 그대로 쓴다

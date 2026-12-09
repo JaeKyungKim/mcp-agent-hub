@@ -20,6 +20,7 @@
 // 설치 꾸러미에선 tools/make-hub-tls.cjs 로 묶여 실린다(scripts/build-package.ts) — 자리 = HUB_TLS_DIR › HUB_DATA_DIR/tls(install.cjs 가 준다).
 // 출력: CA 지문(SHA-256 — 클라이언트가 받은 파일과 맞춰 볼 값) · SAN · 만료. ⛔ 개인 키는 찍지 않는다.
 // 종료: 0 만듦 · 1 이미 있음 / 사용법 · 2 openssl 없음 · 3 만든 결과가 이상함
+import './use-hub-env'; // first: the hub's settings from .env (pm2), before anything reads DB_PATH · HUB_DATA_DIR · ports
 import { spawnSync } from 'node:child_process';
 import { X509Certificate, createPrivateKey } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

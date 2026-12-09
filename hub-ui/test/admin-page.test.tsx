@@ -353,6 +353,14 @@ describe('관리 탭 그려 보기', () => {
     assert.match(html({ data: { ...DATA, ops: { ...OPS, boots: { ...OPS.boots, skipped: true } } } }), /기동 기록 표 없음/);
   });
 
+  test('⭐ source install (audit #3780 M5) — its own title and note · no .env is not shown as a problem · no run-folder rows', () => {
+    const h = html({ data: { ...DATA, ops: { ...OPS, mode: 'source', env: { file: false, rows: [], places: null, tone: 'ok' } } } });
+    assert.match(h, /소스 설치 \.env\(선택\)/);
+    assert.match(h, /없어도 된다/);
+    assert.doesNotMatch(h, /\.env 없음/, 'a missing .env is fine for a source install');
+    assert.doesNotMatch(h, /실행 폴더 \.env/);
+  });
+
   test('⭐ 설치 꾸러미 허브 — 꾸러미 커밋 · 개발 확인용 · 커밋 시각 · 설치 꾸러미 · OS · 꾸러미 Node · 이 PC 와 · 꾸러미 .env · 자리 규칙 · 꾸러미 파일 ↔ 도장(판정 = 서버 tone 그대로)', () => {
     const h = html({ data: { ...DATA, ops: PKG_OPS } });
     assert.match(h, /꾸러미 커밋<\/span><span[^>]*><span class="font-mono">abc1234 · 개발 확인용\(커밋 안 한 수정으로 만든 꾸러미\)<\/span>/);

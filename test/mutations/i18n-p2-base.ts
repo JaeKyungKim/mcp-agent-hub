@@ -62,7 +62,7 @@ export default {
       id: 'B7',
       name: 'ecosystem 이 HUB_LANG 을 안 넘긴다(.env 에 적어도 허브는 한국어)',
       tests: T_LANG,
-      edits: [{ file: 'ecosystem.config.js', from: "'HUB_DATA_DIR', 'HUB_LANG']", to: "'HUB_DATA_DIR']" }],
+      edits: [{ file: 'ecosystem.config.js', from: "  'HUB_LANG',\n", to: '' }],
       expect: [/⑤ pm2 길/],
     },
     // ── tr ──

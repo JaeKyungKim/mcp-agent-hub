@@ -5,7 +5,7 @@ const path = require('path');
 // ⛔ 이 파일로 pm2 를 부를 수 있는 곳은 실행 폴더뿐이다 — 이 저장소 본체 옆 mcphub-live(이 저장소의 worktree · scripts/deploy-live.sh 의
 // 실행 폴더 · MCPHUB_LIVE_DIR 로 바꿈)가 있을 때(허브 PC 의 배포 구조 · 2026-11-12 리포트 #2211 중-6). 같은 이름 앱(mcp-hub)이 이미 있으면
 // pm2 는 이 파일의 cwd · script · env 로 **그 앱을 다시 띄운다**(pm2 6: `pm2 start <이 파일>` → restartProcessId + updateEnv · 앱 설정을
-// pm2_env 에 덮는다) — 개발 폴더 · worktree 에서 한 줄이면 라이브가 그 폴더의 코드(커밋 안 한 수정까지) + 그 .env(HUB_TOKEN 켬 ·
+// pm2_env 에 덮는다) — 개발 폴더 · worktree 에서 한 줄이면 라이브가 그 폴더의 코드(커밋 안 한 수정까지) + 그 .env(
 // HUB_HOST 없음 = 127.0.0.1 = 다른 PC 가 허브를 잃는다)로 다시 뜬다. **pm2 가 이 파일을 읽을 때만** 던진다 — pm2 는 던지는 파일을
 // "malformated" 로 거절하고 아무 앱도 건드리지 않는다. init.sh · 예행 기동 · 배포(scripts/hub-env.cjs)는 읽기만 해서 그대로 된다.
 // 배포 구조가 없는 곳(공개 저장소를 받은 PC)은 해당 없음. 시험 = test/hub-env.test.ts(가짜 배포 구조 + pm2 자리의 가짜 입구).
@@ -75,9 +75,27 @@ const secrets = loadEnv('.env');
 //                         ⭐ 이 허브는 ssh 등록이 있다 → 실행 폴더 .env 에 =ssh (없으면 그 등록의 동기화 · 자동 fetch 가 거절된다)
 //   FEATURE_GUIDE_REPO_MAX_MB    = 미러 하나의 크기 상한(MB · 0 = 끔 · 없으면 1024 · #3466 1b ③)
 //                         (두 칸 모두 .env 에 없으면 앱 설정이 예전과 같다 — 넣으면 배포가 종료 3 = pm2 delete + start · src/feature-guides/repo-registry.ts)
+// The README "Configuration" table is the contract: every variable listed there is passed when .env sets it
+// (HUB_TLS · HUB_TRUSTED_PROXIES · HUB_ALLOWED_HOSTS · MCP_BODY_LIMIT were silently dropped before — test/ecosystem-env.test.ts).
+// Unset keys add nothing, so a .env without them leaves the app settings (and the deploy's settings hash) unchanged.
+const HUB_KEYS = [
+  'DB_PATH',
+  'FEATURE_GUIDE_REPOS',
+  'FEATURE_GUIDE_REPO_PROTOCOLS',
+  'FEATURE_GUIDE_REPO_MAX_MB',
+  'HUB_DATA_DIR',
+  'HUB_LANG',
+  'HUB_TLS',
+  'HUB_TRUSTED_PROXIES',
+  'HUB_ALLOWED_HOSTS',
+  'MCP_BODY_LIMIT',
+];
+/** The dashboard server reads the certificate folder, HTTPS on/off and the plain-HTTP Host rule. */
+const UI_KEYS = ['HUB_DATA_DIR', 'HUB_TLS', 'HUB_ALLOWED_HOSTS'];
 const passThrough = {};
-for (const k of ['DB_PATH', 'FEATURE_GUIDE_REPOS', 'FEATURE_GUIDE_REPO_PROTOCOLS', 'FEATURE_GUIDE_REPO_MAX_MB', 'HUB_DATA_DIR', 'HUB_LANG'])
-  if (secrets[k]) passThrough[k] = secrets[k];
+for (const k of HUB_KEYS) if (secrets[k]) passThrough[k] = secrets[k];
+const uiPassThrough = {};
+for (const k of UI_KEYS) if (secrets[k]) uiPassThrough[k] = secrets[k];
 // 받는 주소 · 포트(10-29 · src/util/bind-host.ts) — .env 에 없으면 이 PC 안에서만(127.0.0.1) · 4000 · 4001 · 5173.
 // ⭐ 허브 PC(LAN 허브)는 실행 폴더 .env 에 HUB_HOST=0.0.0.0 — 없으면 scripts/deploy-live.sh 가 멈춘다(다른 PC 가 허브를 잃는다).
 const HUB_HOST = secrets.HUB_HOST || '127.0.0.1';
@@ -104,8 +122,6 @@ module.exports = {
         PORT_MCP,
         PORT_API,
         HUB_HOST,
-        // showcase-projects GET 라우트 Bearer 인증 (IF-MCP-HUB). .env의 HUB_TOKEN 사용, 미설정 시 open.
-        HUB_TOKEN: secrets.HUB_TOKEN || '',
         ...passThrough,
       },
       log_date_format: 'YYYY-MM-DD HH:mm:ss',
@@ -129,7 +145,7 @@ module.exports = {
         HUB_HOST,
         PORT_UI,
         PORT_API,
-        ...(secrets.HUB_DATA_DIR ? { HUB_DATA_DIR: secrets.HUB_DATA_DIR } : {}),
+        ...uiPassThrough,
       },
       log_date_format: 'YYYY-MM-DD HH:mm:ss',
       error_file: logFile('hub-ui-error.log'),

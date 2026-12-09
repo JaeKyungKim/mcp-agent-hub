@@ -1,6 +1,6 @@
 // 받는 주소(src/util/bind-host.ts · 2026-10-29 소유자 "기본 바인딩 127.0.0.1 · 루프백 밖은 명시 · 라이브는 env 로")
 //   ① HUB_HOST 가 없으면 127.0.0.1 · ② 루프백 가르기 · ③ 게이트 — listen 주소를 글자로 쓰지 않는다(허브 · 대시보드)
-//   ④ ecosystem 이 .env 의 HUB_HOST · 포트를 허브와 대시보드에 같이 넘긴다(없으면 127.0.0.1) · HUB_TOKEN 은 새지 않는다
+//   ④ ecosystem 이 .env 의 HUB_HOST · 포트를 허브와 대시보드에 같이 넘긴다(없으면 127.0.0.1) · HUB_TOKEN 은 넘기지 않는다(허브가 안 읽는다 · 12-09)
 //   ⑤ deploy-live 가 이 기능이 든 커밋인데 실행 폴더 .env 에 HUB_HOST 가 없으면 체크아웃 전에 멈춘다
 //   ⑥ 진짜로 띄운다 — 없으면 LAN 주소로는 안 붙고 127.0.0.1 로만 · HUB_HOST=0.0.0.0 이면 LAN 으로도 붙고 경고 한 줄
 import { test } from 'node:test';
@@ -103,7 +103,7 @@ const ecosystemWith = (dotenv: string | null) => {
     rmSync(d, { recursive: true, force: true });
   }
 };
-test('④ ecosystem — .env 의 HUB_HOST · 포트를 허브와 대시보드에 같이 · 없으면 127.0.0.1 · HUB_TOKEN 은 비어 있다', () => {
+test('④ ecosystem — .env 의 HUB_HOST · 포트를 허브와 대시보드에 같이 · 없으면 127.0.0.1 · HUB_TOKEN 은 넘기지 않는다', () => {
   const none = ecosystemWith(null);
   assert.equal(none['mcp-hub'].HUB_HOST, '127.0.0.1');
   assert.equal(none['hub-ui'].HUB_HOST, '127.0.0.1');
@@ -111,7 +111,7 @@ test('④ ecosystem — .env 의 HUB_HOST · 포트를 허브와 대시보드에
     [none['mcp-hub'].PORT_MCP, none['mcp-hub'].PORT_API, none['hub-ui'].PORT_UI],
     [DEFAULT_PORT_MCP, DEFAULT_PORT_API, DEFAULT_PORT_UI].map(String), // 허브 기본(src/util/ports.ts)과 같은 값
   );
-  assert.equal(none['mcp-hub'].HUB_TOKEN, '');
+  assert.equal('HUB_TOKEN' in none['mcp-hub'], false);
   // 허브 PC 실행 폴더 꼴
   const live = ecosystemWith(
     'DB_PATH=D:/x/hub.db\nHUB_HOST=0.0.0.0\nPORT_API=4101\nPORT_UI=5180\nHUB_DATA_DIR=D:/data\n',
@@ -124,7 +124,7 @@ test('④ ecosystem — .env 의 HUB_HOST · 포트를 허브와 대시보드에
   assert.equal(live['mcp-hub'].DB_PATH, 'D:/x/hub.db');
   assert.equal(live['mcp-hub'].HUB_DATA_DIR, 'D:/data');
   assert.equal(live['hub-ui'].HUB_DATA_DIR, 'D:/data');
-  assert.equal(live['mcp-hub'].HUB_TOKEN, '');
+  assert.equal('HUB_TOKEN' in live['mcp-hub'], false);
 });
 
 test('⑤ deploy-live — 이 기능이 든 커밋인데 실행 폴더 .env 에 HUB_HOST 가 없으면 체크아웃 전에 멈춘다', () => {

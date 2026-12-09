@@ -155,13 +155,13 @@ export default {
     {
       id: 'E1',
       name: 'ecosystem 이 FEATURE_GUIDE_REPO_PROTOCOLS 를 안 넘긴다(.env 에 적어도 ssh 등록이 멈춘다)',
-      edits: [{ file: 'ecosystem.config.js', from: "'FEATURE_GUIDE_REPO_PROTOCOLS', 'FEATURE_GUIDE_REPO_MAX_MB', 'HUB_DATA_DIR'", to: "'FEATURE_GUIDE_REPO_MAX_MB', 'HUB_DATA_DIR'" }],
+      edits: [{ file: 'ecosystem.config.js', from: "  'FEATURE_GUIDE_REPO_PROTOCOLS',\n  'FEATURE_GUIDE_REPO_MAX_MB',\n", to: "  'FEATURE_GUIDE_REPO_MAX_MB',\n" }],
       expect: [/^④ /],
     },
     {
       id: 'E2',
       name: 'ecosystem 이 FEATURE_GUIDE_REPO_MAX_MB 를 안 넘긴다',
-      edits: [{ file: 'ecosystem.config.js', from: "'FEATURE_GUIDE_REPO_PROTOCOLS', 'FEATURE_GUIDE_REPO_MAX_MB', 'HUB_DATA_DIR'", to: "'FEATURE_GUIDE_REPO_PROTOCOLS', 'HUB_DATA_DIR'" }],
+      edits: [{ file: 'ecosystem.config.js', from: "  'FEATURE_GUIDE_REPO_PROTOCOLS',\n  'FEATURE_GUIDE_REPO_MAX_MB',\n", to: "  'FEATURE_GUIDE_REPO_PROTOCOLS',\n" }],
       expect: [/^④ /],
     },
     {

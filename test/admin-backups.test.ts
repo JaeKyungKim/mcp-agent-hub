@@ -396,3 +396,46 @@ describe('⑤ 자동 지우기 없음', () => {
     assert.ok(!/setInterval|setTimeout/.test(readFileSync(path.join(ROOT, 'src/admin/backups.ts'), 'utf8')));
   });
 });
+
+// ⑥ install package — `<data>/backups/hub.db.pre-<version>-<commit>` (scripts/package/install.cjs) was neither shown nor pruned (audit #3780 M6)
+describe('⑥ install package backups/ subfolder', () => {
+  const SUB = path.join(DIR, 'backups');
+  const clearSub = () => rmSync(SUB, { recursive: true, force: true });
+  beforeEach(() => {
+    clearFakes();
+    clearSub();
+  });
+  after(() => {
+    clearFakes();
+    clearSub();
+  });
+  function fakeSub(label: string, h: number, bytes = 10): string {
+    mkdirSync(SUB, { recursive: true });
+    const f = path.join(SUB, PRE + label);
+    writeFileSync(f, 'x'.repeat(bytes));
+    const t = new Date(FT0 + h * H);
+    utimesSync(f, t, t);
+    return f;
+  }
+
+  test('⭐ both places are read · a subfolder backup is labelled backups/<tail> · other files there are ignored', () => {
+    fake('c82538f', 1);
+    fakeSub('1.0.0-abc1234', 2, 20);
+    writeFileSync(path.join(SUB, 'notes.txt'), 'x');
+    const got = readBackups(DB)!.map((e) => [e.label, e.bytes]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    assert.deepEqual(got, [['backups/1.0.0-abc1234', 20], ['c82538f', 10]]);
+    clearSub();
+    assert.deepEqual(readBackups(DB)!.map((e) => e.label), ['c82538f'], 'no subfolder = the DB folder only');
+  });
+
+  test('⭐ prune — subfolder candidates are deleted there (oldest first · recent 10 kept) · request text never reaches the disk', () => {
+    for (let i = 0; i < 12; i++) fakeSub(`1.0.${i}-abc1234`, i);
+    const v = backupsView({ dbPath: DB });
+    assert.deepEqual(v.targets.map((t) => t.label), ['backups/1.0.0-abc1234', 'backups/1.0.1-abc1234']);
+    const r = pruneBackups([...v.targets.map((t) => t.label), 'backups/../' + path.basename(DB), '../backups/1.0.5-abc1234'], { dbPath: DB });
+    assert.deepEqual(r.deleted.map((d) => d.label), ['backups/1.0.0-abc1234', 'backups/1.0.1-abc1234']);
+    assert.deepEqual(r.skipped.map((x) => x.why), ['gone', 'gone'], 'names outside the scan are not touched');
+    assert.equal(readdirSync(SUB).filter((n) => n.startsWith(PRE)).length, 10);
+    assert.ok(existsSync(DB), 'the DB itself is untouched');
+  });
+});

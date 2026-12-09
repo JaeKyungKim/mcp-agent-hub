@@ -15,6 +15,7 @@ import { hubDbPath } from '../util/data-dir';
 import { filesConfig, storageOf, usedBytes, type FilesConfig } from '../files/store';
 import { imageStats, imageTotals, reportImagesConfig, type ReportImagesConfig } from '../reports/image-stats';
 import { worst, type Tone } from './ops';
+import { BACKUP_SUBDIR } from './backups';
 
 /** 상한의 이 비율을 넘으면 노랑 · 다 차면(더 못 넣음) 빨강 */
 export const STORAGE_WARN_RATIO = 0.8;
@@ -45,6 +46,12 @@ export interface FileGroup {
   bytes: number;
   oldestAt: string | null;
   newestAt: string | null;
+}
+/** Two groups as one (null = that folder is missing) · null only when both are missing */
+export function mergeGroups(a: FileGroup | null, b: FileGroup | null): FileGroup | null {
+  if (!a || !b) return a ?? b;
+  const pick = (x: string | null, y: string | null, older: boolean) => (x === null ? y : y === null ? x : (x < y) === older ? x : y);
+  return { count: a.count + b.count, bytes: a.bytes + b.bytes, oldestAt: pick(a.oldestAt, b.oldestAt, true), newestAt: pick(a.newestAt, b.newestAt, false) };
 }
 /** 폴더의 파일(하위 폴더 안 봄) 중 고른 것 — 수 · 합 · 가장 옛 · 새 수정 시각. 폴더가 없으면 null */
 export function fileGroup(dir: string, pick: (name: string) => boolean): FileGroup | null {
@@ -198,7 +205,8 @@ export function storageView(o: StorageInput): StorageView {
 
   return {
     db: { bytes: sizeOf(dbPath), walBytes: sizeOf(`${dbPath}-wal`), shmBytes: sizeOf(`${dbPath}-shm`) },
-    backups: fileGroup(dbDir, (n) => n.startsWith(`${dbName}.pre-`)),
+    // the DB folder + the install package's backups/ subfolder (same places as src/admin/backups.ts · audit #3780 M6)
+    backups: mergeGroups(fileGroup(dbDir, (n) => n.startsWith(`${dbName}.pre-`)), fileGroup(path.join(dbDir, BACKUP_SUBDIR), (n) => n.startsWith(`${dbName}.pre-`))),
     disk,
     files: { hubUsed, hubLimit: cfg.totalBytes, maxFile: cfg.maxBytes, workspaces, tone: filesTone },
     images,

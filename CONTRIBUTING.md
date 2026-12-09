@@ -11,7 +11,7 @@ easiest to review and merge.
 
 ## Get the source and run it
 
-You need Node.js 24 with npm and Git. Some tests run shell scripts: on Windows install Git for Windows (it brings Git
+You need Node.js 24 or 26 (the `engines` range in `package.json`; 26 recommended) with npm and Git. Some tests run shell scripts: on Windows install Git for Windows (it brings Git
 Bash and openssl); Windows PowerShell 5.1 is used by the install-navigator tests.
 
 ```bash

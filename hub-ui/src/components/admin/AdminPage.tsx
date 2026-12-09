@@ -487,9 +487,9 @@ function OpsCards({ ops }: { ops: NonNullable<AdminData['ops']> }) {
           </>
         )}
       </Box>
-      <Box title={pkg ? L.envPkg : L.env} tone={ops.env.tone}>
-        <p className="text-[11px] text-gray-500">{L.envNote}</p>
-        {!ops.env.file && <p className="text-xs text-red-300">{pkg ? L.envNoFilePkg : L.envNoFile}</p>}
+      <Box title={pkg ? L.envPkg : ops.mode === 'source' ? L.envSrc : L.env} tone={ops.env.tone}>
+        <p className="text-[11px] text-gray-500">{ops.mode === 'source' ? L.envSrcNote : L.envNote}</p>
+        {!ops.env.file && ops.mode !== 'source' && <p className="text-xs text-red-300">{pkg ? L.envNoFilePkg : L.envNoFile}</p>}
         <ul className="flex flex-col gap-1" data-env>
           {ops.env.rows.map((r) => (
             <li key={r.key} className="flex flex-wrap items-center gap-2 text-xs">
