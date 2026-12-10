@@ -1,6 +1,9 @@
 // 돌연변이 실행기(#1117 ⑧ · 2026-10-28) — 시험이 진짜로 잡는지(판별력)를 본다. 묶음(test/mutations/<이름>.ts)마다
 //   ① 원본에서 그 시험이 통과하는지 → ② 돌연변이를 하나씩 넣고 시험을 돌려 **실패해야** "잡음" → ③ 반드시 되돌린다(바이트 대조).
-// 사용: npm run mutate -- --list | --check [묶음…] | <묶음…> | --all   [--only M1,M3] [--timeout 초(기본 600)]
+// 사용: npm run mutate -- --list | --check [묶음…] | <묶음…> | --all   [--only M1,M3] [--timeout 초(기본 600)] [--full]
+// By default a mutation runs only the tests its `expect` names (node --test-name-pattern — the verdict looks at those
+// names anyway), and the baseline run must show each of them passing; a mutation without `expect`, or --full, runs the
+// whole test files as before. A long test file then costs seconds per mutation instead of minutes.
 // 종료: 0 모두 잡음 · 1 놓친 것 있음 · 2 사용법 · 낡은 목록(바꿀 글이 0번 또는 여러 번 — 목록을 고친다) ·
 //       3 원본에서 시험이 실패 · 되돌리기 문제 · 앞 실행이 남긴 일지를 되돌림
 // ⛔ 셸 · 셸 timeout 없이 자식을 띄우고, 시간 초과면 **나무째** 죽인다(10-21: 셸만 죽고 손자 node 가 파이프를 쥐어 3시간 멈췄다 ·
@@ -23,6 +26,7 @@ interface Opts {
   check: boolean;
   only: Set<string> | null;
   timeoutS: number;
+  full: boolean;
 }
 
 function parseArgs(argv: string[]): Opts | string {
@@ -35,6 +39,7 @@ function parseArgs(argv: string[]): Opts | string {
     only: null,
     // 600 = 한 묶음 원본 시험의 상한(11-28 D17: setup-hub-tls-pair.test.ts 가 261초 → 311초 · 옛 300 이면 그 파일을 쓰는 여섯 묶음이 종료 3)
     timeoutS: 600,
+    full: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -44,6 +49,7 @@ function parseArgs(argv: string[]): Opts | string {
     else if (a === '--root') o.root = resolve(argv[++i] ?? '');
     else if (a === '--only') o.only = new Set((argv[++i] ?? '').split(',').filter(Boolean));
     else if (a === '--timeout') o.timeoutS = Number(argv[++i]);
+    else if (a === '--full') o.full = true;
     else if (a.startsWith('-')) return `모르는 옵션 ${a}`;
     else o.names.push(a);
   }
@@ -109,8 +115,13 @@ interface TestRun {
   status: number | null;
   timedOut: boolean;
   failed: string[];
+  passed: string[];
   ms: number;
 }
+
+/** --test-name-pattern values for a mutation — null = no `expect`, run the whole files */
+const patternsOf = (m: Mutation): string[] | null =>
+  m.expect?.length ? m.expect.map((re) => (re.flags ? `/${re.source}/${re.flags}` : re.source)) : null;
 const TSX_IMPORT = pathToFileURL(require.resolve('tsx')).href;
 
 function killTree(pid: number): void {
@@ -125,10 +136,12 @@ function killTree(pid: number): void {
   }
 }
 
-function runTests(root: string, tests: string[], timeoutS: number): Promise<TestRun> {
+function runTests(root: string, tests: string[], timeoutS: number, patterns: string[] | null = null): Promise<TestRun> {
   const args = ['--import', TSX_IMPORT];
   if (existsSync(join(root, 'test', '_env.ts'))) args.push('--import', './test/_env.ts');
-  args.push('--test', '--test-force-exit', '--test-reporter=spec', ...tests);
+  args.push('--test', '--test-force-exit', '--test-reporter=spec');
+  for (const p of patterns ?? []) args.push(`--test-name-pattern=${p}`);
+  args.push(...tests);
   const t0 = Date.now();
   // ⛔ NODE_TEST_CONTEXT 를 물려주지 않는다 — node --test 안에서 띄워진 실행기(test/mutate-runner.test.ts)의 자식이 이것을 받으면
   //    제 시험을 돌리지 않고 부모 시험기에 보고하는 꼴로 0.1초 만에 종료 0 — 모든 돌연변이가 "놓침"이 됐다(10-28 실측).
@@ -160,7 +173,10 @@ function runTests(root: string, tests: string[], timeoutS: number): Promise<Test
           [...out.matchAll(/^\s*✖ (.+?)(?: \(\d[\d.]*m?s\))?$/gm)].map((x) => x[1].trim()),
         ),
       ].filter((f) => f !== 'failing tests:');
-      done({ status, timedOut, failed, ms: Date.now() - t0 });
+      const passed = [
+        ...new Set([...out.matchAll(/^\s*✔ (.+?)(?: \(\d[\d.]*m?s\))?$/gm)].map((x) => x[1].trim())),
+      ];
+      done({ status, timedOut, failed, passed, ms: Date.now() - t0 });
     };
     const timer = setTimeout(() => {
       timedOut = true;
@@ -195,12 +211,20 @@ async function runBundle(
     return { caught: 0, total: 0, code: 2 };
   }
   const muts = b.mutations.filter((m) => !o.only || o.only.has(m.id));
-  // ① 원본에서 통과하는지 — 쓰는 시험 묶음마다 한 번
-  const sets = [...new Set(muts.map((m) => JSON.stringify(testsOf(b, m))))].map(
-    (s) => JSON.parse(s) as string[],
-  );
-  for (const tests of sets) {
-    const r = await runTests(o.root, tests, o.timeoutS);
+  const pats = (m: Mutation) => (o.full ? null : patternsOf(m));
+  // ① 원본에서 통과하는지 — 쓰는 시험 묶음마다 한 번. Filtered, it runs the union of those mutations' expected tests,
+  //    and each expected test must show up passing: a renamed (or skipped) test must not make a verdict look real.
+  const sets = new Map<string, { tests: string[]; patterns: string[] | null; ms: Mutation[] }>();
+  for (const m of muts) {
+    const key = JSON.stringify(testsOf(b, m));
+    const s = sets.get(key) ?? { tests: testsOf(b, m), patterns: [], ms: [] };
+    const p = pats(m);
+    s.patterns = s.patterns === null || p === null ? null : [...new Set([...s.patterns, ...p])];
+    s.ms.push(m);
+    sets.set(key, s);
+  }
+  for (const { tests, patterns, ms } of sets.values()) {
+    const r = await runTests(o.root, tests, o.timeoutS, patterns);
     if (r.status !== 0) {
       console.log(
         `✗ ${name} — 원본에서 시험이 실패한다(${tests.join(' ')} · 종료 ${r.status}${r.timedOut ? ' · 시간 초과' : ''}) — 판별력을 잴 수 없다`,
@@ -208,8 +232,20 @@ async function runBundle(
       for (const f of r.failed.slice(0, 5)) console.log(`    ✖ ${f}`);
       return { caught: 0, total: muts.length, code: 3 };
     }
+    const absent = ms.flatMap((m) =>
+      (m.expect ?? []).filter((re) => !r.passed.some((f) => re.test(f))).map((re) => `${m.id} ${re}`),
+    );
+    if (absent.length) {
+      console.log(
+        `✗ ${name} — 기대한 시험이 원본 실행에서 통과로 안 보인다(이름이 바뀌었나 · 이 OS 에서 건너뛰나 · ${tests.join(' ')}) — 판별력을 잴 수 없다`,
+      );
+      for (const a of absent.slice(0, 5)) console.log(`    ? ${a}`);
+      return { caught: 0, total: muts.length, code: 3 };
+    }
   }
-  console.log(`▶ ${name} — ${b.about} · 돌연변이 ${muts.length} · 원본 통과`);
+  console.log(
+    `▶ ${name} — ${b.about} · 돌연변이 ${muts.length} · 원본 통과 · ${o.full ? '시험 파일 통째(--full)' : '기대한 시험만(없으면 통째)'}`,
+  );
   let caught = 0;
   let code = 0;
   const missed: string[] = [];
@@ -229,7 +265,7 @@ async function runBundle(
     let bad: string[];
     try {
       for (const [f, s] of next) writeFileSync(join(o.root, f), s);
-      r = await runTests(o.root, testsOf(b, m), o.timeoutS);
+      r = await runTests(o.root, testsOf(b, m), o.timeoutS, pats(m));
     } finally {
       bad = restoreActive(); // 시험이 던져도 되돌린다 — 그때는 되돌린 뒤 예외가 그대로 올라간다
     }
@@ -263,7 +299,7 @@ async function main(): Promise<number> {
   const o = parseArgs(process.argv.slice(2));
   if (typeof o === 'string') {
     console.log(
-      `사용법: npm run mutate -- --list | --check [묶음…] | <묶음…> | --all [--only M1,M3] [--timeout 초] — ${o}`,
+      `사용법: npm run mutate -- --list | --check [묶음…] | <묶음…> | --all [--only M1,M3] [--timeout 초] [--full] — ${o}`,
     );
     return 2;
   }
