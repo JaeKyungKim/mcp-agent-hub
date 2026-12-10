@@ -25,19 +25,45 @@ import { registerListContext } from '../src/tools/list-context';
 import { registerSetContextSummary } from '../src/tools/set-context-summary';
 import { registerPatchContext } from '../src/tools/patch-context';
 import { registerListContextSnapshots } from '../src/tools/context-snapshots';
-import { laterIso, nextSummaryAxis } from '../src/context/summary-axis';
+import { laterIso, nextAfter, nextRowTime } from '../src/context/summary-axis';
 import { makeToolHarness } from './helpers';
+
+// Makes the same-millisecond case of a fast machine happen here: new Date() without arguments and Date.now() return one
+// fixed instant while fn runs, then the real Date is put back.
+async function atOneInstant(fn: () => Promise<void>): Promise<void> {
+  const RealDate = Date;
+  const FIXED = RealDate.parse('2026-12-02T03:00:00.000Z');
+  class FrozenDate extends RealDate {
+    constructor(...a: unknown[]) {
+      if (a.length === 0) super(FIXED);
+      else super(...(a as [string | number]));
+    }
+    static now() {
+      return FIXED;
+    }
+  }
+  globalThis.Date = FrozenDate as unknown as DateConstructor;
+  try {
+    await fn();
+  } finally {
+    globalThis.Date = RealDate;
+  }
+}
 
 // 12-02 CI 러너(빠른 기계): set_context 두 번이 같은 ms 에 끝나 "요약을 바꾸면 축이 오른다" 가 깨졌다 — 시각에 기대지 않고 규칙으로 본다
 test('⭐ 요약 축은 같은 ms 에 바뀌어도 오른다 — 앞 값보다 늦지 않으면 앞 값 + 1ms · updated_at 은 축보다 앞서지 않는다', () => {
   const t = '2026-12-02T03:00:00.000Z';
-  assert.equal(nextSummaryAxis(null, t), t, '처음');
-  assert.equal(nextSummaryAxis('2026-12-02T02:59:59.999Z', t), t, '앞 값보다 늦으면 지금');
-  assert.equal(nextSummaryAxis(t, t), '2026-12-02T03:00:00.001Z', '같은 ms');
-  assert.equal(nextSummaryAxis('2026-12-02T03:00:00.005Z', t), '2026-12-02T03:00:00.006Z', '앞 값이 더 늦으면(시계 되돌림) 앞 값 + 1ms');
-  assert.equal(nextSummaryAxis('not-a-date', t), t, '앞 값이 깨졌으면 지금');
+  assert.equal(nextAfter(null, t), t, '처음');
+  assert.equal(nextAfter('2026-12-02T02:59:59.999Z', t), t, '앞 값보다 늦으면 지금');
+  assert.equal(nextAfter(t, t), '2026-12-02T03:00:00.001Z', '같은 ms');
+  assert.equal(nextAfter('2026-12-02T03:00:00.005Z', t), '2026-12-02T03:00:00.006Z', '앞 값이 더 늦으면(시계 되돌림) 앞 값 + 1ms');
+  assert.equal(nextAfter('not-a-date', t), t, '앞 값이 깨졌으면 지금');
   assert.equal(laterIso('2026-12-02T03:00:00.001Z', t), '2026-12-02T03:00:00.001Z');
   assert.equal(laterIso(t, '2026-12-02T03:00:00.001Z'), '2026-12-02T03:00:00.001Z');
+  // a row's time goes above the later of its two axes (12-10 — patch_context's value axis uses the same rule)
+  assert.equal(nextRowTime(null, null, t), t, '처음');
+  assert.equal(nextRowTime(t, '2026-12-02T02:00:00.000Z', t), '2026-12-02T03:00:00.001Z', '값 축이 늦으면 그 위로');
+  assert.equal(nextRowTime('2026-12-02T02:00:00.000Z', '2026-12-02T03:00:00.004Z', t), '2026-12-02T03:00:00.005Z', '요약 축이 더 늦어도 그 위로');
 });
 
 const { call } = makeToolHarness([
@@ -231,21 +257,8 @@ describe('C · summary_updated_at — 요약이 낡았음을 감지 가능하게
   });
 
   test('⭐ 요약을 잇달아 바꿔도(같은 ms 가 겹쳐도) 축은 매번 오른다 — set_context · set_context_summary 둘 다(12-02 CI 러너)', async () => {
-    // 빠른 기계에서만 겹치는 ms 를 여기서 만든다 — 인자 없는 new Date() · Date.now() 를 한 시각에 묶는다(끝나면 되돌린다)
-    const RealDate = Date;
-    const FIXED = RealDate.parse('2026-12-02T03:00:00.000Z');
-    class FrozenDate extends RealDate {
-      constructor(...a: unknown[]) {
-        if (a.length === 0) super(FIXED);
-        else super(...(a as [string | number]));
-      }
-      static now() {
-        return FIXED;
-      }
-    }
     const axes: string[] = [];
-    globalThis.Date = FrozenDate as unknown as DateConstructor;
-    try {
+    await atOneInstant(async () => {
       for (let i = 0; i < 12; i++) {
         if (i % 2 === 0) await call('set_context', { key: 'c/burst', value: `{"n":${i}}`, workspace: WS, summary: `b${i}` });
         else await call('set_context_summary', { key: 'c/burst', workspace: WS, summary: `b${i}` });
@@ -253,10 +266,34 @@ describe('C · summary_updated_at — 요약이 낡았음을 감지 가능하게
         axes.push(r.summary_updated_at);
         assert.ok(r.updated_at >= r.summary_updated_at, `updated_at 이 축보다 앞선다: ${r.updated_at} < ${r.summary_updated_at}`);
       }
-    } finally {
-      globalThis.Date = RealDate;
-    }
+    });
     for (let i = 1; i < axes.length; i++) assert.ok(axes[i] > axes[i - 1], `${i} 번째에 축이 안 올랐다: ${axes[i - 1]} → ${axes[i]}`);
+  });
+
+  test('⭐ 값만 잇달아 바꿔도(같은 ms 가 겹쳐도) 값 축은 매번 오르고 요약 축은 그대로 — set_context · patch_context(12-10 CI 러너)', async () => {
+    await atOneInstant(async () => {
+      await call('set_context', { key: 'c/vburst', value: '{"n":"v0"}', workspace: WS, summary: '요약' });
+      let prev = await call('get_context', { key: 'c/vburst', workspace: WS });
+      const axis = prev.summary_updated_at;
+      for (let i = 1; i <= 8; i++) {
+        if (i % 2 === 1) {
+          const p = await call('patch_context', { key: 'c/vburst', workspace: WS, old_text: `v${i - 1}`, new_text: `v${i}`, expected_count: 1 });
+          assert.ok(!p.error, `패치가 실패했다: ${JSON.stringify(p)}`);
+          const now = await call('get_context', { key: 'c/vburst', workspace: WS });
+          assert.equal(p.updated_at, now.updated_at, '응답의 updated_at = 쓴 값');
+        } else await call('set_context', { key: 'c/vburst', value: `{"n":"v${i}"}`, workspace: WS });
+        const r = await call('get_context', { key: 'c/vburst', workspace: WS });
+        assert.ok(r.updated_at > prev.updated_at, `${i} 번째에 값 축이 안 올랐다: ${prev.updated_at} → ${r.updated_at}`);
+        assert.equal(r.summary_updated_at, axis, `${i} 번째에 요약 축이 움직였다`);
+        assert.ok(r.updated_at > r.summary_updated_at, `${i} 번째 — 값이 요약보다 새롭다(낡은 요약 신호)가 안 보인다`);
+        prev = r;
+      }
+      const s = await call('set_context_summary', { key: 'c/vburst', workspace: WS, summary: '고친 요약' });
+      const r = await call('get_context', { key: 'c/vburst', workspace: WS });
+      assert.ok(r.summary_updated_at > prev.updated_at, '요약을 고치면 두 축 모두 앞 시각 위로');
+      assert.equal(r.updated_at, r.summary_updated_at, '요약이 지금 값을 말한다 — 두 축이 같다');
+      assert.equal(s.updated_at, r.updated_at, '응답의 updated_at = 쓴 값');
+    });
   });
 
   test('⭐ 같은 요약을 다시 넘겨도 축은 안 오른다 (거짓 "최신" 방지)', async () => {

@@ -8,7 +8,7 @@ import { SNAPSHOT_KEEP, captureSnapshot } from '../context/snapshots';
 import { valueContractViolation } from '../context/value-contract';
 import { indexContextKey } from '../search/store';
 import { CONTEXT_SPLIT_RULE, CONTEXT_VALUE_MAX_CHARS, valueTooLarge } from '../context/value-limit';
-import { laterIso, nextSummaryAxis } from '../context/summary-axis';
+import { nextRowTime } from '../context/summary-axis';
 import { log } from '../util/log';
 import { EV } from '../util/log-events';
 import { SECRET_DESCRIPTION_NOTE, SECRET_REMEDY, checkSecrets, safeName, secretWarningsField } from '../util/secret-shapes';
@@ -80,6 +80,7 @@ export function registerSetContext(server: McpServer) {
       //   immediate 트랜잭션             641ms 대기 후 성공
       // 즉 트랜잭션을 씌우면서 "기다렸다 성공하던 쓰기"를 "즉시 실패"로 바꿀 뻔했다.
       // 트리거는 두 번째 프로세스(scripts/apply-sql.ts·백필)가 도는 배포 창이다.
+      let writtenAt = now; // a new key is written at `now`; an update moves past the row's last time
       const created = db.transaction(() => {
         const existing = db.select().from(sharedContext)
           .where(and(eq(sharedContext.key, key), eq(sharedContext.workspaceId, workspace)))
@@ -93,14 +94,14 @@ export function registerSetContext(server: McpServer) {
           // 요약 축은 **실제로 달라질 때만** 올린다(0024). 값만 고치는 흔한 호출에서 축이 같이
           // 오르면 "요약이 최신"이라는 거짓 신호가 되고, 그건 이 컬럼이 고치려는 문제 그 자체다.
           const summaryChanged = nextSummary !== existing.summary;
-          // 같은 ms 에 두 번 바뀌어도 축은 오른다(summary-axis.ts) · updated_at 은 축보다 앞서지 않는다
-          const axis = summaryChanged ? nextSummaryAxis(existing.summaryUpdatedAt, now) : null;
+          // The time rises even within one ms (summary-axis.ts): both axes when the summary changes, else the value axis only
+          writtenAt = nextRowTime(existing.updatedAt, existing.summaryUpdatedAt, now);
           db.update(sharedContext).set({
             value,
             summary: nextSummary,
-            ...(axis ? { summaryUpdatedAt: axis } : {}),
+            ...(summaryChanged ? { summaryUpdatedAt: writtenAt } : {}),
             ownerId: owner_id,
-            updatedAt: axis ? laterIso(axis, now) : now,
+            updatedAt: writtenAt,
           }).where(and(eq(sharedContext.key, key), eq(sharedContext.workspaceId, workspace))).run();
           isNew = false;
         } else {
@@ -139,7 +140,7 @@ export function registerSetContext(server: McpServer) {
       return ok({
         key,
         workspace,
-        updated_at: now,
+        updated_at: writtenAt,
         action: created ? 'created' : 'updated',
         size,
         ...(tooBigToRead

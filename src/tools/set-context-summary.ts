@@ -3,7 +3,7 @@ import { db } from '../db';
 import { workspaces, sharedContext } from '../db/schema';
 import { eq, and } from 'drizzle-orm';
 import { touchAgent } from '../agents/liveness';
-import { laterIso, nextSummaryAxis } from '../context/summary-axis';
+import { nextRowTime } from '../context/summary-axis';
 import { ok, err } from './_response';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { tr } from '../i18n';
@@ -93,13 +93,13 @@ export function registerSetContextSummary(server: McpServer) {
       }
 
       const now = new Date().toISOString();
-      // 같은 ms 에 두 번 바뀌어도 축은 오른다(summary-axis.ts) · updated_at 은 축보다 앞서지 않는다
-      const axis = nextSummaryAxis(existing.summaryUpdatedAt, now);
+      // The time rises even within one ms (summary-axis.ts); the summary changes, so both axes get it (the summary is current)
+      const at = nextRowTime(existing.updatedAt, existing.summaryUpdatedAt, now);
       // ownerId 는 **넘기지 않는다** — 소유자는 값의 저자이고 요약 정정은 재저작이 아니다
       // (patch_context 가 summary·owner_id 를 보존하는 것과 같은 취지).
       const changed = db
         .update(sharedContext)
-        .set({ summary: next, summaryUpdatedAt: axis, updatedAt: laterIso(axis, now) })
+        .set({ summary: next, summaryUpdatedAt: at, updatedAt: at })
         .where(and(eq(sharedContext.key, key), eq(sharedContext.workspaceId, workspace)))
         .run().changes;
 
@@ -113,7 +113,7 @@ export function registerSetContextSummary(server: McpServer) {
         action: 'updated',
         summary: next,
         previous_summary: existing.summary ?? null,
-        updated_at: now,
+        updated_at: at,
         note: tr`값(value)은 바뀌지 않았습니다. 값을 고치려면 set_context(전체 대체) 또는 patch_context(전체 치환)를 쓰세요.`,
       });
     },

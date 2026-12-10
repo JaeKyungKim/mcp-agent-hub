@@ -4,6 +4,7 @@ import { sharedContext, workspaces } from '../db/schema';
 import { eq, and } from 'drizzle-orm';
 import { touchAgent } from '../agents/liveness';
 import { captureSnapshot } from '../context/snapshots';
+import { nextRowTime } from '../context/summary-axis';
 import { indexContextKey } from '../search/store';
 import { valueContractViolation } from '../context/value-contract';
 import { nearMissFields } from '../context/near-miss';
@@ -91,7 +92,7 @@ class PostconditionFailed extends Error {
 }
 
 type PatchOutcome =
-  | { kind: 'ok'; replaced: number; oldSize: number; newSize: number }
+  | { kind: 'ok'; replaced: number; oldSize: number; newSize: number; at: string }
   | { kind: 'err'; code: string; message: string; details?: Record<string, unknown>; nearMissIn?: string };
 
 export function registerPatchContext(server: McpServer) {
@@ -261,9 +262,12 @@ export function registerPatchContext(server: McpServer) {
         //  읽었으므로 false 가 될 수 없고, 고장 주입에서도 그 가지를 지나는 테스트가 0이었다.
         //  값-CAS 를 뺀 것과 같은 이유다: 검증되지 않는 가지를 혹시 몰라서 남기지 않는다.)
 
+        // The value axis rises even in the same ms as the previous write (summary-axis.ts) — otherwise the stale-summary
+        // signal (value newer than summary) is lost
+        const at = nextRowTime(row.updatedAt, row.summaryUpdatedAt, now);
         const res = db
           .update(sharedContext)
-          .set({ value: after, updatedAt: now }) // summary·ownerId는 건드리지 않음(보존)
+          .set({ value: after, updatedAt: at }) // summary·ownerId는 건드리지 않음(보존)
           .where(and(eq(sharedContext.key, key), eq(sharedContext.workspaceId, workspace)))
           .run();
 
@@ -279,7 +283,7 @@ export function registerPatchContext(server: McpServer) {
         // 색인도 함께 롤백되지만, 순서를 지켜 두면 "거부된 쓰기가 색인만 바꿨다"가 애초에 성립하지 않는다.
         indexContextKey(workspace, key, after);
 
-        return { kind: 'ok', replaced: occurrences, oldSize: before.length, newSize: after.length };
+        return { kind: 'ok', replaced: occurrences, oldSize: before.length, newSize: after.length, at };
         }, { behavior: 'immediate' });
       } catch (e) {
         if (e instanceof PostconditionFailed) {
@@ -313,7 +317,7 @@ export function registerPatchContext(server: McpServer) {
         workspace,
         action: 'patched',
         replaced: outcome.replaced,
-        updated_at: now,
+        updated_at: outcome.at,
         old_size: outcome.oldSize,
         new_size: outcome.newSize,
       });
