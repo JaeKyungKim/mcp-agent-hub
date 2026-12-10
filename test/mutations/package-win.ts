@@ -601,7 +601,7 @@ export default {
     {
       id: 'P3',
       name: '도구 사용법 줄이 명령을 글자로 다시 적는다',
-      edits: [{ file: 'scripts/auth-reset.ts', from: 'console.log(`사용법: ${RESET.cmd} --list | <ID> [--all]`);', to: "console.log('사용법: npx tsx scripts/auth-reset.ts --list | <ID> [--all]');" }],
+      edits: [{ file: 'scripts/auth-reset.ts', from: 'console.log(T(`사용법: ${RESET.cmd} --list | <ID> [--all] [--lang ko|en]`, `Usage: ${RESET.cmd} --list | <ID> [--all] [--lang ko|en]`));', to: "console.log('사용법: npx tsx scripts/auth-reset.ts --list | <ID> [--all]');" }],
       tests: [...TB, ...TR],
       expect: [/^③ 이 OS prebuild 하나/, /^② 명령 글자는/],
     },

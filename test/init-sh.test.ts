@@ -44,12 +44,12 @@ let noEnv = '';
 
 const lines = (f: string) =>
   existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean) : [];
-const run = (answers: string, env: Record<string, string>, opts: { ecoGivesDb?: boolean } = {}) => {
+const run = (answers: string, env: Record<string, string>, opts: { ecoGivesDb?: boolean; args?: string[] } = {}) => {
   for (const f of [npmLog, pm2Log]) if (existsSync(f)) rmSync(f);
   // ⛔ DB 자리를 늘 준다 — 비우면 init.sh 는 저장소의 ./hub.db(허브 PC 개발 폴더 = 라이브 DB)를 본다
   //    ecoGivesDb = 시험 ecosystem(INIT_ECOSYSTEM — .env 대신)이 DB_PATH · HUB_DATA_DIR 를 준다(⑩ · 그 시험은 ③ 에 y 를 안 한다)
   if (!env.DB_PATH && !env.HUB_DATA_DIR && !opts.ecoGivesDb) throw new Error('시험은 DB_PATH 나 HUB_DATA_DIR 를 준다');
-  const r = spawnSync('bash', [SCRIPT], {
+  const r = spawnSync('bash', [SCRIPT, ...(opts.args ?? [])], {
     input: answers,
     encoding: 'utf8',
     timeout: 120_000,
@@ -68,6 +68,8 @@ const run = (answers: string, env: Record<string, string>, opts: { ecoGivesDb?: 
       INIT_ROOT_MODULES: fwd(join(T, 'no-root-modules')),
       INIT_UI_MODULES: fwd(join(T, 'no-ui-modules')),
       HUB_TLS_DIR: noTls, // 이 PC 의 저장소 옆 mcphub-tls(라이브 인증서)를 보지 않게 — 빈 자리
+      // Korean output by default — these tests match the Korean lines (English = test/init-sh-lang.test.ts)
+      HUB_SCRIPT_LANG: 'ko',
       ...env,
     },
   });
@@ -727,5 +729,79 @@ describe('init.sh', () => {
         assert.equal(applied(p), files.length - 1);
       });
     });
+  });
+});
+
+// Output language (audit #3780 M3 · Q2): --lang › HUB_SCRIPT_LANG › HUB_LANG in .env › locale (ko* = Korean · else English).
+//   ⓛ① every printed Korean line in init.sh is a T/M pair (static) · ⓛ② a whole default run in English has no Korean ·
+//   ⓛ③ the order of the language sources · a bad --lang = usage (2)
+describe('init.sh — output language', () => {
+  const HANGUL = /[\uac00-\ud7a3]/;
+  /** env with no language source but the ones given (the runner's default is HUB_SCRIPT_LANG=ko) */
+  const langEnv = (more: Record<string, string>) => ({ HUB_SCRIPT_LANG: '', LC_ALL: '', LC_MESSAGES: '', LANG: '', ...more });
+  const allNo = say('n', 'n', 'n', 'n', 'n', 'n');
+  const KO = /앞에서 띄우기\(http\)/;
+  const EN = /Run in the foreground \(http\)/;
+
+  test('ⓛ① every line that prints Korean is a T/M pair (Korean · English) — comments aside', () => {
+    const bad: string[] = [];
+    readFileSync(SCRIPT, 'utf8')
+      .split('\n')
+      .forEach((line, i) => {
+        if (/^\s*#/.test(line)) return;
+        const code = line.replace(/\s#\s[^"']*$/, ''); // a trailing comment without quotes
+        if (HANGUL.test(code) && !/(^|[^\w])[TM] "|\ben \?/.test(code)) bad.push(`${i + 1}: ${line.trim().slice(0, 100)}`);
+      });
+    assert.deepEqual(bad, [], 'Korean output without an English pair');
+  });
+
+  test('ⓛ② a default run in English (HUB_SCRIPT_LANG=en) prints no Korean — steps, table check, pm2 and the end notes', async () => {
+    const db = fwd(join(T, 'enter-en.db'));
+    const [mcp, api, ui] = [await freePort(), await freePort(), await freePort()];
+    const r = run(say('', '', '', '', '', ''), {
+      ...langEnv({ HUB_SCRIPT_LANG: 'en' }),
+      DB_PATH: db,
+      INIT_ECOSYSTEM: ecosystem(mcp, api),
+      PORT_UI: ui,
+      FAKE_PM2_PORTS: JSON.stringify({ 'mcp-hub': Number(api), 'hub-ui': Number(ui) }),
+    });
+    assert.equal(r.status, 0, r.out);
+    assert.deepEqual(r.pm2, ['jlist', 'start mcp-hub', 'start hub-ui']);
+    const korean = r.out.split('\n').filter((l) => HANGUL.test(l));
+    assert.deepEqual(korean, [], 'Korean lines in an English run');
+    assert.match(r.out, /① Server dependencies — install \(npm ci\)/);
+    assert.match(r.out, /③ Create the DB tables/);
+    assert.match(r.out, /tables \d+ · triggers \d+ · indexes \d+ · applied (\d+)\/\1/);
+    assert.match(r.out, /Running \(pm2\)/);
+    assert.match(r.out, /Listens on 127\.0\.0\.1 by default/);
+  });
+
+  test('ⓛ③ --lang › HUB_SCRIPT_LANG › HUB_LANG in .env › locale · English when nothing says · bad --lang = 2', () => {
+    const db = fwd(join(T, 'none-lang.db'));
+    const envFile = (v: string) => {
+      const f = join(T, `lang-${v}.env`);
+      writeFileSync(f, `HUB_LANG=${v}\n`);
+      return fwd(f);
+    };
+    const go = (env: Record<string, string>, args: string[] = []) => run(allNo, { ...langEnv(env), DB_PATH: db }, { args });
+    const cases: Array<[string, Record<string, string>, string[], RegExp]> = [
+      ['nothing set', {}, [], EN],
+      ['LANG=ko_KR.UTF-8', { LANG: 'ko_KR.UTF-8' }, [], KO],
+      ['LC_ALL beats LANG', { LC_ALL: 'ko_KR.UTF-8', LANG: 'en_US.UTF-8' }, [], KO],
+      ['.env HUB_LANG=ko beats the locale', { INIT_ENV_FILE: envFile('ko'), LANG: 'en_US.UTF-8' }, [], KO],
+      ['.env HUB_LANG=en', { INIT_ENV_FILE: envFile('en'), LANG: 'ko_KR.UTF-8' }, [], EN],
+      ['HUB_SCRIPT_LANG beats .env', { HUB_SCRIPT_LANG: 'EN', INIT_ENV_FILE: envFile('ko') }, [], EN],
+      ['--lang beats HUB_SCRIPT_LANG', { HUB_SCRIPT_LANG: 'en' }, ['--lang', 'ko'], KO],
+      ['--lang=en form', { LANG: 'ko_KR.UTF-8' }, ['--lang=en'], EN],
+    ];
+    for (const [what, env, args, want] of cases) {
+      const r = go(env, args);
+      assert.equal(r.status, 0, `${what}: ${r.out}`);
+      assert.match(r.out, want, what);
+    }
+    const bad = go({}, ['--lang', 'xx']);
+    assert.equal(bad.status, 2, bad.out);
+    assert.deepEqual(bad.pm2, [], 'a bad --lang stops before anything runs');
+    assert.equal(go({}, ['--what']).status, 2);
   });
 });

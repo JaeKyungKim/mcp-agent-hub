@@ -48,7 +48,7 @@
 
 ### 방법 A — Windows 설치 꾸러미 (git · 빌드 도구 없이)
 
-이 저장소가 있는 Windows x64 머신에서 꾸러미를 빌드합니다(`npm ci` 뒤에):
+이 저장소가 있는 Windows x64 머신에서 Node 26으로 꾸러미를 빌드합니다(`npm ci` 뒤에):
 
 ```bash
 npx tsx scripts/build-package.ts <commit>
@@ -73,8 +73,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install-hub.ps1          #
 
 ### 방법 B — Linux 설치 꾸러미 (x64 · git · 빌드 도구 없이)
 
-네이티브 모듈(better-sqlite3, sharp)은 빌드하는 머신의 `npm ci`에서 오므로, Linux 꾸러미는 Linux x64에서 빌드합니다 —
-Windows PC의 WSL도 됩니다. 명령은 같습니다:
+네이티브 모듈(better-sqlite3, sharp)은 빌드하는 머신의 `npm ci`에서 오므로, Linux 꾸러미는 Linux x64에서 Node 26으로
+빌드합니다 — Windows PC의 WSL도 됩니다. 명령은 같습니다:
 
 ```bash
 npx tsx scripts/build-package.ts <commit>
@@ -117,6 +117,8 @@ bash init.sh
 
 `init.sh`는 단계마다 `[Y/n]`을 묻습니다: ① 서버 의존성 ② 대시보드 의존성 ③ 데이터베이스 테이블 만들기
 ④ HTTPS 인증서 ⑤ 대시보드 빌드 ⑥ pm2로 시작. 다시 실행해도 안전합니다 — 끝난 단계는 기본값이 "아니요"입니다.
+출력은 한국어 또는 영어입니다: `--lang ko` 또는 `--lang en`, 없으면 `HUB_SCRIPT_LANG`, 그다음 `.env`의 `HUB_LANG`, 그다음
+로캘(`ko` 로캘일 때만 한국어) 순서로 정합니다.
 
 > ③ 단계는 데이터베이스를 복사하지 않습니다. 빈 파일에 `drizzle/*.sql`을 차례로 실행해 테이블, 트리거, 인덱스를 만듭니다.
 > 데이터베이스를 `drizzle-kit migrate`로 만들지 **마세요** — 그 방법은 허브가 의존하는 트리거
@@ -167,7 +169,7 @@ LAN + HTTPS 허브가 뜨면 곧바로 첫 계정을 만드세요 — **계정�
 4001은 피하세요). 코드는 `ssh <user>@<hub-pc> cat <key folder>/setup-code.txt`로 읽습니다. Linux 내비게이터가 두 명령을
 맞는 경로로 보여 줍니다.
 
-로그인할 수 없게 됐나요? 허브 PC의 꾸러미 폴더에서 `node tools/auth-reset.cjs <ID>`를 실행하면(소스 체크아웃이면 `npx tsx scripts/auth-reset.ts <ID>`) 그 계정을 초기화하고 새 일회용 코드를 발급합니다. ID도 잊었다면 `--list`가 계정을 보여 줍니다.
+로그인할 수 없게 됐나요? 허브 PC의 꾸러미 폴더에서 `node tools/auth-reset.cjs <ID>`를 실행하면(소스 체크아웃이면 `npx tsx scripts/auth-reset.ts <ID>`) 그 계정을 초기화하고 새 일회용 코드를 발급합니다. ID도 잊었다면 `--list`가 계정을 보여 줍니다. 출력 언어는 `init.sh`와 같은 순서로 정합니다(`--lang ko`).
 
 ## 클라이언트 PC 연결하기
 
@@ -186,6 +188,8 @@ Windows PowerShell:
 ```powershell
 curl.exe -fsS http://<hub-address>:4001/scripts/setup-hub-tls.ps1 -o setup-hub-tls.ps1; powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-hub-tls.ps1 -OAuth -TrustBrowser
 ```
+
+스크립트는 허브의 언어(`HUB_LANG`, 기본 한국어)로 출력합니다. 영어로 보려면 주소 끝에 `?lang=en`을 붙입니다.
 
 평문 `http://`로 내려받는 것은 의도된 동작입니다 — 스크립트가 출력하는 CA 지문을 허브 PC에 표시된 지문과 비교하세요.
 그다음 Claude Code를 다시 시작하고 `/mcp`를 실행해 허브를 고른 뒤 **Authenticate**를 선택합니다. 브라우저에서 허브 계정으로
@@ -233,7 +237,7 @@ claude mcp add --transport http --scope user mcp-agent-hub http://127.0.0.1:4000
 | `HUB_DATA_DIR` | (미설정) | 데이터베이스(`hub.db`), 파일 보관소(`files/`), 인증서(`tls/`), git 미러(`repos/`)를 한곳에 두는 폴더. 아래의 개별 변수가 우선합니다. |
 | `DB_PATH` | `./hub.db` | SQLite 파일(WAL 모드). |
 | `HUB_TLS` | (미설정) | `off` = 평문 HTTP. 미설정 = 인증서가 있으면 언제나 HTTPS. |
-| `HUB_LANG` | `ko` | 모델이 읽는 글(툴 설명과 응답)의 언어: `ko` 또는 `en`. 대시보드에는 브라우저마다 따로 쓰는 언어 전환이 있습니다. |
+| `HUB_LANG` | `ko` | 모델이 읽는 글(툴 설명과 응답)의 언어: `ko` 또는 `en`. `--lang`도 `HUB_SCRIPT_LANG`도 없을 때 `init.sh`와 `auth-reset`이 출력하는 언어이기도 합니다. 대시보드에는 브라우저마다 따로 쓰는 언어 전환이 있습니다. |
 | `HUB_TRUSTED_PROXIES` | (미설정) | 허브 앞에 둔 리버스 프록시의 소켓 주소. 프록시를 앞에 둔다면 **필수**입니다 — 그렇지 않으면 모든 요청이 로컬에서 온 것처럼 보입니다. |
 | `HUB_ALLOWED_HOSTS` | (미설정) | 평문 HTTP 허브가 추가로 받을 호스트 이름(평문 허브는 IP, `localhost`, 이 PC 이름으로 온 요청만 받아 DNS 리바인딩을 막습니다). |
 | `MCP_BODY_LIMIT` | `16mb` | `/mcp` 요청 본문의 최대 크기(큰 리포트용). |
@@ -284,6 +288,9 @@ PC에서는 허브가 떠 있는지만 알려 줍니다. 처음 써 볼 만한 �
 - **백업:** `npx tsx scripts/backup-db.ts hub.db.pre-<name>`(`VACUUM INTO` 사용). `hub.db`를 `cp`로 복사하지 마세요 —
   WAL 파일이 따라오지 않습니다.
 - **로그:** 자정에 로테이트됩니다(허브가 꺼져 있던 자정은 건너뜁니다). 무언가 이상해 보이면 error 로그부터 보세요.
+- **도구의 언어:** `init.sh`, `auth-reset`, 설치 내비게이터, 클라이언트 설정 스크립트는 한국어 또는 영어로 출력합니다.
+  허브의 로그 줄과 나머지 운영 스크립트(`make-hub-tls`, `build-package`, `apply-sql`, `backup-db`, 배포 스크립트)는
+  한국어로 출력합니다.
 
 ## 개발
 

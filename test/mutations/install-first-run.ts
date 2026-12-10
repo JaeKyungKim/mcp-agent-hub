@@ -27,7 +27,7 @@ export default {
     {
       id: 'IF4',
       name: 'init.sh warns about an old Node but goes on anyway',
-      edits: [{ file: 'init.sh', from: '  ask "  그래도 계속할까요?" N || fail "Node $NODE_NEED 이상으로 올린 뒤 다시"', to: '  :' }],
+      edits: [{ file: 'init.sh', from: '  ask "$(T "  그래도 계속할까요?" "  Continue anyway?")" N || fail', to: '  : || fail' }],
       tests: ['test/init-sh.test.ts'],
       expect: [/^⭐ Node below package\.json engines/],
     },

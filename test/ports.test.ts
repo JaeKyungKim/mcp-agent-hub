@@ -130,8 +130,8 @@ test('② 게이트 — 기본 포트를 숫자로 쓰거나 PORT_* 를 직접 �
   assert.match(src('hub-ui/ui-server.ts'), /apiPort: hubApiPort\(env\),/);
   assert.equal(
     (src('scripts/auth-reset.ts').match(/\$\{SETUP_URL\}/g) ?? []).length,
-    2,
-    'auth-reset 의 두 안내 = 허브의 등록 주소',
+    4, // two notices, each in Korean and English
+    'auth-reset 의 두 안내(한국어 · 영어) = 허브의 등록 주소',
   );
 });
 

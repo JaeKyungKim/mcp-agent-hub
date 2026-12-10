@@ -48,7 +48,7 @@ There are three ways. All end in the same place: a hub on your LAN with HTTPS an
 
 ### Option A — Windows install package (no git, no build tools)
 
-Build the package on a Windows x64 machine that has this repository (after `npm ci`):
+Build the package on a Windows x64 machine that has this repository, with Node 26 (after `npm ci`):
 
 ```bash
 npx tsx scripts/build-package.ts <commit>
@@ -74,7 +74,7 @@ existing install and offers this).
 ### Option B — Linux install package (x64, no git, no build tools)
 
 The native modules (better-sqlite3, sharp) come from the building machine's `npm ci`, so build a Linux package on Linux
-x64 — WSL on a Windows PC works. The command is the same:
+x64 with Node 26 — WSL on a Windows PC works. The command is the same:
 
 ```bash
 npx tsx scripts/build-package.ts <commit>
@@ -117,6 +117,8 @@ bash init.sh
 
 `init.sh` asks `[Y/n]` at each step: ① server dependencies ② dashboard dependencies ③ create the database tables
 ④ HTTPS certificates ⑤ build the dashboard ⑥ start with pm2. It is safe to run again — finished steps default to "no".
+It prints English or Korean: `--lang en` or `--lang ko`, otherwise `HUB_SCRIPT_LANG`, then `HUB_LANG` in `.env`, then
+your locale (Korean only for a `ko` locale).
 
 > Step ③ never copies a database. It runs `drizzle/*.sql` in order on an empty file to create tables, triggers and indexes.
 > Do **not** create the database with `drizzle-kit migrate` — that path skips the triggers the hub relies on
@@ -168,7 +170,7 @@ A hub PC without a screen (for example a Linux server): from another PC, open an
 works; avoid 4001 if that PC runs a hub too). Read the code with `ssh <user>@<hub-pc> cat <key folder>/setup-code.txt`.
 The Linux navigator prints both commands with the right paths.
 
-Lost access? On the hub PC, run `node tools/auth-reset.cjs <ID>` in the package folder (from a source checkout: `npx tsx scripts/auth-reset.ts <ID>`) — it resets that account and issues a new one-time code. Forgot the ID as well? `--list` shows the accounts.
+Lost access? On the hub PC, run `node tools/auth-reset.cjs <ID>` in the package folder (from a source checkout: `npx tsx scripts/auth-reset.ts <ID>`) — it resets that account and issues a new one-time code. Forgot the ID as well? `--list` shows the accounts. It picks its language like `init.sh` (`--lang en`).
 
 ## Connect a client PC
 
@@ -179,14 +181,16 @@ stores the CA under `~/.claude/`, sets `NODE_EXTRA_CA_CERTS` in Claude Code's se
 macOS / Linux / Git Bash:
 
 ```bash
-curl -fsS http://<hub-address>:4001/scripts/setup-hub-tls.sh -o setup-hub-tls.sh && bash setup-hub-tls.sh --oauth --trust-browser
+curl -fsS "http://<hub-address>:4001/scripts/setup-hub-tls.sh?lang=en" -o setup-hub-tls.sh && bash setup-hub-tls.sh --oauth --trust-browser
 ```
 
 Windows PowerShell:
 
 ```powershell
-curl.exe -fsS http://<hub-address>:4001/scripts/setup-hub-tls.ps1 -o setup-hub-tls.ps1; powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-hub-tls.ps1 -OAuth -TrustBrowser
+curl.exe -fsS "http://<hub-address>:4001/scripts/setup-hub-tls.ps1?lang=en" -o setup-hub-tls.ps1; powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-hub-tls.ps1 -OAuth -TrustBrowser
 ```
+
+`?lang=en` makes the script print English; without it, it prints in the hub's language (`HUB_LANG`, Korean by default).
 
 Downloading over plain `http://` is intended — compare the CA fingerprint the script prints with the one shown on the hub PC.
 Then restart Claude Code, run `/mcp`, pick the hub and choose **Authenticate**: sign in with your hub account in the
@@ -235,7 +239,7 @@ needs to the dashboard). After changing `.env`, restart with `pm2 delete mcp-hub
 | `HUB_DATA_DIR` | (unset) | One folder for the database (`hub.db`), the file store (`files/`), certificates (`tls/`) and git mirrors (`repos/`). Individual variables below win. |
 | `DB_PATH` | `./hub.db` | SQLite file (WAL mode). |
 | `HUB_TLS` | (unset) | `off` = plain HTTP. Unset = HTTPS whenever certificates are present. |
-| `HUB_LANG` | `ko` | Language of the text the model reads (tool descriptions and responses): `ko` or `en`. The dashboard has its own language switch per browser. |
+| `HUB_LANG` | `ko` | Language of the text the model reads (tool descriptions and responses): `ko` or `en`. Also the language `init.sh` and `auth-reset` print when neither `--lang` nor `HUB_SCRIPT_LANG` says. The dashboard has its own language switch per browser. |
 | `HUB_TRUSTED_PROXIES` | (unset) | Socket addresses of a reverse proxy in front of the hub. **Required** if you put one in front — otherwise every request looks local. |
 | `HUB_ALLOWED_HOSTS` | (unset) | Extra host names a plain-HTTP hub accepts (it blocks DNS rebinding by accepting only IPs, `localhost` and this PC's name). |
 | `MCP_BODY_LIMIT` | `16mb` | Maximum `/mcp` request body (large reports). |
@@ -287,6 +291,9 @@ polling the MCP tools) and `run-on-machine.sh` (hold a machine lock for exactly 
 - **Backups:** `npx tsx scripts/backup-db.ts hub.db.pre-<name>` (uses `VACUUM INTO`). Do not copy `hub.db` with `cp` — the
   WAL file would be left behind.
 - **Logs:** rotate at midnight (a midnight while the hub was off is skipped). Start with the error log when something looks wrong.
+- **Language of the tools:** `init.sh`, `auth-reset`, the install navigators and the client setup scripts print English or
+  Korean. The hub's log lines and the other maintenance scripts (`make-hub-tls`, `build-package`, `apply-sql`,
+  `backup-db`, the deploy scripts) print Korean.
 
 ## Development
 

@@ -181,9 +181,22 @@ describe('③ 작은 꾸러미를 진짜로 띄운다', () => {
       for (const w of ['in the package folder', 'node tools/auth-reset.cjs --list'])
         assert.ok(helpEn.includes(w), `꾸러미 허브의 /help/login 영어 판에 "${w}" 가 없다`);
       assert.ok(!helpEn.includes('scripts/auth-reset.ts'), '꾸러미 허브의 /help/login 영어 판이 꾸러미에 없는 명령을 가리킨다');
-      const usage = spawnSync(process.execPath, [join(dir, 'tools', 'auth-reset.cjs'), '--help'], { cwd: work, env, encoding: 'utf8', windowsHide: true });
+      const usage = spawnSync(process.execPath, [join(dir, 'tools', 'auth-reset.cjs'), '--help'], {
+        cwd: work,
+        env: { ...env, HUB_SCRIPT_LANG: 'ko' },
+        encoding: 'utf8',
+        windowsHide: true,
+      });
       assert.equal(usage.status, 2, `tools/auth-reset.cjs --help 는 사용법 = 2: ${usage.stdout}${usage.stderr}`);
       assert.match(usage.stdout, /사용법: node tools\/auth-reset\.cjs --list \| <ID> \[--all\]/, '꾸러미 도구의 사용법 줄 = 꾸러미 명령');
+      // the bundled tool keeps the output language switch (audit #3780 M3)
+      const usageEn = spawnSync(process.execPath, [join(dir, 'tools', 'auth-reset.cjs'), '--help', '--lang', 'en'], {
+        cwd: work,
+        env,
+        encoding: 'utf8',
+        windowsHide: true,
+      });
+      assert.match(usageEn.stdout, /^Usage: node tools\/auth-reset\.cjs --list \| <ID> \[--all\]/, 'tools/auth-reset.cjs --lang en');
       // 인증서 만들기 명령 = 꾸러미 도구(12-02 · src/util/tls-command.ts — 대시보드 HTTPS 안내는 /auth/me 의 tlsCmd 를 그대로 싣는다 · tsx 쪽 = test/tls-command.test.ts)
       const me = (await (await fetch(`http://127.0.0.1:${api}/auth/me`)).json()) as { tlsCmd?: string };
       assert.equal(me.tlsCmd, 'node tools/make-hub-tls.cjs', '꾸러미 허브의 /auth/me tlsCmd 가 꾸러미 도구가 아니다(대시보드 HTTPS 안내가 개발 명령을 낸다)');

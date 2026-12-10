@@ -12,7 +12,7 @@ export default {
     {
       id: 'I1',
       name: '처음 설치에서 n 이라고 해도 npm ci 를 돈다',
-      edits: [{ file: 'init.sh', from: '    ask "$num $what 설치($how)" Y || return 0', to: '    true' }],
+      edits: [{ file: 'init.sh', from: '    ask "$(T "$num $what 설치($how)" "$num $what — install ($how)")" Y || return 0', to: '    true' }],
       expect: [/^① 단계마다/],
     },
     {
@@ -39,8 +39,8 @@ export default {
       edits: [
         {
           file: 'init.sh',
-          from: '옛 파일은 지우지 않고 $DB.before-init-<시각> 으로 옮깁니다" N; then',
-          to: '옛 파일은 지우지 않고 $DB.before-init-<시각> 으로 옮깁니다" Y; then',
+          from: 'moved to $DB.before-init-<time>, not deleted")" N; then',
+          to: 'moved to $DB.before-init-<time>, not deleted")" Y; then',
         },
       ],
       expect: [/^③ /],
@@ -97,7 +97,7 @@ export default {
     {
       id: 'I13',
       name: '인증서 기본값이 Y',
-      edits: [{ file: 'init.sh', from: '만들기 — $TLS_DIR · 안 만들면 평문 http" N; then', to: '만들기 — $TLS_DIR · 안 만들면 평문 http" Y; then' }],
+      edits: [{ file: 'init.sh', from: 'without them the hub runs plain http")" N; then', to: 'without them the hub runs plain http")" Y; then' }],
       expect: [/^① 엔터/],
     },
     {
@@ -159,7 +159,7 @@ export default {
     {
       id: 'I23',
       name: '허브 PC 개발 폴더(라이브 DB)에 새 drizzle 파일을 넣음',
-      edits: [{ file: 'init.sh', from: '  if dev_folder; then\n    echo "  허브 PC 개발 폴더', to: '  if false; then\n    echo "  허브 PC 개발 폴더' }],
+      edits: [{ file: 'init.sh', from: '  if dev_folder; then\n    M "  허브 PC 개발 폴더', to: '  if false; then\n    M "  허브 PC 개발 폴더' }],
       expect: [/^⑨ ③ 허브가 떠 있거나/],
     },
     {
@@ -177,7 +177,7 @@ export default {
     {
       id: 'I26',
       name: '멈춘 앱을 이름 대신 ecosystem 으로 띄움',
-      edits: [{ file: 'init.sh', from: '    here:*) $PM2 start "$1" || fail "pm2 로 $1 다시 띄우기" ;;', to: '    here:*) $PM2 start "$ECOSYSTEM" --only "$1" || fail "x" ;;' }],
+      edits: [{ file: 'init.sh', from: '    here:*) $PM2 start "$1" || fail "$(T "pm2 로 $1 다시 띄우기" "restarting $1 with pm2")" ;;', to: '    here:*) $PM2 start "$ECOSYSTEM" --only "$1" || fail "x" ;;' }],
       expect: [/^⑨ ⑥ /],
     },
     {
