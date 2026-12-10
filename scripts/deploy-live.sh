@@ -65,6 +65,13 @@
 #   것 · 없으면 바탕의 것)이 바뀌면 경고 한 줄 — 배포는 UI 만 빌드하고 hub-ui 를 다시 띄우지 않는다(src 쪽이면 허브는 재기동되지만 hub-ui 는
 #   그대로). 멈추지 않는다(종료 코드 그대로) · 띄우기는 손으로(pm2 delete hub-ui → pm2 start <실행 폴더>/ecosystem.config.js --only hub-ui →
 #   pm2 save) · --dry-run 에도 찍는다 · hub-ui 의존성을 바꿔 끼우는 배포는 hub-ui 를 다시 띄우니 그 말만.
+# 처음 한 번(실행 폴더 만들기 — 이 스크립트는 있는 실행 폴더를 새 커밋으로 옮길 뿐이다):
+#   ① git worktree add --detach <실행 폴더> <커밋>   (기본 자리 = 저장소 옆 mcphub-live · MCPHUB_LIVE_DIR 로 바꾼다)
+#   ② 실행 폴더 .env — 허브가 쓸 자리 · 받는 주소(DB_PATH · LOG_DIR · HUB_HOST 들 · 뜻 = ecosystem.config.js 머리) · HUB_TOKEN 은 넣지 않는다
+#   ③ 실행 폴더에서 npm ci → npm --prefix hub-ui ci → npm --prefix hub-ui run build
+#   ④ pm2 start <실행 폴더>/ecosystem.config.js → /health 의 commit 이 그 커밋인지 → pm2 save(재부팅 · 절전 복귀 뒤 같은 앱)
+#   그 뒤 배포는 이 스크립트로. pm2 에 실린 앱 설정(env)은 pm2 delete <앱> → pm2 start <실행 폴더>/ecosystem.config.js --only <앱> →
+#   pm2 save 로만 바뀐다(⛔ pm2 restart · stop · start 는 옛 env 그대로).
 # 사용: bash scripts/deploy-live.sh <커밋> [--migrated] [--dry-run] [--allow-held] [--allow-unverified] [--restart] [--no-bundle]
 #   --migrated  새 drizzle/*.sql 이 있을 때 — 백업과 apply-sql(DB_PATH=<라이브 DB>)을 먼저 한 뒤 이 표시로 다시 부른다(원장을 확인한다)
 #   --dry-run   검사만(백업·체크아웃·예행 기동·재기동·빌드를 하지 않는다 — 예행 포트가 비었는지·쥔 잠금·pm2 상태·/health 는 본다)
@@ -72,12 +79,15 @@
 #   --allow-unverified  쥔 잠금을 확인하지 못해도(허브는 떠 있다) 재기동한다 — 멈춘 허브를 배포로 살릴 때 · 까닭을 고칠 수 없을 때만
 #   --restart   코드가 그대로여도 허브를 다시 띄운다 — **인증서를 바꿨을 때**(make-hub-tls --force · --renew-server · 허브는 기동 때만
 #               인증서를 읽는다). 예행 기동 · 백업 · 쥔 잠금 확인은 같다 · 같은 커밋이면 백업 이름에 -r<시각>을 붙인다(이미 있으니).
-#               대시보드(hub-ui)는 따로 다시 띄운다(docs/claude/deploy.md)
+#               대시보드(hub-ui)는 따로 다시 띄운다(위 '대시보드 운영 서버')
 #   --no-bundle 묶은 판을 만들지 않고 지운다 — 다음 기동은 tsx(예전 길)
 # pm2 데몬(12-07 · 백로그 §07 배포 게이트 · 리포트 #3673 08 절): Windows 에서 데몬이 없을 때 부르는 아무 pm2 명령은 그 셸에 데몬을 새로 띄운다 —
 #   데스크톱 앱 셸이면 앱을 다시 켤 때 허브째 꺼진다(12-05 약 2시간). 그래서 pm2 를 처음 부르기 전에 데몬 프로세스(node … Daemon.js)를 보고
 #   없으면 1(라이브 무변경 · 로그온 명령 안내). 보는 법 = PowerShell Get-CimInstance · 못 보면(PowerShell 없음 · 오류) 경고만 하고 잇는다 ·
 #   Windows 밖은 보지 않는다. 시험 = HUB_DEPLOY_PM2_DAEMON_CMD(데몬 수를 찍는 sh 명령 — 이 PC 의 진짜 데몬 · CI 러너의 데몬 없음에 기대지 않게).
+#   띄우기 = 앱 바깥에서 로그온 명령으로 — 로그온 때 데몬을 띄우는 명령(pm2-windows-startup 이면 사용자 Run 키 PM2)을 WMI 로(PowerShell):
+#     Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').PM2 }
+#   확인 = 데몬 프로세스(node … Daemon.js)의 부모가 앱이 아니다 · /health. 앱 안에 이미 떴으면 pm2 kill(허브가 내려간다) 뒤 곧바로 위 명령.
 # 종료: 0 성공 · 1 사용법·검사 실패(라이브 무변경 — 다른 배포 · HUB_TOKEN · pm2 앱 자리 · pm2 데몬 없음 포함) — ⚠️ 단 재기동 **뒤** 대시보드 단계(hub-ui
 #       의존성 바꿔 끼우기 · UI 빌드)의 실패도 1 이다: 허브는 이미 배포됐다(줄이 말한다 · 진행 표가 남아 같은 명령이 거기부터 · 11-13 리포트
 #       #2211 하 8.5 — 코드를 새 번호로 가르지 않고 머리를 맞췄다) · 2 새 마이그레이션(먼저 적용 · --migrated 인데
@@ -114,7 +124,7 @@ cd "$REPO" || exit 1
 
 FULL=$(git rev-parse --verify --quiet "${TARGET}^{commit}") || { echo "커밋 $TARGET 이 없다"; exit 1; }
 SHORT=$(git rev-parse --short "$FULL")
-[ -d "$LIVE" ] || { echo "실행 폴더 $LIVE 가 없다 — 처음 한 번은 CLAUDE.md '실행 전용 폴더' 절차로 만든다"; exit 1; }
+[ -d "$LIVE" ] || { echo "실행 폴더 $LIVE 가 없다 — 처음 한 번은 이 스크립트 머리 '처음 한 번' 절차로 만든다"; exit 1; }
 
 # 동시 배포 막기(머리 "동시 배포") — mkdir 은 원자적이다
 LOCK="$LIVE.deploy.lock"
@@ -156,7 +166,7 @@ PORT_API=$(live_env PORT_API)
 LIVE_DB=$(live_env DB)
 TLS_DIR=$(live_env TLS)
 if [ "$(live_env HUB_TOKEN)" != unset ]; then
-  echo "실행 폴더 .env 에 HUB_TOKEN 값이 있다 — 실행 폴더는 꺼진 채 유지한다(소유자 결정 · 루트 CLAUDE.local.md ⛔). 그 줄을 지우고 다시. 멈춘다(라이브 무변경)"
+  echo "실행 폴더 .env 에 HUB_TOKEN 값이 있다 — 실행 폴더는 꺼진 채 유지한다(소유자 결정 · 이 스크립트 머리). 그 줄을 지우고 다시. 멈춘다(라이브 무변경)"
   exit 1
 fi
 # 허브 HTTPS(src/util/hub-tls.ts · 10-20): 인증서가 있으면 https 로 먼저 묻고 안 되면 http — 전환 배포에서는 옛 허브가 HTTP,
@@ -290,7 +300,7 @@ case "$(uname -s)" in
     case "$PM2_DAEMONS" in
       0)
         echo "pm2 데몬이 없다 — 여기서 pm2 를 부르면 이 셸에 데몬이 새로 뜬다(데스크톱 앱 셸이면 앱을 다시 켤 때 허브째 꺼진다 · 12-05)."
-        echo "  앱 바깥에서 로그온 명령으로 데몬을 먼저 띄운 뒤 다시(docs/claude/deploy.md \"Node 올리기 · pm2 데몬 다시 띄우기\"). 멈춘다(라이브 무변경)"
+        echo "  앱 바깥에서 로그온 명령으로 데몬을 먼저 띄운 뒤 다시(이 스크립트 머리 'pm2 데몬'). 멈춘다(라이브 무변경)"
         exit 1
         ;;
       '' | *[!0-9]*) echo "⚠️ pm2 데몬을 확인하지 못했다(PowerShell) — 잇는다" ;;
@@ -304,12 +314,12 @@ case "$PM2_STATUS" in
   none | unknown) ;;
   *)
     if [ "$PM2_WHERE" != here ]; then
-      echo "pm2 의 mcp-hub 가 실행 폴더($LIVE)가 아닌 $PM2_CWD 를 띄운다 — 개발 폴더 · worktree 의 ecosystem 으로 pm2 start 한 흔적(루트 CLAUDE.local.md ⛔)."
+      echo "pm2 의 mcp-hub 가 실행 폴더($LIVE)가 아닌 $PM2_CWD 를 띄운다 — 개발 폴더 · worktree 의 ecosystem 으로 pm2 start 한 흔적(이 스크립트 머리 'pm2 가 띄우는 것')."
       echo "  손 절차로 바로잡고 다시: pm2 delete mcp-hub → pm2 start \"$LIVE/ecosystem.config.js\" --only mcp-hub → pm2 save. 멈춘다(라이브 무변경)"
       exit 1
     fi
     if [ "$PM2_TOKEN" != notoken ]; then
-      echo "pm2 의 mcp-hub env 에 HUB_TOKEN 값이 실려 있다 — 개발 폴더 .env 로 pm2 start 한 흔적(실행 폴더는 꺼진 채 유지 · 루트 CLAUDE.local.md ⛔)."
+      echo "pm2 의 mcp-hub env 에 HUB_TOKEN 값이 실려 있다 — 개발 폴더 .env 로 pm2 start 한 흔적(실행 폴더는 꺼진 채 유지 · 이 스크립트 머리 'pm2 가 띄우는 것')."
       echo "  손 절차로 바로잡고 다시: pm2 delete mcp-hub → pm2 start \"$LIVE/ecosystem.config.js\" --only mcp-hub → pm2 save. 멈춘다(라이브 무변경)"
       exit 1
     fi
@@ -360,7 +370,7 @@ if [ ${#UI_PATHS[@]} -gt 0 ]; then
     if [ "$UI_DEPS" = 1 ]; then
       echo "hub-ui 가 뜰 때만 읽는 파일 ${UI_N}개가 바뀌었다($UI_NAMES) — 이번 배포는 hub-ui 의존성을 바꿔 끼우며 hub-ui 를 다시 띄우니 그때 실린다"
     else
-      echo "⚠️ hub-ui 가 뜰 때만 읽는 파일 ${UI_N}개가 바뀌었다($UI_NAMES) — 배포는 UI 만 빌드하고 hub-ui 를 다시 띄우지 않는다. 실으려면: pm2 delete hub-ui → pm2 start \"$(winpath "$LIVE")/ecosystem.config.js\" --only hub-ui → pm2 save(⛔ pm2 restart 아님 · docs/claude/deploy.md)"
+      echo "⚠️ hub-ui 가 뜰 때만 읽는 파일 ${UI_N}개가 바뀌었다($UI_NAMES) — 배포는 UI 만 빌드하고 hub-ui 를 다시 띄우지 않는다. 실으려면: pm2 delete hub-ui → pm2 start \"$(winpath "$LIVE")/ecosystem.config.js\" --only hub-ui → pm2 save(⛔ pm2 restart 아님 · 이 스크립트 머리 '대시보드 운영 서버')"
     fi
   fi
 fi
@@ -377,7 +387,7 @@ WARM_DIR="$LIVE"
 [ "$ROOT_DEPS" = 1 ] && WARM_DIR="$STAGE" # 새 의존성은 옆 폴더에만 있다 — 실행 폴더의 옛 node_modules 로 띄우면 새 의존성을 못 본다
 if [ "$NEED_RESTART" = 1 ]; then
   if [ "$PM2_STATUS" = none ]; then
-    echo "pm2 에 mcp-hub 가 없다 — 다시 띄울 앱이 없다(처음 한 번은 손 절차 · docs/claude/deploy.md). 멈춘다(라이브 무변경)"
+    echo "pm2 에 mcp-hub 가 없다 — 다시 띄울 앱이 없다(처음 한 번은 이 스크립트 머리 '처음 한 번'). 멈춘다(라이브 무변경)"
     exit 1
   fi
   [ "$PM2_STATUS" = unknown ] && echo "⚠️ pm2 목록을 못 읽었다 — 재기동 단계의 pid 확인에 맡긴다"

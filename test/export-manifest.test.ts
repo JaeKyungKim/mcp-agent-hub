@@ -10,6 +10,8 @@
 // ⑨ the shape of the public repository — the two READMEs link to each other · CLAUDE.md loads AGENTS.md · CLAUDE.local.md is not
 //   tracked ⑩ relative .md links resolve to tracked files ⑪ 공개 트리가 스스로 닫혀 있다 — 공개 트리의
 //   돌연변이 묶음이 고치는 파일 · 돌리는 시험이 모두 공개 트리 안(밖이면 공개 저장소의 npm test 가 빨갛다)
+// ⑫ paths a reader is told to follow — public .md files (design notes and the docs index aside) and the messages .sh scripts
+//   print — do not lead into the maintainer's private notes (a folder CLAUDE.md, docs/claude/, plugin/ …)
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -25,6 +27,7 @@ import {
   nativeClosure,
   nativePacks,
   nativePresence,
+  noteRefProblems,
   OS_TARGETS,
   packageSources,
   PACKAGE_SOURCES,
@@ -443,4 +446,32 @@ test('⑪ 공개 트리가 스스로 닫혀 있다 — 공개 트리의 돌연�
   }
   assert.ok(seen >= 100, `본 고침 ${seen}`);
   assert.deepEqual([...new Set(out)], [], '공개 저장소에서 npm test(돌연변이 목록 시험)가 빨개진다 — 묶음도 비공개로 빼거나 파일을 공개로');
+});
+
+test('⑫ 독자가 따라가는 글 · 스크립트 메시지가 공개 트리 밖 노트를 가리키지 않는다 · 설계 노트 · 주석 · URL 경로는 안 본다', () => {
+  const pub = publicList(ROOT);
+  const real = noteRefProblems(pub, (f) => readFileSync(join(ROOT, f), 'utf8'));
+  assert.ok(real.checked >= 100, `본 경로 ${real.checked} — 탐색기 고장?`);
+  assert.deepEqual(real.problems, [], '공개 밖 노트를 가리키는 곳');
+  const fake = new Map<string, string>([
+    ['docs/REST.md', 'see `src/api/CLAUDE.md` · `src/api/change-token.ts` · `docs/claude/admin.md` · `src/flow/` · GET /workspaces/:ws/now · https://h.example/docs/claude/x · `CLAUDE.md`.'],
+    ['docs/DESIGN-x.md', '`src/a/CLAUDE.md`'],
+    ['docs/README.md', '`docs/claude/`'],
+    ['scripts/x.sh', '# docs/claude/deploy.md\necho "see docs/claude/deploy.md and CLAUDE.local.md."\n[ -d x ] || { echo "plugin/ x"; exit 1; }\nnode scripts/y.ts docs/claude/z.md\n'],
+    ['src/api/change-token.ts', 'const a = "docs/claude/q.md";'],
+    ['src/flow/now.ts', ''],
+  ]);
+  const r = noteRefProblems([...fake.keys()], (f) => fake.get(f) ?? '');
+  assert.deepEqual(
+    r.problems.map((p) => p.replace(/ 는 공개 트리 밖.*$/, '')),
+    [
+      'docs/REST.md:1 — src/api/CLAUDE.md',
+      'docs/REST.md:1 — docs/claude/admin.md',
+      'scripts/x.sh:2 — docs/claude/deploy.md',
+      'scripts/x.sh:2 — CLAUDE.local.md',
+      'scripts/x.sh:3 — plugin/',
+    ],
+    '코드 칸 안도 본다 · 공개 파일 · 공개 폴더 · 루트 CLAUDE.md 는 안 · 설계 노트 · 색인 · 주석 · echo 밖 · .ts 는 안 본다',
+  );
+  assert.equal(r.checked, 8, 'REST 다섯 · echo 셋');
 });

@@ -13,9 +13,9 @@
   이 PC 안에서만 · 다른 PC 에서 부르려면 허브가 `HUB_HOST=0.0.0.0` 이어야 한다 · `src/util/bind-host.ts`).
 - **응답**: JSON · 칸 이름 camelCase(예외: `/health` 의 `started_at` · `tls_expiry` · `tls_san`) · 시각은 ISO + `Z`(UTC).
 - **조건부 GET**: GET 200 에 강한 `ETag` + `cache-control: no-cache` — `If-None-Match` 를 보내면 바뀌지 않았을 때 **304(본문 0)**.
-  몇몇 목록은 DB 쓰기 세대로 본문을 만들기 전에 304 를 준다(`src/api/CLAUDE.md`). 폴링은 이것을 쓴다.
+  몇몇 목록은 DB 쓰기 세대로 본문을 만들기 전에 304 를 준다(`src/api/change-token.ts`). 폴링은 이것을 쓴다.
 - **잘림**: 목록이 잘리면 잘렸다고 말한다 — `count`(돌려준 수)와 `total`(자르기 전)을 함께 싣는 목록이 있다.
-- **접근**(2026-11-02 사람 로그인 1단계 · `docs/DESIGN-hub-auth.md` 0-3 · `src/auth/CLAUDE.md`): **LAN + HTTPS 허브에 계정이 생기면**
+- **접근**(2026-11-02 사람 로그인 1단계 · `docs/DESIGN-hub-auth.md` 0-3 · 접근 표 `src/auth/access.ts`): **LAN + HTTPS 허브에 계정이 생기면**
   아래 표의 "세션 없이" 줄 밖은 **로그인 세션**(대시보드 쿠키 `__Host-hub_session` · 쓰기는 `X-CSRF-Token`)이 있어야 한다 — 없으면
   **401** `{"error":"login_required"}`(LAN 평문 허브는 `https_required`) · 영향 큰 동작(파일 · 판 삭제 · 로그인 회수)은 TOTP 를 다시 받은
   세션(5분)만 — 아니면 403 `step_up_required`. 계정이 0개이거나 루프백 전용 허브(`HUB_HOST` 기본)면 지금처럼 열려 있다.
@@ -43,7 +43,7 @@ curl http://127.0.0.1:4001/health
 | `version` | ✓ | ✓ | `package.json` 의 version(모르면 null) — **판을 가르는 것은 `commit`** |
 | `commit` · `dirty` | ✓ | ✓ | 기동 때 한 번 잰 짧은 커밋 · 커밋 안 된 변경 유무(모르면 null — 추측하지 않는다) |
 | `started_at` | ✓ | ✓ | 프로세스 기동 시각 — "언제 다시 떴나" |
-| `boot` | ✓ | ✓ | `bundle`(실행 폴더의 묶은 판) · `tsx` · `package`(설치 꾸러미 — `version` · `commit` · `dirty` 는 꾸러미 도장 `stamp.json` · git 안 부름 · `scripts/package/CLAUDE.md`) |
+| `boot` | ✓ | ✓ | `bundle`(실행 폴더의 묶은 판) · `tsx` · `package`(설치 꾸러미 — `version` · `commit` · `dirty` 는 꾸러미 도장 `stamp.json` · git 안 부름 · `src/util/build-info.ts`) |
 | `uptime` | 초 | — | |
 | `tools` | 툴 **이름 목록** | 툴 **수** | 4000 은 `toolCount` 도 준다 — `toolCount === tools.length` 로 자기정합성만 본다 |
 | `tls` | ✓ | ✓ | 그 포트가 HTTPS 로 떴나 |
@@ -92,7 +92,7 @@ curl http://127.0.0.1:4001/health
 
 엔트리는 지울 수 없고 본문은 바뀌지 않는다(DB 트리거). 인수 확인(ack)은 MCP `ack_entry` 로만.
 
-## 메인 화면(Flow 탭) — 기다림 · 줄기 · 히스토리 · 누른 한 건 (2026-11-07 · `src/flow/CLAUDE.md`)
+## 메인 화면(Flow 탭) — 기다림 · 줄기 · 히스토리 · 누른 한 건 (2026-11-07 · `src/flow/`)
 
 | 경로 | 인자 | 돌려주는 것 |
 |---|---|---|
@@ -102,7 +102,7 @@ curl http://127.0.0.1:4001/health
 | `GET /messages/:id` | `workspace`(필수) | 한 건 **본문** — `{ id, from, fromWorkspace, isDirect, system, type, refMsgId, createdAt, targets, content, contentSize, threadId }` (MCP `get_message` 와 같은 조회 · 읽음 처리 없음 · 다른 워크스페이스 = 403) |
 | `GET /threads/:id` | `workspace`(필수) | 줄기 하나의 **본문** — `{ workspace, date, thread, truncated, before, messages }` (`:id` = 줄기 안 아무 번호 · `before` = 앞 날 답 대상 몇 단계) |
 
-## 관리 탭 — 허브 전체 (2026-11-18 · 기획 #2411 1단계 · 11-21 2단계 · 3단계 · `docs/claude/admin.md`)
+## 관리 탭 — 허브 전체 (2026-11-18 · 기획 #2411 1단계 · 11-21 2단계 · 3단계 · `src/admin/`)
 
 응답에 경로 · 값 · 토큰은 없다(이름 · 수 · 있음/없음만 · 주소는 끝자리만) · 판정(`tone` = ok · warn · bad · unknown)은 서버가 정한다 · 운영 · 저장 공간 · 히스토리는 변경 토큰 없음(디스크 · 시계 · env · 감시 표 밖을 읽는다 — 본문 ETag) · 이용 · 오류는 싼 변경 토큰(감시 표 하나씩 + 날짜) · 세션 목록은 새 경로 없이 `GET /devices`.
 

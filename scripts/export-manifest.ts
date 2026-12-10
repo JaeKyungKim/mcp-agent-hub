@@ -28,7 +28,8 @@
 //     sharp 의 .mjs 는 남긴다 — src/api/routes/images.ts 가 import('sharp') 로 부른다(import 조건 = dist/index.mjs).
 // ■ CLI:
 //     npx tsx scripts/export-manifest.ts public  [--root <저장소>] [--check]   (--check = every tracked file is in the public scope ·
-//                                                                             relative .md links point at tracked files)
+//                                                                             relative .md links point at tracked files ·
+//                                                                             no reader-facing path leads into private notes)
 //     npx tsx scripts/export-manifest.ts package [--os win32-x64|linux-x64|darwin-arm64] [--root <저장소>] [--scan]   (--os 기본 = 이 PC)
 //   stdout = 실을 파일 한 줄씩(저장소 기준 · 가지치기 뒤 · 이 node_modules 에 없는 꾸러미는 폴더째 끝에 /) · stderr = 요약 · 꾸러미마다
 //   실음 · 뺌(수 · 크기) · 빠진 것. --scan = 실을 파일 모두에 결과물 위생 게이트(scripts/hygiene-scan.ts 와 같은 함수 · 값은 안 찍는다).
@@ -105,6 +106,47 @@ export function mdLinkProblems(files: string[], read: (file: string) => string):
       const target = posix.normalize(posix.join(posix.dirname(f), p)).replace(/\/+$/, '');
       if (!out.has(target) && !dirs.has(target)) problems.push(`${f} — 링크 ${href} 가 공개 트리 밖을 가리킨다(${target})`);
     }
+  }
+  return { checked, problems };
+}
+
+/** Design notes are records of their time, and the docs index says the notes they mention are not published. */
+export const NOTE_REF_SKIP = /^docs\/(?:DESIGN-[^/]+|README)\.md$/;
+/** A path that starts at a top folder of the repository, or names a CLAUDE.md — URL paths and patterns do not match. */
+const NOTE_REF_TOKEN =
+  /(?<![\w./<>$-])((?:src|hub-ui|test|scripts|drizzle|docs|plugin|bridge|RestAPI|\.github)\/[\w./-]*|(?:[\w.-]+\/)*CLAUDE(?:\.local)?\.md)/g;
+
+/**
+ * Paths a reader is told to follow that lead outside the public tree — a folder CLAUDE.md, docs/claude/, plugin/ and the
+ * like are the maintainer's own notes, there on the maintainer's machine and missing for everyone else. Read: the public
+ * .md files (code spans included, except NOTE_REF_SKIP) and the echo / printf lines of the public .sh files (comments are
+ * left alone). A folder counts as inside when a public file is in it or the scope would take a file there.
+ */
+export function noteRefProblems(files: string[], read: (file: string) => string): { checked: number; problems: string[] } {
+  const dirs = new Set<string>();
+  for (const t of files) for (let d = posix.dirname(t); d !== '.'; d = posix.dirname(d)) dirs.add(d);
+  const problems: string[] = [];
+  let checked = 0;
+  for (const f of files) {
+    let lines: string[];
+    if (/\.md$/i.test(f)) {
+      if (NOTE_REF_SKIP.test(f)) continue;
+      lines = read(f).split('\n');
+    } else if (/\.sh$/.test(f)) {
+      lines = read(f)
+        .split('\n')
+        .map((l) => (/^\s*#/.test(l) ? '' : (l.match(/\b(?:echo|printf)\b.*/)?.[0] ?? '')));
+    } else continue;
+    lines.forEach((line, n) => {
+      for (const x of line.matchAll(NOTE_REF_TOKEN)) {
+        const p = x[1].replace(/\.+$/, '');
+        checked++;
+        const q = p.replace(/\/+$/, '');
+        const folder = p.endsWith('/') || !/\.\w+$/.test(posix.basename(q));
+        const outside = folder ? !dirs.has(q) && !inPublicScope(`${q}/x`) : !inPublicScope(q);
+        if (outside) problems.push(`${f}:${n + 1} — ${p} 는 공개 트리 밖(유지 관리자 노트)을 가리킨다`);
+      }
+    });
   }
   return { checked, problems };
 }
@@ -429,7 +471,9 @@ export function main(argv: string[]): number {
     if (check) {
       // The list is printed either way; --check adds the two repository invariants to the exit code.
       problems.push(...privateTracked(tracked).map((f) => `${f} — 추적 파일인데 공개 범위(PUBLIC_SCOPE) 밖이다(비공개 노트를 커밋했나)`));
-      problems.push(...mdLinkProblems(files, (f) => (existsSync(join(root, f)) ? readFileSync(join(root, f), 'utf8') : '')).problems);
+      const readIn = (f: string) => (existsSync(join(root, f)) ? readFileSync(join(root, f), 'utf8') : '');
+      problems.push(...mdLinkProblems(files, readIn).problems);
+      problems.push(...noteRefProblems(files, readIn).problems);
     }
     files.forEach((f) => out(f));
     err(`공개 트리(D4): 파일 ${files.length}`);

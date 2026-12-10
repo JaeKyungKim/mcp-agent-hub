@@ -8,8 +8,9 @@ These are the design notes written while the hub was built. Most are in Korean; 
 - `#1234` and "report #1234" are entries in the internal hub (messages, reports, handoffs) used during development. They
   are not published; the numbers are kept so the notes stay traceable to each other.
 - Dates without a year are 2026 (`10-19` = 2026-10-19).
-- Mentions of `CLAUDE.md` files and `docs/claude/` refer to the maintainers' own development and operations notes,
-  which are not published. The code and tests they describe are.
+- Mentions of `CLAUDE.md` files and `docs/claude/` — in these notes and in code comments — refer to the maintainers' own
+  development and operations notes, which are not published. The code and tests they describe are. Documents meant to
+  be followed (REST.md, the READMEs) and the messages scripts print do not point at them (`test/export-manifest.test.ts` ⑫).
 - For how to install and use the hub today, start with the [root README](../README.md).
 
 ## Reference

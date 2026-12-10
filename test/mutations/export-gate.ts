@@ -7,7 +7,8 @@
 //   (latin1 · utf16le 짝 · 홀 자리) · CLI 종료 코드(걸림 1 · 읽은 파일 0 = 2) · 출력에 값이 없다 · 추적 파일 게이트와 같은 훑기 길
 //   (G3 = 두 게이트가 함께 빨강)
 //   (R) the public repository: every tracked file is in the scope · README.md is in it · `public --check` · .md links resolve
-//   (folders count · code spans do not) · the two READMEs link to each other
+//   (folders count · code spans do not) · the two READMEs link to each other · reader-facing paths (code spans included)
+//   do not lead into the private notes
 // ⚠️ 바꿀 글에 주소 · 경로 · 키 머리를 글자 그대로 넣지 않는다(이 파일도 공개 트리 안).
 // 돌리기 = npm run mutate -- export-gate
 import type { MutationBundle } from './types';
@@ -78,6 +79,13 @@ export default {
       edits: [{ file: 'README.ko.md', from: '[English](README.md) · **한국어**', to: '[English](README.en.md) · **한국어**' }],
       tests: TM,
       expect: [/^⑨ /, /^⑩ /],
+    },
+    {
+      id: 'NR1',
+      name: '노트 가리킴 검사가 코드 칸을 건너뛴다(링크 검사처럼) — REST.md 의 경로는 모두 코드 칸 안이다',
+      edits: [{ file: M, from: "      lines = read(f).split('\\n');\n", to: "      lines = read(f).replace(/`[^`\\n]*`/g, '').split('\\n');\n" }],
+      tests: TM,
+      expect: [/^⑫ /],
     },
     {
       id: 'M2',

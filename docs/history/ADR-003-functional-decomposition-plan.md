@@ -1,8 +1,8 @@
 # ADR-003 | 기능 분해(Functional Decomposition) 기반 개발 계획서
 
-> **기록(그때 기준 · 2026-03-28)** — 첫 판(기능 F1 ~ F12)의 개발 계획이다. 지금과 다른 것: 에이전트용 SSE 푸시(`/sse`)는 2026-10-26 에 닫혔다 · 플로우차트는 ReactFlow 가 아니다 · 툴 · 표 · 인증(HTTPS · 로그인)이 크게 늘었다. 지금 쓰는 법은 루트 `README.md`, 지금 설계는 `docs/README.md` 의 목록을 본다.
+> **기록(그때 기준 · 2026-03-28)** — 첫 판(기능 F1 ~ F12)의 개발 계획이다. 지금과 다른 것: 에이전트용 SSE 푸시(`/sse`)는 2026-10-26 에 닫혔다 · 플로우차트는 ReactFlow 가 아니다 · 툴 · 표 · 인증(HTTPS · 로그인)이 크게 늘었다. 4 절의 SQL 시나리오 파일과 테스트 결과 문서는 공개 저장소에 옮기지 않았다(지금 시험 = `test/` · `npm test`). 지금 쓰는 법은 루트 `README.md`, 지금 설계는 `docs/README.md` 의 목록을 본다.
 >
-> **Historical record (as of 2026-03-28).** The first development plan (features F1–F12). Since then the agent SSE push (`/sse`) was closed (2026-10-26), the dashboard no longer uses ReactFlow, and tools, tables and authentication (HTTPS, sign-in) grew a lot. For how the hub works today, read the root `README.md`; `docs/README.md` indexes the current design notes.
+> **Historical record (as of 2026-03-28).** The first development plan (features F1–F12). Since then the agent SSE push (`/sse`) was closed (2026-10-26), the dashboard no longer uses ReactFlow, and tools, tables and authentication (HTTPS, sign-in) grew a lot. The SQL scenario files of section 4 and the test results document were not carried into the public repository (today's tests: `test/`, `npm test`). For how the hub works today, read the root `README.md`; `docs/README.md` indexes the current design notes.
 
 | 항목 | 내용 |
 |------|------|
@@ -291,8 +291,7 @@ MCP Agent Hub [L0]
 
 ## 4. SQL 시나리오별 입력 테스트
 
-> 모든 SQL 파일은 `docs/sql-test-scenarios/` 디렉토리에 위치한다.
-> 실행 방법: `sqlite3 hub.db < docs/sql-test-scenarios/XX-scenario.sql`
+> 시나리오마다 SQL 파일 하나를 첫 판 저장소의 시나리오 폴더에 두고 `sqlite3` 로 돌렸다 — **그 파일들은 공개 저장소에 없다**(머리의 기록 안내).
 
 ### 시나리오 목록
 
@@ -322,7 +321,7 @@ MCP Agent Hub [L0]
 
 ### 시나리오 상세
 
-각 시나리오의 상세 SQL은 `docs/sql-test-scenarios/` 디렉토리의 개별 `.sql` 파일을 참조한다.
+각 시나리오의 상세 SQL 은 시나리오 폴더의 개별 `.sql` 파일에 있었다(공개 저장소에 없다).
 
 #### 시나리오 1: 계층 등록 및 FK 무결성 검증
 
@@ -603,7 +602,7 @@ curl -N "http://localhost:4001/sse?agent_id=calc-app-calc-server-a&session_id=te
 |------|------|
 | `ecosystem.config.js` | pm2 프로세스 설정 |
 | `hub-ui/dist/` | Vite 프로덕션 빌드 |
-| `docs/test-results.md` | 테스트 결과 문서 |
+| 테스트 결과 문서 | 공개 저장소에 없다 |
 
 #### 수락 기준
 

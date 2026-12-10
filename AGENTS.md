@@ -20,6 +20,9 @@ context and block reports. Three parts, one repository:
 Workspace → project → agent is the data model; workspaces never see each other's messages except through direct
 messages.
 
+Code comments that cite a folder `CLAUDE.md` or other maintainer notes point to files that are not published (see
+[docs/README.md](docs/README.md)) — the code and the tests are the reference.
+
 ## Setup and commands
 
 Node.js (the version range in `package.json` `engines`) and npm. On Windows, Git for Windows provides the bash and openssl some tests use.
