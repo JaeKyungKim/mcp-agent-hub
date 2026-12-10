@@ -15,7 +15,7 @@ You need Node.js 24 or 26 (the `engines` range in `package.json`; 26 recommended
 Bash and openssl); Windows PowerShell 5.1 is used by the install-navigator tests.
 
 ```bash
-git clone <repository-url> mcp-agent-hub
+git clone https://github.com/JaeKyungKim/mcp-agent-hub.git mcp-agent-hub
 cd mcp-agent-hub
 npm ci
 npm --prefix hub-ui ci

@@ -1,8 +1,16 @@
 {
   "name": "mcphub",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Self-hosted hub for Claude agents on one LAN: targeted messages, handoffs, shared context, reports and a web dashboard",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JaeKyungKim/mcp-agent-hub.git"
+  },
+  "homepage": "https://github.com/JaeKyungKim/mcp-agent-hub#readme",
+  "bugs": {
+    "url": "https://github.com/JaeKyungKim/mcp-agent-hub/issues"
+  },
   "scripts": {
     "dev": "node scripts/dev.cjs",
     "typecheck": "tsc -p tsconfig.test.json",

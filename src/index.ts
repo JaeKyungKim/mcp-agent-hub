@@ -16,7 +16,7 @@ import { startMachineSweeper } from './machines/store';
 import { sqlite } from './db';
 import { startWalCheckpointLoop } from './db/checkpoint';
 import { startApiServer } from './api/index';
-import { BUILD } from './util/build-info';
+import { BUILD, SERVER_INFO } from './util/build-info';
 import { monitorPingAll } from './sse/monitor';
 import { pickStaleSessions, STALE_SESSION_MS } from './mcp/session-sweeper';
 import {
@@ -88,7 +88,7 @@ const TOOL_NAMES = TOOL_MANIFEST.map((t) => t.name);
 // 안내문(instructions)은 세션마다 다르다 — 그 클라이언트가 붙은 호스트로 주소를 채운다(src/mcp/instructions.ts).
 function createServer(instructions: string): McpServer {
   const server = new McpServer(
-    { name: 'mcp-agent-hub', version: '1.0.0' },
+    SERVER_INFO,
     { capabilities: { logging: {} }, instructions },
   );
 

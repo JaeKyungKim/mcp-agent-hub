@@ -110,7 +110,7 @@ running hub's package folder and offers the upgrade: the old `.env` is kept as i
 ### Option C — from source (Windows, Linux, macOS)
 
 ```bash
-git clone <repository-url> mcp-agent-hub
+git clone https://github.com/JaeKyungKim/mcp-agent-hub.git mcp-agent-hub
 cd mcp-agent-hub
 bash init.sh
 ```

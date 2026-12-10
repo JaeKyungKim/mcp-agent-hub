@@ -18,6 +18,7 @@ import { hubLang } from '../i18n/lang';
 import { httpsGuide } from '../util/https-guide';
 import { LANG_VARY, pickLang } from '../util/accept-language';
 import { clientIpOf } from '../util/client-ip';
+import { SERVER_INFO } from '../util/build-info';
 import { log } from '../util/log';
 import { EV } from '../util/log-events';
 
@@ -56,7 +57,7 @@ export function createPlainMcpGuideApp(info: () => PlainGuideInfo): express.Expr
       const client = typeof name === 'string' ? `, client=${name.slice(0, 80)}` : '';
       log(EV.tls.plainMcp, { ip, client, ua: ua.slice(0, 80) });
     }
-    const server = new McpServer({ name: 'mcp-agent-hub', version: '1.0.0' }, { instructions: g.text });
+    const server = new McpServer(SERVER_INFO, { instructions: g.text });
     const note = tr`⚠️ 허브가 HTTPS 로 옮겼습니다 — 이 연결(옛 http 주소)로는 쓸 수 없습니다. 부르면 설정 안내를 받습니다.`;
     for (const tool of toolManifestFor(lang)) {
       server.registerTool(tool.name, { title: tool.title ?? undefined, description: note }, async () => ({

@@ -104,3 +104,6 @@ function read(): BuildInfo {
 
 /** 기동 시 1회 계산되어 고정된다. */
 export const BUILD: BuildInfo = read();
+
+/** What MCP clients see in initialize (serverInfo): the version is the one /health reports (package.json, or the package stamp). */
+export const SERVER_INFO = { name: 'mcp-agent-hub', version: BUILD.version ?? '0.0.0' };

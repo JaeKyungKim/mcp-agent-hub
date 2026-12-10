@@ -110,7 +110,7 @@ bash install-hub.sh          # --check를 붙이면 살펴보기만, --lang en�
 ### 방법 C — 소스에서 (Windows, Linux, macOS)
 
 ```bash
-git clone <repository-url> mcp-agent-hub
+git clone https://github.com/JaeKyungKim/mcp-agent-hub.git mcp-agent-hub
 cd mcp-agent-hub
 bash init.sh
 ```
