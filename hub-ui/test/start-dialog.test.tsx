@@ -203,8 +203,9 @@ describe('영어', () => {
   test('⭐ 영어 화면 — 다섯 단계 · 단추에 한글 0 · 같은 꼴', async () => {
     await setLang('en');
     try {
-      const html = view(SIGNED_IN, EMPTY_HUB, { commands: setupCommands('192.0.2.10', 4001) });
+      const html = view(SIGNED_IN, EMPTY_HUB, { commands: setupCommands('192.0.2.10', 4001, 'en') });
       assert.equal(HANGUL.exec(html), null, html.slice(0, 400));
+      assert.ok(copyTexts(html)[0].includes('setup-hub-tls.ps1?lang=en'), 'English screen asks the script for English');
       assert.ok(html.includes('1 of 5 steps done'));
       assert.ok(html.includes('Connect another PC'));
       const [, , prompt] = copyTexts(html);

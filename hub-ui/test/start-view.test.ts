@@ -300,11 +300,22 @@ describe('③ 기억 — localStorage(허브 주소마다 · O3)', () => {
 });
 
 describe('④ 다른 PC 명령 · 허브 주소', () => {
-  test('⭐ 명령 꼴 = README.md "Connect a client PC"(옵션까지) — PowerShell · macOS · Linux', () => {
-    const readme = read('../../README.md');
-    const c = setupCommands('<hub-address>', DEFAULT_REST_PORT);
-    assert.ok(readme.includes(`\n${c.ps1}\n`), `README 에 없는 PowerShell 꼴: ${c.ps1}`);
-    assert.ok(readme.includes(`\n${c.sh}\n`), `README 에 없는 sh 꼴: ${c.sh}`);
+  test('⭐ 명령 꼴 = 화면 언어의 README "Connect a client PC"(옵션까지) — 영어 = README.md(?lang=en) · 한국어 = README.ko.md · PowerShell · macOS · Linux', () => {
+    for (const [file, l] of [
+      ['../../README.md', 'en'],
+      ['../../README.ko.md', 'ko'],
+    ] as const) {
+      const readme = read(file);
+      const c = setupCommands('<hub-address>', DEFAULT_REST_PORT, l);
+      assert.ok(readme.includes(`\n${c.ps1}\n`), `${file} 에 없는 PowerShell 꼴: ${c.ps1}`);
+      assert.ok(readme.includes(`\n${c.sh}\n`), `${file} 에 없는 sh 꼴: ${c.sh}`);
+    }
+    assert.ok(setupCommands('<hub-address>', DEFAULT_REST_PORT, 'en').sh.includes('"http://<hub-address>:4001/scripts/setup-hub-tls.sh?lang=en"'));
+    assert.equal(setupCommands('<hub-address>', DEFAULT_REST_PORT).sh, setupCommands('<hub-address>', DEFAULT_REST_PORT, 'ko').sh, '기본 = 한국어 꼴');
+  });
+
+  test('⭐ 배선 — 시작하기 창은 지금 화면 언어로 명령을 만든다(GettingStarted.tsx)', () => {
+    assert.match(read('../src/start/GettingStarted.tsx'), /setupCommands\([^;]*, lang\(\)\)\}/);
   });
 
   test('⭐ 허브 주소 · 포트가 채워진다(포트 = /health 의 port)', () => {

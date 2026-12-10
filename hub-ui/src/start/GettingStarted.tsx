@@ -10,7 +10,7 @@ import type { RestReach } from '../frame/statusView';
 import { FRAME_FOCUS, OUTLINE_CONTROL } from '../frame/frameStyle';
 import { NavIcon } from '../nav/icons';
 import { hashForTab, navItem } from '../nav/menu';
-import { t } from '../i18n';
+import { lang, t } from '../i18n';
 import { rich } from '../i18n/rich';
 import { decideAutoOpen, startStartData } from './startData';
 import {
@@ -163,7 +163,7 @@ function StartDialog({ host }: { host: string }) {
       setupUrl={notice?.kind === 'setup' ? notice.url : null}
       tlsCmd={tlsCmdOf(auth)}
       agents={facts.agents}
-      commands={setupCommands(hubHost ?? t().start.steps.otherPc.hostPlaceholder, facts.restPort ?? DEFAULT_REST_PORT)}
+      commands={setupCommands(hubHost ?? t().start.steps.otherPc.hostPlaceholder, facts.restPort ?? DEFAULT_REST_PORT, lang())}
       hostKnown={hubHost !== null}
       onClose={close}
       onSkipOtherPc={skipOtherPc}

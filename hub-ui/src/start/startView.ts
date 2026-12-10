@@ -19,6 +19,7 @@
 import type { AuthState } from '../auth/authClient';
 import type { DevicesResponse } from '../components/devices/devicesView';
 import type { AuthOverview } from '../components/devices/authView';
+import type { Lang } from '../i18n/langs';
 
 export const STEP_IDS = ['account', 'thisPc', 'otherPc', 'agent', 'first'] as const;
 export type StepId = (typeof STEP_IDS)[number];
@@ -229,12 +230,17 @@ export function hubHostOf(hostname: string): string | null {
   return hostname.trim();
 }
 
-/** 설정 스크립트 한 줄(README.md "Connect a client PC" 와 같은 꼴 · 옵션까지 — 시험이 README 와 대조) */
-export function setupCommands(host: string, port: number): { ps1: string; sh: string } {
+/**
+ * The setup script commands, in the same form as the README of the screen language ("Connect a client PC", options
+ * included — the test compares en with README.md and ko with README.ko.md). An English screen asks for ?lang=en so the
+ * script prints English; without it the script prints the hub's language. The quotes keep zsh from globbing the `?`.
+ */
+export function setupCommands(host: string, port: number, lang: Lang = 'ko'): { ps1: string; sh: string } {
   const base = `http://${host}:${port}/scripts/setup-hub-tls`;
+  const url = (ext: 'ps1' | 'sh') => (lang === 'ko' ? `${base}.${ext}` : `"${base}.${ext}?lang=en"`);
   return {
-    ps1: `curl.exe -fsS ${base}.ps1 -o setup-hub-tls.ps1; powershell -NoProfile -ExecutionPolicy Bypass -File .\\setup-hub-tls.ps1 -OAuth -TrustBrowser`,
-    sh: `curl -fsS ${base}.sh -o setup-hub-tls.sh && bash setup-hub-tls.sh --oauth --trust-browser`,
+    ps1: `curl.exe -fsS ${url('ps1')} -o setup-hub-tls.ps1; powershell -NoProfile -ExecutionPolicy Bypass -File .\\setup-hub-tls.ps1 -OAuth -TrustBrowser`,
+    sh: `curl -fsS ${url('sh')} -o setup-hub-tls.sh && bash setup-hub-tls.sh --oauth --trust-browser`,
   };
 }
 

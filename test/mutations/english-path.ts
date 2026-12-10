@@ -9,7 +9,7 @@ const PICK = 'src/i18n/script-lang.ts';
 const T_INIT = ['test/init-sh.test.ts'];
 
 export default {
-  about: 'init.sh · auth-reset print the chosen language (--lang › HUB_SCRIPT_LANG › HUB_LANG › locale) · no unpaired Korean line · README ?lang=en',
+  about: 'init.sh · auth-reset print the chosen language (--lang › HUB_SCRIPT_LANG › HUB_LANG › locale) · no unpaired Korean line · README ?lang=en · dashboard commands follow the screen language',
   tests: ['test/script-lang.test.ts'],
   mutations: [
     // init.sh
@@ -117,6 +117,21 @@ export default {
       name: 'README.md client command without ?lang=en (an English reader gets Korean output)',
       edits: [{ file: 'README.md', from: '/scripts/setup-hub-tls.sh?lang=en"', to: '/scripts/setup-hub-tls.sh"' }],
       expect: [/^④ README/],
+    },
+    // the dashboard's Getting started dialog shows the same client commands as the README of its screen language
+    {
+      id: 'SL8',
+      name: 'the dashboard client command ignores the screen language (an English screen gets the Korean form)',
+      edits: [{ file: 'hub-ui/src/start/startView.ts', from: "(lang === 'ko' ? `${base}.${ext}`", to: "(true ? `${base}.${ext}`" }],
+      tests: ['hub-ui/test/start-view.test.ts'],
+      expect: [/^⭐ 명령 꼴 = 화면 언어의 README/],
+    },
+    {
+      id: 'SL9',
+      name: 'the Getting started dialog builds the commands without the screen language',
+      edits: [{ file: 'hub-ui/src/start/GettingStarted.tsx', from: 'DEFAULT_REST_PORT, lang())}', to: 'DEFAULT_REST_PORT)}' }],
+      tests: ['hub-ui/test/start-view.test.ts'],
+      expect: [/^⭐ 배선 — 시작하기 창은/],
     },
   ],
 } satisfies MutationBundle;
