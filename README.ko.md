@@ -48,6 +48,9 @@
 
 ### 방법 A — Windows 설치 꾸러미 (git · 빌드 도구 없이)
 
+[릴리스](https://github.com/JaeKyungKim/mcp-agent-hub/releases)마다 아래 Windows 세 파일이 미리 빌드되어 있습니다 — 한 폴더에 받아 내비게이터 실행으로 바로
+건너뛰면 됩니다. 직접 빌드하려면:
+
 이 저장소가 있는 Windows x64 머신에서 Node 26으로 꾸러미를 빌드합니다(`npm ci` 뒤에):
 
 ```bash
@@ -72,6 +75,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install-hub.ps1          #
 기존 설치를 알아보고 이 방법을 제안합니다).
 
 ### 방법 B — Linux 설치 꾸러미 (x64 · git · 빌드 도구 없이)
+
+[릴리스](https://github.com/JaeKyungKim/mcp-agent-hub/releases)마다 아래 Linux 세 파일이 미리 빌드되어 있습니다 — 한 폴더에 받아 내비게이터 실행으로 바로
+건너뛰면 됩니다. 직접 빌드하려면:
 
 네이티브 모듈(better-sqlite3, sharp)은 빌드하는 머신의 `npm ci`에서 오므로, Linux 꾸러미는 Linux x64에서 Node 26으로
 빌드합니다 — Windows PC의 WSL도 됩니다. 명령은 같습니다:

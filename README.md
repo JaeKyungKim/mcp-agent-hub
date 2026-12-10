@@ -48,6 +48,9 @@ There are three ways. All end in the same place: a hub on your LAN with HTTPS an
 
 ### Option A — Windows install package (no git, no build tools)
 
+Every [release](https://github.com/JaeKyungKim/mcp-agent-hub/releases) includes the three Windows files below, prebuilt — download them into one folder and skip to
+running the navigator. To build them yourself instead:
+
 Build the package on a Windows x64 machine that has this repository, with Node 26 (after `npm ci`):
 
 ```bash
@@ -72,6 +75,9 @@ newer package can upgrade in place: `node install.cjs --upgrade-from <old packag
 existing install and offers this).
 
 ### Option B — Linux install package (x64, no git, no build tools)
+
+Every [release](https://github.com/JaeKyungKim/mcp-agent-hub/releases) includes the three Linux files below, prebuilt — download them into one folder and skip to
+running the navigator. To build them yourself instead:
 
 The native modules (better-sqlite3, sharp) come from the building machine's `npm ci`, so build a Linux package on Linux
 x64 with Node 26 — WSL on a Windows PC works. The command is the same:
