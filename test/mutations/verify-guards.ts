@@ -124,8 +124,8 @@ export default {
       edits: [
         {
           file: 'src/tools/patch-context.ts',
-          from: '.set({ value: after, updatedAt: now })',
-          to: '.set({ value: after, updatedAt: now, ownerId: owner_id })',
+          from: '.set({ value: after, updatedAt: at })',
+          to: '.set({ value: after, updatedAt: at, ownerId: owner_id })',
         },
       ],
       tests: ['test/context-patch.test.ts'],
