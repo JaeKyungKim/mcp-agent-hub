@@ -30,7 +30,7 @@ import { basename, dirname, join } from 'node:path';
 import { NAVIGATOR, NAVIGATOR_SH, navigatorShBytes, packageName, sha256File, writeNavigatorSh } from '../scripts/build-package';
 import { walkFiles } from '../scripts/hygiene-scan';
 import { writeTarGz } from '../scripts/package/tar';
-import { childEnv, cleanupKit, fakePm2, freePort, killPid, miniPackage, REPO, restamp, type FakePm2 } from './package-kit';
+import { childEnv, cleanupKit, fakePm2, freePort, killPid, miniPackage, PKG_VERSION, REPO, restamp, type FakePm2 } from './package-kit';
 import { routeAddress } from '../src/util/hub-tls';
 
 const LINUX = process.platform === 'linux';
@@ -577,7 +577,7 @@ describe('Linux 설치 내비게이터(install-hub.sh)', { skip: !LINUX && 'Linu
     const r = await runNavSh(t.nav, ['--check'], env);
     assert.equal(r.code, 5, both(r));
     assert.match(r.out, /⚠️ +6 이미 깔렸나 — pm2 에 앱이 없다 · 저장된 pm2 목록\(dump\)의 허브는 옛 꾸러미 /, `저장된 목록을 안 봤다:\n${r.out}`);
-    assert.ok(r.out.includes(`옛 꾸러미 ${o.dir}(1.0.0 · abcdef0)의 것이다`), r.out);
+    assert.ok(r.out.includes(`옛 꾸러미 ${o.dir}(${PKG_VERSION} · abcdef0)의 것이다`), r.out);
     assert.ok(r.out.includes(`--upgrade-from ${o.dir})`), `할 일에 판 올리기가 없다:\n${r.out}`);
     assert.match(r.out, /✅ +7 설치 꼴 — 건너뜀 — 옛 \.env 그대로\(받는 주소 0\.0\.0\.0\)/, '옛 .env 를 잇는다');
     assert.doesNotMatch(r.out, /새 설치 — pm2 에 허브가 없다/);

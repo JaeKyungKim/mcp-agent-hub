@@ -21,7 +21,7 @@ import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
-import { childEnv, cleanupKit, fakePm2, freePort, miniPackage, restamp, type FakePm2 } from './package-kit';
+import { childEnv, cleanupKit, fakePm2, freePort, miniPackage, PKG_VERSION_RE, restamp, type FakePm2 } from './package-kit';
 
 const req = createRequire(__filename);
 const S = req('../scripts/package/start.cjs') as { loadEnv: (f: string) => Record<string, string> | null; setLang: (l: string) => void };
@@ -112,7 +112,7 @@ describe('① 판 올리기(--skip-pm2)', () => {
     assert.match(r.stdout, /⓪ 옛 꾸러미 .* · cccccc/);
     assert.match(r.stdout, /① 자리 — 옛 \.env 그대로/);
     assert.match(r.stdout, /③ 옛 앱 내리기 — 건너뜀\(--skip-pm2/);
-    assert.match(r.stdout, /③ DB 백업 — .*hub\.db\.pre-1\.0\.0-ddddddd\(VACUUM INTO/);
+    assert.match(r.stdout, new RegExp(`③ DB 백업 — .*hub\\.db\\.pre-${PKG_VERSION_RE}-ddddddd\\(VACUUM INTO`));
     assert.match(r.stdout, /③ DB 표 — 빠진 SQL 2개 적용\(9998_up_a\.sql · 9999_up_b\.sql\)/);
     assert.match(r.stdout, /④ 인증서 — 그대로/);
     assert.match(r.stdout, /⑤ pm2 — 건너뜀/);
@@ -142,7 +142,7 @@ describe('① 판 올리기(--skip-pm2)', () => {
     const before2 = { db: mtime(x.db), bk: mtime(x.backup) };
     const r2 = install(x.neu, ['--yes', '--skip-pm2', '--upgrade-from', x.old]);
     assert.equal(r2.status, 3, out(r2));
-    assert.match(r2.stderr, /백업 .*hub\.db\.pre-1\.0\.0-ddddddd 가 이미 있다 — 이 판으로 올린 적이 있다\(덮지 않는다\)/);
+    assert.match(r2.stderr, new RegExp(`백업 .*hub\\.db\\.pre-${PKG_VERSION_RE}-ddddddd 가 이미 있다 — 이 판으로 올린 적이 있다\\(덮지 않는다\\)`));
     assert.deepEqual({ db: mtime(x.db), bk: mtime(x.backup) }, before2, '거절인데 DB · 백업을 건드렸다');
 
     // --upgrade-from 없이 = 그대로(빠진 SQL 없음)
@@ -307,7 +307,10 @@ describe('④ 실패와 되돌리기', () => {
     assert.match(r.stderr, /빠진 SQL 적용 실패\(tools\/apply-sql\.cjs 종료 1\)/);
     assert.match(r.stderr, /되돌리기\(옛 판으로 · 손으로\):/);
     assert.ok(r.stderr.includes(`옛 폴더 ${x.old} 에서 node install.cjs --relaunch`), `되돌리기 글에 옛 폴더가 없다:\n${r.stderr}`);
-    assert.match(r.stderr, /DB 에 새 SQL 이 이미 들어갔다\(9998_up_a\.sql\) — .*DB 를 백업\(.*hub\.db\.pre-1\.0\.0-ddddddd\)으로 되돌릴지는 사람이 정한다/);
+    assert.match(
+      r.stderr,
+      new RegExp(`DB 에 새 SQL 이 이미 들어갔다\\(9998_up_a\\.sql\\) — .*DB 를 백업\\(.*hub\\.db\\.pre-${PKG_VERSION_RE}-ddddddd\\)으로 되돌릴지는 사람이 정한다`),
+    );
     assert.match(r.stderr, /옛 폴더 · 백업은 지우지 않았다/);
     assert.deepEqual(calls(), ['jlist', 'delete hub-ui', 'delete mcp-hub'], '실패 뒤 새 앱을 띄우거나 save 했다');
     assert.ok(existsSync(x.backup) && existsSync(join(x.old, 'install.cjs')), '옛 폴더 · 백업을 지웠다');

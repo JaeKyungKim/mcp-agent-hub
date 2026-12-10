@@ -22,6 +22,10 @@ import { bundleAll, cleanEnv, nodeInfo, SHIP, writeStamp, type Stamp } from '../
 import { nativeClosure, nativePacks, OS_TARGETS, readLock, type OsTarget } from '../scripts/export-manifest';
 
 export const REPO = resolve(__dirname, '..');
+/** package.json's version — the version miniPackage · restamp stamp, so expectations follow it instead of a literal */
+export const PKG_VERSION = (JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')) as { version: string }).version;
+/** the same, escaped for a RegExp */
+export const PKG_VERSION_RE = PKG_VERSION.replace(/[.]/g, '\\.');
 export const HERE_OS = `${process.platform}-${process.arch}` as OsTarget;
 export const COMMIT = 'c'.repeat(40);
 
