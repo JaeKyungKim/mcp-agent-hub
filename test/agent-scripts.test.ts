@@ -413,6 +413,30 @@ describe('③ wait-inbox.sh — 진짜 HTTP 허브에 대고 돈다', () => {
     }
   });
 
+  test('426(HTTPS 허브를 http 주소로) 은 1 — 세지 않고 한 번에 끝난다 · https 주소를 알린다(다시 띄워도 안 된다)', async () => {
+    let hits = 0;
+    const guide: Server = createServer((_req, res) => {
+      hits += 1;
+      res.writeHead(426, { 'content-type': 'application/json', upgrade: 'TLS/1.2, HTTP/1.1' });
+      res.end(JSON.stringify({ error: 'https_required' }));
+    });
+    await new Promise<void>((r) => guide.listen(0, '127.0.0.1', r));
+    try {
+      const port = (guide.address() as AddressInfo).port;
+      // counted as a transient failure it would take 50 tries (about 5 s) and end in 3
+      const r = await runBash(waitScript, [Y, '0.1', '30'], {
+        HUB: `http://127.0.0.1:${port}`,
+        WAIT_INBOX_MAX_FAILS: '50',
+      });
+      assert.equal(r.code, 1, JSON.stringify(r));
+      assert.equal(hits, 1, `한 번 받고 끝나야 하는데 ${hits}번 불렀다`);
+      assert.ok(r.err.includes(`HUB=https://127.0.0.1:${port}`), r.err);
+      assert.equal(r.out, '', '결과 태그 줄 없음(1 = 고칠 것 — 다른 1 과 같다)');
+    } finally {
+      await new Promise<void>((r) => guide.close(() => r()));
+    }
+  });
+
   test('허브에 닿지 않으면 3 HUB_UNREACHABLE — 연속 실패를 센다', async () => {
     const closed = await freePort();
     const r = await runBash(waitScript, [Y, '0.1', '60'], {

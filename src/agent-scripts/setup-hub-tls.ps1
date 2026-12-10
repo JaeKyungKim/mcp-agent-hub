@@ -97,18 +97,30 @@ function Fp([string]$path) {
   ($h | ForEach-Object { $_.ToString('X2') }) -join ':'
 }
 # 인증서 파일에 허브 CA(PEM 한 장)가 들었나 — 여러 장을 이은 파일도(본문 base64 를 공백 없이 대조 · sh 판 has_ca 와 같은 뜻)
-function PemBody([string]$path) {
-  $m = [regex]::Match([IO.File]::ReadAllText($path), '-----BEGIN CERTIFICATE-----([\s\S]*?)-----END CERTIFICATE-----')
-  if (-not $m.Success) { return '' }
-  $m.Groups[1].Value -replace '\s', ''
-}
 function HasCa([string]$file, [string]$caPem) {
   try {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return $false }
-    $want = PemBody $caPem
-    if (-not $want) { return $false }
-    return ([IO.File]::ReadAllText($file) -replace '\s', '').Contains($want)
+    # every certificate of $caPem, each on its own (the bundle of several hubs too) — like the sh has_ca; the first one
+    # alone gave a false "already there" when only the first hub's CA was in $file
+    $want = @(PemBodies $caPem)
+    if ($want.Count -eq 0) { return $false }
+    $have = [IO.File]::ReadAllText($file) -replace '\s', ''
+    foreach ($b in $want) { if (-not $have.Contains($b)) { return $false } }
+    return $true
   } catch { return $false }
+}
+# A by-hand add-json line without header values (an old fixed token, for one) in the output — like the sh hand_json:
+# a JSON with headers or oauth goes to a file in ~/.claude and the line names that file
+function HandJson([string]$json) {
+  if ($json -match '"headers"|"oauth"') {
+    $f = Join-Path $Dir ("hubtls-add-json-$Name-" + (Get-Date -Format 'yyyyMMddHHmmss') + '.json')
+    try {
+      [IO.File]::WriteAllText($f, $json + "`n", (New-Object Text.UTF8Encoding($false)))
+      [Console]::Error.WriteLine((Tx "      claude mcp add-json -s user $Name '<$(Show $f) 의 JSON>'   (머리 값이 들어 있어 여기 찍지 않는다 · 넣은 뒤 그 파일을 지운다)" "      claude mcp add-json -s user $Name '<the JSON in $(Show $f)>'   (it holds header values, so it is not printed here · delete that file once added)"))
+    } catch {
+      [Console]::Error.WriteLine((Tx "      claude mcp add-json -s user $Name '<그 항목 JSON — 주소만 $McpUrl 로>'   (머리 값이 들어 있어 여기 찍지 않는다)" "      claude mcp add-json -s user $Name '<the entry JSON with only the address changed to $McpUrl>'   (it holds header values, so it is not printed here)"))
+    }
+  } else { [Console]::Error.WriteLine("      claude mcp add-json -s user $Name '$json'") }
 }
 # 같은 파일 자리인가 — 역슬래시 · 대소문자 무시
 function SamePath([string]$a, [string]$b) { $a.Replace('\', '/').ToLowerInvariant() -eq $b.Replace('\', '/').ToLowerInvariant() }
@@ -347,7 +359,7 @@ for(const [k,v] of Object.entries(servers)){if(!v||typeof v!=="object"||Array.is
   for(const h of hubs)if(h.startsWith("http://")){if(url)url=url.split(h).join(mcp);args=args.map((x)=>typeof x==="string"?x.split(h).join(mcp):x)}
   if(url)v.url=url;if(Array.isArray(v.args))v.args=args.filter((x)=>x!=="--allow-http");
   const env=v.env&&typeof v.env==="object"&&!Array.isArray(v.env)?v.env:{};env.NODE_EXTRA_CA_CERTS=pem;v.env=env;done.push(k)}
-if(done.length){const t=f+".tmp-hubtls";fs.writeFileSync(t,JSON.stringify(d,null,2)+"\n");fs.renameSync(t,f)}
+if(done.length){let real=f;try{real=fs.realpathSync(f)}catch(e){}const t=real+".tmp-hubtls";fs.writeFileSync(t,JSON.stringify(d,null,2)+"\n");try{fs.chmodSync(t,fs.statSync(real).mode&0o777)}catch(e){}fs.renameSync(t,real)}
 console.log([...done,...kept.map((k)=>"!"+k)].join(" "));
 '@
 function FixDesktop([string]$f, [string[]]$hubs) {
@@ -463,7 +475,7 @@ for(const [k,v] of Object.entries(servers)){if(!v||typeof v!=="object"||Array.is
   const out=[];for(let i=0;i<args.length;i++){if(hdr(args[i],args[i+1])){i++;continue}if(typeof args[i]==="string"&&args[i].toLowerCase().startsWith("--header=x-hub-auth"))continue;out.push(args[i])}
   if(mode==="oauth")out.push("--header","X-Hub-Auth:oauth");
   if(JSON.stringify(out)!==JSON.stringify(args)){v.args=out;done.push(k)}}
-if(done.length){const t=f+".tmp-hubtls";fs.writeFileSync(t,JSON.stringify(d,null,2)+"\n");fs.renameSync(t,f)}
+if(done.length){let real=f;try{real=fs.realpathSync(f)}catch(e){}const t=real+".tmp-hubtls";fs.writeFileSync(t,JSON.stringify(d,null,2)+"\n");try{fs.chmodSync(t,fs.statSync(real).mode&0o777)}catch(e){}fs.renameSync(t,real)}
 console.log(done.length?done.join(" "):"=");
 '@
 function DeskAuth([string]$f, [string]$mode, [string[]]$hubs) {
@@ -765,8 +777,12 @@ if ($FMode) {
 $tmp = [IO.Path]::GetTempFileName()
 try {
   Write-Output (Tx "1) 허브 CA 인증서 받기 — $HttpBase/tls/ca.pem" "1) Get the hub CA certificate — $HttpBase/tls/ca.pem")
+  # Continue: under Stop, Windows PowerShell 5.1 turns curl's stderr line into a terminating error (exit 1, not 3)
+  $ErrorActionPreference = 'Continue'
   & curl.exe -fsS -m 15 "$HttpBase/tls/ca.pem" -o $tmp 2>$null
-  if ($LASTEXITCODE -ne 0) { [Console]::Error.WriteLine((Tx "허브에 못 닿았다($HttpBase) — 허브 주소 · 허브가 떠 있는지 확인한다" "Could not reach the hub ($HttpBase) — check the hub address · whether the hub is up")); exit 3 }
+  $rc = $LASTEXITCODE
+  $ErrorActionPreference = 'Stop'
+  if ($rc -ne 0) { [Console]::Error.WriteLine((Tx "허브에 못 닿았다($HttpBase) — 허브 주소 · 허브가 떠 있는지 확인한다" "Could not reach the hub ($HttpBase) — check the hub address · whether the hub is up")); exit 3 }
   if (-not ((Get-Content -LiteralPath $tmp -TotalCount 1) -match '-----BEGIN CERTIFICATE-----')) { [Console]::Error.WriteLine((Tx '받은 것이 인증서가 아니다' 'What was received is not a certificate')); exit 3 }
   $Got = Fp $tmp
   Write-Output (Tx "   지문(SHA-256): $Got" "   Fingerprint (SHA-256): $Got")
@@ -1227,7 +1243,8 @@ try {
           Write-Output (Tx "   ✅ ~/.claude.json 에 직접 썼다($why) — 그 항목만 · 다른 칸 · 다른 서버 그대로 · 다시 읽어 칸마다 확인" "   ✅ Wrote ~/.claude.json directly ($why) — only that entry · other fields · other servers unchanged · reread and checked field by field")
         } else {
           $shownBak = if ($bak -and (Test-Path -LiteralPath $bak)) { Show $bak } else { Tx '없음' 'none' }
-          [Console]::Error.WriteLine((Tx "   ⚠️ ~/.claude.json 에 직접 쓰지 못했다($why · $dr) — 원래 항목 $shownBak · 손으로: claude mcp add-json -s user $Name '$json'" "   ⚠️ Could not write ~/.claude.json directly ($why · $dr) — original entry $shownBak · by hand: claude mcp add-json -s user $Name '$json'"))
+          [Console]::Error.WriteLine((Tx "   ⚠️ ~/.claude.json 에 직접 쓰지 못했다($why · $dr) — 원래 항목 $shownBak · 손으로:" "   ⚠️ Could not write ~/.claude.json directly ($why · $dr) — original entry $shownBak · by hand:"))
+          HandJson $json
           $Incomplete = $true
         }
       }

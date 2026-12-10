@@ -23,7 +23,7 @@
 #       처음(LOGIN_REQUIRED — 언제까지 · 할 일)과 끝(LOGIN_OK 이어짐 · 또는 LOCK_LOST) 한 줄씩만.
 #       거절(그 밖의 4xx — 기한이 지나 풀림·사용자 강제 해제·남의 잠금·없음) → 잠금을 잃었다. **자기 명령만**(이 스크립트가 띄운
 #       프로세스와 그 그룹) TERM → 10초 → KILL 로 끝내고 종료 6. 다른 프로세스는 건드리지 않는다.
-#  4. 명령이 끝나면 정상이든 비정상이든(trap EXIT·INT·TERM) 푼다. kill -9 처럼 trap 이 못 도는 죽음은 짧은 임대가 정리한다
+#  4. 명령이 끝나면 정상이든 비정상이든(trap EXIT·INT·TERM·HUP·QUIT) 푼다. kill -9 처럼 trap 이 못 도는 죽음은 짧은 임대가 정리한다
 #     (최대 10분 + 허브 쓸기 1분).
 #  5. 로그인 머리(허브 docs/DESIGN-auth-2a-2.md 6-2): 에이전트가 MCP issue_script_token 으로 받아 둔 ~/.claude/hub-script-token
 #     (짝지은 머신이면 ~/.claude/mcphub-device-token · 다른 자리는 HUB_TOKEN_FILE=<파일>)이 있으면 부를 때마다 읽어 Authorization
@@ -288,6 +288,10 @@ on_signal() {
 }
 trap 'on_signal 130' INT
 trap 'on_signal 143' TERM
+# HUP (terminal or SSH closed) · QUIT: same path — otherwise only this wrapper dies, the command (its own process
+# group, set -m) runs on and the extend stops, so the lock is released while the command still runs
+trap 'on_signal 129' HUP
+trap 'on_signal 131' QUIT
 trap 'release; auth_cleanup' EXIT
 
 # ── 1. 잡기 ──────────────────────────────────────────────

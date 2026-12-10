@@ -403,6 +403,34 @@ describe('run-on-machine.sh — 잡기 → 실행 → 풀기', () => {
     assert.equal(r.code, 143, r.err);
     assert.equal(claimOf(B)?.status, 'released');
   });
+  // terminal or SSH closed (HUP) · QUIT: without a trap only the wrapper died — the command (its own process group)
+  // ran on while the extend stopped, so another agent could take the machine under a running command
+  for (const [sig, want] of [
+    ['HUP', 129],
+    ['QUIT', 131],
+  ] as const) {
+    test(`⭐ ${sig}(터미널 · SSH 끊김 등)도 명령을 끝내고 풀고 ${want} — 감싸기만 죽고 명령이 잠금 없이 남지 않는다`, async () => {
+      const d = mkdtempSync(join(tmpdir(), 'rom-sig-'));
+      const pidFile = posix(join(d, 'child.pid'));
+      let child = '';
+      try {
+        const r = await runBash(
+          runScript,
+          [B, 'mac', 'exclusive', '5', '--', 'bash', '-c', `echo $$ > ${pidFile}; kill -${sig} $PPID; exec sleep 20`],
+          { HUB: base, ...FAST },
+        );
+        child = existsSync(pidFile) ? readFileSync(pidFile, 'utf8').trim() : '';
+        assert.equal(r.code, want, r.err);
+        assert.ok(r.ms < 15_000, `명령이 끝까지 돌았다(${r.ms}ms) — 감싸기가 끝내지 않았다`);
+        assert.ok(child, '명령이 pid 를 남기지 않았다');
+        assert.notEqual(spawnSync(BASH, ['-c', `kill -0 ${child}`]).status, 0, '명령이 아직 돈다');
+        assert.equal(claimOf(B)?.status, 'released');
+      } finally {
+        if (child) spawnSync(BASH, ['-c', `kill -KILL ${child} 2>/dev/null`]);
+        rmSync(d, { recursive: true, force: true });
+      }
+    });
+  }
   test('⭐ kill -9(trap 이 못 돈다) — 잠금은 남지만 짧은 임대가 끝나면 쓸기가 정리한다', async () => {
     const r = await runBash(
       runScript,

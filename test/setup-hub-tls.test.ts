@@ -22,13 +22,16 @@
 //   ⑱ claude CLI 찾기 차례(PATH 밖) — ~/.local/bin/claude → ~/.claude/remote/ccd-cli 가장 새 판(데스크톱 앱 SSH 원격)
 //   ⑲ 끝 줄 = 사람에게 전할 한 줄(2a-3 10) — 다시 시작하는 법은 부른 Claude Code 로(CLAUDECODE · CLAUDE_CODE_ENTRYPOINT · CLAUDE_CODE_EXECPATH) ·
 //      모르면 넷 다 · 정확히 한 번 · PowerShell 판 같은 글
+//   ⑳ python3 · node 없이 claude CLI 만 — 있던 항목은 지우지 않는다(다른 칸을 못 읽는다 · 넣을 명령 + 5) · 없으면 add 만 · 같은 주소면 그대로
+//   ㉑ settings.json 의 UTF-8 BOM(파이썬 · node) · ㉒ 손으로 넣을 add-json 줄에 머리 값 0(파일로) · ㉓ 데스크톱 설정의 권한 · 링크(POSIX)
+//   ㉔ PowerShell HasCa(묶음의 장마다) · HandJson · ㉕ PowerShell 판 못 닿으면 3(5.1) · ㉖ bash has_ca(묶음의 장마다)
 // 시험 DB 먼저 — src/db 를 (거쳐) 부르므로 없으면 cwd/hub.db 를 연다(개발 폴더면 라이브 DB · test/test-db-guard.test.ts)
 import './setup-testdb';
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import type { Server } from 'node:net';
@@ -460,6 +463,15 @@ function run(args) {
   if (args[0] !== 'mcp') return 1;
   if (args[1] === 'remove') { if (!(args[4] in s)) return 1; delete s[args[4]]; save(); return 0; }
   if (args[1] === 'add') { if (args[6] in s) return 1; s[args[6]] = { type: 'http', url: args[7] }; save(); return 0; }
+  if (args[1] === 'get') {
+    // like the real CLI (12-10): 1 when missing · otherwise the scope, the address and the header values in plain text
+    const e = s[args[2]];
+    if (!e) { console.log('No MCP server named "' + args[2] + '".'); return 1; }
+    const out = [args[2] + ':', '  Scope: User config (available in all your projects)', '  Type: ' + (e.type || 'http'), '  URL: ' + e.url];
+    if (e.headers) { out.push('  Headers:'); for (const [k, v] of Object.entries(e.headers)) out.push('    ' + k + ': ' + v); }
+    console.log(out.join('\\n'));
+    return 0;
+  }
   if (args[1] === 'add-json') {
     if (process.env.FAKE_FAIL_ADDJSON || args[4] in s) return 1;
     const j = JSON.parse(args[5]);
@@ -984,4 +996,165 @@ test('⑯ PowerShell 판 — 있던 NODE_EXTRA_CA_CERTS 를 덮지 않는다(nod
     assert.ok(again.out.includes('✅ 이미 이 허브 CA 가 든 파일이다 — 그대로 둔다'), again.out);
     assert.equal(JSON.parse(readFileSync(join(h, '.claude', 'settings.json'), 'utf8')).env.NODE_EXTRA_CA_CERTS, posix(bundle));
   }
+});
+
+// ── bundle 4 (client scripts) — M12 · M13 · C2-7 · C2-11 ──────────────────────────────────────────────
+
+test('⑳ python3 · node 없이 claude CLI 만 — 있던 항목은 지우지 않는다(다른 칸이 사라지지 않게 · 넣을 명령 + 5) · 없으면 add 만 · 이미 그 주소면 그대로 · 머리 값은 찍지 않는다', async () => {
+  const sf = stateFake();
+  const url = `https://127.0.0.1:${MPORT}/mcp`;
+  const env = (h: string) => ({ HUB_SETUP_CLAUDE: posix(sf.sh), FAKE_CJ: join(h, '.claude.json'), HUB_SETUP_JSON_TOOL: 'none' });
+  const cli = (h: string) => calls(h).map((x) => x[1]).filter((c) => c !== 'list');
+  // an old-address entry with headers · oauth → left as is (remove + add would drop them without a copy)
+  const h = homeEntry('nojson-keep', { type: 'http', url: `http://127.0.0.1:${MPORT}/mcp`, headers: HDR, oauth: OAUTH });
+  const before = readFileSync(join(h, '.claude.json'), 'utf8');
+  const r = await run(h, env(h));
+  assert.equal(r.code, 5, `${r.out}\n${r.err}`);
+  assert.equal(readFileSync(join(h, '.claude.json'), 'utf8'), before, '항목 · 파일 그대로');
+  assert.deepEqual(cli(h), ['get'], '보기만 — remove · add 없음');
+  assert.match(r.err, /⚠️ 이미 있는 항목 mcp-agent-hub 을 그대로 뒀다 — python3 · node 가 없어/);
+  assert.ok(r.err.includes(`claude mcp add -s user --transport http mcp-agent-hub ${url}`), r.err);
+  for (const v of ['Bearer a b', 'he said']) assert.ok(!(r.out + r.err).includes(v), `머리 값(${v})을 찍지 않는다`);
+  // no entry → add only
+  const h2 = home('nojson-new');
+  writeFileSync(join(h2, '.claude.json'), json({ numStartups: 7, mcpServers: { other: OTHER } }));
+  await run(h2, env(h2));
+  assert.deepEqual(cli(h2), ['get', 'add']);
+  assert.deepEqual(readCj(h2).mcpServers, { other: OTHER, 'mcp-agent-hub': { type: 'http', url } });
+  // already this address (user scope) → left as is
+  const h3 = homeEntry('nojson-same', { type: 'http', url, headers: HDR });
+  const r3 = await run(h3, env(h3));
+  assert.deepEqual(cli(h3), ['get']);
+  assert.match(step4(r3.out), /✅ 이미 이 주소다 — 그대로 둔다/);
+});
+
+test('㉑ settings.json 에 UTF-8 BOM 이 있어도 합친다(파이썬 · node — 전엔 sh 만 "못 합쳤다")', async () => {
+  for (const tool of [PY, 'node']) {
+    const h = home(`bom-${tool}`);
+    const p = join(h, '.claude', 'settings.json');
+    writeFileSync(p, '\uFEFF' + json({ model: 'x', env: { FOO: '한글 값' } }));
+    const r = await run(h, { HUB_SETUP_JSON_TOOL: tool });
+    assert.equal(r.code, 0, `${tool}\n${r.out}\n${r.err}`);
+    assert.doesNotMatch(r.err, /못 합쳤다/, tool);
+    const s = JSON.parse(readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+    assert.equal(s.env.FOO, '한글 값', tool);
+    assert.match(s.env.NODE_EXTRA_CA_CERTS, /\/\.claude\/mcphub-ca\.pem$/, tool);
+  }
+});
+
+test('㉒ 손으로 넣을 add-json 줄에 머리 값을 찍지 않는다 — 그 JSON 은 나만 읽는 파일로 · 줄은 그 파일을 가리킨다(옛 고정 토큰)', async () => {
+  // ~/.claude.json cannot be written → the by-hand lines; --oauth carries the other headers into the JSON to add
+  const h = homeEntry('hand-json', { type: 'http', url: `http://127.0.0.1:${MPORT}/mcp`, headers: HDR });
+  const f = join(h, '.claude.json');
+  chmodSync(f, 0o444);
+  try {
+    const r = await run(h, { HUB_SETUP_CLAUDE: 'none' }, ['--oauth']);
+    assert.equal(r.code, 5, `${r.out}\n${r.err}`);
+    for (const v of ['he said', 'Bearer a b']) assert.ok(!(r.out + r.err).includes(v), `머리 값(${v})을 찍지 않는다\n${r.err}`);
+    const files = readdirSync(join(h, '.claude')).filter((x) => /^hubtls-add-json-mcp-agent-hub-\d{14}\.json$/.test(x));
+    assert.equal(files.length, 1, readdirSync(join(h, '.claude')).join(' '));
+    const want = join(h, '.claude', files[0]);
+    assert.ok(r.err.includes(`claude mcp add-json -s user mcp-agent-hub '<${posix(want)} 의 JSON>'`), r.err);
+    const j = JSON.parse(readFileSync(want, 'utf8'));
+    assert.equal(j.url, `https://127.0.0.1:${MPORT}/mcp`);
+    assert.equal(j.headers['X-Hub-Auth'], 'oauth');
+    assert.equal(j.headers['X-Q'], HDR['X-Q'], '다른 머리는 그대로 옮긴다(파일 안에만)');
+    if (process.platform !== 'win32') assert.equal(statSync(want).mode & 0o777, 0o600, '나만 읽는다');
+  } finally {
+    chmodSync(f, 0o644);
+  }
+});
+
+test('㉓ 데스크톱 설정을 고칠 때 파일의 권한을 지키고 링크는 그 대상을 고친다(파이썬 · node)', { skip: process.platform === 'win32' }, async () => {
+  for (const tool of [PY, 'node']) {
+    const h = home(`desk-keep-${tool}`);
+    const real = join(h, 'dotfiles', 'claude_desktop_config.json');
+    const link = join(h, '.config', 'Claude', 'claude_desktop_config.json');
+    mkdirSync(join(real, '..'), { recursive: true });
+    mkdirSync(join(link, '..'), { recursive: true });
+    writeFileSync(real, json({ mcpServers: { hub: { command: 'npx', args: ['-y', 'mcp-remote', `http://127.0.0.1:${MPORT}/mcp`, '--allow-http'] } } }));
+    chmodSync(real, 0o600);
+    symlinkSync(real, link);
+    const r = await run(h, { HUB_SETUP_JSON_TOOL: tool });
+    assert.equal(r.code, 0, `${tool}\n${r.out}\n${r.err}`);
+    assert.ok(lstatSync(link).isSymbolicLink(), `${tool}: 링크 그대로`);
+    assert.deepEqual(JSON.parse(readFileSync(real, 'utf8')).mcpServers.hub.args, ['-y', 'mcp-remote', `https://127.0.0.1:${MPORT}/mcp`], `${tool}: 대상을 고쳤다`);
+    assert.equal(statSync(real).mode & 0o777, 0o600, `${tool}: 권한 그대로`);
+  }
+});
+
+/** Functions cut out of the ps1 (to run one rule on its own — the whole script needs a hub) */
+function psFunctions(names: string[]) {
+  const src = readFileSync(join(process.cwd(), 'src', 'agent-scripts', 'setup-hub-tls.ps1'), 'utf8');
+  return names
+    .map((n) => {
+      // a one-line function first (its line ends in "}"), else up to the first "}" at the start of a line
+      const m = new RegExp(`^function ${n}\\b[^\\n]*\\}[ \\t]*$`, 'm').exec(src) ?? new RegExp(`^function ${n}\\b[\\s\\S]*?^\\}`, 'm').exec(src);
+      assert.ok(m, `ps1 has no function ${n}`);
+      return m[0];
+    })
+    .join('\n');
+}
+let psCodeN = 0;
+/** Runs a snippet as a .ps1 file (UTF-8 BOM — Windows PowerShell 5.1 reads Hangul right) */
+function runPsCode(code: string) {
+  const f = join(root, `ps-code-${++psCodeN}.ps1`);
+  writeFileSync(f, '\uFEFF[Console]::OutputEncoding = [Text.Encoding]::UTF8\n' + code); // as the script's Main does
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8' });
+  return { code: r.status, out: (r.stdout ?? '').replace(/\r\n/g, '\n'), err: (r.stderr ?? '').replace(/\r\n/g, '\n') };
+}
+
+test('㉔ PowerShell 판 — HasCa 는 넣을 묶음의 장마다(첫 장만 아님 · sh has_ca 와 같은 뜻) · HandJson 은 머리 값을 찍지 않는다', { skip: WIN }, () => {
+  const d = mkdtempSync(join(root, 'ps-fn-'));
+  const cert = (b: string) => `-----BEGIN CERTIFICATE-----\n${b}\n-----END CERTIFICATE-----\n`;
+  const [A, B2] = ['QUFBQUFBQUFBQUFBQUFBQQ==', 'QkJCQkJCQkJCQkJCQkJCQg=='];
+  writeFileSync(join(d, 'a.pem'), cert(A));
+  writeFileSync(join(d, 'ab.pem'), cert(A) + cert(B2));
+  writeFileSync(join(d, 'corp-a.pem'), cert('Q09SUA==') + cert(A));
+  const q = (p: string) => `'${p.replace(/'/g, "''")}'`;
+  const has = runPsCode(
+    `${psFunctions(['PemBodies', 'HasCa'])}\n` +
+      `"$(HasCa ${q(join(d, 'corp-a.pem'))} ${q(join(d, 'ab.pem'))}) $(HasCa ${q(join(d, 'corp-a.pem'))} ${q(join(d, 'a.pem'))}) $(HasCa ${q(join(d, 'ab.pem'))} ${q(join(d, 'ab.pem'))})"`,
+  );
+  assert.equal(has.out.trim(), 'False True True', `A 만 든 파일에 A+B 묶음은 없다 · A 는 있다 · 같은 묶음은 있다\n${has.err}`);
+  const hand = runPsCode(
+    `$MsgLang = 'ko'; $Dir = ${q(d)}; $Name = 'mcp-agent-hub'; $McpUrl = 'https://127.0.0.1:1/mcp'\n${psFunctions(['Tx', 'Show', 'HandJson'])}\n` +
+      `HandJson '{"type":"http","url":"https://127.0.0.1:1/mcp","headers":{"Authorization":"Bearer secret-x"}}'\nHandJson '{"type":"http","url":"https://127.0.0.1:1/mcp"}'`,
+  );
+  assert.ok(!(hand.out + hand.err).includes('secret-x'), `머리 값을 찍지 않는다\n${hand.err}`);
+  const files = readdirSync(d).filter((x) => /^hubtls-add-json-mcp-agent-hub-\d{14}\.json$/.test(x));
+  assert.equal(files.length, 1, readdirSync(d).join(' '));
+  assert.ok(hand.err.includes(`'<${posix(join(d, files[0]))} 의 JSON>'`), hand.err);
+  assert.ok(readFileSync(join(d, files[0]), 'utf8').includes('Bearer secret-x'), '값은 파일 안에만');
+  assert.ok(hand.err.includes(`claude mcp add-json -s user mcp-agent-hub '{"type":"http","url":"https://127.0.0.1:1/mcp"}'`), '머리 없는 JSON 은 예전처럼 줄에');
+});
+
+test('㉕ PowerShell 판 — 허브에 못 닿으면 3(Windows PowerShell 5.1 에서 Stop 상태의 curl 오류 줄이 1 로 끝내지 않는다)', { skip: WIN }, async () => {
+  const r = await runPs(home('ps-down'), { HUB: 'https://127.0.0.1:1' });
+  assert.equal(r.code, 3, `${r.out}\n${r.err}`);
+  assert.match(r.err, /허브에 못 닿았다/);
+  assert.doesNotMatch(r.err, /NativeCommandError/);
+});
+
+test('㉖ bash 판 has_ca — 넣을 묶음의 장마다(여러 장이면 이어 붙인 본문은 파일에 없다 — 장 사이에 BEGIN · END 줄) · 한 장 · 없는 장', () => {
+  const src = readFileSync(join(process.cwd(), 'src', 'agent-scripts', 'setup-hub-tls.sh'), 'utf8');
+  const cut = (n: string) => {
+    const m = new RegExp(`^${n}\\(\\) \\{[^\\n]*\\}[ \\t]*$`, 'm').exec(src) ?? new RegExp(`^${n}\\(\\) \\{[\\s\\S]*?^\\}`, 'm').exec(src);
+    assert.ok(m, `sh has no function ${n}`);
+    return m[0];
+  };
+  const d = mkdtempSync(join(root, 'sh-fn-'));
+  const cert = (b: string) => `-----BEGIN CERTIFICATE-----\n${b}\n-----END CERTIFICATE-----\n`;
+  const [A, B2] = ['QUFBQUFBQUFBQUFBQUFBQQ==', 'QkJCQkJCQkJCQkJCQkJCQg=='];
+  writeFileSync(join(d, 'a.pem'), cert(A));
+  writeFileSync(join(d, 'ab.pem'), cert(A) + cert(B2));
+  writeFileSync(join(d, 'corp-a.pem'), cert('Q09SUA==') + cert(A));
+  writeFileSync(join(d, 'corp-ba.pem'), cert('Q09SUA==') + cert(B2) + cert(A).replace(/\n/g, '\r\n'));
+  const p = (f: string) => posix(join(d, f));
+  const code =
+    `${cut('pem_bodies')}\n${cut('has_ca')}\n` +
+    `for c in "corp-a.pem ab.pem" "corp-a.pem a.pem" "ab.pem ab.pem" "corp-ba.pem ab.pem" "a.pem none.pem"; do set -- $c; ` +
+    `if has_ca "${posix(d)}/$1" "${posix(d)}/$2"; then printf 'T '; else printf 'F '; fi; done`;
+  const r = spawnSync(BASH, ['-c', code], { encoding: 'utf8' });
+  assert.equal(r.stdout.trim(), 'F T T T F', `${p('')}\n${r.stderr}`);
 });

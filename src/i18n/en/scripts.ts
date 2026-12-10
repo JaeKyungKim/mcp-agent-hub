@@ -14,6 +14,8 @@ export const scripts: Msgs = {
     "NEW — there is a new message. Receive it with read_messages (default mode) and start the script again",
   "사용법 오류(간격 0 포함) · curl 없음 · 허브 주소 없음 · HTTPS 허브인데 인증서 파일 없음(설정 스크립트로 받는다) — 메시지대로 고친다(다시 띄워도 안 된다)":
     "Usage error (interval 0 included) · no curl · no hub address · HTTPS hub but no certificate file (get it with the setup script) — fix it as the message says (starting it again does not help)",
+  "사용법 오류(간격 0 포함) · curl 없음 · 허브 주소 없음 · HTTPS 허브인데 인증서 파일 없음(설정 스크립트로 받는다) · HTTPS 허브를 http 주소로 부름(426) — 메시지대로 고친다(다시 띄워도 안 된다)":
+    "Usage error (interval 0 included) · no curl · no hub address · HTTPS hub but no certificate file (get it with the setup script) · an HTTPS hub called at an http address (426) — fix it as the message says (starting it again does not help)",
   "TIMEOUT — 최대초 동안 없었다. 다시 띄운다":
     "TIMEOUT — nothing arrived within max_s. Start the script again",
   "HUB_UNREACHABLE — 연속 실패(연결 실패·5xx). 허브 상태를 확인한다":

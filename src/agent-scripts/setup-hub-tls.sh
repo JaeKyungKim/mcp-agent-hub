@@ -209,6 +209,15 @@ def obj(d,k):
 def lst(d,k):
   v=d.get(k) if isinstance(d,dict) else None
   return v if isinstance(v,list) else []
+def save_keep(f,d):
+  real=os.path.realpath(f)
+  t=real+".tmp-hubtls"
+  with open(t,"w",encoding="utf-8",newline="\n") as o:
+    json.dump(d,o,ensure_ascii=False,indent=2)
+    o.write("\n")
+  try: os.chmod(t,os.stat(real).st_mode&0o777)
+  except OSError: pass
+  os.replace(t,real)
 if cmd=="get-env":
   try: print(obj(load(a[1]),"env").get("NODE_EXTRA_CA_CERTS") or "")
   except Exception: print("")
@@ -298,12 +307,7 @@ elif cmd=="fix-desktop":
     env["NODE_EXTRA_CA_CERTS"]=pem
     v["env"]=env
     done.append(k)
-  if done:
-    t=f+".tmp-hubtls"
-    with open(t,"w",encoding="utf-8",newline="\n") as o:
-      json.dump(d,o,ensure_ascii=False,indent=2)
-      o.write("\n")
-    os.replace(t,f)
+  if done: save_keep(f,d)
   print(" ".join(done+["!"+k for k in kept]))
 elif cmd=="desk-auth":
   f,mode=a[1:3]
@@ -330,12 +334,7 @@ elif cmd=="desk-auth":
     if out!=args:
       v["args"]=out
       done.append(k)
-  if done:
-    t=f+".tmp-hubtls"
-    with open(t,"w",encoding="utf-8",newline="\n") as o:
-      json.dump(d,o,ensure_ascii=False,indent=2)
-      o.write("\n")
-    os.replace(t,f)
+  if done: save_keep(f,d)
   print(" ".join(done) if done else "=")
 elif cmd=="user-entry":
   cj,name,mcp=a[1:4]
@@ -516,6 +515,7 @@ const emit=(...f)=>console.log(f.map((x)=>x===""||x==null?"-":String(x)).join("\
 const obj=(d,k)=>{const v=d&&typeof d==="object"?d[k]:null;return v&&typeof v==="object"&&!Array.isArray(v)?v:{}};
 const lst=(d,k)=>{const v=d&&typeof d==="object"?d[k]:null;return Array.isArray(v)?v:[]};
 const isFile=(f)=>{try{return fs.statSync(f).isFile()}catch(e){return false}};
+const saveKeep=(f,d)=>{let real=f;try{real=fs.realpathSync(f)}catch(e){}const t=real+".tmp-hubtls";fs.writeFileSync(t,JSON.stringify(d,null,2)+"\n");try{fs.chmodSync(t,fs.statSync(real).mode&0o777)}catch(e){}fs.renameSync(t,real)};
 if(cmd==="get-env"){let v="";try{v=obj(load(a[1]),"env").NODE_EXTRA_CA_CERTS||""}catch(e){}console.log(v)}
 else if(cmd==="scan"){
   const [cj,name,port,cwd,us]=a.slice(1,6),desks=a.slice(6);
@@ -551,7 +551,7 @@ else if(cmd==="fix-desktop"){
     for(const h of hubs)if(h.startsWith("http://")){if(url)url=url.split(h).join(mcp);args=args.map((x)=>typeof x==="string"?x.split(h).join(mcp):x)}
     if(url)v.url=url;if(Array.isArray(v.args))v.args=args.filter((x)=>x!=="--allow-http");
     const env=obj(v,"env");env.NODE_EXTRA_CA_CERTS=pem;v.env=env;done.push(k)}
-  if(done.length){const t=f+".tmp-hubtls";fs.writeFileSync(t,JSON.stringify(d,null,2)+"\n");fs.renameSync(t,f)}
+  if(done.length)saveKeep(f,d)
   console.log([...done,...kept.map((k)=>"!"+k)].join(" "))
 }
 else if(cmd==="desk-auth"){
@@ -562,7 +562,7 @@ else if(cmd==="desk-auth"){
     const out=[];for(let i=0;i<args.length;i++){if(hdr(args[i],args[i+1])){i++;continue}if(typeof args[i]==="string"&&args[i].toLowerCase().startsWith("--header=x-hub-auth"))continue;out.push(args[i])}
     if(mode==="oauth")out.push("--header","X-Hub-Auth:oauth");
     if(JSON.stringify(out)!==JSON.stringify(args)){v.args=out;done.push(k)}}
-  if(done.length){const t=f+".tmp-hubtls";fs.writeFileSync(t,JSON.stringify(d,null,2)+"\n");fs.renameSync(t,f)}
+  if(done.length)saveKeep(f,d)
   console.log(done.length?done.join(" "):"=")
 }
 else if(cmd==="user-entry"){
@@ -674,13 +674,20 @@ fp_of() { # PEM 파일 → AA:BB:… (대문자 · 콜론)
 }
 
 # 인증서 파일 $1 에 허브 CA($2 — PEM 한 장)가 들었나 — 여러 장을 이은 파일(사내 CA + 허브 CA)도 본다: 본문(base64)을 공백 없이 대조
-pem_body() { sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p' "$1" 2> /dev/null | grep -v -e '-----' | tr -d ' \r\n\t'; }
+# Every certificate of $2 is in $1, each on its own — a bundle of several hubs too (joined, the bodies never matched a
+# file with two or more, because the BEGIN · END lines sit between them)
 has_ca() {
   [ -f "$1" ] || return 1
-  local want
-  want="$(pem_body "$2")"
-  [ -n "$want" ] || return 1
-  tr -d ' \r\n\t' < "$1" 2> /dev/null | grep -qF -e "$want"
+  local have b n=0
+  have="$(tr -d ' \r\n\t' < "$1" 2> /dev/null)"
+  while IFS= read -r b; do
+    [ -n "$b" ] || continue
+    n=$((n + 1))
+    case "$have" in *"$b"*) ;; *) return 1 ;; esac
+  done << EOF
+$(pem_bodies "$2")
+EOF
+  [ "$n" -gt 0 ]
 }
 # 같은 파일 자리인가 — 역슬래시 · 대소문자 무시(settings 에 C:\… 로 적힌 옛 값도 같은 자리로)
 same_path() { [ "$(printf '%s' "$1" | tr '\\' '/' | tr 'A-Z' 'a-z')" = "$(printf '%s' "$2" | tr '\\' '/' | tr 'A-Z' 'a-z')" ]; }
@@ -1200,11 +1207,11 @@ elif [ -n "$CUR" ] && ! same_path "$CUR" "$PEM_NATIVE"; then
 else
   [ -f "$SETTINGS" ] && cp "$SETTINGS" "$SETTINGS.bak-hubtls-$(date +%Y%m%d%H%M%S)"
   if [ "$JSON_TOOL" = node ]; then
-    node -e 'const fs=require("fs");const [p,v]=process.argv.slice(1);let d={};if(fs.existsSync(p)){d=JSON.parse(fs.readFileSync(p,"utf8"));}d.env=d.env||{};d.env.NODE_EXTRA_CA_CERTS=v;fs.writeFileSync(p,JSON.stringify(d,null,2)+"\n");' "$(native "$SETTINGS")" "$PEM_NATIVE"
+    node -e 'const fs=require("fs");const [p,v]=process.argv.slice(1);let d={};if(fs.existsSync(p)){d=JSON.parse(fs.readFileSync(p,"utf8").replace(/^\uFEFF/,""));}d.env=d.env||{};d.env.NODE_EXTRA_CA_CERTS=v;fs.writeFileSync(p,JSON.stringify(d,null,2)+"\n");' "$(native "$SETTINGS")" "$PEM_NATIVE"
   else
     PYTHONIOENCODING=utf-8 "$JSON_TOOL" -c 'import json,os,sys
 p,v=sys.argv[1],sys.argv[2]
-d=json.load(open(p,encoding="utf-8")) if os.path.exists(p) else {}
+d=json.load(open(p,encoding="utf-8-sig")) if os.path.exists(p) else {}
 d.setdefault("env",{})["NODE_EXTRA_CA_CERTS"]=v
 f=open(p,"w",encoding="utf-8",newline="\n");json.dump(d,f,ensure_ascii=False,indent=2);f.write("\n");f.close()' "$(native "$SETTINGS")" "$PEM_NATIVE"
   fi
@@ -1484,13 +1491,30 @@ EOF
   fi
 else
   [ -n "$CLAUDE_FROM" ] && echo "   ℹ️ claude CLI = $(native "$CLAUDE")($CLAUDE_FROM)"
+  # A by-hand add-json line without header values (an old fixed token, for one) in the output: a JSON with headers or
+  # oauth goes to a file only this user can read, and the line names that file — the values never reach the terminal
+  hand_json() { # $1 = JSON → one line on stderr
+    case "$1" in
+      *'"headers"'* | *'"oauth"'*)
+        local f
+        f="$DIR/hubtls-add-json-$NAME-$(date +%Y%m%d%H%M%S).json"
+        if (umask 077 && printf '%s\n' "$1" > "$f") 2> /dev/null; then
+          note "      claude mcp add-json -s user $NAME '<$(native "$f") 의 JSON>'   (머리 값이 들어 있어 여기 찍지 않는다 · 넣은 뒤 그 파일을 지운다)" \
+            "      claude mcp add-json -s user $NAME '<the JSON in $(native "$f")>'   (it holds header values, so it is not printed here · delete that file once added)"
+        else
+          note "      claude mcp add-json -s user $NAME '<그 항목 JSON — 주소만 $MCP_URL 로>'   (머리 값이 들어 있어 여기 찍지 않는다)" \
+            "      claude mcp add-json -s user $NAME '<the entry JSON with only the address changed to $MCP_URL>'   (it holds header values, so it is not printed here)"
+        fi ;;
+      *) echo "      claude mcp add-json -s user $NAME '$1'" >&2 ;;
+    esac
+  }
   if [ "$WRITE" = none ]; then
     if [ -n "$CLAUDE" ] || [ -n "$JSON_TOOL" ]; then note "   ⚠️ ~/.claude.json 에 쓸 수 없다($(native "$CJ") · 그 파일이나 폴더의 권한) — 고친 뒤 다시 돌리거나 이 둘을:" "   ⚠️ Cannot write ~/.claude.json ($(native "$CJ") · permissions of that file or folder) — fix them and run again, or run these two:"
     else note "   ⚠️ claude CLI 를 못 찾았다(python3 · node 도 없어 직접 쓰지도 못한다) — 이 둘을 실행하거나 ~/.claude.json 의 mcpServers.$NAME.url 을 바꾼다:" "   ⚠️ claude CLI not found (and no python3 · node to write it directly) — run these two, or change mcpServers.$NAME.url in ~/.claude.json:"
     fi
     echo "      claude mcp remove -s user $NAME" >&2
     if [ "$AUTHMODE" != - ]; then
-      echo "      claude mcp add-json -s user $NAME '$(json_do user-entry "$(native "$CJ")" "$NAME" "$MCP_URL" "$AUTHMODE" "${HELPER_CMD:--}" | sed -n 3p)'" >&2
+      hand_json "$(json_do user-entry "$(native "$CJ")" "$NAME" "$MCP_URL" "$AUTHMODE" "${HELPER_CMD:--}" | sed -n 3p)"
     else
       echo "      claude mcp add -s user --transport http $NAME $MCP_URL" >&2
     fi
@@ -1501,6 +1525,27 @@ else
       "$CLAUDE" mcp add -s user --transport http "$NAME" "$MCP_URL" > /dev/null 2>&1
     }
     plain_failed() { note "   ⚠️ claude mcp add 실패 — 손으로: claude mcp add -s user --transport http $NAME $MCP_URL" "   ⚠️ claude mcp add failed — by hand: claude mcp add -s user --transport http $NAME $MCP_URL"; INCOMPLETE=1; }
+    # No python3 · node: the entry's other fields (headers · oauth and others) cannot be read, and remove + add would drop
+    # them without a copy → never remove an existing entry here. No entry = add only · a user entry already at this
+    # address = leave it · anything else = leave it, print the commands, exit 5. The output of mcp get (header values)
+    # stays in a variable and is never printed.
+    nojson_cli() {
+      local got url
+      if ! got="$("$CLAUDE" mcp get "$NAME" 2> /dev/null)"; then
+        "$CLAUDE" mcp add -s user --transport http "$NAME" "$MCP_URL" > /dev/null 2>&1 || plain_failed
+        return 0
+      fi
+      url="$(printf '%s\n' "$got" | sed -n 's/^[[:space:]]*URL:[[:space:]]*//p' | head -n 1 | tr -d '\r')"
+      if [ "$url" = "$MCP_URL" ] && printf '%s\n' "$got" | grep -q '^[[:space:]]*Scope:[[:space:]]*User'; then
+        msg "   ✅ 이미 이 주소다 — 그대로 둔다" "   ✅ Already this address — left as is"
+        return 0
+      fi
+      note "   ⚠️ 이미 있는 항목 $NAME 을 그대로 뒀다 — python3 · node 가 없어 그 항목의 다른 칸(headers · oauth 등)을 읽지 못한다(지우고 다시 넣으면 그 칸이 사라진다) → python3 또는 node 를 둔 뒤 다시 돌리거나, 다른 칸이 없으면 이 둘을:" \
+        "   ⚠️ Left the existing entry $NAME as is — without python3 · node its other fields (headers · oauth and others) cannot be read (remove + add would drop them) → install python3 or node and run again, or, if it has no other fields, run these two:"
+      echo "      claude mcp remove -s user $NAME" >&2
+      echo "      claude mcp add -s user --transport http $NAME $MCP_URL" >&2
+      INCOMPLETE=1
+    }
     ok4() { # 넣은 갈래마다 끝 줄(CLI · 직접 같은 줄)
       case "$AUTHMODE" in
         helper) msg "   ✅ 머리 도우미(headersHelper)를 넣었다 — 칸: $UKEYS" "   ✅ Added the header helper (headersHelper) — fields: $UKEYS" ;;
@@ -1553,7 +1598,7 @@ else
       *)
         UJSON="{\"type\":\"http\",\"url\":\"$MCP_URL\"}"
         if [ "$WRITE" = cli ]; then
-          user_plain || { if [ -n "$JSON_TOOL" ]; then FALL=1; else plain_failed; fi; }
+          if [ -n "$JSON_TOOL" ]; then user_plain || FALL=1; else nojson_cli; fi
         fi ;;
     esac
     if [ "$UST" != same ] && { [ "$WRITE" = direct ] || [ "$FALL" = 1 ]; }; then
@@ -1567,8 +1612,9 @@ else
           "   ✅ Wrote ~/.claude.json directly ($WHY) — only that entry · other fields · other servers unchanged · reread and checked field by field"
       else
         [ -f "$BAK" ] || BAK=""
-        note "   ⚠️ ~/.claude.json 에 직접 쓰지 못했다($WHY · ${DFAIL:-까닭 모름}) — 원래 항목 ${BAK:-없음} · 손으로: claude mcp add-json -s user $NAME '$UJSON'" \
-          "   ⚠️ Could not write ~/.claude.json directly ($WHY · ${DFAIL:-unknown reason}) — original entry ${BAK:-none} · by hand: claude mcp add-json -s user $NAME '$UJSON'"
+        note "   ⚠️ ~/.claude.json 에 직접 쓰지 못했다($WHY · ${DFAIL:-까닭 모름}) — 원래 항목 ${BAK:-없음} · 손으로:" \
+          "   ⚠️ Could not write ~/.claude.json directly ($WHY · ${DFAIL:-unknown reason}) — original entry ${BAK:-none} · by hand:"
+        hand_json "$UJSON"
         INCOMPLETE=1
       fi
     fi

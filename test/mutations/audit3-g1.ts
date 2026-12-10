@@ -111,7 +111,7 @@ export default {
     {
       id: 'S2',
       name: '허브 CA 가 든 묶음 파일을 못 알아본다(첫 장만 보던 옛 --check)',
-      edits: [{ file: SH, from: '  want="$(pem_body "$2")"', to: '  want=""' }],
+      edits: [{ file: SH, from: `  have="$(tr -d ' \\r\\n\\t' < "$1" 2> /dev/null)"`, to: '  have=""' }],
       tests: T_TLS,
       expect: [/⑮ 있던 NODE_EXTRA_CA_CERTS/],
     },

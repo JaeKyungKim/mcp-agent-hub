@@ -25,7 +25,7 @@
 #   4  BAD_AGENT        404 = 그런 에이전트가 없다(ID 오타·미등록) → ID 를 고친다(다시 띄워도 안 된다)
 #   5  LOGIN_REQUIRED   401 = 토큰이 없거나 그 기기의 로그인이 끝났다 → 사람이 그 기기에서 /mcp 로 다시 로그인하고
 #                       토큰을 다시 받는다(다시 띄워도 안 된다 · 할 일은 허브 응답 본문에)
-#   1  사용법 오류(간격초 0 포함) · curl 없음 · 허브 주소 없음 · HTTPS 허브인데 인증서 파일 없음 → 메시지대로 고친다(다시 띄워도 안 된다)
+#   1  사용법 오류(간격초 0 포함) · curl 없음 · 허브 주소 없음 · HTTPS 허브인데 인증서 파일 없음 · HTTPS 허브를 http 주소로 부름(426) → 메시지대로 고친다(다시 띄워도 안 된다)
 # 마지막 줄 하나만 표준 출력에 찍는다: "<결과> <시각> <허브 응답>".
 # 글 언어(다국어 3단계): 사람이 읽는 알림(표준 오류)은 한국어 · 영어 둘 — 허브가 내줄 때 고른다(받는 주소의 ?lang=ko|en › 허브 언어) ·
 #   HUB_SCRIPT_LANG=ko|en 이 이긴다 · 허브에서 안 받은 사본(플러그인 사본 등 — 자리표 그대로)은 영어. 종료 코드 · 표준 출력의 줄(결과 태그 ·
@@ -199,6 +199,12 @@ while [ "$SECONDS" -lt "$end" ]; do
     404)
       echo "BAD_AGENT $(date '+%H:%M:%S') $body"
       exit 4
+      ;;
+    426)
+      # the hub has moved to HTTPS: this http address only gets a guide (no data), so retrying cannot help → 1 at once
+      note "허브가 HTTPS 로 바뀌었다(426) — HUB=${HUB/#http:/https:} 로 준다 · 허브 인증서 = 설정 스크립트가 둔 ~/.claude/mcphub-ca.pem(또는 HUB_CA=<파일>)" \
+        "The hub has moved to HTTPS (426) — set HUB=${HUB/#http:/https:} · hub certificate = ~/.claude/mcphub-ca.pem from the setup script (or HUB_CA=<file>)"
+      exit 1
       ;;
     *)
       fails=$((fails + 1))
