@@ -35,6 +35,30 @@
   Claude Code / desktop app (PC A)  Claude Code / desktop app (PC B)
 ```
 
+![Flow 탭 — 에이전트 · 지금 기다리는 것 · 대화 줄기 · 실행 히스토리](docs/images/flow-ko.png)
+
+![에이전트가 등록한 블록 리포트를 대시보드가 그린 화면](docs/images/report-ko.png)
+
+<sub>그림은 예시 자료(가상의 `shop-app` 워크스페이스)로 띄운 허브입니다.</sub>
+
+## 한 PC로 써 보기
+
+허브 PC 한 대만으로도 흐름 전체를 볼 수 있습니다 — 같은 PC의 Claude Code 창 둘이 허브를 거쳐 이야기합니다.
+
+1. [릴리스](https://github.com/JaeKyungKim/mcp-agent-hub/releases)에서 Windows 세 파일(`.zip` · `.zip.sha256` ·
+   `install-hub.ps1`)을 한 폴더에 받고 [설치](#설치)의 방법 A처럼 내비게이터를 실행합니다(Linux는 방법 B). 기본값으로
+   답하면 됩니다 — 마지막 단계들이 이 PC의 Claude Code를 허브에 붙이고(인증서 신뢰 창이 뜨면 [예]) 첫 계정과
+   첫 MCP 로그인을 안내합니다.
+2. 서로 다른 폴더 두 곳에서 Claude Code를 엽니다.
+   - 첫 창: "허브에 workspace `demo`, project `api`, laptop `a`로 등록해 줘."
+   - 둘째 창: "허브에 workspace `demo`, project `web`, laptop `a`로 등록하고, `demo-api-a`에게 주문 목록을
+     몇 개씩 나눠 주는지 물어봐 줘."
+3. 첫 창에서 "허브 메시지 읽고 답해 줘."라고 하면 답이 같은 대화 줄기로 이어집니다.
+4. 이 PC의 브라우저로 `https://127.0.0.1:5173`을 열고 첫 계정으로 로그인하면 Flow 탭에서 두 에이전트와 대화 줄기,
+   실행 히스토리를 볼 수 있습니다.
+
+다른 PC를 붙일 때는 [클라이언트 PC 연결하기](#클라이언트-pc-연결하기)를 봅니다.
+
 ## 요구 사항
 
 - **허브 PC:** Node.js 24 또는 26과 npm(두 LTS 줄 모두 지원 · 테스트 · 권장 = 26) · 계속 띄워 둘 pm2 · 인증서를 만들 openssl
@@ -45,6 +69,8 @@
 ## 설치
 
 방법은 세 가지입니다. 어느 쪽이든 도착점은 같습니다: HTTPS와 계정 하나를 갖춘, LAN 위의 허브.
+설치 꾸러미와 데이터 폴더는 짧은 이름 `mcphub`를 씁니다(`mcphub-<판>-<커밋>-win32-x64.zip`,
+`%LOCALAPPDATA%\mcphub`) — 이 저장소와 같은 프로젝트입니다.
 
 ### 방법 A — Windows 설치 꾸러미 (git · 빌드 도구 없이)
 
@@ -312,7 +338,8 @@ npm run check      # 타입 검사 → 린트 → 테스트, 두 프로젝트 �
 
 기여하는 방법(테스트, 커밋 메시지, 풀 리퀘스트)은 [CONTRIBUTING.md](CONTRIBUTING.md)에 있고, 코딩 에이전트는
 [AGENTS.md](AGENTS.md)를 읽습니다. 허브를 만들며 쓴 설계 노트의 색인은 [docs/](docs/README.md)에 있고,
-[CHANGELOG.md](CHANGELOG.md)에는 바뀐 내용이 정리되어 있습니다.
+[CHANGELOG.md](CHANGELOG.md)에는 바뀐 내용이 정리되어 있습니다. 주석과 노트가 `#1234`나 "리포트 #1234"로 가리키는 것은
+개발 때 쓴 내부 허브의 기록이며 공개하지 않았습니다([docs/README.md](docs/README.md)).
 
 ## 라이선스
 

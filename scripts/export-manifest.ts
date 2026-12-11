@@ -11,7 +11,8 @@
 //     design PDFs · reconnect baselines (test/reconnect/baselines — measurement records no code reads) · bridge/ (paused
 //     prototype) · the root nginx.conf.example · the settings plugin plugin/ · and the tests that only exercise those
 //     (plugin-c2 · auth-client/e2e-plugin · hub-bridge · claude-md-budget).
-//   • docs/ is an allow list (DOCS_PUBLIC): the README index · REST · DESIGN-* · history/. A new document is public only when
+//   • docs/ is an allow list (DOCS_PUBLIC): the README index · REST · DESIGN-* · history/ · images/*.png (the READMEs'
+//     screenshots, taken from a hub with sample data). A new document is public only when
 //     its name matches, so nothing leaks quietly and the hygiene gate sees it when it is added.
 //   Paths outside the include list (RestAPI and the like) are outside too — when that changes, change PUBLIC_SCOPE only.
 // ■ (나) 꾸러미 입력 — 복사할 것만. 묶은 판(허브 hub.cjs · UI 서버 · 운영 스크립트 넷)과 stamp.json 은 ③ 빌드가 만든다(여기 밖).
@@ -44,7 +45,7 @@ export const REPO_ROOT = join(__dirname, '..');
 
 // ─── (가) 공개 트리 ──────────────────────────────────
 /** 공개 문서(docs 허용 목록) — 색인 · REST · 설계 · 기록(history/) */
-export const DOCS_PUBLIC = /^docs\/(?:README\.md|REST\.md|DESIGN-[^/]+\.md|history\/[^/]+\.md)$/;
+export const DOCS_PUBLIC = /^docs\/(?:README\.md|REST\.md|DESIGN-[^/]+\.md|history\/[^/]+\.md|images\/[^/]+\.png)$/;
 /** 공개 트리 = 이 범위의 추적 파일 · 밖 = 머리 주석 (가) */
 export const PUBLIC_SCOPE = {
   include: [/^(src|hub-ui|test|scripts|drizzle|\.github)\//, /^[^/]+$/, DOCS_PUBLIC],

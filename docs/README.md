@@ -5,8 +5,9 @@ These are the design notes written while the hub was built. Most are in Korean; 
 - Each note records a decision **at the time it was written**. The status line at the top says how far it got (preview,
   decided, implemented, live). When a note and the code disagree, **the code is the source of truth** — several notes list
   the places where the implementation turned out different.
-- `#1234` and "report #1234" are entries in the internal hub (messages, reports, handoffs) used during development. They
-  are not published; the numbers are kept so the notes stay traceable to each other.
+- `#1234` and "report #1234" are entries in the internal hub (messages, reports, handoffs) used during development; code
+  comments and tests cite them the same way. They are not published; the numbers are kept so the notes stay traceable
+  to each other.
 - Dates without a year are 2026 (`10-19` = 2026-10-19).
 - Mentions of `CLAUDE.md` files and `docs/claude/` — in these notes and in code comments — refer to the maintainers' own
   development and operations notes, which are not published. The code and tests they describe are. Documents meant to

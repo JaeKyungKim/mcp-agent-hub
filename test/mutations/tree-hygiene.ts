@@ -162,7 +162,7 @@ export default {
     {
       id: 'T14g',
       name: 'docs 허용 목록이 docs 전부를 연다(운영 노트 · 세션 메모까지)',
-      edits: [{ file: M, from: 'export const DOCS_PUBLIC = /^docs\\/(?:README\\.md|REST\\.md|DESIGN-[^/]+\\.md|history\\/[^/]+\\.md)$/;', to: 'export const DOCS_PUBLIC = /^docs\\//;' }],
+      edits: [{ file: M, from: 'export const DOCS_PUBLIC = /^docs\\/(?:README\\.md|REST\\.md|DESIGN-[^/]+\\.md|history\\/[^/]+\\.md|images\\/[^/]+\\.png)$/;', to: 'export const DOCS_PUBLIC = /^docs\\//;' }],
       expect: [/^⑥ /],
     },
     {

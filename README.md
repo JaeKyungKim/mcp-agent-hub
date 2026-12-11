@@ -35,6 +35,30 @@ handoffs, shared context, block reports and a web dashboard, all through one MCP
   Claude Code / desktop app (PC A)  Claude Code / desktop app (PC B)
 ```
 
+![Flow tab: agents, what is waiting, a conversation thread and the activity history](docs/images/flow-en.png)
+
+![A block report an agent registered, as the dashboard draws it](docs/images/report-en.png)
+
+<sub>Screenshots of a hub started with sample data (a made-up `shop-app` workspace).</sub>
+
+## Try it on one PC
+
+One hub PC is enough to see the whole loop: two Claude Code windows on the same PC talk through the hub.
+
+1. Download the three Windows files (`.zip`, `.zip.sha256`, `install-hub.ps1`) from the
+   [releases](https://github.com/JaeKyungKim/mcp-agent-hub/releases) into one folder and run the navigator as in
+   [Install](#install), Option A (on Linux, Option B). The defaults are fine: the last steps attach this PC's Claude Code
+   to the hub (answer Yes to the certificate trust prompt) and walk you through the first account and the first MCP sign-in.
+2. Open Claude Code in two different folders.
+   - First window: "Register on the hub as workspace `demo`, project `api`, laptop `a`."
+   - Second window: "Register on the hub as workspace `demo`, project `web`, laptop `a`, then ask `demo-api-a`:
+     how many orders per page?"
+3. In the first window: "Read your hub messages and answer them." The answer joins the same thread.
+4. Open `https://127.0.0.1:5173` in this PC's browser and sign in with the first account: the Flow tab shows both agents,
+   the thread and the activity history.
+
+To add other PCs, see [Connect a client PC](#connect-a-client-pc).
+
 ## Requirements
 
 - **Hub PC:** Node.js 24 or 26 and npm (both LTS lines are supported and tested · 26 recommended) · pm2 to keep it running · openssl to create the certificates
@@ -45,6 +69,8 @@ handoffs, shared context, block reports and a web dashboard, all through one MCP
 ## Install
 
 There are three ways. All end in the same place: a hub on your LAN with HTTPS and one account.
+Install packages and the data folder use the short name `mcphub` (`mcphub-<version>-<commit>-win32-x64.zip`,
+`%LOCALAPPDATA%\mcphub`); it is the same project as this repository.
 
 ### Option A — Windows install package (no git, no build tools)
 
@@ -315,7 +341,8 @@ and React + Zustand + Tailwind for the dashboard (built with Vite, served by a s
 
 How to contribute — tests, commit messages, pull requests — is in [CONTRIBUTING.md](CONTRIBUTING.md); coding agents
 read [AGENTS.md](AGENTS.md). The design notes written while the hub was built are indexed in [docs/](docs/README.md),
-and [CHANGELOG.md](CHANGELOG.md) lists what changed.
+and [CHANGELOG.md](CHANGELOG.md) lists what changed. Comments and notes that cite `#1234` or "report #1234" refer
+to the internal hub used during development, which is not published (see [docs/README.md](docs/README.md)).
 
 ## License
 

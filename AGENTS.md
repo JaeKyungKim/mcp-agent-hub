@@ -20,8 +20,9 @@ context and block reports. Three parts, one repository:
 Workspace → project → agent is the data model; workspaces never see each other's messages except through direct
 messages.
 
-Code comments that cite a folder `CLAUDE.md` or other maintainer notes point to files that are not published (see
-[docs/README.md](docs/README.md)) — the code and the tests are the reference.
+Code comments that cite a folder `CLAUDE.md`, other maintainer notes or an internal hub number (`#2211`,
+`리포트 #3780`) point to things that are not published (see [docs/README.md](docs/README.md)) — the code and the tests
+are the reference.
 
 ## Setup and commands
 
