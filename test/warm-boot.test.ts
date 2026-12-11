@@ -696,7 +696,8 @@ describe('deploy-live.sh 배선', () => {
     const uiBuild = at('npm --prefix "$LIVE/hub-ui" run build', uiSwap);
     const uiStart = code.lastIndexOf('pm2 start hub-ui');
     assert.ok(uiStop < uiSwap && uiSwap < uiBuild && uiBuild < uiStart, 'hub-ui 바꿔 끼우기가 hub-ui 를 멈춘 동안이 아니다');
-    assert.match(code.slice(uiStop, uiSwap), /:5173\\s\.\*LISTENING/, 'hub-ui 가 포트를 놓았는지 안 본다');
+    assert.match(code.slice(uiStop, uiSwap), /:\$\{PORT_UI:-5173\}\\s\.\*LISTENING/, 'hub-ui 가 포트를 놓았는지 안 본다');
+    assert.match(code, /^PORT_UI=\$\(live_env PORT_UI\)$/m, 'the dashboard port does not come from the live settings (PORT_UI)');
     // 끝에 치운다 · 되돌리기는 npm ci 없이 옆 폴더만
     const drop = code.lastIndexOf('stage-deps.sh" drop "$REPO" "$STAGE" "$DEPS_OLD"');
     assert.ok(drop > uiStart, '끝에 옆 폴더 · 옛 것을 치우지 않는다');
