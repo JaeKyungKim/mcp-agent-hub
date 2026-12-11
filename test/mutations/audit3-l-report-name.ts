@@ -12,5 +12,11 @@ export default {
     { id: 'RN1', name: 'name 을 안 다듬는다(옛 판)', edits: [{ file: R, from: '      const trimmedName = name?.trim();', to: '      const trimmedName = name;' }], expect: [/앞뒤 빈칸을 걷는다/] },
     { id: 'RN2', name: '빈 값을 이름으로 저장', edits: [{ file: R, from: '      const reportName = trimmedName ? trimmedName : undefined;', to: '      const reportName = trimmedName;' }], expect: [/빈 값 = 이름 없음/] },
     { id: 'RN3', name: "'#' 시작을 받는다(이름 없는 판의 색인을 지운다)", edits: [{ file: R, from: "      if (trimmedName?.startsWith('#'))", to: '      if (false)' }], expect: [/report_name_invalid/] },
+    {
+      id: 'RN4',
+      name: 'get_report looks the name up untrimmed (#3780 C1-5)',
+      edits: [{ file: R, from: '      const name = rawName?.trim() || undefined;', to: '      const name = rawName;' }],
+      expect: [/readers trim the name too/],
+    },
   ],
 } satisfies MutationBundle;

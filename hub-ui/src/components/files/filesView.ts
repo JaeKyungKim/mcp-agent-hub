@@ -2,7 +2,7 @@
 // 서버 정본은 src/api/routes/files.ts 의 fileJson · src/files/store.ts 의 versionView 다(키가 갈라지면 hub-ui/test/files-view.test.tsx 가 잡는다).
 //
 // 소유자 결정(2026-10-01): 삭제·소유자 변경은 **사용자만** — 이 탭이 그 유일한 입구다(에이전트 툴엔 없다).
-// 인증 전이라 토큰 없이 약속으로 지키고, 서버가 바꾸는 동작을 ip·ua 와 함께 로그에 남긴다.
+// 서버가 사람 로그인(대시보드 세션 · 지우기는 TOTP 다시 묻기)으로 막고, 바꾸는 동작을 ip·ua 와 함께 로그에 남긴다.
 // 화면 글 = 사전(i18n/ko/files.ts view) — 함수 안에서 t() 로 읽는다.
 import { t } from '../../i18n';
 

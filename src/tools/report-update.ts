@@ -103,7 +103,8 @@ export function registerUpdateReportBlocks(server: McpServer) {
         SECRET_DESCRIPTION_NOTE,
       inputSchema: updateReportBlocksInputSchema,
     },
-    async ({ workspace, name, from_agent_id, base_id, ops: rawOps, title, meta, status, status_reason, decider }, extra: Extra) => {
+    async ({ workspace, name: rawName, from_agent_id, base_id, ops: rawOps, title, meta, status, status_reason, decider }, extra: Extra) => {
+      const name = rawName.trim(); // stored names are trimmed (register_report) — look up the same way (#3780 C1-5)
       // 상태를 밝혔으면 **넣기 전에** 판정한다(register_report 와 같은 규칙).
       let declared: DeclaredStatus | null = null;
       if (status || status_reason || decider) {

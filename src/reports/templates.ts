@@ -358,8 +358,3 @@ export function templateText(id: string): TemplateText | null {
       return null;
   }
 }
-
-/** 절 이름(그때 언어) — 경고 문구용 · 모르면 key */
-export function sectionTitle(template: string, key: string): string {
-  return templateText(template)?.sections[key]?.title ?? key;
-}

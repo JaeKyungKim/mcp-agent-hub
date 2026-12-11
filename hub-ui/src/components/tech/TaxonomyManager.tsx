@@ -2,24 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { rich } from '../../i18n/rich';
 import { t } from '../../i18n';
+import { fetchCats, type Cat } from './taxonomyData';
 
 // Tech 탭 택소노미 관리 패널 — 하드코딩 6루트를 제거하고 큐레이터가 tech_categories 노드를 CRUD한다.
 // RepoManager(Guides ⚙ repo 패널) 관례: 읽기 전용 대시보드에 게이트된 관리 지점 한 곳만. 쓰기는
 // 문 = 대시보드 로그인 세션(관문 · 옛 HUB_TOKEN 칸은 사람 로그인 3단계 ② B 에서 걷음). 목록은 GET /api/tech/categories(빈 카테고리 포함),
 // 쓰기는 POST/PATCH/DELETE /api/tech/categories(MCP set/rename/delete_tech_category와 커널 공유).
-type Cat = { category: string; count: number; title: string | null };
 type Msg = { text: string; tone: 'ok' | 'err' };
 type ErrData = { error?: string; childCount?: number; memberCount?: number };
 
-/** The category list, sorted — an empty list when it cannot be read. */
-const fetchCats = (): Promise<Cat[]> =>
-  axios
-    .get<{ data: Cat[] }>('/api/tech/categories')
-    .then(({ data }) => [...data.data].sort((a, b) => a.category.localeCompare(b.category)))
-    .catch(() => []);
-
 export default function TaxonomyManager({ onChanged }: { onChanged: () => void }) {
-  const [cats, setCats] = useState<Cat[] | null>(null);
+  const [cats, setCats] = useState<Cat[] | 'failed' | null>(null);
   const [newPath, setNewPath] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const [busy, setBusy] = useState(false);
@@ -163,6 +156,8 @@ export default function TaxonomyManager({ onChanged }: { onChanged: () => void }
       {/* category list */}
       {cats === null ? (
         <div className="text-gray-500">{L.loading}</div>
+      ) : cats === 'failed' ? (
+        <div className="text-red-400">{L.loadFailed}</div>
       ) : cats.length === 0 ? (
         <div className="text-gray-500">{L.empty}</div>
       ) : (

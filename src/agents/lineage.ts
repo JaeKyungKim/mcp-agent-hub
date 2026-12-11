@@ -84,7 +84,7 @@ export function chainContains(startId: string, targetId: string): boolean {
 /**
  * 부모 검사 — **update_agent 와 register_agent 가 같이 부른다**(2026-11-12 · 리포트 #2211 M3 · 판정 = register-identity.ts 의 judgeParent).
  * 그 전엔 update_agent 에만 있어 다른 워크스페이스 · 지운 부모 · 자기 자신 · 사이클이 등록으론 통과했다. update_agent 는 결과를 422 로
- * 거절하고(응답 그대로) · register_agent 는 1단계에선 parent_not_found 만 거절하고 나머지는 로그로 센다.
+ * 거절하고(응답 그대로) · register_agent 도 2단계(11-20)부터 부모 문제를 모두 아무것도 쓰기 전에 거절한다(register-agent.ts 1-3).
  */
 export function parentProblem(
   childId: string,

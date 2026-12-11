@@ -564,7 +564,8 @@ export function registerGetReport(server: McpServer) {
         max_chars: z.number().optional().describe('창 읽기 — 글 창 크기(기본 20,000 · 응답이 한도 안에 들도록 허브가 더 줄일 수 있다)'),
       },
     },
-    async ({ id, workspace, name, version, blocks_only, blocks, head: headOnly, block, field, offset, max_chars }) => {
+    async ({ id, workspace, name: rawName, version, blocks_only, blocks, head: headOnly, block, field, offset, max_chars }) => {
+      const name = rawName?.trim() || undefined; // stored names are trimmed (register_report) — look up the same way (#3780 C1-5)
       let row: StoredReportRow | undefined;
       if (version != null && (id != null || !workspace || !name)) {
         return err('version_needs_name', tr`version(판 번호)은 workspace + name 과 함께 씁니다(id 와 함께 쓰지 않습니다 — id 는 이미 한 판을 가리킵니다).`);
@@ -703,7 +704,8 @@ export function registerListReportVersions(server: McpServer) {
           .describe('summary(기본) = 최신 판만 tag · blocks · 옛 판은 번호 · 날짜 · 제목 · 크기 / full = 판마다 tag · blocks · tagChanged(마일스톤)'),
       },
     },
-    async ({ workspace, name, before_id, detail = 'summary' }) => {
+    async ({ workspace, name: rawName, before_id, detail = 'summary' }) => {
+      const name = rawName.trim(); // stored names are trimmed (register_report) — look up the same way (#3780 C1-5)
       const ws = db.select().from(workspaces).where(eq(workspaces.id, workspace)).get();
       if (!ws) return err('workspace_not_found', tr`워크스페이스 ${workspace}가 존재하지 않습니다.`);
 
@@ -798,7 +800,8 @@ export function registerSetReportStatus(server: McpServer) {
         from_agent_id: z.string().describe('**자기** 에이전트 ID(이 워크스페이스에 등록된 것) — 기록에 바꾼 쪽으로 남는다'),
       },
     },
-    async ({ workspace, name, state, reason, target, decider, review_at, from_agent_id }, extra: Extra) => {
+    async ({ workspace, name: rawName, state, reason, target, decider, review_at, from_agent_id }, extra: Extra) => {
+      const name = rawName.trim(); // stored names are trimmed (register_report) — look up the same way (#3780 C1-5)
       // 워크스페이스 · 소속 · 지움 · 세션 대조 = 파일 · 머신 툴과 같은 감싸기(src/tools/caller-check.ts)
       const bad = callerRefusal('reports', { tool: 'set_report_status', agentId: from_agent_id, extra, ws: workspace });
       if (bad) return bad;

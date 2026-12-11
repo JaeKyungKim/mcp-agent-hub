@@ -319,8 +319,8 @@ export default function ReportView({
     //
     // ⚠️ null 검사를 needsVersionsFetch 안에도 두고 여기에도 둔다. 함수가 타입 술어가 아니라
     //    TS 가 아래 `encodeURIComponent(reportWs)` 에서 좁혀진 타입을 못 얻기 때문이다.
-    //    (이 줄을 지웠다가 `npm run check` 는 통과하고 `npm run build` 에서 터졌다 — check 가
-    //     hub-ui **앱 소스를 타입체크하지 않는다**. 테스트가 import 하는 파일만 전이로 본다.)
+    //    (이 줄을 지웠다가 그때의 `npm run check` 는 통과하고 `npm run build` 에서 터졌다 — 지금은 check 가
+    //     typecheck:ui(tsc -b)로 hub-ui 앱 소스도 타입체크한다.)
     if (!reportWs || !reportName) return;
     if (!needsVersionsFetch(versions, reportWs, reportName)) return;
     let cancelled = false;

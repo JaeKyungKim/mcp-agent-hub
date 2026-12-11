@@ -1,31 +1,25 @@
-// 대분류 · 템플릿 표(GET /reports/templates) 받기 — 한 번 받아 모듈에 둔다(폴링하지 않는다 · useStatusCatalog 와 같은 결).
-// 글은 요청 언어(Accept-Language)라 언어마다 따로 둔다(키 = 그때 언어 · 언어를 바꾸면 LangRoot 가 다시 그려 그 언어로 받는다).
+// Categories · templates (GET /reports/templates) — loaded once per language and kept in the module (no polling). The text is in
+// the request language (Accept-Language), so each language has its own copy (langCache.ts · useStatusCatalog the same).
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import type { TemplateCatalog } from './categoryView';
 import { useLang } from '../../i18n/useLang';
+import { loadForLang, newLangCache } from './langCache';
 
-const cache = new Map<string, TemplateCatalog>();
-const loading = new Map<string, Promise<TemplateCatalog>>();
+const cache = newLangCache<TemplateCatalog>();
 
 export function useTemplateCatalog(): TemplateCatalog | null {
   const lang = useLang();
-  const [cat, setCat] = useState<TemplateCatalog | null>(cache.get(lang) ?? null);
+  const [cat, setCat] = useState<TemplateCatalog | null>(cache.done.get(lang) ?? null);
   useEffect(() => {
-    // 언어를 바꾸면 LangRoot 가 화면 전체를 새로 그린다(key) — 그때 위 useState 가 그 언어의 캐시로 시작한다(여기서 setState 하지 않는다)
-    if (cache.has(lang)) return;
+    // A language switch redraws the whole screen (LangRoot key), so the useState above starts from that language's copy.
+    if (cache.done.has(lang)) return;
     let alive = true;
-    let p = loading.get(lang);
-    if (!p) {
-      p = axios.get<TemplateCatalog>('/api/reports/templates').then((r) => {
-        cache.set(lang, r.data);
-        return r.data;
+    loadForLang(cache, lang, () => axios.get<TemplateCatalog>('/api/reports/templates').then((r) => r.data))
+      .then((c) => alive && setCat(c))
+      .catch(() => {
+        // loadForLang forgot the failed load — the next mount tries again
       });
-      loading.set(lang, p);
-    }
-    p.then((c) => alive && setCat(c)).catch(() => {
-      loading.delete(lang); // 다음 마운트에 다시 시도
-    });
     return () => {
       alive = false;
     };

@@ -72,6 +72,7 @@ export const tech: Dict['tech'] = {
     submit: 'Add / update',
     loading: 'Loading categories…',
     empty: 'No categories — add one above.',
+    loadFailed: 'Could not read the category list — check that the hub is reachable and open this panel again.',
     techCount: (n: number) => `${n} tech`,
     emptyCat: 'empty',
     renamePh: 'New name (segment)',

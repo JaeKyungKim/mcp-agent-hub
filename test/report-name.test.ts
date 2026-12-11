@@ -2,6 +2,7 @@
 //   ① 앞뒤 빈칸을 걷는다(" a " = "a" 의 새 판 — 옛 판은 다른 리포트로 갈렸다) · ② 빈 값 = 이름 없음(null — 옛 판은 "   " 이 이름)
 //   ③ '#' 로 시작하면 report_name_invalid · 아무것도 안 쓴다 — 이름 없는 판의 검색 색인 주소(#<번호>)를 지우던 것을 막는다(이름 없는 판은 계속 찾힌다)
 //   ④ 빈 name + status = status_needs_name(이름 없음과 같다)
+//   ⑤ (#3780 C1-5) the readers — get_report · list_report_versions · set_report_status · update_report_blocks — trim the name too
 import './setup-testdb';
 import { TEST_TMP_DIR } from './setup-testdb';
 
@@ -11,12 +12,21 @@ import { rmSync } from 'node:fs';
 
 import { sqlite } from '../src/db';
 import { registerRegisterAgent } from '../src/tools/register-agent';
-import { registerRegisterReport } from '../src/tools/report';
+import { registerGetReport, registerListReportVersions, registerRegisterReport, registerSetReportStatus } from '../src/tools/report';
+import { registerUpdateReportBlocks } from '../src/tools/report-update';
 import { searchHub } from '../src/search/store';
 import { makeToolHarness } from './helpers';
 
-const { call } = makeToolHarness([registerRegisterAgent, registerRegisterReport]);
+const { call } = makeToolHarness([
+  registerRegisterAgent,
+  registerRegisterReport,
+  registerGetReport,
+  registerListReportVersions,
+  registerSetReportStatus,
+  registerUpdateReportBlocks,
+]);
 const WS = 'rn';
+const A = 'rn-p-a';
 const reg = (name: unknown, extra: Record<string, unknown> = {}, text = 'body') =>
   call('register_report', { workspace: WS, title: 't', blocks: [{ type: 'callout', kind: 'info', text }], ...(name === undefined ? {} : { name }), ...extra });
 const reports = () => (sqlite.prepare('SELECT COUNT(*) AS n FROM reports').get() as { n: number }).n;
@@ -66,5 +76,27 @@ describe('register_report name', () => {
   test('④ 빈 name + status = status_needs_name', async () => {
     const r = await reg('  ', { status: 'draft' });
     assert.equal(r.error, 'status_needs_name');
+  });
+});
+
+describe('reading by name (#3780 C1-5)', () => {
+  test('⭐ ⑤ readers trim the name too — " read-me " finds "read-me"', async () => {
+    const base = await reg('read-me');
+    const padded = '  read-me  ';
+    const got = await call('get_report', { workspace: WS, name: padded });
+    assert.equal(got.id, base.id, `get_report: ${JSON.stringify(got).slice(0, 200)}`);
+    const vs = await call('list_report_versions', { workspace: WS, name: padded });
+    assert.equal(vs.latestId, base.id, `list_report_versions: ${JSON.stringify(vs).slice(0, 200)}`);
+    const st = await call('set_report_status', { workspace: WS, name: padded, state: 'draft', from_agent_id: A });
+    assert.equal(st.latestId, base.id, `set_report_status: ${JSON.stringify(st).slice(0, 200)}`);
+    const up = await call('update_report_blocks', {
+      workspace: WS,
+      name: padded,
+      from_agent_id: A,
+      base_id: base.id,
+      ops: [{ op: 'replace', i: 0, block: { type: 'callout', kind: 'info', text: 'changed' } }],
+    });
+    assert.equal(up.version, 2, `update_report_blocks: ${JSON.stringify(up).slice(0, 200)}`);
+    assert.equal(storedName(up.id), 'read-me', 'the new version keeps the stored name');
   });
 });

@@ -35,7 +35,7 @@ import { t } from '../../i18n';
 import { rich } from '../../i18n/rich';
 
 // Machines 탭 — 머신 잠금의 **사용자 화면**(설계 docs/DESIGN-machine-lock.md §10). 머신은 허브 전역이라 워크스페이스를 고르지 않는다.
-// 강제 해제는 사용자 전용이고 이 탭이 그 유일한 입구다(에이전트 툴엔 없다 · 서버는 토큰 없이 약속으로 · ip·ua 기록).
+// 강제 해제는 사용자 전용이고 이 탭이 그 유일한 입구다(에이전트 툴엔 없다 · 서버는 사람 로그인(대시보드 세션)으로 막는다 · ip·ua 기록).
 // 폴링: machine_* 표는 write_gen 감시 대상이 아니라 live 로 못 바꾼다 — 이 탭이 열려 있을 때만 15초(MACHINES_POLL_MS — 메인 화면 머신 줄과 같은 주기 · pollPolicy.ts).
 // 상세의 짜임(2026-10-12)은 Claude Design 시안("머신 상세 개선안")을 따랐다 — 상태 · 쥔 쪽/줄 · 잠금 단위 기록 · 규칙표 · 등록 에이전트.
 // 판정(같이 돌 수 있나 · 바로 잡히나 · 왜 기다리나 · 기한 · 줄 생존)은 서버가 준 값만 쓴다(machinesView.ts 머리 · 끝 = effectiveExpiresAt · timesOutAt).

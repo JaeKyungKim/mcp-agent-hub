@@ -163,6 +163,7 @@ LIVE_ENV=$(node "$REPO/scripts/hub-env.cjs" "$(winpath "$LIVE/ecosystem.config.j
 live_env() { printf '%s\n' "$LIVE_ENV" | sed -n "s/^$1=//p" | head -n 1; }
 PORT_MCP=$(live_env PORT_MCP)
 PORT_API=$(live_env PORT_API)
+PORT_UI=$(live_env PORT_UI)
 LIVE_DB=$(live_env DB)
 TLS_DIR=$(live_env TLS)
 if [ "$(live_env HUB_TOKEN)" != unset ]; then
@@ -534,7 +535,7 @@ if [ "$UI_DEPS" = 1 ]; then
   for _ in $(seq 1 50); do
     ui_alive=0
     if [ -n "$UI_PID" ] && [ "$UI_PID" != 0 ]; then ui_alive=$(tasklist //FI "PID eq $UI_PID" //NH 2>/dev/null | grep -c " $UI_PID "); fi
-    if [ "$ui_alive" = 0 ] && ! netstat -ano | grep -Eq ":5173\s.*LISTENING"; then ui_gone=1; break; fi
+    if [ "$ui_alive" = 0 ] && ! netstat -ano | grep -Eq ":${PORT_UI:-5173}\s.*LISTENING"; then ui_gone=1; break; fi
     sleep 0.2
   done
   if [ "$ui_gone" != 1 ] || ! bash "$REPO/scripts/stage-deps.sh" swap "$LIVE" "$STAGE" "$DEPS_OLD" hub-ui; then

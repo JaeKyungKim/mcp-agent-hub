@@ -1,28 +1,28 @@
-// 상태 표(GET /reports/status-states) 받기 — 한 번 받아 모듈에 둔다(폴링하지 않는다).
+// The report status table (GET /reports/status-states) — fixed between hub deploys, so it is loaded once per language and kept
+// in the module (no polling · the same shape as useTemplateCatalog). Its labels follow the request language (#3780 D-2).
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import type { StatusCatalog } from './statusView';
+import { useLang } from '../../i18n/useLang';
+import { loadForLang, newLangCache } from './langCache';
 
-// 상태 표는 서버 배포 사이에 바뀌지 않는다 — 한 번 받아 모듈에 둔다(폴링하지 않는다).
-let catalogCache: StatusCatalog | null = null;
-let catalogLoad: Promise<StatusCatalog> | null = null;
+const cache = newLangCache<StatusCatalog>();
 
 export function useStatusCatalog(): StatusCatalog | null {
-  const [cat, setCat] = useState<StatusCatalog | null>(catalogCache);
+  const lang = useLang();
+  const [cat, setCat] = useState<StatusCatalog | null>(cache.done.get(lang) ?? null);
   useEffect(() => {
-    if (catalogCache) return;
+    // A language switch redraws the whole screen (LangRoot key), so the useState above starts from that language's copy.
+    if (cache.done.has(lang)) return;
     let alive = true;
-    catalogLoad ??= axios
-      .get<StatusCatalog>('/api/reports/status-states')
-      .then((r) => (catalogCache = r.data));
-    catalogLoad
+    loadForLang(cache, lang, () => axios.get<StatusCatalog>('/api/reports/status-states').then((r) => r.data))
       .then((c) => alive && setCat(c))
       .catch(() => {
-        catalogLoad = null; // 다음 마운트에 다시 시도
+        // loadForLang forgot the failed load — the next mount tries again
       });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [lang]);
   return cat;
 }
