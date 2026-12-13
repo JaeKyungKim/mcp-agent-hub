@@ -25,8 +25,9 @@ import { spawnSync } from 'node:child_process';
 import { X509Certificate, createPrivateKey } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, networkInterfaces, tmpdir } from 'node:os';
+import { isIP } from 'node:net';
 import path from 'node:path';
-import { TLS_CA_FILE, TLS_CA_KEY_FILE, TLS_CERT_FILE, TLS_CRL_FILE, TLS_KEY_FILE, tlsDir } from '../src/util/hub-tls';
+import { ROUTE_PROBE, TLS_CA_FILE, TLS_CA_KEY_FILE, TLS_CERT_FILE, TLS_CRL_FILE, TLS_KEY_FILE, orderSanIps, tlsDir } from '../src/util/hub-tls';
 import { hubApiPort } from '../src/util/ports';
 import { IN_PACKAGE } from '../src/util/package-mode';
 
@@ -69,12 +70,22 @@ if (!openssl) {
   process.exit(2);
 }
 
-const ips = new Set<string>();
+const local: string[] = [];
 if (!loopbackOnly)
   for (const list of Object.values(networkInterfaces()))
-    for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) ips.add(a.address);
-for (const ip of (opt('--ip') ?? '').split(',').map((s) => s.trim()).filter(Boolean)) ips.add(ip);
-ips.add('127.0.0.1'); // 마지막 — 폐기 목록 주소는 LAN 주소부터(클라이언트는 허브의 LAN 주소로 온다)
+    for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) local.push(a.address);
+const extraIps = (opt('--ip') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+// The default-route address, measured like the hub's SAN check (routeAddress: UDP connect, no packet sent). This script is CommonJS
+// (no top-level await), so a child node measures it; no answer within 3 s = null (orderSanIps then keeps the listed order).
+const routeNow = (): string | null => {
+  if (loopbackOnly) return null;
+  const js = `const s=require('dgram').createSocket('udp4');s.on('error',()=>process.exit(0));s.connect(9,'${ROUTE_PROBE}',()=>{try{process.stdout.write(s.address().address)}catch{}s.close()})`;
+  const r = spawnSync(process.execPath, ['-e', js], { encoding: 'utf8', timeout: 3000 });
+  const a = (r.stdout || '').trim();
+  return isIP(a) === 4 ? a : null;
+};
+// Order = default-route address (the LAN address clients use) · the rest of this PC · --ip · 127.0.0.1 last — the revocation-list URLs follow it
+const ips = orderSanIps(local, extraIps, routeNow());
 const dns = new Set<string>(['localhost']);
 if (!loopbackOnly) dns.add(hostname());
 for (const d of (opt('--dns') ?? '').split(',').map((s) => s.trim()).filter(Boolean)) dns.add(d);

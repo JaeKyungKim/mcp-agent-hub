@@ -270,14 +270,29 @@ export function describeHubTls(t: HubTls | null, dir: string): string {
 // 이름(hub.lan)이면 보지 않는다(DNS SAN 은 이름 제한이 지킨다). 기동 경고(code=tls.san_missing) · 10분마다 다시(src/index.ts) ·
 // REST /health 의 tls_san {address, in_san}(설치 내비게이터 14 · 15 가 읽는다 — 내비게이터는 다시 재지 않는다).
 
-/** 경로만 고르는 과녁 — TEST-NET-1(RFC 5737) · UDP connect 는 아무것도 보내지 않는다 */
-const ROUTE_PROBE = '192.0.2.1';
+/** 경로만 고르는 과녁 — TEST-NET-1(RFC 5737) · UDP connect 는 아무것도 보내지 않는다 · scripts/make-hub-tls.ts 도 같은 과녁으로 잰다 */
+export const ROUTE_PROBE = '192.0.2.1';
 /** 다시 재는 간격(src/index.ts) */
 export const TLS_SAN_RECHECK_MS = 10 * 60_000;
 
 /** SAN 의 IP 들(쓴 차례대로) */
 export function sanIps(subjectAltName: string): string[] {
   return [...subjectAltName.matchAll(/IP Address:([0-9A-Fa-f:.]+)/g)].map((m) => m[1]);
+}
+
+/**
+ * Order of the IP addresses in a new server certificate (scripts/make-hub-tls.ts). The revocation-list URLs follow the same order, and
+ * Windows curl (Schannel) tries them from the first one, so the default-route address (the LAN address other PCs use) goes first, then
+ * the rest of this PC's addresses in the order they were listed, then --ip, and 127.0.0.1 last. A route that is not one of this PC's
+ * addresses (not measured, another network) is not added. 12-13: Windows listed a WireGuard adapter before Wi-Fi, so the tunnel address
+ * came first and a new Windows client on the LAN would ask an address it cannot reach first.
+ */
+export function orderSanIps(local: string[], extra: string[], route: string | null): string[] {
+  const ips = new Set<string>();
+  if (route && local.includes(route)) ips.add(route);
+  for (const ip of [...local, ...extra]) if (ip !== '127.0.0.1') ips.add(ip);
+  ips.add('127.0.0.1');
+  return [...ips];
 }
 
 /** 이 PC 가 밖으로 나갈 때의 주소(기본 경로) — 경로가 없거나 실패 · 시간 초과면 null(지어내지 않는다) */

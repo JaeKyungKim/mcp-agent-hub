@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The READMEs point to the prebuilt install packages on the Releases page.
 - The READMEs show the dashboard (screenshots of a hub with sample data) and walk through trying the hub on one PC.
 
+### Fixed
+
+- `scripts/make-hub-tls.ts` puts this PC's default-route address first among the server certificate's addresses and revocation-list
+  URLs. Windows clients fetch the revocation list from the first URL, and a VPN adapter listed before the LAN adapter used to come first.
+
 ## [0.1.0] - 2026-12-10
 
 The first public release. The hub was developed in a private repository before this; this entry summarizes what the

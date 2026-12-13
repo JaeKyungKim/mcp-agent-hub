@@ -8,6 +8,7 @@
 //   ⑩ 이 PC 의 주소 ↔ 서버 인증서 SAN(12-08 실기기 — DHCP 로 주소가 바뀌어 SAN 에 없었다) — 판정(루프백 · 이름 · 모든 주소 = 기본 경로 ·
 //        특정 IP = 그것) · 경고 글 · 다시 재기(새로 빠진 주소만 한 번) · /health.tls_san(LAN · HTTPS 일 때만 · 맨 뒤) · 기본 경로 재기(진짜)
 //   ⑪ 진짜 허브 · LAN · SAN 루프백만 — 기동 경고 한 줄(code=tls.san_missing) · /health.tls_san = 기본 경로 주소 · in_san false
+//   ⑩-e new certificate address order (make-hub-tls) — default-route address first (revocation-list URLs too) · 127.0.0.1 last
 // 시험 DB 먼저 — src/db 를 (거쳐) 부르므로 없으면 cwd/hub.db 를 연다(개발 폴더면 라이브 DB · test/test-db-guard.test.ts)
 import './setup-testdb';
 
@@ -32,6 +33,7 @@ import {
   nearestTlsExpiry,
   tlsExpiryWarnings,
   sanIps,
+  orderSanIps,
   tlsSanCheck,
   tlsSanWarning,
   refreshTlsSan,
@@ -562,6 +564,33 @@ test('⑩-d 기본 경로 재기(진짜) — 이 PC 의 IPv4 중 하나 또는 n
     .filter((x) => x.family === 'IPv4' && !x.internal)
     .map((x) => x.address);
   assert.ok(mine.includes(a), `${a} 가 이 PC 의 주소(${mine.join(' · ')})가 아니다`);
+});
+
+test('⑩-e new certificate address order (make-hub-tls) — default-route address first, then the listed order, --ip, 127.0.0.1 last', async (t) => {
+  // 12-13 on the hub PC: Windows listed a WireGuard adapter before Wi-Fi, so the tunnel address came first in the SAN and in the
+  // revocation-list URLs, and Windows curl (Schannel) asks those URLs in order. Example ranges only (RFC 5737).
+  const tunnel = '198.51.100.3';
+  const lan = '192.0.2.10';
+  const vm = '203.0.113.1';
+  assert.deepEqual(orderSanIps([tunnel, lan, vm], ['198.51.100.9'], lan), [lan, tunnel, vm, '198.51.100.9', '127.0.0.1']);
+  assert.deepEqual(orderSanIps([tunnel, lan], [], null), [tunnel, lan, '127.0.0.1'], 'no route measured: listed order');
+  assert.deepEqual(orderSanIps([tunnel, lan], [], '203.0.113.99'), [tunnel, lan, '127.0.0.1'], 'a route that is not this PC is not added');
+  assert.deepEqual(orderSanIps([lan], ['127.0.0.1', lan, vm], lan), [lan, vm, '127.0.0.1'], 'duplicates once · 127.0.0.1 last even from --ip');
+  assert.deepEqual(orderSanIps([], [], null), ['127.0.0.1'], '--loopback-only');
+  // The real script: its child-node measurement gives the same default-route address as the hub, and it comes first
+  const route = await routeAddress();
+  if (!route) return t.skip('no default route');
+  const dir = join(root, 'order');
+  const tsx = join(__dirname, '..', 'node_modules', 'tsx', 'dist', 'cli.mjs');
+  const script = join(__dirname, '..', 'scripts', 'make-hub-tls.ts');
+  const r = spawnSync(process.execPath, [tsx, script, '--days', '30', '--crl-port', '4999'], { env: { ...process.env, HUB_TLS_DIR: dir }, encoding: 'utf8' });
+  if (r.status === 2) return t.skip('openssl 없음');
+  assert.equal(r.status, 0, r.stderr);
+  const ips = sanIps(new X509Certificate(readFileSync(join(dir, TLS_CERT_FILE))).subjectAltName ?? '');
+  assert.equal(ips[0], route, ips.join(' '));
+  assert.equal(ips[ips.length - 1], '127.0.0.1', ips.join(' '));
+  assert.ok(r.stdout.includes(`http://${route}:4999/tls/ca.crl,`), r.stdout);
+  assert.ok(r.stdout.indexOf(`http://${route}:4999/`) < r.stdout.indexOf('http://127.0.0.1:4999/'), r.stdout);
 });
 
 test('⑪ 진짜 허브 · LAN(HUB_HOST=0.0.0.0) · SAN = 루프백만 — 기동 경고 한 줄(code=tls.san_missing) · /health.tls_san = 기본 경로 주소', async (t) => {

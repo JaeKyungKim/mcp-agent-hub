@@ -2,6 +2,7 @@
 // SAN 에 새 주소가 없었고 아무 데도 안 나왔다)
 // 지키는 것: SAN 대조 = 주소 하나씩(글자 일부 아님) · 루프백 받기는 안 본다 · 모든 주소 = 기본 경로의 주소 · 같은 주소 경고는 한 번 ·
 //   경로 재기 실패는 던지지 않는다 · 기동이 잰다(경고 한 줄 code=tls.san_missing) · /health.tls_san
+//   · new certificate address order (make-hub-tls): default-route address first (12-13 a tunnel address came first)
 // 돌리기 = npm run mutate -- tls-san
 import type { MutationBundle } from './types';
 
@@ -57,6 +58,12 @@ export default {
       name: '/health 에 tls_san 칸이 없다(설치 내비게이터가 못 읽는다)',
       edits: [{ file: 'src/api/routes/misc.ts', from: '    ...(t && currentTlsSan() ? { tls_san: currentTlsSan() } : {}),\n', to: '' }],
       expect: [/^⑩-c /, /^⑪ /],
+    },
+    {
+      id: 'S9',
+      name: 'new certificate keeps the listed order (default-route address not moved first)',
+      edits: [{ file: TLS, from: '  if (route && local.includes(route)) ips.add(route);\n', to: '' }],
+      expect: [/^⑩-e /],
     },
   ],
 } satisfies MutationBundle;
