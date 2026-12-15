@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-15
+
+Fixes and small improvements since the first release. No database migration.
+
 ### Changed
 
 - The READMEs point to the prebuilt install packages on the Releases page.
@@ -27,6 +31,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `set_feature_guide_anchor` does not overwrite an edit made while it was checking the commit (`guide_changed`).
 - Registering a feature-guide repository in the dashboard keeps the chosen branch when the first clone fails, as the MCP tool does.
 - A project whose name another workspace registered first is listed in its own workspace too (`GET /workspaces/:ws/projects`).
+- `get_report`, `list_report_versions`, `set_report_status` and `update_report_blocks` trim the report name, as `register_report` does.
+- Report status labels follow the dashboard language after it is switched.
+- The Tech tab says when the category list could not be read instead of showing no categories.
+- `deploy-live.sh` waits for the dashboard on the configured port (`PORT_UI`) instead of always 5173.
 
 ## [0.1.0] - 2026-12-10
 
@@ -49,5 +57,6 @@ first public version contains instead of replaying that history.
   systemd unit so the hub starts at boot.
 - Project files: security policy, code of conduct, contributing guide, guidance for coding agents, and CI.
 
-[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JaeKyungKim/mcp-agent-hub/releases/tag/v0.1.0

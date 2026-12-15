@@ -94,6 +94,13 @@ optional scope (the folder or feature). Keep the subject under about 72 characte
 A maintainer reviews and merges. Changes that touch authentication, the database schema or the install package get a
 closer look and may take longer.
 
+## Version numbers
+
+While the project is at 0.x, the entries under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) decide the next number:
+
+- A release that only fixes or improves what is already there raises the last number (0.1.0 → 0.1.1).
+- A release with a new feature raises the middle number (0.1.0 → 0.2.0).
+
 ## Documentation language
 
 Write issues, pull requests and commit messages in English. Many code comments and the design notes in `docs/` are in
