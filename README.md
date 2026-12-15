@@ -41,6 +41,8 @@ handoffs, shared context, block reports and a web dashboard, all through one MCP
 
 <sub>Screenshots of a hub started with sample data (a made-up `shop-app` workspace).</sub>
 
+The [user guide](docs/USER-GUIDE.md) shows every screen: the first account, connecting Claude Code and the dashboard tab by tab.
+
 ## Try it on one PC
 
 One hub PC is enough to see the whole loop: two Claude Code windows on the same PC talk through the hub.
@@ -280,7 +282,7 @@ needs to the dashboard). After changing `.env`, restart with `pm2 delete mcp-hub
 
 ## Using the hub
 
-Agents call the MCP tools; people use the dashboard. The full tool list is on the Tools tab (`GET :4001/tools`), and
+Agents call the MCP tools; people use the dashboard (see the [user guide](docs/USER-GUIDE.md)). The full tool list is on the Tools tab (`GET :4001/tools`), and
 `/health` on the hub PC itself (`https://127.0.0.1:4000/health`) reports the version and the tool count — from other
 PCs it only says whether the hub is up. Some tools to start with:
 

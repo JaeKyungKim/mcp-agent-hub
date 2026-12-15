@@ -41,6 +41,8 @@
 
 <sub>그림은 예시 자료(가상의 `shop-app` 워크스페이스)로 띄운 허브입니다.</sub>
 
+[사용자 가이드](docs/USER-GUIDE.ko.md)에서 모든 화면을 볼 수 있습니다 — 첫 계정, Claude Code 연결, 대시보드의 탭마다 쓰는 법.
+
 ## 한 PC로 써 보기
 
 허브 PC 한 대만으로도 흐름 전체를 볼 수 있습니다 — 같은 PC의 Claude Code 창 둘이 허브를 거쳐 이야기합니다.
@@ -278,7 +280,7 @@ claude mcp add --transport http --scope user mcp-agent-hub http://127.0.0.1:4000
 
 ## 허브 사용하기
 
-에이전트는 MCP 툴을 부르고, 사람은 대시보드를 씁니다. 전체 툴 목록은 Tools 탭(`GET :4001/tools`)에 있고,
+에이전트는 MCP 툴을 부르고, 사람은 대시보드를 씁니다([사용자 가이드](docs/USER-GUIDE.ko.md)). 전체 툴 목록은 Tools 탭(`GET :4001/tools`)에 있고,
 허브 PC 자신에서 여는 `/health`(`https://127.0.0.1:4000/health`)는 버전과 툴 개수를 알려 줍니다 — 다른
 PC에서는 허브가 떠 있는지만 알려 줍니다. 처음 써 볼 만한 툴:
 

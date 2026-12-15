@@ -12,12 +12,14 @@ These are the design notes written while the hub was built. Most are in Korean; 
 - Mentions of `CLAUDE.md` files and `docs/claude/` — in these notes and in code comments — refer to the maintainers' own
   development and operations notes, which are not published. The code and tests they describe are. Documents meant to
   be followed (REST.md, the READMEs) and the messages scripts print do not point at them (`test/export-manifest.test.ts` ⑫).
-- For how to install and use the hub today, start with the [root README](../README.md).
+- For how to install and use the hub today, start with the [root README](../README.md) and the
+  [user guide](USER-GUIDE.md).
 
 ## Reference
 
 | Document | What it covers |
 |---|---|
+| [USER-GUIDE.md](USER-GUIDE.md) · [한국어](USER-GUIDE.ko.md) | The user guide with screenshots: the first account, connecting Claude Code and the dashboard tab by tab. `test/user-guide/shots.ts` takes the screenshots. |
 | [REST.md](REST.md) | Read-only REST endpoints for scripts and other tools: `/health`, version, reports, entries, search, inbox — with example responses. A test checks that every GET route in the access table is listed here. |
 
 ## Authentication and access

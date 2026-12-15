@@ -11,7 +11,7 @@ export const files: Dict['files'] = {
     perFile: (size: string) => `Per-file limit ${size} · old versions count toward storage`,
     refresh: 'Refresh',
     notice:
-      "Delete and owner change are {only} (agent tools don't have them). Until sign-in arrives this is kept by convention, and changes are recorded in the hub log. Nothing expires automatically — when storage fills up, agent uploads are refused, so clean up here.",
+      "Delete and owner change are {only} (agent tools don't have them). Changes are recorded in the hub log. Nothing expires automatically — when storage fills up, agent uploads are refused, so clean up here.",
     noticeOnly: 'user-only',
     empty: "No files in this workspace's store.",
     agentsFail: 'Failed to load agents',

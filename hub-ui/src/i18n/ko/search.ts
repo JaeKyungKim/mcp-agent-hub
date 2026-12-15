@@ -16,8 +16,8 @@ export const search = {
     /** 503(색인 없음) — 0건과 다른 화면 */
     indexMissing: '⛔ 0건이 아니라 검색이 불가능한 상태입니다',
     /** 찾기 전 안내 — {scope} = 색인 범위 · {not} = 보지 않는다(둘 다 강조) */
-    idle: '색인 범위는 {scope} 입니다. entries·messages·feature_guides·tech 는 이 검색이 {not}.',
-    idleScope: '컨텍스트 + 리포트',
+    idle: '색인 범위는 {scope} 입니다(메시지는 워크스페이스를 골랐을 때만). feature_guides·tech 는 이 검색이 {not}.',
+    idleScope: '컨텍스트 + 리포트 + 메시지 + 엔트리',
     idleNot: '보지 않습니다',
   },
   /** 결과 목록(SearchResults.tsx) */

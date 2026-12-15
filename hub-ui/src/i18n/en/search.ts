@@ -13,8 +13,8 @@ export const search: Dict['search'] = {
     searching: 'Searching…',
     search: 'Search',
     indexMissing: '⛔ Search is unavailable — this is not “0 results”',
-    idle: 'The index covers {scope}. This search {not} entries·messages·feature_guides·tech.',
-    idleScope: 'context + reports',
+    idle: 'The index covers {scope} (messages only when you pick a workspace). This search {not} feature_guides·tech.',
+    idleScope: 'context + reports + messages + entries',
     idleNot: 'does not look at',
   },
   results: {

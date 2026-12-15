@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- A user guide with screenshots, in English and Korean: the first account, connecting Claude Code and the dashboard tab by tab
+  ([docs/USER-GUIDE.md](docs/USER-GUIDE.md)).
+
+### Fixed
+
+- The Files and Search tabs describe how they work now: deleting files needs a sign-in, and search covers handoffs and, with a
+  workspace picked, messages.
+
 ## [0.1.1] - 2026-12-15
 
 Fixes and small improvements since the first release. No database migration.
