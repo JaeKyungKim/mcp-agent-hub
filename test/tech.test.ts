@@ -200,10 +200,16 @@ describe('tech — CRUD + taxonomy', () => {
 });
 
 describe('tech — status ring', () => {
+  // its own node, so every test here also runs alone (--test-name-pattern, which the mutation runner uses)
+  before(async () => {
+    const r = await call('set_tech', { tech_key: 'ring-demo', title: 'Ring demo', categories: ['practices'], from_agent_id: 'tw-a-x' });
+    assert.equal(r.action, 'created', JSON.stringify(r));
+  });
+
   test('set_tech_status sets ring + review_date', async () => {
-    const r = await call('set_tech_status', { tech_key: 'grpc', status: 'Trial', review_date: '2026-12-01' });
+    const r = await call('set_tech_status', { tech_key: 'ring-demo', status: 'Trial', review_date: '2026-12-01' });
     assert.equal(r.status, 'Trial');
-    const g = await call('get_tech', { tech_key: 'grpc' });
+    const g = await call('get_tech', { tech_key: 'ring-demo' });
     assert.equal(g.status, 'Trial');
     assert.equal(g.review_date, '2026-12-01');
   });
@@ -214,18 +220,18 @@ describe('tech — status ring', () => {
   });
 
   test('⭐ review_date 는 달력에 있는 YYYY-MM-DD 만 — 아니면 invalid_review_date · 아무것도 안 바꾼다(리포트 #2211 리포트-7)', async () => {
+    await call('set_tech_status', { tech_key: 'ring-demo', status: 'Trial', review_date: '2026-12-01' });
     // "2026/10/30" 은 문자열 비교라 영영 "검토 지남"이 안 되고 · 2026-02-30 은 없는 날이다(리포트 review_at 과 같은 검사)
     for (const bad of ['2026/10/30', '2026-02-30', '2026-13-01', '30-10-2026', 'next week', ' 2026-12-01']) {
-      const r = await call('set_tech_status', { tech_key: 'grpc', status: 'Hold', review_date: bad });
+      const r = await call('set_tech_status', { tech_key: 'ring-demo', status: 'Hold', review_date: bad });
       assert.equal(r.error, 'invalid_review_date', bad);
     }
-    const g = await call('get_tech', { tech_key: 'grpc' });
+    const g = await call('get_tech', { tech_key: 'ring-demo' });
     assert.equal(g.status, 'Trial', '거절한 호출은 링도 안 바꾼다');
     assert.equal(g.review_date, '2026-12-01');
     // 빈 값은 예전 그대로 받는다(검토일 비우기)
-    const cleared = await call('set_tech_status', { tech_key: 'grpc', status: 'Trial', review_date: '' });
+    const cleared = await call('set_tech_status', { tech_key: 'ring-demo', status: 'Trial', review_date: '' });
     assert.equal(cleared.error, undefined, JSON.stringify(cleared));
-    await call('set_tech_status', { tech_key: 'grpc', status: 'Trial', review_date: '2026-12-01' });
   });
 });
 
