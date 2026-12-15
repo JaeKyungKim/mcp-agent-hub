@@ -17,11 +17,26 @@ export function registerWorkspaceRoutes(app: FastifyInstance) {
   // render the Workspace → Project layer even for projects that have no feature guides yet
   // (the guide list alone would hide them). project.id == the guide's `project` field.
   app.get<{ Params: { ws: string } }>('/workspaces/:ws/projects', async (req) => {
+    const ws = req.params.ws;
     const rows = db
       .select({ id: projects.id, name: projects.name, role: projects.role, laptop: projects.laptop })
       .from(projects)
-      .where(eq(projects.workspaceId, req.params.ws))
+      .where(eq(projects.workspaceId, ws))
       .all();
+    // A projects row is keyed by the project name alone, so a name another workspace registered first has no row here (audit #3780 C1-7). The agents
+    // here still carry the name — list it from them, with the first agent's role and laptop: what register_agent would have put in the row.
+    const listed = new Set(rows.map((r) => r.id));
+    const seats = db
+      .select({ id: agents.projectId, role: agents.role, laptop: agents.laptop })
+      .from(agents)
+      .where(eq(agents.workspaceId, ws))
+      .orderBy(agents.registeredAt, agents.id)
+      .all();
+    for (const a of seats) {
+      if (listed.has(a.id)) continue;
+      listed.add(a.id);
+      rows.push({ id: a.id, name: a.id, role: a.role === 'default' ? null : a.role, laptop: a.laptop });
+    }
     rows.sort((a, b) => a.id.localeCompare(b.id));
     return { data: rows };
   });

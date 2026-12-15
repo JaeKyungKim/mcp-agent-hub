@@ -23,6 +23,7 @@ import {
   registerRepo,
   ensureCloneAndFetch,
   setRepoBranch,
+  pinRegisteredBranch,
   mirrorHasBranch,
   looksLikeGitUrl,
   protocolRefusal,
@@ -96,18 +97,15 @@ export function registerRegisterFeatureGuideRepo(server: McpServer) {
       // initial clone for immediate feedback (URL reachable?). Failure keeps the registration — 크기 상한(③)만 되돌린다(registerRepo).
       const sync = await registerRepo(workspace, proj, url, from_agent_id);
 
-      // optional freshness branch — set AFTER the clone so mirrorHasBranch can validate against the
-      // fresh mirror. Absent branch ⇒ warn and keep default HEAD (don't silently pin a bad ref).
+      // optional freshness branch — the same rule as the REST twin (pinRegisteredBranch): it stays with a registration whose first clone failed.
+      // Absent branch ⇒ warn and keep default HEAD (don't silently pin a bad ref).
       const b = (branch ?? '').trim();
-      let branchWarning: string | undefined;
-      if (b && !sync.reverted) {
-        if ((await mirrorHasBranch(workspace, proj, b)) === false) {
-          branchWarning = tr`⚠️ 브랜치 '${b}'가 미러에 없어 freshness 브랜치는 설정하지 않았습니다(기본 HEAD 유지). 이름 확인 후 set_feature_guide_repo_branch로 지정하세요.`;
-        } else {
-          setRepoBranch(workspace, proj, b); // true(present) or null(no mirror yet — accept)
-        }
-      }
-      const branchApplied = !!b && !branchWarning && !sync.reverted;
+      const pinned = await pinRegisteredBranch(workspace, proj, b, sync);
+      const branchApplied = pinned === 'set';
+      const branchWarning =
+        pinned === 'missing'
+          ? tr`⚠️ 브랜치 '${b}'가 미러에 없어 freshness 브랜치는 설정하지 않았습니다(기본 HEAD 유지). 이름 확인 후 set_feature_guide_repo_branch로 지정하세요.`
+          : undefined;
 
       log(sync.ok ? EV.guides.repoRegistered : EV.guides.repoCloneFailed, {
         workspace,

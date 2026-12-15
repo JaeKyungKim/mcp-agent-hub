@@ -16,7 +16,7 @@ import { join } from 'node:path';
 
 import { registerRegisterAgent } from '../src/tools/register-agent';
 import { registerSetFeatureGuide } from '../src/tools/feature-guide/write';
-import { registerVerifyFeatureGuide, registerLinkFeatureGuide } from '../src/tools/feature-guide/patch';
+import { registerSetFeatureGuideAnchor, registerVerifyFeatureGuide, registerLinkFeatureGuide } from '../src/tools/feature-guide/patch';
 import { registerGetFeatureGuide, registerListFeatureGuides } from '../src/tools/feature-guide/read';
 import { registerMoveFeatureGuide, registerDeleteFeatureGuide } from '../src/tools/feature-guide/structure';
 import { sqlite } from '../src/db';
@@ -27,6 +27,7 @@ import type { FastifyInstance } from 'fastify';
 const { call } = makeToolHarness([
   registerRegisterAgent,
   registerSetFeatureGuide,
+  registerSetFeatureGuideAnchor,
   registerVerifyFeatureGuide,
   registerGetFeatureGuide,
   registerListFeatureGuides,
@@ -681,5 +682,27 @@ describe('feature guide — verification (verify_feature_guide, E)', () => {
     // 다시 부르면(새 내용을 보고) 검증된다
     const again = await call('verify_feature_guide', { workspace: EWS, feature_key: 'feat', from_agent_id: 'fgverif-p-a' });
     assert.equal(again.action, 'verified', JSON.stringify(again));
+  });
+
+  test('⭐ a guide edited while set_feature_guide_anchor waits on git is not overwritten — guide_changed, the anchor stays (audit #3780 C1-3)', async () => {
+    // Its own commit — the test also runs alone (the mutation runner picks tests by name)
+    writeFileSync(join(eRepo, 'reanchor.txt'), 'x\n');
+    const tip = commitAll(eRepo, 'reanchor');
+    const anchorNow = () => (sqlite.prepare("SELECT anchor_commit a FROM feature_guides WHERE workspace_id = ? AND slug = 'feat' AND parent_id IS NULL").get(EWS) as { a: string }).a;
+    assert.notEqual(anchorNow(), tip, 'the guide is not anchored at the tip yet');
+    const p = call('set_feature_guide_anchor', { workspace: EWS, feature_key: 'feat', anchor_commit: tip, from_agent_id: 'fgverif-p-a' });
+    // The handler read the guide before its first await (the repo gate) — then an edit like set_feature_guide's lands
+    sqlite
+      .prepare("UPDATE feature_guides SET summary = 's edited during re-anchor', updated_at = ? WHERE workspace_id = ? AND slug = 'feat' AND parent_id IS NULL")
+      .run(new Date(Date.now() + 120_000).toISOString(), EWS);
+    const r = await p;
+    assert.equal(r.error, 'guide_changed', JSON.stringify(r));
+    const g = await call('get_feature_guide', { workspace: EWS, feature_key: 'feat' });
+    assert.equal(g.summary, 's edited during re-anchor');
+    assert.notEqual(anchorNow(), tip, 'the anchor was not moved');
+    // Called again (after reading the new content), it re-anchors
+    const again = await call('set_feature_guide_anchor', { workspace: EWS, feature_key: 'feat', anchor_commit: tip, from_agent_id: 'fgverif-p-a' });
+    assert.equal(again.action, 'reanchored', JSON.stringify(again));
+    assert.equal(anchorNow(), tip);
   });
 });

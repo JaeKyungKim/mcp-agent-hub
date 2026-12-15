@@ -4,6 +4,9 @@ export const tech = {
   page: {
     loadFail: 'Tech 레지스트리 조회 실패',
     catLoadFail: '카테고리 조회 실패',
+    /** 목록 잘림 한 줄(techScope.ts techTruncationNote) */
+    truncated: (shown: string, total: string, missing: string) =>
+      `최근에 고친 ${shown}개만 받았습니다 — 전체 ${total}개 중 ${missing}개는 이 목록 · 트리 수 · 검색에 없습니다.`,
     scopeNote: '조직 전역 · 읽기 전용',
     taxonomyTitle:
       '카테고리 택소노미 관리(큐레이터 CRUD · 로그인 세션) — 읽기전용 대시보드의 유일한 관리 지점',

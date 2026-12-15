@@ -590,6 +590,16 @@ describe('tech — REST read surface', () => {
     assert.equal(body.categoriesTop.length, 6);
   });
 
+  test('GET /tech says when the list is cut at the limit — total · limit · truncated (audit #3780 D-5)', async () => {
+    // Its own rows — the test also runs alone (the mutation runner picks tests by name)
+    for (const k of ['cut-a', 'cut-b']) await call('set_tech', { tech_key: k, title: k, categories: ['practices'] });
+    const whole = (await app.inject({ method: 'GET', url: '/tech?limit=500' })).json();
+    assert.ok(whole.total >= 2);
+    assert.deepEqual([whole.data.length, whole.limit, whole.truncated], [whole.total, 500, false]);
+    const cut = (await app.inject({ method: 'GET', url: '/tech?limit=1' })).json();
+    assert.deepEqual([cut.data.length, cut.total, cut.limit, cut.truncated], [1, whole.total, 1, true]);
+  });
+
   test('GET /tech/:key → detail (camelCase) + 404', async () => {
     const ok = await app.inject({ method: 'GET', url: '/tech/grpc' });
     assert.equal(ok.statusCode, 200);

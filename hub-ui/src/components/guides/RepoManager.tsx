@@ -2,7 +2,7 @@ import { useState } from 'react';
 import axios from 'axios';
 import { rich } from '../../i18n/rich';
 import { t } from '../../i18n';
-import { failReason } from './guideSync';
+import { failReason, keptRegistration } from './guideSync';
 
 // hub-ui repo-management panel (Guides tab). Lets a maintainer register/change the git repo that a
 // (workspace, project) bucket mirrors, and sync each bucket. Writes hit
@@ -60,10 +60,13 @@ export default function RepoManager({ workspaceId, repos, onChanged }: Props) {
     } catch (e) {
       const status = axios.isAxiosError(e) ? e.response?.status : undefined;
       const errText = axios.isAxiosError(e) ? (e.response?.data as { error?: string })?.error : undefined;
+      const kept = keptRegistration(e);
+      const why = [errText ?? L.requestError, kept?.branchWarning].filter(Boolean).join(' · ');
       setMsg({
-        text: status === 401 ? L.authFailedRight : L.failed(errText ?? L.requestError),
+        text: status === 401 ? L.authFailedRight : L.failed(why),
         tone: 'err',
       });
+      if (kept) onChanged(); // the row is there (with its branch) even though the clone failed
     } finally {
       setBusy(false);
     }

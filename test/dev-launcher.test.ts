@@ -1,5 +1,5 @@
 // npm run dev(scripts/dev.cjs · 2026-10-29 소유자 "만들기") — 허브 → 포트 확인 → 대시보드 · 하나가 끝나면 둘 다 내린다
-//   ① .env 에 HUB_TOKEN 값 + DB 자리 안 줌 = 허브 PC 개발 폴더 → 거절(3) — 라이브 DB 를 열지 않는다
+//   ① .env 에 HUB_LIVE_DATA 값 + DB 자리 안 줌 = 라이브 자료가 있는 폴더 → 거절(3) — 라이브 DB 를 열지 않는다
 //   ② DB 에 표가 없으면 init.sh ③ 을 먼저(1) · ③ 포트를 무엇이 쓰면 거절(3)
 //   ④ 진짜로 띄운다 — 허브 REST 가 열린 뒤에 대시보드 · 대시보드 /api 가 그 허브로 · "떴습니다"(::1 로 연 vite 도 본다) · 내리면 포트가 빈다
 // ⛔ ① 은 늘 바쁜 포트를 같이 준다 — 거절이 빠진 판(돌연변이)이어도 DB 를 열기 전에 포트에서 멈춰 라이브 DB 로 허브를 띄우지 않게.
@@ -11,6 +11,7 @@ import { connect, createServer, type AddressInfo, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import Database from 'better-sqlite3';
+import { siblingDirsInUse } from '../src/util/data-dir';
 
 const REPO = resolve(__dirname, '..');
 const SCRIPT = join(REPO, 'scripts', 'dev.cjs');
@@ -72,12 +73,26 @@ after(async () => {
   rmSync(T, { recursive: true, force: true });
 });
 
-test('① .env 에 HUB_TOKEN 값이 있고 DB 자리를 안 주면 거절(3) — 허브 PC 개발 폴더', () => {
+test('① .env 에 HUB_LIVE_DATA 값이 있고 DB 자리를 안 주면 거절(3) — 라이브 자료가 있는 폴더', () => {
   const envFile = join(T, 'dev.env');
-  writeFileSync(envFile, '# 개발 폴더\nHUB_TOKEN=abc\n');
+  writeFileSync(envFile, '# 라이브 DB 가 있는 클론\nHUB_LIVE_DATA=1\n');
   const r = runSync({ DEV_ENV_FILE: envFile, PORT_API: busyPort });
   assert.equal(r.status, 3, r.out);
-  assert.match(r.out, /HUB_TOKEN 값이 있습니다/);
+  assert.match(r.out, /HUB_LIVE_DATA 가 있습니다/);
+});
+
+// audit #3780 A-6 — whether the folders exist depends on this PC, so the expectation is the rule itself (test/hub-env.test.ts ①-b tests the rule)
+test('①-b names the folders next to the clone it is about to share — silent when HUB_DATA_DIR keeps them apart', async () => {
+  const ports = async () => ({ PORT_MCP: await freePort(), PORT_API: await freePort(), PORT_UI: await freePort() });
+  const off = { HUB_TLS_DIR: '', HUB_KEYS_DIR: '', HUB_FILES_DIR: '', FEATURE_GUIDE_CLONES_DIR: '' };
+  const want = siblingDirsInUse({});
+  const r = runSync({ ...off, DB_PATH: join(T, 'no-such.db'), ...(await ports()) }); // no tables → stops (1) before the hub starts
+  assert.equal(r.status, 1, r.out);
+  if (want.length) assert.ok(r.out.includes(`이 클론 옆의 폴더를 씁니다: ${want.join(' ')} —`), r.out);
+  else assert.doesNotMatch(r.out, /이 클론 옆의 폴더를 씁니다/);
+  const own = runSync({ ...off, HUB_DATA_DIR: join(T, 'own'), ...(await ports()) });
+  assert.equal(own.status, 1, own.out);
+  assert.doesNotMatch(own.out, /이 클론 옆의 폴더를 씁니다/);
 });
 
 test('② DB 에 표가 없으면 init.sh ③ 을 먼저(1)', async () => {

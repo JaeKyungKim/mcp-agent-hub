@@ -65,8 +65,8 @@ export default {
     },
     {
       id: 'I9',
-      name: '.env 의 HUB_TOKEN 을 안 봄(허브 PC 개발 폴더에서 pm2 start)',
-      edits: [{ file: 'init.sh', from: 'dev_folder() { [ -f "$ENV_FILE" ] && grep -qE', to: 'dev_folder() { false && grep -qE' }],
+      name: '.env 의 HUB_LIVE_DATA 를 안 봄(라이브 자료가 있는 폴더에서 pm2 start)',
+      edits: [{ file: 'init.sh', from: 'live_data() { [ -f "$ENV_FILE" ] && grep -qE', to: 'live_data() { false && grep -qE' }],
       expect: [/^⑦ \.env/],
     },
     {
@@ -158,8 +158,8 @@ export default {
     },
     {
       id: 'I23',
-      name: '허브 PC 개발 폴더(라이브 DB)에 새 drizzle 파일을 넣음',
-      edits: [{ file: 'init.sh', from: '  if dev_folder; then\n    M "  허브 PC 개발 폴더', to: '  if false; then\n    M "  허브 PC 개발 폴더' }],
+      name: '라이브 자료가 있는 폴더(라이브 DB)에 새 drizzle 파일을 넣음',
+      edits: [{ file: 'init.sh', from: '  if live_data; then\n    M "  라이브 자료가 있는 폴더입니다', to: '  if false; then\n    M "  라이브 자료가 있는 폴더입니다' }],
       expect: [/^⑨ ③ 허브가 떠 있거나/],
     },
     {

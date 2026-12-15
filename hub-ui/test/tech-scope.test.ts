@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
-  ringOf, meaningOf, inCategory, usesScope,
+  ringOf, meaningOf, inCategory, usesScope, techTruncationNote,
   STATUS_RING, STATUS_ORDER, STATUS_STEPPER, STATUS_MEANING,
   type TechSummary,
 } from '../src/components/tech/techScope';
@@ -143,5 +143,23 @@ describe('§4 ⭐ 상태 링이 다섯 곳에 선언돼 있다 — 전부 같은
   test('ORDER 와 STEPPER 는 **순서가 다른 것이 의도**다 (집합만 같으면 된다)', () => {
     assert.notDeepEqual(STATUS_ORDER, STATUS_STEPPER,
       '둘이 같아졌다 — 하나는 채택 우선 정렬, 하나는 성숙도 진행이라 원래 달라야 한다');
+  });
+});
+
+describe('a tech list cut at the hub limit says so (audit #3780 D-5)', () => {
+  const rows = (n: number) => Array.from({ length: n }, () => ({}) as TechSummary);
+
+  test('the line gives shown · total · missing — and nothing when the list is whole or the hub does not say', () => {
+    const note = techTruncationNote({ data: rows(500), total: 1234, truncated: true });
+    assert.match(note ?? '', /500.*1,234.*734/);
+    assert.equal(techTruncationNote({ data: rows(3), total: 3, truncated: false }), null);
+    assert.equal(techTruncationNote({ data: rows(3) }), null, 'an older hub');
+    assert.equal(techTruncationNote(null), null);
+  });
+
+  test('TechPage draws the line', () => {
+    const src = readFileSync(new URL('../src/components/tech/TechPage.tsx', import.meta.url), 'utf8');
+    assert.match(src, /const cut = techTruncationNote\(raw\);/);
+    assert.match(src, /\{cut && \(/);
   });
 });

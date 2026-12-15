@@ -6,6 +6,8 @@ export const tech: Dict['tech'] = {
   page: {
     loadFail: 'Failed to load the tech registry',
     catLoadFail: 'Failed to load categories',
+    truncated: (shown, total, missing) =>
+      `Showing only the ${shown} most recently updated of ${total}. The other ${missing} are not in this list, the tree counts or search.`,
     scopeNote: 'Org-wide · read-only',
     taxonomyTitle:
       'Manage the category taxonomy (curator CRUD · login session) — the only admin point on the read-only dashboard',

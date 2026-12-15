@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { sqlite } from '../db';
+import { contextRows, type CtxRow } from '../context/rows';
 import { ok } from './_response';
 import { RESPONSE_SAFE_CHARS, ROW_TEXT_HEAD, headText, shapeRows } from './response-budget';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -14,20 +15,6 @@ import { tr } from '../i18n';
 //      → 그런 값(GLOB 로 가른다)만 따로 읽어 JS length 로. ⛔ 그냥 length() 로 바꾸지 마라 — 응답 바이트가 바뀐다.
 export const LIST_CONTEXT_MAX_LIMIT = 500;
 
-/** BMP 밖 글자가 하나라도 있으면 맞는 GLOB(SQLite GLOB 의 [a-b] 는 코드포인트로 견준다) — 소스에 그 글자를 직접 쓰지 않는다 */
-const ASTRAL_GLOB = `*[${String.fromCodePoint(0x10000)}-${String.fromCodePoint(0x10ffff)}]*`;
-
-interface CtxRow {
-  rid: number;
-  key: string;
-  summary: string | null;
-  summaryUpdatedAt: string | null;
-  ownerId: string | null;
-  updatedAt: string | null;
-  /** 값 길이(JS) — -1 = BMP 밖 글자가 있어 따로 잰다 */
-  size: number;
-}
-
 export interface ContextItem {
   key: string;
   summary: string | null;
@@ -35,34 +22,6 @@ export interface ContextItem {
   owner_id: string | null;
   updated_at: string | null;
   size: number;
-}
-
-/** 그 워크스페이스의 행(값 없이) — **key 순**(after_key 뒤만) · rid = rowid(예전 순서로 되돌릴 때) */
-export function contextRows(workspace: string, prefix?: string, afterKey?: string): CtxRow[] {
-  const where = ['workspace_id = ?'];
-  const args: unknown[] = [ASTRAL_GLOB, workspace];
-  if (prefix !== undefined) {
-    where.push('substr(key, 1, length(?)) = ?');
-    args.push(prefix, prefix);
-  }
-  if (afterKey !== undefined) {
-    where.push('key > ?');
-    args.push(afterKey);
-  }
-  const rows = sqlite
-    .prepare(
-      `SELECT rowid AS rid, key, summary, summary_updated_at AS summaryUpdatedAt, owner_id AS ownerId, updated_at AS updatedAt,
-              CASE WHEN value IS NULL THEN 0 WHEN value GLOB ? THEN -1 ELSE length(value) END AS size
-         FROM shared_context WHERE ${where.join(' AND ')} ORDER BY key`,
-    )
-    .all(...args) as CtxRow[];
-  const one = sqlite.prepare('SELECT value FROM shared_context WHERE workspace_id = ? AND key = ?');
-  for (const r of rows) {
-    if (r.size >= 0) continue;
-    const v = (one.get(workspace, r.key) as { value: string | null } | undefined)?.value;
-    r.size = v?.length ?? 0;
-  }
-  return rows;
 }
 
 /** prefix 에 맞는 행 수(커서와 무관 — 응답의 total) */

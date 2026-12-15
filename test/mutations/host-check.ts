@@ -69,7 +69,7 @@ export default {
         {
           file: 'src/index.ts',
           from: "app.use((req: Request, res: Response, next: NextFunction) => {\n  if (hostAllowed(req.headers.host, HOST_POLICY)) return next();",
-          to: "app.use(express.json({ limit: MCP_BODY_LIMIT }));\napp.use((req: Request, res: Response, next: NextFunction) => {\n  if (hostAllowed(req.headers.host, HOST_POLICY)) return next();",
+          to: "app.use(mcpBodyParser(MCP_BODY_LIMIT, () => true));\napp.use((req: Request, res: Response, next: NextFunction) => {\n  if (hostAllowed(req.headers.host, HOST_POLICY)) return next();",
         },
       ],
       expect: [/^⑤ /],

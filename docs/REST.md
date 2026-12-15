@@ -187,7 +187,7 @@ curl http://127.0.0.1:4001/health
 | `GET /context` | 공유 컨텍스트 키 목록(`workspace` — 값 없이 메타 · 크기) | |
 | `GET /context/:key` | 그 키의 값(`workspace`) | |
 | `GET /flow-graph` | 흐름도 노드 · 엣지(`workspace`) — MCP `get_flow_graph` 와 같은 서비스 | |
-| `GET /tech` | 기술 레지스트리(조직 전역 · `category` · `workspace` · `project` · `status`) | |
+| `GET /tech` | 기술 레지스트리(조직 전역 · `category` · `workspace` · `project` · `status` · `limit`) · 상한에서 잘리면 `truncated` · `total` | |
 | `GET /tech/search` | 기술 검색(`q`) | |
 | `GET /tech/categories` | 카테고리 나무 | |
 | `GET /tech/:key` | 기술 한 건(+ 쓰는 곳) | |

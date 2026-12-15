@@ -11,11 +11,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The READMEs point to the prebuilt install packages on the Releases page.
 - The READMEs show the dashboard (screenshots of a hub with sample data) and walk through trying the hub on one PC.
+- The MCP endpoint reads a request body over 64 KB (or of unknown size) only after it has checked the caller's token.
+- A clone whose `hub.db` is used by a hub that runs from another folder is marked with `HUB_LIVE_DATA=1` in its `.env`; `init.sh` and
+  `npm run dev` no longer look for a leftover `HUB_TOKEN`.
+- `init.sh` and `npm run dev` name the folders next to the clone (certificates, sign-in keys, files, git mirrors) that another hub with the
+  same parent folder would share. Before, only `init.sh` did, only for the file store and only at the end.
 
 ### Fixed
 
 - `scripts/make-hub-tls.ts` puts this PC's default-route address first among the server certificate's addresses and revocation-list
   URLs. Windows clients fetch the revocation list from the first URL, and a VPN adapter listed before the LAN adapter used to come first.
+- Signing out of the dashboard reports a failure instead of looking signed out when the hub did not confirm it.
+- Dashboard actions that ask for the authenticator code at the same time share one prompt.
+- The Tech list says when it was cut at its limit.
+- `set_feature_guide_anchor` does not overwrite an edit made while it was checking the commit (`guide_changed`).
+- Registering a feature-guide repository in the dashboard keeps the chosen branch when the first clone fails, as the MCP tool does.
+- A project whose name another workspace registered first is listed in its own workspace too (`GET /workspaces/:ws/projects`).
 
 ## [0.1.0] - 2026-12-10
 

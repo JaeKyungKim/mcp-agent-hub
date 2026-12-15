@@ -1,6 +1,23 @@
 // Tech registry FE 타입 + 헬퍼 + 상수 — 컴포넌트 파일 밖에 둬 react-refresh/only-export-components를
 // 만족시킨다(projectScope.ts 관례). 값 계산은 서버 커널(src/tech/nodes.ts)이 하고, 여기선 wire 타입만.
-import { liveTable } from '../../i18n';
+import { liveTable, t } from '../../i18n';
+import { fmtNum } from '../../i18n/format';
+
+/** GET /tech — total · truncated are missing on an older hub */
+export interface TechListResponse {
+  data: TechSummary[];
+  categoriesTop: string[];
+  total?: number;
+  limit?: number;
+  truncated?: boolean;
+}
+
+/** One line when the hub cut the list at its limit — null when nothing is missing or the hub does not say (audit #3780 D-5) */
+export function techTruncationNote(res: Pick<TechListResponse, 'data' | 'total' | 'truncated'> | null | undefined): string | null {
+  if (!res?.truncated || typeof res.total !== 'number') return null;
+  const shown = res.data.length;
+  return t().tech.page.truncated(fmtNum(shown), fmtNum(res.total), fmtNum(res.total - shown));
+}
 
 export interface TechUsageRef {
   workspace: string;

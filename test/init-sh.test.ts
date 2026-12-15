@@ -3,7 +3,7 @@
 //   ① 단계마다 묻는다 — n 이면 그 단계를 안 한다 · 엔터 = 기본(npm ci 둘 · DB 표 · 빌드 · pm2 = Y / 인증서 = N)
 //   ② 만든 DB 의 스키마 = 시험 DB(test/setup-testdb.ts 의 MIGRATIONS)와 같다 — 새 drizzle/*.sql 을 한쪽에만 더하면 여기서 걸린다
 //   ③ 이미 표가 있는 DB 는 기본(엔터) 그대로 · ④ 초기화 y 라도 포트에서 무엇이 받으면 거절(3) · ⑤ 비어 있으면 옛 파일을 옮기고 새로
-//   ⑥ HUB_DATA_DIR 하나로 DB · 인증서 자리 · ⑦ pm2 는 허브 → 포트 → 대시보드 순서 · 거절 셋(.env HUB_TOKEN · 이미 있는 앱 · 쓰는 포트)
+//   ⑥ HUB_DATA_DIR 하나로 DB · 인증서 자리 · ⑦ pm2 는 허브 → 포트 → 대시보드 순서 · 거절 셋(.env HUB_LIVE_DATA · 이미 있는 앱 · 쓰는 포트)
 //   ⑧ 인증서 y = 로컬 CA(--loopback-only) — 그 뒤 안내가 https
 //   ⑩ DB 자리 = pm2 가 허브에 줄 값(11-12 리포트 #2211 중-7 — ecosystem 이 읽는 .env › 셸) · 셸과 다르면 멈춤(3) · ③ 의 포트 확인은 pm2 포트도
 // npm · pm2 는 가짜(INIT_NPM · INIT_PM2) — 진짜 npm ci 는 이 저장소의 node_modules 를 갈아엎고, 진짜 pm2 는 이 PC 의 라이브 허브다.
@@ -191,6 +191,23 @@ describe('init.sh', () => {
     assert.doesNotMatch(r.out, /\/setup(?![-\w])/);
   });
 
+  // audit #3780 A-6 — the folders next to the clone (certificates · sign-in keys · files · git mirrors) are shared with another hub's clone there
+  test('folders already next to the clone are named before the DB step · not when HUB_DATA_DIR keeps them apart', () => {
+    const parent = join(T, 'two-clones');
+    for (const d of ['clone', 'mcphub-keys', 'mcphub-files']) mkdirSync(join(parent, d), { recursive: true });
+    const eco = join(parent, 'eco.cjs');
+    writeFileSync(eco, `module.exports = { apps: [{ name: 'mcp-hub', cwd: ${JSON.stringify(join(parent, 'clone'))}, env: {} }, { name: 'hub-ui', env: {} }] };\n`);
+    const apart = { HUB_KEYS_DIR: '', HUB_FILES_DIR: '', FEATURE_GUIDE_CLONES_DIR: '', INIT_ECOSYSTEM: fwd(eco) };
+    const shared = run(say('n', 'n', 'n', 'n', 'n', 'n'), { DB_PATH: fwd(join(T, 'none-sib.db')), ...apart });
+    assert.equal(shared.status, 0, shared.out);
+    const at = shared.out.indexOf('이미 있는 폴더를 씁니다: mcphub-keys mcphub-files\n');
+    assert.ok(at > 0 && at < shared.out.indexOf('③ DB 표 만들기'), shared.out);
+    assert.match(shared.out, /HUB_DATA_DIR 를 주세요/);
+    const own = run(say('n', 'n', 'n', 'n', 'n', 'n'), { HUB_DATA_DIR: fwd(join(T, 'own-data')), ...apart });
+    assert.equal(own.status, 0, own.out);
+    assert.doesNotMatch(own.out, /이미 있는 폴더를 씁니다/);
+  });
+
   test('⭐ Node below package.json engines — warns and asks · default = stop before any step · y = go on (audit #3780 A-4)', () => {
     const db = fwd(join(T, 'none-node.db'));
     const pkg = join(T, 'pkg-node99.json');
@@ -342,20 +359,21 @@ describe('init.sh', () => {
       });
     };
     const other = JSON.stringify([{ name: 'mcp-hub', pm2_env: { pm_cwd: fwd(join(T, 'elsewhere')), status: 'online' } }]);
-    test('⑦ .env 에 HUB_TOKEN 값 = 허브 PC 개발 폴더 — 띄우지 않는다(3)', async () => {
+    test('⑦ .env 에 HUB_LIVE_DATA 값 = 라이브 자료가 있는 폴더 — 띄우지 않는다(3)', async () => {
       const envFile = join(T, 'dev.env');
-      writeFileSync(envFile, '# x\nHUB_TOKEN=abc\n');
+      writeFileSync(envFile, '# x\nHUB_LIVE_DATA=1\n');
       const r = await go({ INIT_ENV_FILE: fwd(envFile) });
       assert.equal(r.status, 3, r.out);
-      assert.match(r.out, /HUB_TOKEN/);
+      assert.match(r.out, /HUB_LIVE_DATA 가 있습니다/);
       assert.deepEqual(r.pm2, ['jlist'], '어디서 도는지 읽기만 했다');
     });
-    test('⑦ 빈 HUB_TOKEN · 주석은 거절하지 않는다', async () => {
+    test('⑦ 빈 HUB_LIVE_DATA · 주석 · 걷힌 HUB_TOKEN 은 거절하지 않는다', async () => {
       const envFile = join(T, 'empty.env');
-      writeFileSync(envFile, '# HUB_TOKEN=abc\nHUB_TOKEN=\n');
+      writeFileSync(envFile, '# HUB_LIVE_DATA=1\nHUB_LIVE_DATA=\nHUB_TOKEN=abc\n');
       const r = await go({ INIT_ENV_FILE: fwd(envFile), FAKE_PM2_JLIST: other });
       assert.equal(r.status, 3, r.out); // 다음 거절(다른 폴더의 앱)까지 간다
-      assert.doesNotMatch(r.out, /HUB_TOKEN 값이 있습니다/);
+      assert.match(r.out, /다른 폴더의 것입니다/);
+      assert.doesNotMatch(r.out, /HUB_LIVE_DATA|HUB_TOKEN/);
     });
     test('⑦ pm2 의 mcp-hub 가 다른 폴더의 것이면 덮지 않는다(3)', async () => {
       const r = await go({ FAKE_PM2_JLIST: other });
@@ -631,14 +649,14 @@ describe('init.sh', () => {
       assert.deepEqual(again.pm2, ['jlist', 'delete hub-ui', 'delete mcp-hub', 'start mcp-hub', 'start hub-ui']);
 
       const envFile = join(T, 'dev2.env');
-      writeFileSync(envFile, 'HUB_TOKEN=abc\n');
+      writeFileSync(envFile, 'HUB_LIVE_DATA=1\n');
       const dev = run(say('n', 'n', 'n', 'n', 'n', 'y'), {
         ...(await ports()),
         FAKE_PM2_JLIST: jlist('online', 'online'),
         INIT_ENV_FILE: fwd(envFile),
       });
       assert.equal(dev.status, 3, dev.out);
-      assert.deepEqual(dev.pm2, ['jlist'], '개발 폴더인데 지웠다');
+      assert.deepEqual(dev.pm2, ['jlist'], '라이브 자료가 있는 폴더인데 지웠다');
     });
 
     test('⑨ ⑤ 빌드가 대시보드 소스보다 새것이면 엔터 = 다시 안 빌드', async () => {
@@ -694,7 +712,7 @@ describe('init.sh', () => {
         assert.match(again.out, /drizzle\/\*\.sql 은 모두 들어가 있습니다/);
       });
 
-      test('⑨ ③ 허브가 떠 있거나 허브 PC 개발 폴더면 알리기만', async () => {
+      test('⑨ ③ 허브가 떠 있거나 라이브 자료가 있는 폴더면 알리기만', async () => {
         const srv = createServer((s) => s.destroy());
         await new Promise<void>((ok) => srv.listen(0, '127.0.0.1', ok));
         const busy = String((srv.address() as AddressInfo).port);
@@ -721,11 +739,11 @@ describe('init.sh', () => {
           await new Promise<void>((ok) => srv2.close(() => ok()));
         }
         const envFile = join(T, 'dev3.env');
-        writeFileSync(envFile, 'HUB_TOKEN=abc\n');
+        writeFileSync(envFile, 'HUB_LIVE_DATA=1\n');
         const p = older('pending-dev.db');
         const r = run(say('n', 'n', 'y', '', 'n', 'n', 'n'), { ...(await ports()), DB_PATH: p, INIT_ENV_FILE: fwd(envFile) });
         assert.equal(r.status, 0, r.out);
-        assert.match(r.out, /허브 PC 개발 폴더\(\.env HUB_TOKEN\) — 라이브 DB 는 배포가 넣습니다/);
+        assert.match(r.out, /라이브 자료가 있는 폴더입니다\(\.env HUB_LIVE_DATA\) — 라이브 DB 는 배포가 넣습니다/);
         assert.equal(applied(p), files.length - 1);
       });
     });

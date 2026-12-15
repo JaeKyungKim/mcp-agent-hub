@@ -109,6 +109,9 @@ export const guides: Msgs = {
   // src/tools/feature-guide/patch.ts:185
   "검증하는 사이 {0}/{1} 가 바뀌었습니다(편집 · 이동 · 링크 · 앵커 · 다른 검증 · 삭제) — 검증하지 않았습니다. get_feature_guide 로 지금 내용을 확인한 뒤 다시 부르세요.":
     "{0}/{1} changed during verification (edit · move · link · anchor · another verification · deletion) — it was not verified. Check the current content with get_feature_guide, then call again.",
+  // src/tools/feature-guide/patch.ts:99
+  "앵커를 확인하는 사이 {0}/{1} 가 바뀌었습니다(편집 · 이동 · 링크 · 다른 재앵커 · 검증 · 삭제) — 앵커를 바꾸지 않았습니다. get_feature_guide 로 지금 내용을 확인한 뒤 다시 부르세요.":
+    "{0}/{1} changed while the anchor was being checked (edit · move · link · another re-anchor · verification · deletion) — the anchor was not changed. Check the current content with get_feature_guide, then call again.",
   // src/tools/feature-guide/patch.ts:205
   "검증 완료 — 콘텐츠·anchor·author·related는 불변. read-time에 이 커밋 대비 key_files 변화로 \"검증 신선도\"를 계산합니다. 콘텐츠를 편집(set_feature_guide)하면 검증은 리셋됩니다.":
     "Verified — content · anchor · author · related are unchanged. At read time, \"verification freshness\" is computed from key_files changes against this commit. Editing the content (set_feature_guide) resets the verification.",

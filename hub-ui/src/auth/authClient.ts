@@ -140,14 +140,20 @@ export async function login(id: string, password: string, code: string): Promise
   }
 }
 
-export async function logout(): Promise<void> {
+/** Signs out on the hub, then here. The session cookie is HttpOnly, so only the hub can end it: when the hub did not (no answer · 5xx),
+ *  this tab stays signed in and says so — it used to show the login screen while the session was still alive (audit #3780 D-4).
+ *  A 401 means the session is already gone — signed out. */
+export async function logout(): Promise<LoginResult> {
   try {
     await axios.post(`${API}/auth/logout`)
-  } finally {
-    csrf = null
-    set({ authenticated: false, login: null, ends: null })
-    announceSessionChange()
+  } catch (e) {
+    const status = e instanceof AxiosError ? e.response?.status : undefined
+    if (status !== 401) return { ok: false, error: status === undefined ? 'network' : `http_${status}`, message: t().auth.client.logoutFailed }
   }
+  csrf = null
+  set({ authenticated: false, login: null, ends: null })
+  announceSessionChange()
+  return { ok: true }
 }
 
 /** [연장](끝 5분 전 창) = 가벼운 요청 하나를 사람 동작으로(배경 머리 없이) — 허브가 마지막 사용을 지금으로 고친다(11-07 F2) */
@@ -192,8 +198,21 @@ export function onSessionChange(cb: () => void): () => void {
 /** 영향 큰 동작 전 TOTP 다시 — 화면(StepUpDialog)이 이것을 걸어 둔다 */
 type StepUpAsk = () => Promise<boolean>
 let askStepUp: StepUpAsk | null = null
+/** The prompt on screen now — requests refused while it is open wait for the same answer */
+let asking: Promise<boolean> | null = null
 export function setStepUpAsker(fn: StepUpAsk | null) {
   askStepUp = fn
+  asking = null
+}
+
+/** One prompt at a time: there is one dialog, and a second prompt replaced the first one's answer — that request never finished (audit #3780 D-9) */
+function askOnce(ask: StepUpAsk): Promise<boolean> {
+  if (asking) return asking
+  const p: Promise<boolean> = ask().finally(() => {
+    if (asking === p) asking = null
+  })
+  asking = p
+  return p
 }
 
 export async function stepUp(code: string): Promise<LoginResult> {
@@ -246,7 +265,7 @@ export function installAuthInterceptors(): void {
     }
     const cfg = e.config as AxiosRequestConfig & { _stepUpRetried?: boolean }
     if (e.response.status === 403 && code === 'step_up_required' && askStepUp && !cfg._stepUpRetried) {
-      const ok = await askStepUp()
+      const ok = await askOnce(askStepUp)
       if (!ok) throw e
       cfg._stepUpRetried = true
       return axios.request(cfg)

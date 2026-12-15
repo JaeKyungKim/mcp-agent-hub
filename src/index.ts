@@ -58,6 +58,7 @@ import {
 import { serverInstructions } from './mcp/instructions';
 import { describeHubLang, hubLangSetting } from './i18n/lang';
 import { mcpHealth } from './mcp/health';
+import { mcpBodyParser } from './mcp/body-gate';
 import { hubIndex } from './api/hub-index';
 import { createProcSampler, formatProcStats, nodeProcSources } from './util/proc-stats';
 import { startMemoryWatchdog } from './util/memory-watchdog';
@@ -75,7 +76,7 @@ import { createPlainMcpGuideApp } from './mcp/plain-guide';
 import { loginMode } from './auth/mode';
 import { oauthRouter, originOf } from './auth/oauth/router';
 import { countAuthSession, noteFamilyCall } from './auth/oauth/store';
-import { bindingMismatch, boundOf, closeAuthSessions, gateMcp, sessionsMatching, setAuthSessionCloser, streamDeadlineMs, type BoundAuth, type McpAuth } from './auth/mcp-gate';
+import { bindingMismatch, boundOf, closeAuthSessions, gateMcp, mcpGateVerdict, sessionsMatching, setAuthSessionCloser, streamDeadlineMs, type BoundAuth, type McpAuth } from './auth/mcp-gate';
 import { tr } from './i18n';
 
 const PORT_MCP = hubMcpPort();
@@ -221,7 +222,8 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   log(EV.hub.hostRejected, { port: PORT_MCP, host, method: req.method, path: req.path, ip: clientIpOf(req) }, { group: host });
   res.status(403).json({ jsonrpc: '2.0', error: { code: -32000, message: HOST_REJECTED_MESSAGE }, id: null });
 });
-app.use(express.json({ limit: MCP_BODY_LIMIT }));
+// A large body is read only after the token check (src/mcp/body-gate.ts · audit #3780 B-3) — the routes still start with gateMcp.
+app.use(mcpBodyParser(MCP_BODY_LIMIT, (req) => mcpGateVerdict(req, MCP_LOGIN_MODE).ok));
 // 2a-1 MCP 로그인(OAuth) 길 — 메타 둘 · /authorize · /token · /register · /revoke(src/auth/oauth/router.ts · docs/DESIGN-auth-2a-1.md 4 절).
 // LAN + HTTPS(로그인 모드 session)일 때만 붙는다 — 아래 서버 시작에서 TLS 를 안 뒤 정한다(그 전엔 요청이 올 수 없다 · listen 전).
 // /mcp 의 고르는 문(④ · src/auth/mcp-gate.ts)이 이 길로 받은 토큰을 본다 — POST · GET · DELETE 셋 다 맨 먼저 gateMcp.

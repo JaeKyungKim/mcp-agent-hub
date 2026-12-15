@@ -4,6 +4,7 @@
 import type { MutationBundle } from './types';
 
 const LC = 'src/tools/list-context.ts';
+const ROWS = 'src/context/rows.ts';
 const T = ['test/list-context-budget.test.ts'];
 
 export default {
@@ -13,7 +14,7 @@ export default {
     {
       id: 'LC1',
       name: 'size 를 SQLite length() 로만 센다(BMP 밖 글자 값이 코드포인트 수)',
-      edits: [{ file: LC, from: 'CASE WHEN value IS NULL THEN 0 WHEN value GLOB ? THEN -1 ELSE length(value) END AS size', to: 'CASE WHEN value IS NULL OR ? IS NULL THEN 0 ELSE length(value) END AS size' }],
+      edits: [{ file: ROWS, from: 'CASE WHEN value IS NULL THEN 0 WHEN value GLOB ? THEN -1 ELSE length(value) END AS size', to: 'CASE WHEN value IS NULL OR ? IS NULL THEN 0 ELSE length(value) END AS size' }],
       expect: [/옛 핸들러 글과 같다|UTF-16 수/],
     },
     {
@@ -25,13 +26,13 @@ export default {
     {
       id: 'LC3',
       name: 'prefix 를 안 거른다',
-      edits: [{ file: LC, from: "    where.push('substr(key, 1, length(?)) = ?');\n    args.push(prefix, prefix);", to: '' }],
+      edits: [{ file: ROWS, from: "    where.push('substr(key, 1, length(?)) = ?');\n    args.push(prefix, prefix);", to: '' }],
       expect: [/prefix = 접두 거르기/],
     },
     {
       id: 'LC4',
       name: 'after_key 가 그 key 를 포함(겹침)',
-      edits: [{ file: LC, from: "where.push('key > ?');", to: "where.push('key >= ?');" }],
+      edits: [{ file: ROWS, from: "where.push('key > ?');", to: "where.push('key >= ?');" }],
       expect: [/이어 받으면 빠짐 · 겹침 0/],
     },
     {

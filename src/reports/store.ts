@@ -44,6 +44,50 @@ export const REPORT_MARK_COLS =
    ${STATUS_COLS},
    ${CATEGORY_COLS}`;
 
+/** How many versions share the row's name (1 for an unnamed report) */
+export const REPORT_VERSIONS_COL =
+  `CASE WHEN r.name IS NULL THEN 1
+        ELSE (SELECT COUNT(*) FROM reports x WHERE x.workspace_id = r.workspace_id AND x.name = r.name)
+   END AS versions`;
+
+export interface ReportListFilter {
+  workspace: string;
+  hidden: HiddenMode;
+  states?: string[];
+  categories?: string[];
+  /** Only reports this agent registered (MCP list_reports from_agent_id) */
+  agentId?: string;
+  /** Only reports older than this id (MCP list_reports before_id) */
+  beforeId?: number;
+}
+
+/**
+ * FROM · WHERE of the report list — which rows are listed is decided here only (REST /workspaces/:ws/reports · its total · MCP
+ * list_reports; audit #3780 C1-8: each surface had its own copy). A named report is listed as its latest version.
+ * Each surface keeps its own SELECT columns — their order is the order of the response fields.
+ */
+export function reportListFrom(f: ReportListFilter): { from: string; args: unknown[] } {
+  const args: unknown[] = [f.workspace];
+  let more = '';
+  if (f.agentId !== undefined) {
+    more += ' AND r.agent_id = ?';
+    args.push(f.agentId);
+  }
+  if (f.beforeId !== undefined) {
+    more += ' AND r.id < ?';
+    args.push(f.beforeId);
+  }
+  const from = `FROM reports r
+       LEFT JOIN agents a ON a.id = r.agent_id
+       ${REPORT_MARK_JOINS}
+      WHERE r.workspace_id = ?${more}
+        AND (r.name IS NULL
+             OR r.id = (SELECT MAX(m.id) FROM reports m WHERE m.workspace_id = r.workspace_id AND m.name = r.name))
+        ${statusFilterSql({ hidden: f.hidden, states: f.states })}
+        ${categoryFilterSql(f.categories)}`;
+  return { from, args };
+}
+
 /**
  * 목록 거르개 인자 읽기(REST 쿼리 · MCP 인자 공용). `closed` 는 옛 이름 — 종료 하나뿐이던 때의 include/only 를
  * 이제 "숨기는 상태 전부"(종료·이관·대체·폐기·철회)로 읽는다(대시보드·include_closed 가 그 뜻으로 써 왔다).

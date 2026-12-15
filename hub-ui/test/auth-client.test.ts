@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import axios, { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
-import { getAuthState, installAuthInterceptors, isLoginWall, login, LOGIN_WALL_CODES, refreshAuth, setStepUpAsker, setupNotice, tlsCmdOf } from '../src/auth/authClient'
+import { getAuthState, installAuthInterceptors, isLoginWall, login, LOGIN_WALL_CODES, logout, refreshAuth, setStepUpAsker, setupNotice, tlsCmdOf } from '../src/auth/authClient'
 import { ACTIVE_WINDOW_MS, noteInput, trackInput, userActive } from '../src/auth/activity'
 
 type Reply = { status: number; data: unknown }
@@ -98,6 +98,64 @@ test('403 step_up_required → TOTP 다시 → 맞으면 그 요청을 한 번�
   setStepUpAsker(async () => false)
   await assert.rejects(axios.delete('/api/files/f2'), '취소면 그대로 실패')
   setStepUpAsker(null)
+})
+
+test('two requests refused with step_up_required at once share one prompt, and both finish (audit #3780 D-9)', async () => {
+  let stepped = false
+  let asked = 0
+  let answer: (ok: boolean) => void = () => {}
+  route = (cfg) => (!stepped && /^\/api\/files\/p/.test(cfg.url ?? '') ? { status: 403, data: { error: 'step_up_required' } } : { status: 200, data: { url: cfg.url } })
+  setStepUpAsker(() => {
+    asked++
+    return new Promise<boolean>((resolve) => (answer = resolve))
+  })
+  const both = Promise.all([axios.delete('/api/files/p1'), axios.delete('/api/files/p2')])
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(asked, 1, 'one prompt for both')
+  stepped = true
+  answer(true)
+  const [a, b] = await both
+  assert.deepEqual([a.data, b.data], [{ url: '/api/files/p1' }, { url: '/api/files/p2' }], 'each retried its own request')
+
+  // The next refusal asks again — the answered prompt is not reused
+  stepped = false
+  const again = axios.delete('/api/files/p3')
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(asked, 2)
+  answer(false)
+  await assert.rejects(again)
+  setStepUpAsker(null)
+})
+
+test('logout keeps the tab signed in when the hub did not end the session (audit #3780 D-4)', async () => {
+  const signIn = async () => {
+    route = () => ({ status: 200, data: { login: 'owner', csrf: 'E'.repeat(43) } })
+    await login('owner', 'pw-long-enough', '123456')
+    assert.equal(getAuthState().authenticated, true)
+  }
+  await signIn()
+  route = () => ({ status: 502, data: {} })
+  const down = await logout()
+  assert.equal(down.ok, false)
+  assert.ok(down.message)
+  assert.equal(getAuthState().authenticated, true, 'the hub session is still alive — do not show the login screen')
+
+  // No answer at all (the hub is off)
+  route = (cfg) => {
+    throw new AxiosError('Network Error', 'ERR_NETWORK', cfg)
+  }
+  assert.deepEqual((await logout()).error, 'network')
+  assert.equal(getAuthState().authenticated, true)
+
+  route = () => ({ status: 200, data: { ok: true } })
+  assert.deepEqual(await logout(), { ok: true })
+  assert.equal(getAuthState().authenticated, false)
+
+  // The session was already gone — signed out
+  await signIn()
+  route = () => ({ status: 401, data: { error: 'login_required' } })
+  assert.deepEqual(await logout(), { ok: true })
+  assert.equal(getAuthState().authenticated, false)
 })
 
 // ── 계정 0개 안내(11-03 소유자 "안내 문구 넣고 셋업 페이지로 연결되는 링크 버튼") ──

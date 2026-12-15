@@ -15,7 +15,8 @@
 //            지금 셸이 아니라 그때의 .env 로 떴다). 인증서 자리의 HUB_TLS_DIR 는 둘 다 부르는 쪽 값을 덮기로 쓴다(배포 · 예행 기동과 같다).
 //   출력 = 줄마다 KEY=값(경로는 슬래시): PORT_MCP · PORT_API · PORT_UI · HUB_HOST(비면 허브 기본) · DB · DB_FROM(DB_PATH|HUB_DATA_DIR|기본) ·
 //     DATA(HUB_DATA_DIR · 없으면 빈 값) · TLS · HUB_TOKEN=set|unset(⛔ 값은 내지 않는다) · --shell 이면 DB_SHELL(셸 env 만으로 정한 DB) ·
-//     SHELL_DB_SET(1 = 셸이 DB_PATH · HUB_DATA_DIR 를 밝혔다)
+//     SHELL_DB_SET(1 = 셸이 DB_PATH · HUB_DATA_DIR 를 밝혔다) ·
+//     SIBLINGS(default folders next to the clone that stay in use and already exist — siblingDirsInUse in src/util/data-dir.ts)
 // 사용: node scripts/hub-env.cjs --apps <ecosystem 파일>
 //   pm2 에 실릴 앱 설정 전체(module.exports)의 sha256 한 줄 — 배포가 옛 · 새 ecosystem 을 같은 .env 로 풀어 견준다(값은 내지 않는다)
 // 종료: 0 · 1 사용법 · 2 ecosystem 을 못 읽었다(까닭 한 줄) · 3 mcp-hub 앱이 없다
@@ -99,5 +100,8 @@ const out = [
 if (shell) {
   out.push(['DB_SHELL', slash(dbOf(process.env).db)]);
   out.push(['SHELL_DB_SET', process.env.DB_PATH || String(process.env.HUB_DATA_DIR || '').trim() ? '1' : '']);
+  const SIBLINGS = { 'mcphub-tls': 'HUB_TLS_DIR', 'mcphub-keys': 'HUB_KEYS_DIR', 'mcphub-files': 'HUB_FILES_DIR', 'mcphub-repos': 'FEATURE_GUIDE_CLONES_DIR' };
+  const used = Object.keys(SIBLINGS).filter((d) => !data && !env[SIBLINGS[d]] && require('fs').existsSync(path.join(path.dirname(cwd), d)));
+  out.push(['SIBLINGS', used.join(' ')]);
 }
 for (const [k, v] of out) console.log(`${k}=${v}`);

@@ -65,7 +65,7 @@ export default {
     {
       id: 'S9',
       name: '로그아웃을 다른 탭에 안 알린다',
-      edits: [{ file: CLIENT, from: '    set({ authenticated: false, login: null, ends: null })\n    announceSessionChange()', to: '    set({ authenticated: false, login: null, ends: null })' }],
+      edits: [{ file: CLIENT, from: '  set({ authenticated: false, login: null, ends: null })\n  announceSessionChange()', to: '  set({ authenticated: false, login: null, ends: null })' }],
       expect: [/끝을 상태에 싣는다/],
     },
     {

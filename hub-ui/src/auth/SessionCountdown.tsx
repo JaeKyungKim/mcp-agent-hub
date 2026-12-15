@@ -92,6 +92,12 @@ export function SessionWarning() {
     if (r.error) setMsg(r.error)
   }
 
+  async function signOut() {
+    setMsg(null)
+    const r = await logout()
+    if (!r.ok) setMsg(r.message ?? null)
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" role="dialog" aria-label={L.dialog}>
       <div className="w-80 bg-gray-950 text-gray-100 border border-amber-700 rounded-lg p-5 flex flex-col gap-3">
@@ -107,7 +113,7 @@ export function SessionWarning() {
         )}
         {phase !== 'ended' && (
           <div className="flex gap-2 justify-end">
-            <button type="button" className="text-xs px-3 py-1 rounded bg-gray-700 hover:bg-gray-600" onClick={() => void logout()}>
+            <button type="button" className="text-xs px-3 py-1 rounded bg-gray-700 hover:bg-gray-600" onClick={() => void signOut()}>
               {L.signOutNow}
             </button>
             {idle ? (

@@ -10,12 +10,11 @@ import { latestTemplateOf } from '../reports/category-store';
 import {
   REPORT_COLS,
   REPORT_MARK_COLS,
-  REPORT_MARK_JOINS,
+  REPORT_VERSIONS_COL,
+  reportListFrom,
   decorateRows,
   hiddenModeOf,
-  statusFilterSql,
   unknownStates,
-  categoryFilterSql,
   unknownCategories,
   shapeReport,
   REPORT_SAFE_CHARS,
@@ -293,28 +292,18 @@ export function registerListReports(server: McpServer) {
       if (badCat.length) return err('invalid_category', tr`모르는 대분류: ${badCat.join(', ')} — ${REPORT_CATEGORIES.join(' · ')} 중에서.`);
       const hidden = hiddenModeOf(include_hidden || include_closed ? 'include' : undefined);
       const n = clampLimit(limit, 100, 500);
+      const { from, args } = reportListFrom({ workspace, hidden, states: status, categories: cats, agentId: from_agent_id, beforeId: before_id });
       const rows = sqlite
         .prepare(
           `SELECT r.id AS id, r.name AS name, r.title AS title, r.template AS template,
                   r.agent_id AS agentId, a.project_id AS project, r.created_at AS createdAt,
-                  CASE WHEN r.name IS NULL THEN 1
-                       ELSE (SELECT COUNT(*) FROM reports x WHERE x.workspace_id = r.workspace_id AND x.name = r.name)
-                  END AS versions,
+                  ${REPORT_VERSIONS_COL},
                   ${REPORT_MARK_COLS}
-             FROM reports r
-             LEFT JOIN agents a ON a.id = r.agent_id
-             ${REPORT_MARK_JOINS}
-            WHERE r.workspace_id = ?
-              AND (? IS NULL OR r.agent_id = ?)
-              AND (? IS NULL OR r.id < ?)
-              AND (r.name IS NULL
-                   OR r.id = (SELECT MAX(m.id) FROM reports m WHERE m.workspace_id = r.workspace_id AND m.name = r.name))
-              ${statusFilterSql({ hidden, states: status })}
-              ${categoryFilterSql(cats)}
+             ${from}
             ORDER BY r.id DESC
             LIMIT ?`,
         )
-        .all(workspace, from_agent_id ?? null, from_agent_id ?? null, before_id ?? null, before_id ?? null, n + 1) as {
+        .all(...args, n + 1) as {
         id: number;
         title: string | null;
         createdAt: string | null;

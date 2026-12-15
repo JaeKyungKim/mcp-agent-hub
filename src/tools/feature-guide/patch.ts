@@ -29,6 +29,17 @@ import { log } from '../../util/log';
 import { EV } from '../../util/log-events';
 import { tr } from '../../i18n';
 
+/**
+ * WHERE for a write that follows a git wait — the row must still be the one we read (updated_at unchanged). Every guide edit · move ·
+ * link · re-anchor · verification moves updated_at, so a change in between → 0 rows → the caller answers guide_changed instead of
+ * overwriting what it never saw. Used by set_feature_guide_anchor (audit #3780 C1-3) and verify_feature_guide (report #2211 리포트-8).
+ */
+const unchangedSince = (node: { id: string; updatedAt: string | null }) =>
+  and(
+    eq(featureGuides.id, node.id),
+    node.updatedAt === null ? isNull(featureGuides.updatedAt) : eq(featureGuides.updatedAt, node.updatedAt),
+  );
+
 // ─── set_feature_guide_anchor (anchor_commit만 패치 — 콘텐츠·author·related·verified 불변) ──
 // 배포/편집으로 코드가 이동했지만 "지도"(어디를 고치나)는 그대로일 때, 앵커만 새 커밋으로 옮겨
 // freshness를 fresh로 되돌린다. set은 콘텐츠 전체대체라 재앵커에 전 내용 재공급이 필요했는데
@@ -45,7 +56,8 @@ export function registerSetFeatureGuideAnchor(server: McpServer) {
         '감시 경로가 tip 에 없으면(moved — 이동 · 이름 변경 · 삭제) 앵커를 옮겨도 moved 그대로입니다(key_files 를 고치는 것은 set_feature_guide). ' +
         'set_feature_guide는 콘텐츠 전체대체라 재앵커에 전 내용을 재공급해야 하는데, 이 툴은 앵커 한 축만 패치합니다. ' +
         'set과 동일한 하드 게이트: 허브가 이 워크스페이스(가이드 project의 repo bucket)의 git repo에 접근할 수 있어야 하고, anchor_commit이 그 repo에 실재해야 합니다(미push/오타 거부, 등록 원격이면 자동 fetch 1회). ' +
-        '내용이 실제로 바뀌었으면 이 툴이 아니라 set_feature_guide로 콘텐츠를 갱신하세요.',
+        '내용이 실제로 바뀌었으면 이 툴이 아니라 set_feature_guide로 콘텐츠를 갱신하세요. ' +
+        '앵커를 확인하는 사이 가이드가 바뀌면(편집 · 이동 · 링크 · 다른 재앵커 · 검증 · 삭제) guide_changed.',
       inputSchema: {
         workspace: z.string().describe('워크스페이스 ID'),
         feature_key: z.string().describe('가이드 경로 (예: "report/blocks"). guide 노드여야 함(folder 거부)'),
@@ -76,7 +88,18 @@ export function registerSetFeatureGuideAnchor(server: McpServer) {
       const now = new Date().toISOString();
       const previous = node.anchorCommit;
       // anchor_commit + updatedAt만 UPDATE — 다른 컬럼은 손대지 않아 콘텐츠·author·related·verified 불변.
-      db.update(featureGuides).set({ anchorCommit: anchor_commit, updatedAt: now }).where(eq(featureGuides.id, node.id)).run();
+      // The gate above can wait on git (clone · fetch) — write only if nobody changed the guide meanwhile (audit #3780 C1-3).
+      const moved = db
+        .update(featureGuides)
+        .set({ anchorCommit: anchor_commit, updatedAt: now })
+        .where(unchangedSince(node))
+        .run();
+      if (moved.changes === 0) {
+        return err(
+          'guide_changed',
+          tr`앵커를 확인하는 사이 ${workspace}/${feature_key} 가 바뀌었습니다(편집 · 이동 · 링크 · 다른 재앵커 · 검증 · 삭제) — 앵커를 바꾸지 않았습니다. get_feature_guide 로 지금 내용을 확인한 뒤 다시 부르세요.`,
+        );
+      }
 
       // 새 앵커 기준 freshness 재계산(응답용) — bucket branch pin 반영(set과 동일).
       const branch = reg?.row.branch ?? '';
@@ -179,12 +202,7 @@ export function registerVerifyFeatureGuide(server: McpServer) {
       const stamped = db
         .update(featureGuides)
         .set({ verified: 1, verifiedBy: from_agent_id, verifiedAt, updatedAt: now })
-        .where(
-          and(
-            eq(featureGuides.id, node.id),
-            node.updatedAt === null ? isNull(featureGuides.updatedAt) : eq(featureGuides.updatedAt, node.updatedAt),
-          ),
-        )
+        .where(unchangedSince(node))
         .run();
       if (stamped.changes === 0) {
         return err(

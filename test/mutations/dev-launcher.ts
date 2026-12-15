@@ -1,5 +1,5 @@
 // npm run dev(scripts/dev.cjs · 10-29 소유자 "만들기") — 허브 → 포트 확인 → 대시보드 · 거절 · 내리기
-// 지키는 것: 허브 REST 가 열린 뒤에 대시보드 · 개발 폴더(.env HUB_TOKEN)에서 라이브 DB 로 안 띄움 · 겹치는 포트 거절 ·
+// 지키는 것: 허브 REST 가 열린 뒤에 대시보드 · 라이브 자료가 있는 폴더(.env HUB_LIVE_DATA)에서 라이브 DB 로 안 띄움 · 겹치는 포트 거절 ·
 //   ::1 로만 연 vite 도 "떴다"로 본다 · 자식에게 stdin 을 주지 않는다(주면 vite 가 뜨다 멈춘다)
 // 돌리기 = npm run mutate -- dev-launcher
 import type { MutationBundle } from './types';
@@ -16,9 +16,9 @@ export default {
     },
     {
       id: 'V2',
-      name: '.env 의 HUB_TOKEN(개발 폴더)을 안 봄',
+      name: '.env 의 HUB_LIVE_DATA(라이브 자료가 있는 폴더)를 안 봄',
       edits: [{ file: 'scripts/dev.cjs', from: '  if (!placed && fs.existsSync(envFile) &&', to: '  if (false && fs.existsSync(envFile) &&' }],
-      expect: [/^① /],
+      expect: [/^① \.env/],
     },
     {
       id: 'V3',

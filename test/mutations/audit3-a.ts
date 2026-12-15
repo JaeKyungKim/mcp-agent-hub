@@ -382,8 +382,8 @@ export default {
       edits: [
         {
           file: REPORTS,
-          from: '          : (sqlite.prepare(`SELECT COUNT(*) AS c ${from}`).get(req.params.ws) as { c: number }).c;',
-          to: "          : (sqlite.prepare('SELECT COUNT(*) AS c FROM reports WHERE workspace_id = ?').get(req.params.ws) as { c: number }).c;",
+          from: '          : (sqlite.prepare(`SELECT COUNT(*) AS c ${from}`).get(...args) as { c: number }).c;',
+          to: "          : (sqlite.prepare('SELECT COUNT(*) AS c FROM reports WHERE workspace_id = ?').get(...args) as { c: number }).c;",
         },
       ],
       tests: T_REPORTS,

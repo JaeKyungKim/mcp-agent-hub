@@ -7,6 +7,7 @@
 // ⛔ 이 넷의 자리를 다른 파일에서 다시 짜지 마라 — 한 곳만 고치면 허브 · 백업 · init.sh 가 다른 파일을 본다
 // (test/data-dir.test.ts 가 src/ 를 훑어 막는다). 저장소 밖 셸(init.sh · deploy-live.sh)은 bash 로 다시 짜지 않고
 // scripts/hub-env.cjs 를 부른다 — 그 파일이 의존성 없이 돌아야 해 같은 규칙을 JS 로 한 벌 더 둔다(test/hub-env.test.ts 가 대조 · 11-12 #2211 중-7).
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 /** 저장소의 부모 — 옛 기본 자리(mcphub-files · mcphub-tls · mcphub-repos)가 여기 옆이다(묶은 판도 원래 자리로 — src/boot/live-bundle.cjs). */
@@ -51,3 +52,14 @@ export const hubReposDir = (env: NodeJS.ProcessEnv = process.env): string =>
  */
 export const hubKeysDir = (env: NodeJS.ProcessEnv = process.env): string =>
   env.HUB_KEYS_DIR || under(env, 'keys', 'mcphub-keys');
+
+/**
+ * The default folders next to the clone that this env leaves in use and that already exist (names only). Another hub whose clone has the same parent
+ * folder uses the same ones — certificates, sign-in keys, files, git mirrors (audit #3780 A-6). `npm run dev` says so · init.sh asks
+ * scripts/hub-env.cjs, which holds a copy of this rule (test/hub-env.test.ts compares the two).
+ */
+export function siblingDirsInUse(env: NodeJS.ProcessEnv = process.env, exists: (dir: string) => boolean = existsSync): string[] {
+  return [hubTlsDir, hubKeysDir, hubFilesDir, hubReposDir]
+    .filter((dirOf) => dirOf(env) === dirOf({}) && exists(dirOf(env)))
+    .map((dirOf) => path.basename(dirOf({})));
+}

@@ -36,14 +36,15 @@ export function registerTechRoutes(app: FastifyInstance) {
     Querystring: { category?: string; status?: string; workspace?: string; project?: string; limit?: string };
   }>('/tech', async (req) => {
     const n = clampLimit(req.query.limit, 200, 500);
-    const rows = queryTechNodes({
+    // The query reads every matching row anyway — cut here, so the answer can say it was cut (audit #3780 D-5 · same fields as the report list)
+    const all = queryTechNodes({
       category: req.query.category,
       status: req.query.status,
       workspace: req.query.workspace,
       project: req.query.project,
-      limit: n,
     });
-    return { data: assembleTechSummaries(rows), categoriesTop: listRootSlugs() };
+    const rows = all.slice(0, n);
+    return { data: assembleTechSummaries(rows), categoriesTop: listRootSlugs(), total: all.length, limit: n, truncated: all.length > rows.length };
   });
 
   // 검색 (q LIKE). 정적 경로라 /tech/:key 파라미터보다 우선 매칭.

@@ -11,6 +11,7 @@ import {
   ensureCloneAndFetch,
   registerRepo,
   setRepoBranch,
+  pinRegisteredBranch,
   mirrorHasBranch,
   listMirrorBranches,
   looksLikeGitUrl,
@@ -122,22 +123,25 @@ export function registerFeatureGuideRoutes(app: FastifyInstance) {
       // ① 덮어쓰기 — 여기는 사람(대시보드 · 세션 관문)이라 다른 주소로 바꿀 수 있다(에이전트끼리의 덮어쓰기를 푸는 길 · repo-registry.ts
       // overwriteRefusal 은 MCP 입구만) · 처음 등록한 에이전트(registered_by)는 그대로 둔다. ③ 첫 복제가 상한을 넘으면 등록을 되돌린다.
       const sync = await registerRepo(ws, project, url); // URL change ⇒ localPath nulled; ensureCloneAndFetch re-clones on origin mismatch
+      // optional freshness branch — the same rule as the MCP twin (pinRegisteredBranch): it stays with a registration whose first clone failed.
+      // Absent branch ⇒ keep default HEAD + surface a warning (don't silently pin a bad ref).
+      const branch = (req.body?.branch ?? '').trim();
+      const pinned = await pinRegisteredBranch(ws, project, branch, sync);
+      const branchApplied = pinned === 'set';
+      const branchWarning = pinned === 'missing' ? tr`브랜치 '${branch}'가 미러에 없어 freshness 브랜치는 미설정(기본 HEAD 유지).` : undefined;
       if (!sync.ok) {
         reply.status(sync.code === 'repo_too_large' ? 422 : 502); // 상한 = 허브 정책(서버 오류가 아니다 — error 로그에 안 남게)
-        return { ok: false, workspace: ws, project, remoteUrl: url, registered: !sync.reverted, error: sync.error, ...(sync.code ? { code: sync.code } : {}) };
-      }
-      // optional freshness branch — set AFTER the clone so mirrorHasBranch can validate. Absent
-      // branch ⇒ keep default HEAD + surface a warning (don't silently pin a bad ref).
-      const branch = (req.body?.branch ?? '').trim();
-      let branchApplied = false;
-      let branchWarning: string | undefined;
-      if (branch) {
-        if ((await mirrorHasBranch(ws, project, branch)) === false) {
-          branchWarning = tr`브랜치 '${branch}'가 미러에 없어 freshness 브랜치는 미설정(기본 HEAD 유지).`;
-        } else {
-          setRepoBranch(ws, project, branch);
-          branchApplied = true;
-        }
+        return {
+          ok: false,
+          workspace: ws,
+          project,
+          remoteUrl: url,
+          registered: !sync.reverted,
+          branch: branchApplied ? branch : '',
+          branchWarning,
+          error: sync.error,
+          ...(sync.code ? { code: sync.code } : {}),
+        };
       }
       return {
         ok: true,

@@ -10,7 +10,7 @@ import { TEST_TMP_DIR } from './setup-testdb';
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, renameSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -618,6 +618,63 @@ describe('feature guide repos — REST branch (PATCH + register param · HUB_TOK
     assert.ok(d.branches.length >= 2, 'default + dev enumerated');
     assert.equal(typeof d.current, 'string');
   });
+});
+
+// audit #3780 C1-8 — both doors follow one rule (pinRegisteredBranch): the registration outlives a failed first clone, and so does its branch.
+describe('feature guide repos — the branch given with a registration whose clone fails (MCP · REST)', () => {
+  const WS6 = 'failedclone';
+  let app: FastifyInstance;
+  let dir = '';
+  before(async () => {
+    app = await buildApiApp();
+    await app.ready();
+    await call('register_agent', { workspace: WS6, project: 'p', laptop: 'a' }); // → failedclone-p-a
+    dir = mkdtempSync(join(tmpdir(), 'fgrepo-failed-'));
+  });
+  after(async () => {
+    await app?.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const viaMcp = async (project: string, url: string, branch: string) => {
+    const r = await call('register_feature_guide_repo', { workspace: WS6, project, remote_url: url, branch, from_agent_id: 'failedclone-p-a' });
+    return { registered: r.registered, cloned: r.initial_sync?.ok !== false, branch: r.freshness_branch, text: String(r.note) };
+  };
+  const viaRest = async (project: string, url: string, branch: string) => {
+    const res = await app.inject({ method: 'POST', url: `/workspaces/${WS6}/feature-guide-repo`, payload: { project, remoteUrl: url, branch } });
+    const d = res.json();
+    assert.equal(res.statusCode, d.ok ? 200 : 502, res.body);
+    return { registered: d.registered, cloned: d.ok, branch: d.branch, text: String(d.branchWarning ?? '') };
+  };
+
+  for (const [door, register] of [['MCP', viaMcp], ['REST', viaRest]] as const) {
+    test(`${door}: the chosen branch stays after a failed first clone and the next sync measures against it`, async () => {
+      const project = `late-${door.toLowerCase()}`;
+      const url = join(dir, project); // nothing there yet → the clone fails
+      const r = await register(project, url, 'dev');
+      assert.deepEqual([r.registered, r.cloned, r.branch], [true, false, 'dev']);
+      const g = (await app.inject({ method: 'GET', url: `/workspaces/${WS6}/feature-guide-repo` })).json();
+      assert.equal(g.repos.find((x: { project: string }) => x.project === project)?.branch, 'dev', 'the dashboard row carries it');
+
+      renameSync(makeRemoteWithDevBranch('fgrepo-late-').dir, url); // the remote becomes reachable
+      const s = await call('sync_feature_guide_repo', { workspace: WS6, project });
+      assert.equal(s.action, 'cloned', JSON.stringify(s));
+      const rr = await resolveWorkspaceRepoRef(WS6, project);
+      assert.ok(rr.repoPath);
+      assert.equal(rr.ref, 'refs/heads/dev');
+    });
+
+    test(`${door}: a fetch that fails on an existing mirror still refuses a branch that mirror does not have`, async () => {
+      const project = `gone-${door.toLowerCase()}`;
+      const url = join(dir, project);
+      renameSync(makeRemoteWithDevBranch('fgrepo-gone-').dir, url);
+      assert.equal((await register(project, url, '')).cloned, true);
+      renameSync(url, `${url}-away`); // the remote goes away — the mirror stays
+      const r = await register(project, url, 'ghost');
+      assert.deepEqual([r.registered, r.cloned, r.branch], [true, false, '']);
+      assert.match(r.text, /'ghost'/, 'the caller is told');
+      assert.equal((await resolveWorkspaceRepoRef(WS6, project)).branch, '', 'nothing stored');
+    });
+  }
 });
 
 // set_feature_guide_anchor — 앵커만 패치(콘텐츠 재공급 없이 re-anchor). set과 동일 하드 게이트.

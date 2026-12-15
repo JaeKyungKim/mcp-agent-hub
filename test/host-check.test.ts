@@ -202,8 +202,9 @@ test('⑤ 4000 · 4001 이 host-check.ts 한 곳을 쓴다', () => {
   const rest = src('src/api/index.ts');
   assert.match(mcp, /from '\.\/util\/host-check'/);
   assert.match(rest, /from '\.\.\/util\/host-check'/);
-  // 4000: 본문을 읽기 전에(express.json 앞) · 정책은 TLS 를 안 뒤
-  assert.ok(mcp.indexOf('hostAllowed(req.headers.host, HOST_POLICY)') < mcp.indexOf('app.use(express.json('), 'Host 검사가 express.json 뒤에 있다');
+  // 4000: 본문을 읽기 전에(mcpBodyParser 앞) · 정책은 TLS 를 안 뒤
+  assert.ok(mcp.includes('app.use(mcpBodyParser('), 'the body parser is where this test looks for it');
+  assert.ok(mcp.indexOf('hostAllowed(req.headers.host, HOST_POLICY)') < mcp.indexOf('app.use(mcpBodyParser('), 'Host 검사가 본문 읽기 뒤에 있다');
   assert.match(mcp, /HOST_POLICY = hostPolicy\(\{ tls: !!TLS, bindHost: BIND_HOST \}\)/);
   assert.match(rest, /hostPolicy\(\{ tls: !!opts\.tls, bindHost: BIND_HOST \}\)/);
 });

@@ -104,7 +104,12 @@ function StepUpDialog() {
           setOpen(true)
         }),
     )
-    return () => setStepUpAsker(null)
+    return () => {
+      setStepUpAsker(null)
+      // Unmounted with the prompt open — nobody can answer it any more, so the waiting requests fail instead of hanging
+      resolver.current?.(false)
+      resolver.current = null
+    }
   }, [])
   const L = t().auth.gate
 
@@ -147,10 +152,23 @@ function StepUpDialog() {
  *  꼴(11-14 기획 · frame/frameStyle.ts) = 사용자 칩(채움 · 26px) + 채움 없는 글 단추(로그아웃) — 이 둘은 폰 더보기 안에서도 같다 */
 export function AccountMenu({ onOpenDevices }: { onOpenDevices?: () => void }) {
   const s = useAuth()
+  const [msg, setMsg] = useState<string | null>(null)
   if (!s.authenticated) return null
   const L = t().auth.gate
+
+  async function signOut() {
+    setMsg(null)
+    const r = await logout()
+    if (!r.ok) setMsg(r.message ?? null)
+  }
+
   return (
     <div className="flex items-center gap-2">
+      {msg && (
+        <span className="text-xs text-red-300" role="alert">
+          {msg}
+        </span>
+      )}
       <button
         className={`${CONTROL} px-3 rounded-sm bg-frame-raised border border-control-line text-frame-secondary hover:text-frame-strong`}
         onClick={() => onOpenDevices?.()}
@@ -161,7 +179,7 @@ export function AccountMenu({ onOpenDevices }: { onOpenDevices?: () => void }) {
       </button>
       <button
         className={`${CONTROL} px-2 rounded-sm text-frame-secondary hover:text-frame-strong hover:underline underline-offset-3`}
-        onClick={() => void logout()}
+        onClick={() => void signOut()}
       >
         {L.signOut}
       </button>

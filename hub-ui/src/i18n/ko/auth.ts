@@ -83,6 +83,7 @@ export const auth = {
   /** authClient.ts — 연결 실패(서버 글이 없을 때) */
   client: {
     unreachable: '허브에 닿지 못했습니다',
+    logoutFailed: '로그아웃하지 못했습니다 — 아직 로그인되어 있습니다. 잠시 뒤 다시 누르세요',
   },
   /** sessionClock.ts — 흐르는 남은 시간 글 · 풀이 */
   clock: {

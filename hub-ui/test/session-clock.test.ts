@@ -92,7 +92,7 @@ describe('③ 거는 자리(소스)', () => {
 
   test('⭐ /auth/me 의 끝을 상태에 싣는다 · 로그인 아님이면 비운다 · 로그인 · 로그아웃도 다른 탭에 알린다', () => {
     assert.match(client, /ends: r\.data\.authenticated \? sessionEndsOf\(r\.data, Date\.now\(\)\) : null,/);
-    assert.match(client, /set\(\{ authenticated: false, login: null, ends: null \}\)\n {4}announceSessionChange\(\)/);
+    assert.match(client, /set\(\{ authenticated: false, login: null, ends: null \}\)\n {2}announceSessionChange\(\)/);
     assert.match(client, /accounts: true, ends: sessionEndsOf\(r\.data, Date\.now\(\)\) \}\)\n {4}announceSessionChange\(\)/, '로그인 응답의 끝 칸으로 시계를 바로');
     const login = read('../../src/auth/login.ts');
     assert.match(login, /body: \{ ok: true, login: user\.login, csrf: s\.csrf, expiresAt: s\.expiresAt, idleEndsAt, now: new Date\(now\)\.toISOString\(\) \}/, '허브 로그인 응답에 같은 칸');

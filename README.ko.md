@@ -173,7 +173,9 @@ bash init.sh
 | 파일 보관소 | 클론 옆 `mcphub-files/` |
 | 기능 가이드 git 미러 | 클론 옆 `mcphub-repos/` |
 
-같은 부모 폴더의 클론 둘은 이 옆 폴더들을 함께 씁니다 — 클론마다 `HUB_DATA_DIR`를 따로 주세요.
+같은 부모 폴더의 클론 둘은 이 옆 폴더들을 함께 씁니다 — 클론마다 `HUB_DATA_DIR`를 따로 주세요. 다른 폴더에서 도는 허브가 어느 클론의
+`hub.db`를 쓰고 있으면 그 클론의 `.env`에 `HUB_LIVE_DATA=1`을 적으세요 — `npm run dev`는 그 DB를 열지 않고,
+`init.sh`는 새 SQL 파일을 넣지도 pm2를 띄우지도 않습니다.
 
 ## HTTPS
 

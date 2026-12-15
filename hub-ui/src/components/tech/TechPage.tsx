@@ -5,8 +5,8 @@ import { LIVE_DEPS } from '../../live/changes';
 import TechTree from './TechTree';
 import TechView from './TechView';
 import TaxonomyManager from './TaxonomyManager';
-import { ringOf, inCategory, usesScope, STATUS_ORDER } from './techScope';
-import type { TechSummary } from './techScope';
+import { ringOf, inCategory, usesScope, STATUS_ORDER, techTruncationNote } from './techScope';
+import type { TechListResponse } from './techScope';
 import { rich } from '../../i18n/rich';
 import { t } from '../../i18n';
 
@@ -22,13 +22,14 @@ export default function TechPage() {
   const L = t().tech.page;
   // live: tech_* 가 바뀔 때 + 60초 안전망(2026-10-23 — 그 전엔 5초 폴링). 조직 전역이라 라벨 없이(`*`).
   // 검토일 지남은 날이 바뀌어 뒤집혀 이벤트가 없다 — 안전망이 잡는다(서버는 /tech 에 싼 토큰을 안 건다).
-  const { data: raw, error, reload: reloadTech } = usePolledResource<{ data: TechSummary[]; categoriesTop: string[] }>(
+  const { data: raw, error, reload: reloadTech } = usePolledResource<TechListResponse>(
     `/api/tech?limit=500`,
     { errorMessage: L.loadFail, live: { workspace: null, tables: LIVE_DEPS.tech } },
   );
 
   const items = raw?.data ?? null;
   const roots = raw?.categoriesTop ?? [];
+  const cut = techTruncationNote(raw);
 
   // 카테고리 노드의 표시명(title) — 트리에 slug와 함께 노출(빈 카테고리 포함 authoritative 목록).
   const { data: catRaw, reload: reloadCats } = usePolledResource<{ data: { category: string; count: number; title: string | null }[] }>(
@@ -121,6 +122,12 @@ export default function TechPage() {
             reloadCats();
           }}
         />
+      )}
+
+      {cut && (
+        <div className="px-4 py-1 text-[11px] text-amber-300 border-b border-gray-800 flex-shrink-0" role="status">
+          ⚠ {cut}
+        </div>
       )}
 
       {/* body */}

@@ -116,6 +116,20 @@ describe('REST API (post-split, via inject)', () => {
     assert.deepEqual(empty.json().data, [], 'unknown workspace → empty list, not error');
   });
 
+  // audit #3780 C1-7 — a projects row is keyed by the name alone, so the second workspace to use a name gets no row of its own
+  test('GET /workspaces/:ws/projects lists a project whose name another workspace registered first', async () => {
+    const { call } = makeToolHarness([registerRegisterAgent]);
+    await call('register_agent', { workspace: 'sn-first', project: 'shared-name', laptop: 'a', role: 'maintainer' });
+    await call('register_agent', { workspace: 'sn-second', project: 'shared-name', laptop: 'b' });
+    await call('register_agent', { workspace: 'sn-second', project: 'shared-name', laptop: 'c', role: 'reviewer' });
+    await call('register_agent', { workspace: 'sn-second', project: 'own-name', laptop: 'b' });
+    const list = async (ws: string) => (await app.inject({ method: 'GET', url: `/workspaces/${ws}/projects` })).json().data;
+    assert.deepEqual(await list('sn-first'), [{ id: 'shared-name', name: 'shared-name', role: 'maintainer', laptop: 'a' }], 'the first workspace is unchanged');
+    const second = await list('sn-second');
+    assert.deepEqual(second.map((p: { id: string }) => p.id), ['own-name', 'shared-name'], 'both, once each');
+    assert.deepEqual(second[1], { id: 'shared-name', name: 'shared-name', role: null, laptop: 'b' }, "this workspace's first agent — not the other one's role and laptop");
+  });
+
   test('GET /agents exposes badge fields (live feature survived split)', async () => {
     const res = await app.inject({ method: 'GET', url: '/agents?workspace=ws1' });
     assert.equal(res.statusCode, 200);
@@ -132,6 +146,17 @@ describe('REST API (post-split, via inject)', () => {
     const ok = await app.inject({ method: 'GET', url: '/context?workspace=ws1' });
     assert.equal(ok.statusCode, 200);
     assert.ok(Array.isArray(ok.json()));
+  });
+
+  test('GET /context keeps its order and sizes without reading every value (audit #3780 C1-8)', async () => {
+    const put = sqlite.prepare("INSERT INTO shared_context (key, workspace_id, value, updated_at) VALUES (?, 'ws1', ?, '2026-01-01 12:00:00')");
+    for (const [k, v] of [['ord-z', 'plain'], ['ord-a', `two ${String.fromCodePoint(0x1f600)} units`], ['ord-m', '한글']]) put.run(k, v);
+    const old = sqlite.prepare("SELECT key, value FROM shared_context WHERE workspace_id = 'ws1'").all() as { key: string; value: string | null }[];
+    const got = (await app.inject({ method: 'GET', url: '/context?workspace=ws1' })).json() as { key: string; size: number; workspaceId: string }[];
+    assert.deepEqual(got.map((r) => [r.key, r.size]), old.map((r) => [r.key, r.value?.length ?? 0]));
+    assert.ok(got.findIndex((r) => r.key === 'ord-z') < got.findIndex((r) => r.key === 'ord-a'), 'not key order');
+    assert.deepEqual(Object.keys(got[0]), ['key', 'workspaceId', 'summary', 'summaryUpdatedAt', 'ownerId', 'updatedAt', 'size']);
+    sqlite.prepare("DELETE FROM shared_context WHERE workspace_id = 'ws1' AND key LIKE 'ord-%'").run();
   });
 
   test('GET /flow-graph requires workspace (400) and returns nodes/edges', async () => {

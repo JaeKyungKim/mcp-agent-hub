@@ -6,8 +6,8 @@
 // 평문으로 띄우려면 HUB_TLS=off(인증서 자리에 인증서가 있으면 같은 포트가 HTTPS 다).
 //
 // 거절(종료 3) — 띄우기 전에:
-//   · .env 에 HUB_TOKEN 값이 있고 DB_PATH · HUB_DATA_DIR 를 안 줌 = 허브 PC 개발 폴더 — 그대로 띄우면 라이브 DB(hub.db)를 연다
-//     (루트 CLAUDE.local.md "개발 폴더에서 src/index.ts 를 임시 DB_PATH 없이 돌리지 않는다")
+//   · .env 에 HUB_LIVE_DATA 값이 있고 DB_PATH · HUB_DATA_DIR 를 안 줌 = 이 폴더의 hub.db 는 다른 폴더에서 도는 허브의 라이브 DB — 그대로
+//     띄우면 그것을 연다(the operator's mark, also read by init.sh — audit #3780 A-5)
 //   · 세 포트 중 하나라도 무엇이 받고 있음(떠 있는 허브와 겹쳐 띄우지 않는다)
 // 실패(종료 1): 의존성 없음(bash init.sh ① ②) · DB 에 표가 없음(bash init.sh ③) · 허브가 60초 안에 포트를 안 엶.
 // 시험(test/dev-launcher.test.ts)용: DEV_ENV_FILE(.env 대신) · DEV_STOP_ON_STDIN_END=1(입력이 닫히면 내린다 — Windows 에서 시험이
@@ -59,8 +59,8 @@ async function waitPort(port, secs, alive) {
 
   const envFile = process.env.DEV_ENV_FILE || path.join(ROOT, '.env');
   const placed = Boolean(process.env.DB_PATH || process.env.HUB_DATA_DIR?.trim());
-  if (!placed && fs.existsSync(envFile) && /^[ \t]*HUB_TOKEN[ \t]*=[ \t]*[^\s#]/m.test(fs.readFileSync(envFile, 'utf8')))
-    stop(3, `✗ ${envFile} 에 HUB_TOKEN 값이 있습니다(허브 PC 개발 폴더) — 그대로 띄우면 라이브 DB 를 엽니다. 임시 DB_PATH 나 HUB_DATA_DIR 를 주세요`);
+  if (!placed && fs.existsSync(envFile) && /^[ \t]*HUB_LIVE_DATA[ \t]*=[ \t]*[^\s#]/m.test(fs.readFileSync(envFile, 'utf8')))
+    stop(3, `✗ ${envFile} 에 HUB_LIVE_DATA 가 있습니다(라이브 자료가 있는 폴더) — 그대로 띄우면 라이브 DB 를 엽니다. 임시 HUB_DATA_DIR 나 DB_PATH 를 주세요`);
 
   // 포트를 DB 보다 먼저 — 떠 있는 허브가 있으면 그 DB 를 열어 보기도 전에 멈춘다
   for (const p of [PORT_MCP, PORT_API, PORT_UI])
@@ -68,7 +68,10 @@ async function waitPort(port, secs, alive) {
 
   // 자리는 허브와 같은 함수로(src/util/data-dir.ts) — tsx 의 require 훅으로 TS 를 그대로 읽는다(start-server.js 와 같은 길)
   require('tsx/cjs');
-  const { hubDbPath } = require('../src/util/data-dir.ts');
+  const { hubDbPath, siblingDirsInUse } = require('../src/util/data-dir.ts');
+  const siblings = siblingDirsInUse();
+  if (siblings.length)
+    say(`⚠️ 이 클론 옆의 폴더를 씁니다: ${siblings.join(' ')} — 같은 상위 폴더에 다른 허브가 있으면 함께 쓰게 됩니다(따로 두려면 HUB_DATA_DIR)`);
   const db = hubDbPath(process.env, ROOT);
   let tables = 0;
   if (fs.existsSync(db)) {

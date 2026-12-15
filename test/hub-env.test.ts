@@ -13,7 +13,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path, { join, resolve } from 'node:path';
-import { hubDbPath, hubTlsDir } from '../src/util/data-dir';
+import { hubDbPath, hubTlsDir, siblingDirsInUse } from '../src/util/data-dir';
 import { DEFAULT_PORT_API, DEFAULT_PORT_MCP, DEFAULT_PORT_UI } from '../src/util/ports';
 
 const REPO = resolve(__dirname, '..');
@@ -30,6 +30,9 @@ function cleanEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
     'DB_PATH',
     'HUB_DATA_DIR',
     'HUB_TLS_DIR',
+    'HUB_KEYS_DIR',
+    'HUB_FILES_DIR',
+    'FEATURE_GUIDE_CLONES_DIR',
     'PORT_MCP',
     'PORT_API',
     'PORT_UI',
@@ -105,6 +108,27 @@ describe('scripts/hub-env.cjs', () => {
     assert.equal(r.kv.DB_FROM, 'HUB_DATA_DIR');
     assert.equal(helper([eco({ DB_PATH: abs('z.db') }, { cwd: REPO })]).kv.DB_FROM, 'DB_PATH');
     assert.equal(helper([eco({}, { cwd: REPO })]).kv.DB_FROM, '기본');
+  });
+
+  // audit #3780 A-6 — init.sh warns with this list; npm run dev uses siblingDirsInUse itself
+  test('①-b SIBLINGS = the default folders next to the clone that stay in use and exist — the same answer as siblingDirsInUse', () => {
+    const parent = abs('two-clones');
+    const clone = join(parent, 'clone');
+    for (const d of ['clone', 'mcphub-tls', 'mcphub-keys', 'mcphub-files']) mkdirSync(join(parent, d), { recursive: true });
+    const here = (dir: string) => existsSync(join(parent, path.basename(dir)));
+    const rows: [Record<string, string>, string][] = [
+      [{}, 'mcphub-tls mcphub-keys mcphub-files'], // mcphub-repos does not exist yet
+      [{ HUB_KEYS_DIR: abs('k') }, 'mcphub-tls mcphub-files'],
+      [{ HUB_TLS_DIR: abs('t'), HUB_FILES_DIR: abs('f') }, 'mcphub-keys'],
+      [{ HUB_DATA_DIR: abs('d') }, ''],
+      [{ HUB_DATA_DIR: '  ' }, 'mcphub-tls mcphub-keys mcphub-files'],
+    ];
+    for (const [env, want] of rows) {
+      const label = JSON.stringify(env);
+      assert.equal(helper([eco({}, { cwd: clone }), '--shell'], cleanEnv(env)).kv.SIBLINGS, want, label);
+      assert.equal(siblingDirsInUse(env as NodeJS.ProcessEnv, here).join(' '), want, `data-dir.ts · ${label}`);
+    }
+    assert.equal(helper([eco({ HUB_DATA_DIR: abs('d') }, { cwd: clone }), '--shell']).kv.SIBLINGS, '', 'set in .env');
   });
 
   test('② --shell — 셸 env 위에 앱 env(.env)를 덮는다 · DB_SHELL · SHELL_DB_SET · 포트 / --shell 없으면 셸 DB 를 안 본다', () => {

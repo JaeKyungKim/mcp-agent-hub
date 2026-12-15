@@ -67,6 +67,7 @@ export const auth: Dict['auth'] = {
   },
   client: {
     unreachable: 'Cannot reach the hub',
+    logoutFailed: 'Could not sign out — you are still signed in. Try again in a moment',
   },
   clock: {
     ended: 'Ended',

@@ -585,3 +585,20 @@ export async function registerRepo(workspace: string, project: string, url: stri
   else db.update(featureGuideRepos).set({ remoteUrl: before.remoteUrl, localPath: null, updatedAt: new Date().toISOString() }).where(where).run();
   return { ...sync, reverted: true };
 }
+
+/**
+ * The freshness branch chosen together with a registration — one rule for both doors (MCP register_feature_guide_repo · REST POST
+ * …/feature-guide-repo). Call it after registerRepo, so a fresh mirror can be asked. The registration outlives a failed first clone and the branch
+ * stays with it: with no mirror to ask (mirrorHasBranch = null) it is stored unchecked and the next sync measures against it.
+ *   'missing' = the mirror has no such branch → nothing stored, the caller warns · 'none' = no branch given, or the registration was reverted.
+ */
+export async function pinRegisteredBranch(
+  workspace: string,
+  project: string,
+  branch: string,
+  sync: { reverted?: boolean },
+): Promise<'none' | 'set' | 'missing'> {
+  if (!branch || sync.reverted) return 'none';
+  if ((await mirrorHasBranch(workspace, project, branch)) === false) return 'missing';
+  return setRepoBranch(workspace, project, branch).ok ? 'set' : 'none';
+}

@@ -50,8 +50,8 @@ export default {
       edits: [
         {
           file: PATCH,
-          from: '            node.updatedAt === null ? isNull(featureGuides.updatedAt) : eq(featureGuides.updatedAt, node.updatedAt),' + NL,
-          to: '',
+          from: '        .set({ verified: 1, verifiedBy: from_agent_id, verifiedAt, updatedAt: now })' + NL + '        .where(unchangedSince(node))',
+          to: '        .set({ verified: 1, verifiedBy: from_agent_id, verifiedAt, updatedAt: now })' + NL + '        .where(eq(featureGuides.id, node.id))',
         },
       ],
       tests: ['test/feature-guide.test.ts'],

@@ -173,7 +173,9 @@ Where a source install keeps its data unless `HUB_DATA_DIR` puts all of it in on
 | File store | `mcphub-files/` next to the clone |
 | Feature-guide git mirrors | `mcphub-repos/` next to the clone |
 
-Two clones in the same parent folder share the sibling folders — give each its own `HUB_DATA_DIR`.
+Two clones in the same parent folder share the sibling folders — give each its own `HUB_DATA_DIR`. If a hub that runs from another
+folder uses the `hub.db` in a clone, put `HUB_LIVE_DATA=1` in that clone's `.env`: `npm run dev` then refuses to open it, and `init.sh`
+neither applies new SQL files to it nor starts pm2 there.
 
 ## HTTPS
 

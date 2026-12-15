@@ -19,7 +19,7 @@
 # 이미 표가 있는 DB: 기본은 **건드리지 않는다**. "비우고 새로" [y/N] 에 y 면 옛 파일(-wal · -shm 까지)을
 #   <DB>.before-init-<시각> 으로 **옮기고**(지우지 않는다) 새로 만든다. 그 전에 PORT_MCP · PORT_API(기본 4000 · 4001)에서
 #   무엇이 받으면 거절한다 — 떠 있는 허브가 쥔 DB 를 옮기지 않게(허브 PC 개발 폴더의 hub.db 는 라이브 DB 다).
-# ⑥ 이 거절하는 것(종료 3): .env 에 HUB_TOKEN 값(허브 PC 개발 폴더 — 그 ecosystem 으로 pm2 를 띄우지 않는다 · 루트 CLAUDE.local.md) ·
+# ⑥ 이 거절하는 것(종료 3): .env 에 HUB_LIVE_DATA 값(이 폴더의 hub.db = 다른 폴더에서 도는 허브의 라이브 DB — 이 ecosystem 으로 pm2 를 띄우지 않는다) ·
 #   pm2 의 mcp-hub · hub-ui 가 **다른 폴더**의 것(다른 허브를 덮지 않는다) · 띄울 포트에서 무엇이 받음. pm2 가 없으면 설치 명령만 보여 준다.
 #
 # ⭐ 다시 돌려도 된다(10-30 소유자 "설치된 상태에서 다시 실행하면 오류 같은 것이 나온다 — 매끄럽게") — 이미 된 단계는 알아보고 기본을 n 으로:
@@ -27,7 +27,7 @@
 #        이 폴더의 그 앱이 pm2 로 떠 있으면 npm ci 를 하지 않는다 — Windows 에선 떠 있는 프로세스가 쥔 네이티브 모듈 때문에 EPERM 으로
 #        node_modules 를 반쯤 지운 채 멈춘다(10-28 배포에서 겪은 것 · docs/claude/deploy.md)
 #   ③ 표가 있으면 그대로 두고, 아직 안 들어간 drizzle 파일(소스를 새로 받은 뒤)만 백업(VACUUM INTO) 뒤 넣는다 — 허브가 떠 있거나
-#        허브 PC 개발 폴더(.env HUB_TOKEN · 라이브 DB 는 배포가 넣는다)면 알리기만
+#        라이브 자료가 있는 폴더(.env HUB_LIVE_DATA · 라이브 DB 는 배포가 넣는다)면 알리기만
 #   ⑤ 빌드가 대시보드 소스보다 새것이면 기본 n
 #   ⑥ 이 폴더의 mcp-hub · hub-ui 가 이미 떠 있으면 그대로(다시 띄우기 = pm2 delete + start · 기본 n) · 멈춰 있거나 하나만 있으면 나머지만
 #   ⚠️ pm2 의 포트 · 받는 주소는 ecosystem 이 .env 에서 읽은 값이다(PORT_MCP · PORT_API · PORT_UI · HUB_HOST — 없으면 4000 · 4001 · 5173 ·
@@ -250,7 +250,8 @@ process.stdin.on("data", (d) => (s += d)).on("end", () => {
   read -r S_HUB S_UI <<< "$got"
 }
 
-dev_folder() { [ -f "$ENV_FILE" ] && grep -qE '^[[:space:]]*HUB_TOKEN[[:space:]]*=[[:space:]]*[^[:space:]#]' "$ENV_FILE"; }
+# HUB_LIVE_DATA=1 in .env — the operator's mark on a clone whose hub.db belongs to a hub that runs from another folder (scripts/dev.cjs reads it too)
+live_data() { [ -f "$ENV_FILE" ] && grep -qE '^[[:space:]]*HUB_LIVE_DATA[[:space:]]*=[[:space:]]*[^[:space:]#]' "$ENV_FILE"; }
 
 # deps_step 번호 이름 폴더 깔린자리 앱 물음 — npm ci. 깔려 있고 lock 과 같으면 기본 n · 이 폴더의 그 앱이 pm2 로 떠 있으면 하지 않는다
 deps_step() {
@@ -324,8 +325,8 @@ console.log(process.argv.slice(1).filter((f) => !done.has(require("path").basena
   local -a todo
   read -r -a todo <<< "$miss"
   M "  아직 안 들어간 파일 ${#todo[@]}개(소스를 새로 받은 뒤): ${todo[*]##*/}" "  Not applied yet (new since the last checkout), ${#todo[@]}: ${todo[*]##*/}"
-  if dev_folder; then
-    M "  허브 PC 개발 폴더(.env HUB_TOKEN) — 라이브 DB 는 배포가 넣습니다(scripts/deploy-live.sh 종료 2 · 백업 뒤 apply-sql) · 여기선 그대로" "  Hub PC development folder (.env HUB_TOKEN) — the deploy applies them to the live DB (scripts/deploy-live.sh exit 2 · backup, then apply-sql) · nothing done here"
+  if live_data; then
+    M "  라이브 자료가 있는 폴더입니다(.env HUB_LIVE_DATA) — 라이브 DB 는 배포가 넣습니다(scripts/deploy-live.sh 종료 2 · 백업 뒤 apply-sql) · 여기선 그대로" "  This folder holds live hub data (.env HUB_LIVE_DATA) — the deploy applies them to the live DB (scripts/deploy-live.sh exit 2 · backup, then apply-sql) · nothing done here"
     return 0
   fi
   if any_busy "$PORT_MCP" "$PORT_API" "$P_MCP" "$P_API"; then # 앞에서 띄운 허브(셸 포트) · pm2 허브(.env 포트) 둘 다
@@ -408,6 +409,13 @@ echo
 
 deps_step ① "$(T "서버 의존성" "Server dependencies")" . "$ROOT_MODULES" mcp-hub "npm ci"
 deps_step ② "$(T "대시보드 의존성" "Dashboard dependencies")" hub-ui "$UI_MODULES" hub-ui "$(T "hub-ui 에서 npm ci" "npm ci in hub-ui")"
+
+# Said before the first step that touches hub data, so there is still time to stop (audit #3780 A-6)
+SIBLINGS=$(hub_env SIBLINGS)
+if [ -n "$SIBLINGS" ]; then
+  M "⚠️ 이 클론 옆에 이미 있는 폴더를 씁니다: $SIBLINGS" "⚠️ Folders that already exist next to this clone are used: $SIBLINGS"
+  M "  같은 상위 폴더에 다른 허브가 있으면 인증서 · 로그인 키 · 파일 · git 미러를 그 허브와 함께 쓰게 됩니다 — 따로 두려면 멈추고(Ctrl+C) HUB_DATA_DIR 를 주세요" "  If another hub's clone has the same parent folder, both hubs share certificates, sign-in keys, files and git mirrors — to keep them apart, stop (Ctrl+C) and set HUB_DATA_DIR"
+fi
 
 SQLS=(drizzle/0*.sql)
 [ -e "${SQLS[0]}" ] || fail "$(T "drizzle/*.sql 이 없습니다" "no drizzle/*.sql files")"
@@ -504,8 +512,8 @@ else
   fi
 fi
 if [ -n "$go" ]; then
-  if dev_folder; then
-    M "✗ $ENV_FILE 에 HUB_TOKEN 값이 있습니다 — 이 폴더의 ecosystem 으로 pm2 를 띄우지 않습니다(허브 PC 개발 폴더 규칙 · 배포는 scripts/deploy-live.sh)" "✗ $ENV_FILE has a HUB_TOKEN value — pm2 is not started with this folder's ecosystem (hub PC development folder rule · deploy with scripts/deploy-live.sh)"
+  if live_data; then
+    M "✗ $ENV_FILE 에 HUB_LIVE_DATA 가 있습니다(라이브 자료가 있는 폴더 — 허브는 다른 폴더에서 돕니다) — 이 폴더의 ecosystem 으로 pm2 를 띄우지 않습니다(배포는 scripts/deploy-live.sh)" "✗ $ENV_FILE has HUB_LIVE_DATA (this folder holds live hub data — the hub runs from another folder) — pm2 is not started with this folder's ecosystem (deploy with scripts/deploy-live.sh)"
     exit 3
   fi
   for pair in "mcp-hub $S_HUB" "hub-ui $S_UI"; do
@@ -583,7 +591,4 @@ if [ "$scheme" = https ]; then
   M "  HTTPS — 클라이언트는 $TLS_DIR/ca.pem 을 믿어야 합니다(NODE_EXTRA_CA_CERTS · 다른 PC 는 setup-hub-tls.sh)" "  HTTPS — clients must trust $TLS_DIR/ca.pem (NODE_EXTRA_CA_CERTS · other PCs: setup-hub-tls.sh)"
 else
   M "  받는 주소 기본 = 127.0.0.1(이 PC 안에서만) — 다른 PC 가 붙게 하려면 $bind_at(평문 = 인증이 없다 · 로그인은 HTTPS 허브만 · src/util/bind-host.ts)" "  Listens on 127.0.0.1 by default (this PC only) — for other PCs: $bind_at (plain http = no sign-in · sign-in needs an HTTPS hub · src/util/bind-host.ts)"
-fi
-if [ -z "${HUB_FILES_DIR:-}" ] && [ -z "$DATA" ] && [ -d ../mcphub-files ]; then
-  M "  ⚠️ 옆의 ../mcphub-files 를 다른 허브와 함께 쓰게 됩니다 — 따로 두려면 HUB_FILES_DIR 또는 HUB_DATA_DIR" "  ⚠️ The sibling ../mcphub-files folder will be shared with another hub — set HUB_FILES_DIR or HUB_DATA_DIR to keep them apart"
 fi

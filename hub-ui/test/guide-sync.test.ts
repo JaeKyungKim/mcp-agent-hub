@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
-import { failReason } from '../src/components/guides/guideSync';
+import { failReason, keptRegistration } from '../src/components/guides/guideSync';
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 /** axios 가 2xx 밖에서 던지는 꼴(auth-client.test.ts 의 어댑터와 같다) */
@@ -41,6 +41,16 @@ test('⭐ 사유가 없으면 null — 허브 부재(프록시 502 빈 본문 ·
     'x',
   ];
   for (const e of none) assert.equal(failReason(e), null, String(e));
+});
+
+test('a register whose first clone failed left a row — with its branch warning, if any; anything else left nothing (audit #3780 C1-8)', () => {
+  const failed = { ok: false, registered: true, branch: 'dev', error: 'clone failed' };
+  assert.deepEqual(keptRegistration(refused(502, failed)), { branchWarning: '' });
+  assert.deepEqual(keptRegistration(refused(502, { ...failed, branch: '', branchWarning: 'no such branch' })), { branchWarning: 'no such branch' });
+  for (const e of [refused(422, { ...failed, registered: false }), refused(400, { ok: false, error: 'bad url' }), refused(502, '<html>'), new Error('boom'), null])
+    assert.equal(keptRegistration(e), null, String(e));
+  // the panel re-reads its list then, so the kept row is visible next to the error
+  assert.match(read('../src/components/guides/RepoManager.tsx'), /const kept = keptRegistration\(e\);[\s\S]{0,400}?if \(kept\) onChanged\(\);/);
 });
 
 test('⭐ 배선 — 두 [동기화] 의 catch 가 사유를 보이고(없으면 "요청 실패") · 닿지 않던 data.ok === false 갈래가 없다', () => {

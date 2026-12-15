@@ -5,12 +5,11 @@ import { and, eq } from 'drizzle-orm';
 import {
   REPORT_COLS,
   REPORT_MARK_COLS,
-  REPORT_MARK_JOINS,
+  REPORT_VERSIONS_COL,
+  reportListFrom,
   decorateRows,
   hiddenModeOf,
-  statusFilterSql,
   unknownStates,
-  categoryFilterSql,
   unknownCategories,
   shapeReport,
   listVersions,
@@ -91,29 +90,20 @@ export function registerReportRoutes(app: FastifyInstance) {
         return { error: `unknown category: ${badCat.join(', ')}`, categories: REPORT_CATEGORIES };
       }
       // 줄을 고르는 조각 하나 — 목록과 전체 수(total)가 같은 거르개로 센다(둘이 갈라지면 "잘렸다"가 거짓이 된다).
-      const from = `FROM reports r
-             LEFT JOIN agents a ON a.id = r.agent_id
-             ${REPORT_MARK_JOINS}
-            WHERE r.workspace_id = ?
-              AND (r.name IS NULL
-                   OR r.id = (SELECT MAX(m.id) FROM reports m WHERE m.workspace_id = r.workspace_id AND m.name = r.name))
-              ${statusFilterSql({ hidden, states })}
-              ${categoryFilterSql(cats)}`;
+      const { from, args } = reportListFrom({ workspace: req.params.ws, hidden, states, categories: cats });
       const rows = sqlite
         .prepare(
           `SELECT r.id AS id, r.workspace_id AS workspaceId, r.agent_id AS agentId,
                   r.template AS template, r.name AS name, r.title AS title, r.created_at AS createdAt,
                   a.project_id AS project,
-                  CASE WHEN r.name IS NULL THEN 1
-                       ELSE (SELECT COUNT(*) FROM reports x WHERE x.workspace_id = r.workspace_id AND x.name = r.name)
-                  END AS versions,
+                  ${REPORT_VERSIONS_COL},
                   ${REPORT_MARK_COLS},
                   ${CATEGORY_CHOSEN_COL}
              ${from}
             ORDER BY r.id DESC
             LIMIT ?`,
         )
-        .all(req.params.ws, n) as { createdAt: string | null }[];
+        .all(...args, n) as { createdAt: string | null }[];
       // ⭐ 잘리면 잘렸다고 말한다(M6 · 리포트 #2211 · 11-12 — `/agents/:id/conversations` 의 규칙): 그동안 `{data}` 만 줘서 상한(500)에서
       //    **조용히** 잘렸다(대시보드는 limit=500 · 가장 큰 워크스페이스 401 줄 · 오래된 줄과 ★ 가 빠지고 칩 수가 잘린 목록의 수가 된다).
       //    total = 같은 거르개의 자르기 전 수(덜 받았으면 그 수 그대로 — 셀 것이 없다) · limit = 적용된 값 · truncated 는 **늘** 싣는다(false 여도).
@@ -121,7 +111,7 @@ export function registerReportRoutes(app: FastifyInstance) {
       const total =
         rows.length < n
           ? rows.length
-          : (sqlite.prepare(`SELECT COUNT(*) AS c ${from}`).get(req.params.ws) as { c: number }).c;
+          : (sqlite.prepare(`SELECT COUNT(*) AS c ${from}`).get(...args) as { c: number }).c;
       return { data: decorateRows(rows), total, limit: n, truncated: total > rows.length };
     },
   );

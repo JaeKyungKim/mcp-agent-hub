@@ -13,3 +13,12 @@ export function failReason(e: unknown): string | null {
   for (const v of [message, error]) if (typeof v === 'string' && v.trim()) return v.trim();
   return null;
 }
+
+/** A register whose first clone failed (502 { registered: true, branch, branchWarning? }) still leaves a row — with the branch that was chosen. The
+ *  panel re-reads its list then, and shows the branch warning next to the reason. Anything else (refused, reverted, no answer) left nothing. */
+export function keptRegistration(e: unknown): { branchWarning: string } | null {
+  const d = (e as { response?: { data?: unknown } } | null | undefined)?.response?.data;
+  if (!d || typeof d !== 'object') return null;
+  const { registered, branchWarning } = d as { registered?: unknown; branchWarning?: unknown };
+  return registered === true ? { branchWarning: typeof branchWarning === 'string' ? branchWarning : '' } : null;
+}

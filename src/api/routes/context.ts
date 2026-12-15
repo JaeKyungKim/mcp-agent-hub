@@ -4,6 +4,7 @@ import { sharedContext } from '../../db/schema';
 import { eq, and } from 'drizzle-orm';
 import { requireWorkspace } from '../helpers';
 import { notModified } from '../change-token';
+import { contextRows } from '../../context/rows';
 
 export function registerContextRoutes(app: FastifyInstance) {
   // ─── GET /context?workspace= ────────────────────────────
@@ -17,20 +18,17 @@ export function registerContextRoutes(app: FastifyInstance) {
     // ⚠️ `value` 덮어쓰기는 행 수도 최대 id 도 안 바꾼다 — 세대 카운터만 그걸 본다.
     if (notModified(req, reply, `context:${workspace}`, ['shared_context'])) return '';
 
-    const rows = db
-      .select()
-      .from(sharedContext)
-      .where(eq(sharedContext.workspaceId, workspace))
-      .all();
+    // rowid order = the order this route has always answered in (contextRows reads in key order)
+    const rows = contextRows(workspace).sort((a, b) => a.rid - b.rid);
     return rows.map((r) => ({
       key: r.key,
-      workspaceId: r.workspaceId,
+      workspaceId: workspace,
       summary: r.summary,
       // 요약이 마지막으로 바뀐 시점(0024). null = 모름. updatedAt 과 벌어지면 요약이 낡았을 후보다.
       summaryUpdatedAt: r.summaryUpdatedAt,
       ownerId: r.ownerId,
       updatedAt: r.updatedAt,
-      size: r.value?.length ?? 0,
+      size: r.size,
     }));
   });
 
