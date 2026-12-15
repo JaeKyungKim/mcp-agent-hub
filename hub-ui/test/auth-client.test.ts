@@ -21,6 +21,14 @@ const adapter: AxiosAdapter = async (cfg) => {
   return res
 }
 axios.defaults.adapter = adapter
+// The tabs' BroadcastChannel (opened at the first sign-in) would keep this process alive — a browser tab stays open anyway
+const Channel = globalThis.BroadcastChannel as unknown as new (name: string) => BroadcastChannel & { unref(): void }
+globalThis.BroadcastChannel = class extends Channel {
+  constructor(name: string) {
+    super(name)
+    this.unref()
+  }
+}
 installAuthInterceptors()
 
 const csrfOf = (cfg: InternalAxiosRequestConfig) => cfg.headers.get('X-CSRF-Token')

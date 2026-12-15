@@ -108,6 +108,11 @@ export const rest: Msgs = {
     "labels is the list of target tails from the preview (GET /admin/backups).",
   "백업 정리는 사설망(LAN) 주소에서만 받습니다(파일 지우기와 같은 문).":
     "Backup cleanup is accepted only from private-network (LAN) addresses (same gate as file deletion).",
+  // src/api/routes/files.ts · machines.ts — requests from outside the LAN
+  "파일 전송·관리는 사설망(LAN) 주소에서만 받습니다.":
+    "File transfer and management are accepted only from private-network (LAN) addresses.",
+  "머신 잠금의 잡기·연장·풀기·대기·강제 해제는 사설망(LAN) 주소에서만 받습니다.":
+    "Claiming, extending, releasing, waiting for and force-releasing machine locks is accepted only from private-network (LAN) addresses.",
   // src/api/routes/flow.ts:98 (+1)
   "메시지 번호(양의 정수)를 주세요.":
     "Give a message number (positive integer).",

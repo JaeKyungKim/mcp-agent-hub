@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The Files and Search tabs describe how they work now: deleting files needs a sign-in, and search covers handoffs and, with a
   workspace picked, messages.
+- The refusal for file and machine-lock requests from outside the LAN is in the request's language and no longer says that sign-in is
+  still to come.
 
 ## [0.1.1] - 2026-12-15
 

@@ -39,11 +39,7 @@ import { log } from '../../util/log';
 import { EV } from '../../util/log-events';
 import { tr } from '../../i18n';
 
-const LAN_ONLY = {
-  error: 'lan_only',
-  message:
-    '머신 잠금의 잡기·연장·풀기·대기·강제 해제는 사설망(LAN) 주소에서만 받습니다(인증 도입 전).',
-};
+const lanOnly = () => ({ error: 'lan_only', message: tr`머신 잠금의 잡기·연장·풀기·대기·강제 해제는 사설망(LAN) 주소에서만 받습니다.` });
 
 /** 대기 주소의 기본·최대 시간(초). */
 export const WAIT_DEFAULT_S = 60;
@@ -126,7 +122,7 @@ export function registerMachineRoutes(app: FastifyInstance, mode: LoginMode) {
   }>('/machines/:name/wait', async (req, reply) => {
     if (!isPrivateAddress(clientIpOf(req))) {
       reply.status(403);
-      return LAN_ONLY;
+      return lanOnly();
     }
     const refused = gateShellWrite(req, reply, 'wait', mode); // 2a-3 ③ 셸 쓰기 문 — 기록 + 로그인 모드 허브는 토큰 필수(src/auth/shell-auth.ts)
     if (refused) return refused;
@@ -204,7 +200,7 @@ export function registerMachineRoutes(app: FastifyInstance, mode: LoginMode) {
     async (req, reply) => {
       if (!isPrivateAddress(clientIpOf(req))) {
         reply.status(403);
-        return LAN_ONLY;
+        return lanOnly();
       }
       const refused = gateShellWrite(req, reply, 'claims', mode); // 2a-3 ③ 셸 쓰기 문 — 기록 + 로그인 모드 허브는 토큰 필수
       if (refused) return refused;
@@ -244,7 +240,7 @@ export function registerMachineRoutes(app: FastifyInstance, mode: LoginMode) {
     async (req, reply) => {
       if (!isPrivateAddress(clientIpOf(req))) {
         reply.status(403);
-        return LAN_ONLY;
+        return lanOnly();
       }
       const refused = gateShellWrite(req, reply, 'extend', mode); // 2a-3 ③ 셸 쓰기 문 — 기록 + 로그인 모드 허브는 토큰 필수(늘이기 4xx 면 감싸기가 명령을 죽인다 — 판정 실패는 503)
       if (refused) return refused;
@@ -274,7 +270,7 @@ export function registerMachineRoutes(app: FastifyInstance, mode: LoginMode) {
   }>('/machines/:name/claims/:id', async (req, reply) => {
     if (!isPrivateAddress(clientIpOf(req))) {
       reply.status(403);
-      return LAN_ONLY;
+      return lanOnly();
     }
     const refused = gateShellWrite(req, reply, 'release', mode); // 2a-3 ③ 셸 쓰기 문 — 기록 + 로그인 모드 허브는 토큰 필수
     if (refused) return refused;
@@ -305,7 +301,7 @@ export function registerMachineRoutes(app: FastifyInstance, mode: LoginMode) {
     async (req, reply) => {
       if (!isPrivateAddress(clientIpOf(req))) {
         reply.status(403);
-        return LAN_ONLY;
+        return lanOnly();
       }
       const who = whoOf(req);
       const r = forceRelease(

@@ -70,8 +70,8 @@ export default {
       edits: [
         {
           file: MACH,
-          from: "      if (!isPrivateAddress(clientIpOf(req))) {\n        reply.status(403);\n        return LAN_ONLY;\n      }\n      const refused = gateShellWrite(req, reply, 'claims', mode);",
-          to: "      const refused = gateShellWrite(req, reply, 'claims', mode);\n      if (!isPrivateAddress(clientIpOf(req))) {\n        reply.status(403);\n        return LAN_ONLY;\n      }\n      ;",
+          from: "      if (!isPrivateAddress(clientIpOf(req))) {\n        reply.status(403);\n        return lanOnly();\n      }\n      const refused = gateShellWrite(req, reply, 'claims', mode);",
+          to: "      const refused = gateShellWrite(req, reply, 'claims', mode);\n      if (!isPrivateAddress(clientIpOf(req))) {\n        reply.status(403);\n        return lanOnly();\n      }\n      ;",
         },
       ],
       tests: R,

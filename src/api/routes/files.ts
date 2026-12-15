@@ -49,10 +49,7 @@ import { tr } from '../../i18n';
 import { noteDownloadRead } from '../../auth/agent-reads';
 import { changeFileTags, fileIdsWithTag, normalizeTag, tagChangeOf, tagsOf, workspaceTags } from '../../files/tags';
 
-const LAN_ONLY = {
-  error: 'lan_only',
-  message: '파일 전송·관리는 사설망(LAN) 주소에서만 받습니다(시제품 · 인증 도입 전).',
-};
+const lanOnly = () => ({ error: 'lan_only', message: tr`파일 전송·관리는 사설망(LAN) 주소에서만 받습니다.` });
 
 export async function fileRoutes(app: FastifyInstance) {
   app.removeAllContentTypeParsers();
@@ -64,7 +61,7 @@ export async function fileRoutes(app: FastifyInstance) {
     // 소켓 주소를 본다 — X-Forwarded-For 는 누구나 넣을 수 있어서 HUB_TRUSTED_PROXIES 의 앞단이 넣은 것만 믿는다.
     if (!isPrivateAddress(clientIpOf(req))) {
       reply.status(403);
-      return LAN_ONLY;
+      return lanOnly();
     }
     const cfg = filesConfig();
     const t = consumeToken(req.params.token, 'upload');
@@ -160,7 +157,7 @@ export async function fileRoutes(app: FastifyInstance) {
     const ip = clientIpOf(req);
     if (!isPrivateAddress(ip)) {
       reply.status(403);
-      return LAN_ONLY;
+      return lanOnly();
     }
     const cfg = filesConfig();
     const t = consumeDownload(req.params.token, ip, req.headers.range, Date.now(), cfg.resumeMs);
@@ -266,7 +263,7 @@ export function registerFileAdminRoutes(app: FastifyInstance) {
     // (소유자 결정 2026-10-10 ⓒ). 셸이 있는 LAN 에이전트의 curl 은 이 검사가 아니라 세션 관문이 막는다(관문이 꺼진 허브에선 열림).
     if (!isPrivateAddress(clientIpOf(req))) {
       reply.status(403);
-      return LAN_ONLY;
+      return lanOnly();
     }
     const ws = req.query.workspace;
     if (!ws) {
@@ -325,7 +322,7 @@ export function registerFileAdminRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>('/files/:id/versions', async (req, reply) => {
     if (!isPrivateAddress(clientIpOf(req))) {
       reply.status(403);
-      return LAN_ONLY;
+      return lanOnly();
     }
     const file = getFileById(req.params.id);
     if (!file) {
@@ -352,7 +349,7 @@ export function registerFileAdminRoutes(app: FastifyInstance) {
     async (req, reply) => {
       if (!isPrivateAddress(clientIpOf(req))) {
         reply.status(403);
-        return LAN_ONLY;
+        return lanOnly();
       }
       const file = getFileById(req.params.id);
       const version = Number(req.params.version);
@@ -374,7 +371,7 @@ export function registerFileAdminRoutes(app: FastifyInstance) {
   app.delete<{ Params: { id: string } }>('/files/:id', async (req, reply) => {
     if (!isPrivateAddress(clientIpOf(req))) {
       reply.status(403);
-      return LAN_ONLY;
+      return lanOnly();
     }
     const file = getFileById(req.params.id);
     if (!file) {
@@ -396,7 +393,7 @@ export function registerFileAdminRoutes(app: FastifyInstance) {
     async (req, reply) => {
       if (!isPrivateAddress(clientIpOf(req))) {
         reply.status(403);
-        return LAN_ONLY;
+        return lanOnly();
       }
       const file = getFileById(req.params.id);
       if (!file) {
@@ -423,7 +420,7 @@ export function registerFileAdminRoutes(app: FastifyInstance) {
   app.patch<{ Params: { id: string }; Body: { add?: unknown; remove?: unknown } }>('/files/:id/tags', async (req, reply) => {
     if (!isPrivateAddress(clientIpOf(req))) {
       reply.status(403);
-      return LAN_ONLY;
+      return lanOnly();
     }
     const file = getFileById(req.params.id);
     if (!file) {
