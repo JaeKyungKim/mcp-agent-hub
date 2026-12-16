@@ -21,6 +21,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   workspace picked, messages.
 - The refusal for file and machine-lock requests from outside the LAN is in the request's language and no longer says that sign-in is
   still to come.
+- `deploy-live.sh` no longer treats a lock file that changed only in this package's own version as a dependency change, so deploying a
+  new release keeps the usual short restart.
 
 ## [0.1.1] - 2026-12-15
 

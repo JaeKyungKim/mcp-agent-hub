@@ -35,7 +35,7 @@
 # 예행 기동이 묶은 판을 그대로 확인한다. 묶기에 실패하면 낡은 판을 지우고 잇는다(tsx = 예전 길 · 느릴 뿐).
 # 묶은 판이 뜨기는 하는데 이상하면 --no-bundle(지우고 tsx 로).
 #
-# 의존성(10-28 · scripts/stage-deps.sh): package-lock 이 바뀌면 실행 폴더에서 `npm ci` 를 **돌지 않는다** — Windows 는 떠 있는 허브가
+# 의존성(10-28 · scripts/stage-deps.sh): package-lock 의 의존성이 바뀌면(판 번호만 바뀐 것은 아니다 — deps_changed) 실행 폴더에서 `npm ci` 를 **돌지 않는다** — Windows 는 떠 있는 허브가
 # 올린 네이티브 모듈을 못 지우게 해 npm 이 EPERM 으로 멈추고 그 사이 node_modules 를 반쯤 지운다(10-28 da26b38 · 최상위 16개만 남음).
 # 대신 그 커밋의 옆 폴더(worktree · 같은 드라이브)에서 npm ci → 예행 기동은 그 폴더(새 코드 + 새 의존성 · tsx) → pm2 stop 뒤 이름
 # 바꾸기로 바꿔 끼우고 start(이번 기동은 tsx) → 묶은 판은 바꿔 낀 실행 폴더에서 만들어 예행 기동으로 확인(안 되면 지운다 — 다음 기동 tsx).
@@ -268,8 +268,27 @@ NOT_CODE=':(exclude,glob)**/CLAUDE.md'
 changed src start-server.js package.json package-lock.json "$NOT_CODE" && NEED_RESTART=1
 # 의존성 — 옆 폴더 · 옛 것 둘 곳은 실행 폴더와 같은 드라이브(이름 바꾸기가 즉시다 · scripts/stage-deps.sh 머리)
 DEPS_PARTS=()
-changed package-lock.json && DEPS_PARTS+=(.)
-changed hub-ui/package-lock.json && DEPS_PARTS+=(hub-ui)
+# A release changes only this package's own version in the lock (the top "version" and packages[""].version). That is not a dependency
+# change: npm ci and the node_modules swap would only lengthen the outage (0.1.1: about 8.5 s instead of 3.6 s). Any other
+# difference, or a lock that cannot be read, still counts as a change.
+LOCK_SAME_DEPS_JS='
+const { execFileSync } = require("child_process");
+const [base, full, file] = process.argv.slice(1);
+const read = (commit) => {
+  const lock = JSON.parse(execFileSync("git", ["show", commit + ":" + file], { encoding: "utf8", maxBuffer: 2 ** 28, windowsHide: true }));
+  delete lock.version;
+  delete lock.packages[""].version;
+  return JSON.stringify(lock);
+};
+process.exit(read(base) === read(full) ? 0 : 1);'
+deps_changed() { # deps_changed <package-lock.json>
+  changed "$1" || return 1
+  node -e "$LOCK_SAME_DEPS_JS" "$BASE" "$FULL" "$1" 2> /dev/null || return 0
+  echo "$1 은 판 번호만 바뀌었다 — 의존성은 그대로(npm ci · 바꿔 끼우기 없음)"
+  return 1
+}
+deps_changed package-lock.json && DEPS_PARTS+=(.)
+deps_changed hub-ui/package-lock.json && DEPS_PARTS+=(hub-ui)
 ROOT_DEPS=0; UI_DEPS=0
 for p in "${DEPS_PARTS[@]}"; do if [ "$p" = . ]; then ROOT_DEPS=1; else UI_DEPS=1; fi; done
 

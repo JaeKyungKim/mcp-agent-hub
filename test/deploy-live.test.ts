@@ -13,6 +13,7 @@
 //   ⑫ 예행 기동 실패(5) — 실행 폴더를 되돌리고 진행 표는 시작 때로
 //   ⑬ 대시보드 운영 서버가 뜰 때만 읽는 파일(hub-ui/ui-server-files.txt · 11-26 D8)이 바뀌면 경고 한 줄 — --dry-run 에도 · 멈추지 않는다 ·
 //      hub-ui 를 건드리지 않는다 · 목록 밖은 조용 · 넷 이상은 셋 + 외 N · hub-ui 의존성 배포는 그 말 · 목표에 목록이 없으면 바탕의 목록
+//   ⑮ a lock that changed only in this package's own version is not a dependency change — no npm ci, no node_modules swap
 // ⛔ 진짜 pm2 를 부르지 않는다(Windows 는 PM2_HOME 을 바꿔도 라이브 데몬에 닿는다) — PATH 맨 앞의 가짜 pm2 만. 허브 포트는 빈 포트를
 //   실행 폴더 .env(PORT_MCP · PORT_API)로 준다 — 고친 스크립트는 4000 · 4001 을 글자로 보지 않는다.
 // 예행 기동 · 쥔 잠금 확인 · 옆 폴더 npm ci 는 그 시험(warm-boot · held-locks · stage-deps)이 진짜로 돈다 — 여기선 부른 것만 적는 대역.
@@ -671,6 +672,63 @@ describe('deploy-live.sh — 실행 폴더 설정 · 원장 · HUB_TOKEN · pm2 
     );
     assert.match(r.out, new RegExp(`재기동: 부재 약 \\d+ms .* ${b.mcp} pid \\d+`));
     assert.equal((await health(b))?.commit, B);
+  });
+});
+
+describe('deploy-live.sh — what counts as a dependency change', { skip: WIN_ONLY }, () => {
+  test('⑮ a version-only lock change restarts without npm ci or a swap · any other lock difference still takes the dependency path', async () => {
+    const b = await box();
+    const lock = (version: string, patch: { range?: string; dep?: string } = {}) =>
+      `${JSON.stringify(
+        {
+          name: 'x',
+          version,
+          lockfileVersion: 3,
+          packages: {
+            '': { name: 'x', version, dependencies: { dep: patch.range ?? '^1.0.0' } },
+            'node_modules/dep': { version: patch.dep ?? '1.0.0' },
+          },
+        },
+        null,
+        2,
+      )}\n`;
+    const files = (version: string, patch = {}) => ({
+      'package.json': `${JSON.stringify({ name: 'x', version })}\n`,
+      'package-lock.json': lock(version, patch),
+    });
+    const stage = (calls: string[]) => calls.filter((l) => l.startsWith('stage '));
+    const DEPS = /의존성 바뀜\(루트=(\d) · hub-ui=(\d)\)/;
+    const VERSION_ONLY = /^(\S+) 은 판 번호만 바뀌었다/m;
+
+    // the base lock is "{}" (nothing to compare) → a dependency change, as before
+    const L1 = commit(b, 'L1', files('0.1.0'));
+    const first = await deploy(b, [L1]);
+    assert.equal(first.code, 0, first.out);
+    assert.equal(DEPS.exec(first.out)?.[1], '1', first.out);
+    assert.ok(stage(first.calls).some((l) => l.startsWith('stage swap ')), first.calls.join('\n'));
+
+    // only the version → the normal path: restart, dry run in the live folder, nothing staged
+    const L2 = commit(b, 'L2', files('0.1.1'));
+    const bump = await deploy(b, [L2]);
+    assert.equal(bump.code, 0, bump.out);
+    assert.equal(VERSION_ONLY.exec(bump.out)?.[1], 'package-lock.json', bump.out);
+    assert.doesNotMatch(bump.out, DEPS);
+    assert.deepEqual(stage(bump.calls), [], 'a version-only lock change staged dependencies');
+    assert.ok(bump.calls.some((l) => new RegExp(`^warm \\S*/mcphub-live ${L2} `).test(l)), bump.calls.join('\n'));
+    assert.ok(bump.calls.includes('pm2 stop mcp-hub') && bump.calls.includes('pm2 start mcp-hub'), bump.calls.join('\n'));
+    assert.equal((await health(b))?.commit, L2);
+
+    // a version bump does not hide a real change beside it
+    for (const [name, patch] of [
+      ['range', { range: '^1.1.0' }],
+      ['installed', { dep: '1.0.1' }],
+    ] as const) {
+      const c = commit(b, name, files('0.1.2', patch));
+      const r = await deploy(b, [c, '--dry-run']);
+      assert.equal(r.code, 0, r.out);
+      assert.equal(DEPS.exec(r.out)?.[1], '1', `${name}: not seen as a dependency change\n${r.out}`);
+      assert.doesNotMatch(r.out, VERSION_ONLY);
+    }
   });
 });
 

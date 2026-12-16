@@ -8,7 +8,7 @@ const WIRING = /^⑧ 의존성/;
 export default {
   about:
     '의존성이 바뀐 배포 — 실행 폴더 npm ci 없음 · 옆 폴더 준비 · 예행 기동 그 폴더 · 멈춘 동안 바꿔 끼우기 · 치우기',
-  tests: ['test/warm-boot.test.ts', 'test/stage-deps.test.ts'],
+  tests: ['test/warm-boot.test.ts', 'test/stage-deps.test.ts', 'test/deploy-live.test.ts'],
   mutations: [
     {
       id: 'D1',
@@ -126,6 +126,32 @@ export default {
       ],
       tests: ['test/stage-deps.test.ts'],
       expect: [/^worktree 와 옛 것을 치운다/],
+    },
+    {
+      id: 'D10',
+      name: 'a version-only lock change counts as a dependency change again (the 0.1.1 deploy)',
+      edits: [
+        {
+          file: 'scripts/deploy-live.sh',
+          from: 'deps_changed package-lock.json && DEPS_PARTS+=(.)',
+          to: 'changed package-lock.json && DEPS_PARTS+=(.)',
+        },
+      ],
+      tests: ['test/deploy-live.test.ts'],
+      expect: [/^⑮ /],
+    },
+    {
+      id: 'D11',
+      name: 'the comparison ignores the whole root entry, so a changed dependency range looks like a version bump',
+      edits: [
+        {
+          file: 'scripts/deploy-live.sh',
+          from: 'delete lock.packages[""].version;',
+          to: 'delete lock.packages[""];',
+        },
+      ],
+      tests: ['test/deploy-live.test.ts'],
+      expect: [/^⑮ /],
     },
   ],
 } satisfies MutationBundle;
