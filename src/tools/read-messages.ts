@@ -11,7 +11,7 @@ import { normalizeTs, localIso } from '../util/local-time';
 import { fitMessages, cutOf, type CutFields, type WireMessage } from '../messaging/read-budget';
 import { RESPONSE_SAFE_CHARS } from './response-budget';
 import { ok, err } from './_response';
-import { noteCallerMismatch } from './caller-check';
+import { refuseOtherAgent } from './caller-check';
 import { tr } from '../i18n';
 
 /** SDK 가 싣는 HTTP 요청 정보(테스트 하네스는 안 줄 수 있다) — 0건 응답의 주소를 그 호스트로 만든다. */
@@ -109,6 +109,7 @@ export function registerReadMessages(server: McpServer) {
         // 지금 오프셋을 글에 넣지 않는다 — 툴 글이 허브의 시간대마다 달라져 영어 표가 "낡음"이 된다(12-02 CI 러너 = UTC) · 값에 오프셋이 붙는다
         '• 시각: created_at = UTC(ISO+Z), created_at_local = 허브 현지 시각(값에 오프셋이 붙는다 — 예: +09:00).',
         '• 번호로 한 건만 다시 볼 때는 get_message(msg_id, workspace) — 읽음 처리하지 않습니다.',
+        '• agent_id 는 이 세션이 쓰는 에이전트(또는 그 파생 역할)여야 합니다 — 다른 에이전트의 받은편지함은 identity_mismatch 로 거절합니다(아무것도 쓰지 않음).',
         `• 응답이 허브 응답 한도(${RESPONSE_SAFE_CHARS.toLocaleString()}자)를 넘으면 들어가는 만큼만 싣고 too_large·truncated·note 를 줍니다 — ` +
           '조회(last_n)는 최신부터 싣고 next_before_id 로 이어 받습니다(before_id). ' +
           '미읽은 오래된 것부터 싣고 **실은 것만 읽음 처리**합니다(remaining = 남은 미읽 · 다시 부르면 이어서).',
@@ -137,8 +138,9 @@ export function registerReadMessages(server: McpServer) {
           tr`에이전트 ${agent_id} 는 지워졌습니다(delete_agent) — 받은편지함을 읽을 수 없고 새 메시지도 오지 않습니다. 같은 ID 로는 다시 등록할 수 없습니다(새 ID = register_agent).`,
         );
       }
-      // Record a mismatch with this session's identity (never blocks yet — audit #3780 M8 · caller-check.ts noteCallerMismatch)
-      noteCallerMismatch({ tool: 'read_messages', agentId: agent_id, extra });
+      // Another agent's mailbox is refused before anything is written (audit #3780 M8 · Q1 — caller-check.ts refuseOtherAgent)
+      const refused = refuseOtherAgent({ tool: 'read_messages', agentId: agent_id, extra, field: 'agent_id' });
+      if (refused) return refused;
       touchAgent(agent_id);
       // ⛔ 조용히 무시하지 않는다 — 기본 호출(미읽)은 **항상** 읽음 처리라 mark_read 로 달라지는 게
       //    없는데, 넘긴 사람은 달라진다고 믿는다. 그 믿음을 침묵으로 남기면 나중에 못 찾는다.

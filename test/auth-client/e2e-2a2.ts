@@ -525,17 +525,20 @@ async function main(): Promise<void> {
     const sB = new Mcp(`${MCP_ORIGIN}/mcp`, { authorization: `Bearer ${ccAccess(join(OUT, 'cc-b'))}` });
     await sB.init();
     const SHARED = 'e2e-shared-x';
-    const a1 = await sA.call('read_messages', { agent_id: SHARED });
+    // sA already works as e2e-p-a — one connection works as one agent (caller-check.ts refuseOtherAgent), so A opens another session for this ID
+    const sAx = new Mcp(`${MCP_ORIGIN}/mcp`, { authorization: `Bearer ${tokA}` });
+    await sAx.init();
+    const a1 = await sAx.call('read_messages', { agent_id: SHARED });
     const b1 = await sB.call('read_messages', { agent_id: SHARED });
     const two = () => db<{ n: number }>("SELECT COUNT(*) n FROM auth_events WHERE kind = 'agent_two_devices'")[0].n;
     check('⑤ 다른 클라이언트가 같은 ID → agent_two_devices 1 · 경고 줄 · 막지 않음', two() === 1 && /다른 기기가 24시간 안에 같이 쓴다/.test(hubLogs()) && a1.status === 200 && b1.status === 200, `기록 ${two()}`);
     // 알림이 생긴 뒤 A 의 첫 응답 = 아래 ⑦ 이 본다(이 호출이 실어 간다 — 11-07 첫 실행은 이 결과를 안 보고 다음 호출만 봐서 FAIL 로 셌다)
-    const aNext = await sA.call('read_messages', { agent_id: SHARED });
+    const aNext = await sAx.call('read_messages', { agent_id: SHARED });
     const bNext = await sB.call('read_messages', { agent_id: SHARED });
     check('⑤ 겹친 동안 다시 = 0(기록 1 그대로)', two() === 1, `기록 ${two()}`);
 
     // ⑦ 알림 — 다른 가족의 세션에 한 번 · 스크립트 · 인증 없음 제외 · 확인
-    const a2 = await sA.call('list_agents', {});
+    const a2 = await sAx.call('list_agents', {});
     check('⑦ 알림(S1) — 다른 가족(A)의 다음 툴 응답에 둘째 덩어리 한 번 · 그다음엔 없음', blocks(aNext) === 2 && /\[허브 알림\]/.test(aNext.texts[1] ?? '') && blocks(a2) === 1, `블록 ${blocks(aNext)} → ${blocks(a2)}`);
     check('⑦ 알림을 일으킨 B 의 그 응답에 한 번(첫 덩어리 JSON 그대로) · B 의 다음 응답엔 없음', blocks(b1) === 2 && blocks(bNext) === 1 && (() => { try { JSON.parse(b1.texts[0]); return true; } catch { return false; } })(), `블록 ${blocks(b1)} → ${blocks(bNext)}`);
     const sS2 = new Mcp(`${MCP_ORIGIN}/mcp`, { authorization: `Bearer ${st}` });
@@ -629,17 +632,21 @@ async function main(): Promise<void> {
     check('④ 끝난 로그인이 받은 파일 올리기 주소 = 410(만료와 같은 응답) · 까닭은 로그에만', put?.status === 410 && !/login_ended/.test(putBody) && /upload refused: .*login_ended/.test(hubLogs()), `HTTP ${put?.status}`);
     const sB3 = new Mcp(`${MCP_ORIGIN}/mcp`, { authorization: `Bearer ${ccAccess(join(OUT, 'cc-b'))}` });
     await sB3.init();
-    const gotEnd = await waitFor(async () => {
-      const r = await sB3.call('list_agents', {});
-      return blocks(r) === 2 && /허브 로그인이 .* 끝났습니다/.test(r.texts[1] ?? '');
-    }, 15_000, 1500);
-    check('④ 쓸기가 login_ended 를 열고 다른 기기(B)의 세션에 실었다', gotEnd);
+    // The ended party has no session left, and another device's session would only be confused — login_ended stays on the dashboard (notices.ts DELIVER_RULE)
+    const endOpen = await waitFor(
+      async () => db<{ n: number }>("SELECT COUNT(*) n FROM hub_notices WHERE kind = 'login_ended' AND resolved_at IS NULL")[0].n === 1,
+      15_000,
+      500,
+    );
+    const b3 = await sB3.call('list_agents', {});
+    check('④ 쓸기가 login_ended 를 연다(경고판) · 다른 기기(B)의 세션에는 안 싣는다', endOpen && !b3.texts.some((t) => /허브 로그인이 .* 끝났습니다/.test(t)), `블록 ${blocks(b3)}`);
     await sS4.close();
     await sA3.close();
     await sB3.close();
     await sB2.close();
     await sB.close();
     await sA.close();
+    await sAx.close();
     await sA2.close();
 
     // 비밀 — 허브 로그 · 셸 출력에 토큰 꼴 0

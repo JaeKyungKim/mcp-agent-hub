@@ -447,7 +447,7 @@ export function registerAckEntry(server: McpServer) {
       }
       const entry = found.row;
       // 세션 신원 대조 — 거절(리포트 #2211 리포트-6 · 11-16 기록만 → 11-21 거절 · src/tools/caller-check.ts refuseCaller)
-      const refused = refuseCaller({ tool: 'ack_entry', agentId: by_agent_id, extra });
+      const refused = refuseCaller({ tool: 'ack_entry', agentId: by_agent_id, extra, field: 'by_agent_id' });
       if (refused) return refused;
       // liveness only after the identity checks — a refused call must not mark someone else online (caller-check.ts head · audit #3780 C1-4)
       touchAgent(by_agent_id);

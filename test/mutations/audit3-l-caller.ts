@@ -20,9 +20,9 @@ export default {
   about: '3차 점검 묶음 L 신원 대조 — 다섯 툴 거절 · 쓰기 0 · 경고 줄 · 구성원 · 빈 저자 그대로 · 거절 툴 기록 그대로(리포트 #2211 리포트-6 · 11-21)',
   tests: T,
   mutations: [
-    { id: 'CR1', name: '판정이 나와도 거절하지 않는다(옛 기록만)', edits: [{ file: CC, from: '  if (!v) return null;\n  log(EV.mcp.callerRefused', to: '  if (v || !v) return null;\n  log(EV.mcp.callerRefused' }], expect: [/남의 ID = identity_mismatch 거절/] },
+    { id: 'CR1', name: '판정이 나와도 거절하지 않는다(옛 기록만)', edits: [{ file: CC, from: "'machines', c);\n  return v ? refusedWithLine(c, v) : null;", to: "'machines', c);\n  return v ? null : null;" }], expect: [/남의 ID = identity_mismatch 거절/] },
     { id: 'CR2', name: 'create_entry 가 거절하지 않는다', edits: [unwire(EN, "{ tool: 'create_entry', agentId: from_agent_id, extra, ws: workspace }")], expect: [/남의 ID = identity_mismatch 거절/] },
-    { id: 'CR3', name: 'ack_entry 가 거절하지 않는다', edits: [unwire(EN, "{ tool: 'ack_entry', agentId: by_agent_id, extra }")], expect: [/남의 ID = identity_mismatch 거절/] },
+    { id: 'CR3', name: 'ack_entry 가 거절하지 않는다', edits: [unwire(EN, "{ tool: 'ack_entry', agentId: by_agent_id, extra, field: 'by_agent_id' }")], expect: [/남의 ID = identity_mismatch 거절/] },
     { id: 'CR11', name: 'remove_tech_usage 가 거절하지 않는다(남의 usage 를 지운다)', edits: [unwire(TU, "{ tool: 'remove_tech_usage', agentId: from_agent_id, extra }")], expect: [/^⑥ remove_tech_usage/] },
     { id: 'CR4', name: 'set_tech_usage 가 거절하지 않는다', edits: [unwire(TU, "{ tool: 'set_tech_usage', agentId: from_agent_id, extra }")], expect: [/남의 ID = identity_mismatch 거절/] },
     {

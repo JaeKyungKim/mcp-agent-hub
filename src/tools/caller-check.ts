@@ -57,6 +57,8 @@ interface CallerCall {
   tool: string;
   agentId: string | undefined;
   extra: Extra;
+  /** The argument that carried the ID, for the refusal text (default from_agent_id) */
+  field?: string;
 }
 
 /** 거절 판정(기록 · 응답 전) — callerRefusal 과 refuseCaller 가 같이 쓴다(같은 순서 · 같은 판정) */
@@ -65,6 +67,19 @@ interface Verdict {
   message: () => string;
   /** 세션 신원과 어긋남 — 그 기록 칸 */
   mismatch?: MismatchFields;
+}
+
+/** The session-identity part alone — this session already works as another existing agent, and the claimed ID is not a role derived from it. */
+function identityVerdict(c: CallerCall & { ws?: string }, tail = ''): Verdict | null {
+  const who = resolvePrincipal({ claimedAgent: c.agentId, sessionId: c.extra?.sessionId }).agent;
+  if (who.kind !== 'mismatch') return null;
+  const field = c.field ?? 'from_agent_id';
+  return {
+    code: 'identity_mismatch',
+    message: () =>
+      tr`이 세션은 ${who.session} 로 일하고 있습니다(이 연결에서 처음 쓴 ID) — ${field} 는 그 에이전트(또는 그 파생 역할)여야 합니다.${tail} 다른 에이전트로 일하려면 허브 연결을 새로 여세요(Claude Code = /mcp 에서 다시 연결).`,
+    mismatch: { tool: c.tool, session: who.session, claimed: who.id, ...(c.ws !== undefined ? { ws: c.ws } : {}) },
+  };
 }
 
 function callerVerdict(domain: CallerDomain, c: CallerCall & { ws?: string }): Verdict | null {
@@ -88,16 +103,13 @@ function callerVerdict(domain: CallerDomain, c: CallerCall & { ws?: string }): V
       message: () => tr`${agentId} 는 등록된 에이전트가 아닙니다 — register_agent 가 준 자기 ID 를 넣으세요.`,
     };
   }
-  const who = resolvePrincipal({ claimedAgent: agentId, sessionId: c.extra?.sessionId }).agent;
-  if (who.kind === 'mismatch') {
-    return {
-      code: 'identity_mismatch',
-      message: () =>
-        tr`이 세션은 ${who.session} 로 일하고 있습니다 — from_agent_id 는 그 에이전트(또는 그 파생 역할)여야 합니다.${rule.mismatchTail()}`,
-      mismatch: { tool: c.tool, session: who.session, claimed: agentId as string, ...(ws !== undefined ? { ws } : {}) },
-    };
-  }
-  return null;
+  return identityVerdict(c, rule.mismatchTail());
+}
+
+/** One warning line (mcp.caller_refused) + the refusal — refuseCaller and refuseOtherAgent */
+function refusedWithLine(c: CallerCall & { ws?: string }, v: Verdict): ToolResult {
+  log(EV.mcp.callerRefused, { tool: c.tool, code: v.code, claimed: c.agentId ?? '-', session: v.mismatch?.session ?? '-', ws: c.ws ?? '-' });
+  return err(v.code, v.message());
 }
 
 /**
@@ -130,27 +142,19 @@ export function callerRefusal(
 export function refuseCaller(c: CallerCall & { ws?: string }): ToolResult | null {
   if (!c.agentId) return null;
   const v = callerVerdict(c.ws !== undefined ? 'reports' : 'machines', c);
-  if (!v) return null;
-  log(EV.mcp.callerRefused, {
-    tool: c.tool,
-    code: v.code,
-    claimed: c.agentId,
-    session: v.mismatch?.session ?? '-',
-    ws: c.ws ?? '-',
-  });
-  return err(v.code, v.message());
+  return v ? refusedWithLine(c, v) : null;
 }
 
 /**
- * Identity check that only records (audit #3780 M8 · Q1 — owner 12-09). The message tools (send_message · send_direct_message ·
- * reply_message · read_messages) never compared the claimed agent with this session's identity, so a session could send as another
- * agent or mark another agent's unread messages as read. Like the five tools in 11-16, they first record a mismatch
- * (mcp.caller_would_refuse) and move to refuseCaller after a week of records. Same verdict as the others (resolvePrincipal — the
- * session identity or a role derived from it passes) · never blocks · an empty ID is not checked (the tool's own checks answer it).
+ * Session identity on the message tools (send_message · send_direct_message · reply_message · read_messages) — refuse (audit #3780 M8 · Q1).
+ * Before this a session could send as another agent, or mark another agent's unread messages as read. Recorded only for a week first
+ * (12-09 ~ 12-16 · five mismatches in about 560 calls).
+ * Only the session identity is checked here: an unknown sender, a deleted agent or another workspace keeps the tool's own error. Call it
+ * **first** in the handler — a refused call writes nothing, does not mark the other agent online and does not tell its unread count
+ * (require_no_unread). An empty ID is not checked (the tool's own checks answer it). Same log line as refuseCaller (mcp.caller_refused).
  */
-export function noteCallerMismatch(c: CallerCall & { ws?: string }): void {
-  if (!c.agentId) return;
-  const who = resolvePrincipal({ claimedAgent: c.agentId, sessionId: c.extra?.sessionId }).agent;
-  if (who.kind !== 'mismatch') return;
-  log(EV.mcp.callerWouldRefuse, { tool: c.tool, claimed: c.agentId, session: who.session, ws: c.ws ?? '-' });
+export function refuseOtherAgent(c: CallerCall & { ws?: string }): ToolResult | null {
+  if (!c.agentId) return null;
+  const v = identityVerdict(c);
+  return v ? refusedWithLine(c, v) : null;
 }

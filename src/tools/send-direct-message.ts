@@ -3,7 +3,7 @@ import { deliverDirect } from '../messaging/direct';
 import { requireNoUnreadArg, unreadRefusal } from '../messaging/unread-guard';
 import { SECRET_DESCRIPTION_NOTE, SECRET_REMEDY, checkSecrets, secretWarningsField } from '../util/secret-shapes';
 import { ok, err } from './_response';
-import { noteCallerMismatch } from './caller-check';
+import { refuseOtherAgent } from './caller-check';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { log } from '../util/log';
 import { EV } from '../util/log-events';
@@ -50,14 +50,16 @@ export function registerSendDirectMessage(server: McpServer) {
         'flow_edge는 생성하지 않으며(그래프 비표시), message_targets는 생성되어 수신측 read_messages로 정상 수신됩니다. ' +
         '삭제된 에이전트·자기 자신은 거부됩니다. 단건 크로스 프로젝트 확인용. ' +
         '받은 DM 에 답할 때는 reply_message(ref_msg_id=그 번호) — 워크스페이스가 달라도 DM 으로 답장 연결이 남습니다. ' +
+        'from_agent_id 는 이 세션이 쓰는 에이전트(또는 그 파생 역할)여야 합니다(아니면 identity_mismatch). ' +
         SECRET_DESCRIPTION_NOTE,
       inputSchema: sendDirectMessageInputSchema,
     },
     async ({ from_agent_id, targets, content, type, require_no_unread }, extra?: { sessionId?: string }) => {
-      const refused = unreadRefusal(from_agent_id, require_no_unread);
+      // Another agent's ID is refused before anything else (audit #3780 M8 · Q1 — caller-check.ts refuseOtherAgent)
+      const refused = refuseOtherAgent({ tool: 'send_direct_message', agentId: from_agent_id, extra });
       if (refused) return refused;
-      // Record a mismatch with this session's identity (never blocks yet — audit #3780 M8 · caller-check.ts noteCallerMismatch)
-      noteCallerMismatch({ tool: 'send_direct_message', agentId: from_agent_id, extra });
+      const unread = unreadRefusal(from_agent_id, require_no_unread);
+      if (unread) return unread;
 
       const outcome = deliverDirect({ fromAgentId: from_agent_id, targets, content, type });
       if (!outcome.ok) return err(outcome.code, outcome.message);

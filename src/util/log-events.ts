@@ -129,17 +129,9 @@ export const EV = {
   },
   // ── MCP(4000) ────────────────────────────────────────
   mcp: {
-    // 11-16 #2211 리포트-6 · 결정 ② — 신원 대조가 없던 다섯 툴에서 callerRefusal 이 거절했을 호출(**거절하지 않는다** · 1주 센 뒤 따로 · src/tools/caller-check.ts)
-    // 다섯 툴(create_entry · ack_entry · set_tech_usage · register_report 저자 · verify_feature_guide)의 신원 대조 거절 — 11-16 ~ 11-21 은
-    // 기록만(mcp.caller_would_refuse · "신원 대조(기록만 · 거절 안 함)") · 리포트 #2211 리포트-6 · src/tools/caller-check.ts refuseCaller
-    // The message tools (send_message · send_direct_message · reply_message · read_messages) only record a mismatch for now — audit
-    // #3780 M8 · Q1 (owner 12-09): a week of records first, then refuseCaller like the five tools · src/tools/caller-check.ts noteCallerMismatch
-    callerWouldRefuse: event<{ tool: V; claimed: V; session: V; ws: V }>(
-      'mcp.caller_would_refuse',
-      'warn',
-      'MCP',
-      (f) => `신원 대조(기록만 · 거절 안 함): tool=${f.tool} claimed=${f.claimed} session=${f.session} ws=${f.ws}`,
-    ),
+    // 다섯 툴(create_entry · ack_entry · set_tech_usage · register_report 저자 · verify_feature_guide)의 신원 대조 거절(리포트 #2211 리포트-6 ·
+    // src/tools/caller-check.ts refuseCaller) · the four message tools (send_message · send_direct_message · reply_message · read_messages)
+    // since 12-16 (audit #3780 M8 · Q1 · refuseOtherAgent). Both were recorded only for a few days first (mcp.caller_would_refuse in older logs).
     callerRefused: event<{ tool: V; code: V; claimed: V; session: V; ws: V }>(
       'mcp.caller_refused',
       'warn',

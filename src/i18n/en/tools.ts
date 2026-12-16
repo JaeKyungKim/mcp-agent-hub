@@ -41,8 +41,8 @@ export const tools: Msgs = {
   "{0} 는 등록된 에이전트가 아닙니다 — register_agent 가 준 자기 ID 를 넣으세요.":
     "{0} is not a registered agent — use your own ID that register_agent gave you.",
   // src/tools/caller-check.ts:105
-  "이 세션은 {0} 로 일하고 있습니다 — from_agent_id 는 그 에이전트(또는 그 파생 역할)여야 합니다.{1}":
-    "This session is working as {0} — from_agent_id must be that agent (or a role derived from it).{1}",
+  "이 세션은 {0} 로 일하고 있습니다(이 연결에서 처음 쓴 ID) — {1} 는 그 에이전트(또는 그 파생 역할)여야 합니다.{2} 다른 에이전트로 일하려면 허브 연결을 새로 여세요(Claude Code = /mcp 에서 다시 연결).":
+    "This session is working as {0} (the first ID used on this connection) — {1} must be that agent (or a role derived from it).{2} To work as another agent, open a new hub connection (Claude Code = reconnect in /mcp).",
   // src/tools/response-budget.ts:157
   "{0}는 통째로 {1}자라 허브의 응답 한도를 넘습니다(한도 {2}자) — {3}":
     "In full, {0} is {1} characters, which exceeds the hub's response limit ({2} characters) — {3}",

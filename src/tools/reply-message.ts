@@ -8,7 +8,7 @@ import { requireNoUnreadArg, unreadRefusal } from '../messaging/unread-guard';
 import { systemNoReply } from '../messaging/system';
 import { SECRET_DESCRIPTION_NOTE, SECRET_REMEDY, checkSecrets, secretWarningsField } from '../util/secret-shapes';
 import { ok, err } from './_response';
-import { noteCallerMismatch } from './caller-check';
+import { refuseOtherAgent } from './caller-check';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { log } from '../util/log';
 import { EV } from '../util/log-events';
@@ -23,6 +23,7 @@ export function registerReplyMessage(server: McpServer) {
         '특정 메시지에 답변합니다. ref_msg_id로 스레드 연결 — 답한 쪽이 원본을 받은 쪽이면 원본에서 그 받는 쪽 상태만 replied 로 바뀝니다(DM 도 · 그래프는 그쪽으로 간 엣지만 · 다른 받는 쪽은 그대로). ' +
         'targets 는 여럿이어도 됩니다 — 앞 메시지를 이어받는 통지를 여러 대상에게 보낼 때도 이것을 쓰면 답장 연결이 구조로 남습니다. ' +
         '**DM(다른 워크스페이스에서 받은 것이든 내가 보낸 것이든)이나 다른 워크스페이스의 메시지**에 답하면 DM 으로 보내집니다(is_direct=true · 그래프 비표시) — 그 메시지를 받았거나 보낸 에이전트만 됩니다. ' +
+        'from_agent_id 는 이 세션이 쓰는 에이전트(또는 그 파생 역할)여야 합니다(아니면 identity_mismatch). ' +
         SECRET_DESCRIPTION_NOTE,
       inputSchema: {
         ref_msg_id: z.number().describe('답변 대상 원본 메시지 ID'),
@@ -34,10 +35,11 @@ export function registerReplyMessage(server: McpServer) {
       },
     },
     async ({ ref_msg_id, from_agent_id, targets, content, type, require_no_unread }, extra?: { sessionId?: string }) => {
-      const refused = unreadRefusal(from_agent_id, require_no_unread);
+      // Another agent's ID is refused before anything else (audit #3780 M8 · Q1 — caller-check.ts refuseOtherAgent)
+      const refused = refuseOtherAgent({ tool: 'reply_message', agentId: from_agent_id, extra });
       if (refused) return refused;
-      // Record a mismatch with this session's identity (never blocks yet — audit #3780 M8 · caller-check.ts noteCallerMismatch)
-      noteCallerMismatch({ tool: 'reply_message', agentId: from_agent_id, extra });
+      const unread = unreadRefusal(from_agent_id, require_no_unread);
+      if (unread) return unread;
 
       // ref_msg_id 유효성 검증 → 원본 메시지의 워크스페이스로 답변(workspace 유도).
       const refMsg = db.select().from(messages).where(eq(messages.id, ref_msg_id)).get();

@@ -457,7 +457,9 @@ describe('B 동작 — 쓰는 곳마다 정본의 답', () => {
     const notMember = (id: string, tail = '') =>
       `${id} 는 ${WS} 에 등록된 에이전트가 아닙니다 — from_agent_id 에는 register_agent 가 준 자기 ID 를 넣으세요${tail}.`;
     const FILE_TAIL = '(보관소는 자기 워크스페이스 것만 씁니다)';
-    const mismatch = `이 세션은 ${A} 로 일하고 있습니다 — from_agent_id 는 그 에이전트(또는 그 파생 역할)여야 합니다.`;
+    const mismatchWith = (tail: string) =>
+      `이 세션은 ${A} 로 일하고 있습니다(이 연결에서 처음 쓴 ID) — from_agent_id 는 그 에이전트(또는 그 파생 역할)여야 합니다.${tail} 다른 에이전트로 일하려면 허브 연결을 새로 여세요(Claude Code = /mcp 에서 다시 연결).`;
+    const mismatch = mismatchWith('');
     const required = 'from_agent_id 에 자기 에이전트 ID 를 넣으세요.';
     const wsGone = '워크스페이스 nope가 존재하지 않습니다.';
     const notFound = (id: string) =>
@@ -487,7 +489,7 @@ describe('B 동작 — 쓰는 곳마다 정본의 답', () => {
                 : c.id === B && c.sid
                   ? [
                       'identity_mismatch',
-                      mismatch + ' 다른 에이전트의 ID 로 파일에 접근하지 마세요.',
+                      mismatchWith(' 다른 에이전트의 ID 로 파일에 접근하지 마세요.'),
                     ]
                   : 'pass',
       },

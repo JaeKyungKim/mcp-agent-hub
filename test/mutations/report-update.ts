@@ -62,8 +62,8 @@ export default {
         {
           // 세션 대조는 파일 · 머신 · 리포트 툴이 같이 쓰는 감싸기 하나(caller-check.ts · 묶음 G3)
           file: 'src/tools/caller-check.ts',
-          from: "if (who.kind === 'mismatch') {",
-          to: 'if (false) {',
+          from: "  if (who.kind !== 'mismatch') return null;\n  const field",
+          to: "  if (who.kind !== 'mismatch' || who.session) return null;\n  const field",
         },
       ],
     },

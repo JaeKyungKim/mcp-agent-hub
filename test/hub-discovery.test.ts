@@ -205,15 +205,20 @@ describe('진짜 허브 — 스스로 찾는 자리', () => {
   });
 
   test('⭐ SDK 클라이언트: 안내문 → read_messages 0건의 next_check → inbox 가 개수를 답하고 메시지를 센다', async () => {
-    const client = new Client({ name: 'discovery-test', version: '0' });
-    const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${MCP}/mcp`));
-    await client.connect(transport);
-    const tool = async (name: string, args: Record<string, unknown>) => {
-      const res = (await client.callTool({ name, arguments: args })) as {
-        content: { text: string }[];
+    const connect = async () => {
+      const client = new Client({ name: 'discovery-test', version: '0' });
+      const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${MCP}/mcp`));
+      await client.connect(transport);
+      const tool = async (name: string, args: Record<string, unknown>) => {
+        const res = (await client.callTool({ name, arguments: args })) as {
+          content: { text: string }[];
+        };
+        return JSON.parse(res.content[0].text);
       };
-      return JSON.parse(res.content[0].text);
+      return { client, transport, tool };
     };
+    const { client, transport, tool } = await connect();
+    const x = await connect(); // one connection works as one agent — x sends from its own
     try {
       assert.ok(
         client.getInstructions()?.includes(`/agents/${PLACEHOLDER}/inbox`),
@@ -235,13 +240,16 @@ describe('진짜 허브 — 스스로 찾는 자리', () => {
       assert.equal(script.status, 200);
       assert.ok((await script.text()).startsWith('#!/usr/bin/env bash\n'));
 
-      const sent = await tool('send_message', {
+      const hello = {
         from_agent_id: 'disc-p-x',
         targets: ['disc-p-y'],
         content: 'hello',
         type: 'notify',
         workspace: 'disc',
-      });
+      };
+      // the connection of y cannot send as x (session identity · src/tools/caller-check.ts refuseOtherAgent)
+      assert.equal((await tool('send_message', hello)).error, 'identity_mismatch');
+      const sent = await x.tool('send_message', hello);
       const waiting = await (await fetch(empty.next_check.url)).json();
       assert.deepEqual(waiting, { agentId: 'disc-p-y', pending: 1, latestMsgId: sent.msg_id });
 
@@ -253,6 +261,8 @@ describe('진짜 허브 — 스스로 찾는 자리', () => {
     } finally {
       await transport.terminateSession().catch(() => {});
       await client.close();
+      await x.transport.terminateSession().catch(() => {});
+      await x.client.close();
     }
   });
 });

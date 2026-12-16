@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - A user guide with screenshots, in English and Korean: the first account, connecting Claude Code and the dashboard tab by tab
   ([docs/USER-GUIDE.md](docs/USER-GUIDE.md)).
+- `send_message`, `send_direct_message`, `reply_message` and `read_messages` refuse another agent's ID with `identity_mismatch`, as the
+  report, entry, file and machine-lock tools already did: one connection works as the first agent ID it used, or a role derived from it.
+  Every `identity_mismatch` refusal now says how to work as another agent (open a new hub connection).
 
 ### Fixed
 
