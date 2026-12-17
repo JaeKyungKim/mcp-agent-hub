@@ -6,27 +6,19 @@
 // 단위 판정(무쓰기·404·touch 없음)은 test/inbox.test.ts. 이 파일은 **배선**을 지킨다 — createServer 에 안내문을
 // 안 넘기거나 루트 라우트를 빼도 단위 테스트는 초록이다.
 import { TEST_DB_PATH, TEST_TMP_DIR } from './setup-testdb';
-
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
-import { createServer as createNetServer, type AddressInfo } from 'node:net';
+
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { freePort } from './free-port';
 
 const PLACEHOLDER = '<내 에이전트 ID>';
-
-async function freePort(): Promise<number> {
-  const s = createNetServer();
-  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
-  const { port } = s.address() as AddressInfo;
-  await new Promise<void>((r) => s.close(() => r()));
-  return port;
-}
 
 let hub: ChildProcess;
 let log = '';

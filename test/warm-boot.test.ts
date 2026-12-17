@@ -38,6 +38,7 @@ import Database from 'better-sqlite3';
 import { makeTestTls } from './tls-helper';
 import { log, setLogSinksForTest, type LogDef } from '../src/util/log';
 import { EV } from '../src/util/log-events';
+import { freePort } from './free-port';
 
 const REPO = resolve(__dirname, '..');
 const SCRIPT = join(REPO, 'scripts', 'warm-boot.sh');
@@ -84,13 +85,6 @@ function runWarm(
 }
 const lastLine = (s: string) => s.trim().split(/\r?\n/).pop() ?? '';
 
-async function freePort(): Promise<number> {
-  const s = createServer();
-  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
-  const { port } = s.address() as AddressInfo;
-  await new Promise<void>((r) => s.close(() => r()));
-  return port;
-}
 /** 그 포트에 붙는가 — 예행 프로세스를 정말 껐는지 본다. */
 function canConnect(port: number): Promise<boolean> {
   return new Promise((r) => {

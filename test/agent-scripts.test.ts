@@ -14,7 +14,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { createServer as createNetServer, type AddressInfo } from 'node:net';
+import { type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 
@@ -42,6 +42,7 @@ import { db, sqlite } from '../src/db';
 import { agents } from '../src/db/schema';
 import { makeToolHarness } from './helpers';
 import { readDaily, resetReadAuthForTest } from '../src/auth/read-auth';
+import { freePort } from './free-port';
 
 const { call } = makeToolHarness([
   registerRegisterAgent,
@@ -90,14 +91,6 @@ function runBash(file: string, args: string[], env: Record<string, string> = {})
       resolve({ code, out: out.trim(), err: err.trim(), ms: Date.now() - t0 });
     });
   });
-}
-
-async function freePort(): Promise<number> {
-  const s = createNetServer();
-  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
-  const { port } = s.address() as AddressInfo;
-  await new Promise<void>((r) => s.close(() => r()));
-  return port;
 }
 
 /** #1117 ⑦ 잘림 방지 모양 — 바깥 줄은 주석 · 빈 줄 · (ps1) param · 위치 인자 끄기 속성(아무것도 안 돈다) 뿐 · 감싸는 줄 · 끝에서 둘째 = 닫는 } · 끝 = 부르는 줄. */

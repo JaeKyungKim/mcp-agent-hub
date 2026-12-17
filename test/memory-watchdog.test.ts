@@ -4,12 +4,11 @@
 // §1 판단(타이머 없이 표본을 손으로 넣는다) · §2 env · §3 진짜 허브가 정말 내려가나(shutdown 길 — DB 를 닫고 0 으로 끝난다).
 import './setup-testdb';
 import { TEST_DB_PATH, TEST_TMP_DIR } from './setup-testdb';
-
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { createServer as createNetServer, type AddressInfo } from 'node:net';
+
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -21,6 +20,7 @@ import {
   MEMORY_GRACE_DEFAULT_MS,
   type MemoryWatchdogConfig,
 } from '../src/util/memory-watchdog';
+import { freePort } from './free-port';
 
 const MB = 1024 * 1024;
 const cfg: MemoryWatchdogConfig = {
@@ -141,13 +141,6 @@ describe('§2 env — 기본 400MB · 0 = 끔 · 숫자가 아니면 기본값',
 });
 
 // ─── §3 진짜 허브 ───────────────────────────────────────────────────────────────────────
-async function freePort(): Promise<number> {
-  const s = createNetServer();
-  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
-  const { port } = s.address() as AddressInfo;
-  await new Promise<void>((r) => s.close(() => r()));
-  return port;
-}
 const filesDir = mkdtempSync(join(tmpdir(), 'mem-watchdog-files-'));
 after(() => {
   for (const d of [filesDir, TEST_TMP_DIR]) {

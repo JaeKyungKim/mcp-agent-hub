@@ -3,21 +3,12 @@
 // 받아 본다(10-20 실측 — file:// 주소는 안 따라간다). 시험 허브는 포트를 그때그때 고르므로 그 포트로 주소를 넣어 만든다.
 // node(OpenSSL)만 쓰는 시험은 고정 날짜 시험 인증서(test/tls-fixture.ts · openssl 없이 그때 만든다)로 충분하다.
 import { spawnSync } from 'node:child_process';
-import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { loadHubTls, type HubTls } from '../src/util/hub-tls';
+export { freePort } from './free-port';
 
 const TSX = join(__dirname, '..', 'node_modules', 'tsx', 'dist', 'cli.mjs');
 const SCRIPT = join(__dirname, '..', 'scripts', 'make-hub-tls.ts');
-
-/** 빈 포트 하나(잠깐 열었다 닫는다). */
-export async function freePort(): Promise<number> {
-  const s = createServer();
-  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
-  const { port } = s.address() as AddressInfo;
-  await new Promise<void>((r) => s.close(() => r()));
-  return port;
-}
 
 /** dir 에 인증서를 만들고 읽어 돌려준다 — 폐기 목록 주소 = http://127.0.0.1:<crlPort>/tls/ca.crl. openssl 이 없으면 던진다. */
 export function makeTestTls(dir: string, crlPort: number): HubTls {

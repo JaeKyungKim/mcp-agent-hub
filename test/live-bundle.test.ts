@@ -5,16 +5,16 @@
 //   ④ 진짜로 묶어 격리 포트로 띄운다 — 툴 수 = manifest · 옆 파일(.sh)을 읽는 /scripts/:file 이 된다(__dirname 보존) ·
 //      표가 있는 시험 DB 사본에 심은 줄을 REST 로 읽고 기동 기록을 그 DB 에 쓴다(DB 길 · 준 DB_PATH)
 import { TEST_DB_PATH } from './setup-testdb';
-
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, type AddressInfo } from 'node:net';
+
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { TOOL_MANIFEST } from '../src/tools/manifest';
+import { freePort } from './free-port';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const lb = require('../src/boot/live-bundle.cjs') as {
@@ -165,13 +165,6 @@ describe('만들기(build)', () => {
   });
 });
 
-async function freePort(): Promise<number> {
-  const s = createServer();
-  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
-  const { port } = s.address() as AddressInfo;
-  await new Promise<void>((r) => s.close(() => r()));
-  return port;
-}
 function killTree(p: ChildProcess) {
   if (!p.pid) return;
   if (process.platform === 'win32')

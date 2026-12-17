@@ -12,15 +12,15 @@
 // 결과 = stdout 의 `RESULT <json>` 한 줄 · 허브 로그는 stderr(실패 때 부모가 붙인다).
 // ⛔ 이 파일은 원래 코드에 있는 API 만 쓴다(넘김 모듈을 가져오지 않는다) — 고치기 전 코드에서 빨강을 그대로 재려고.
 import { TEST_TMP_DIR } from './setup-testdb';
-
 import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
-import { createServer, type AddressInfo } from 'node:net';
+
 import { join } from 'node:path';
 
 import { setClockForTest, sweepMachines } from '../src/machines/store';
 import { setLogSinksForTest } from '../src/util/log';
 import { sqlite } from '../src/db';
+import { freePort } from './free-port';
 
 const MIN = 60_000;
 const SEC = 1000;
@@ -41,14 +41,6 @@ async function waitCount(needle: string, n: number, ms = 10_000): Promise<void> 
     if (Date.now() > end) throw new Error(`로그를 ${ms}ms 안에 못 봤다: "${needle}" × ${n}`);
     await new Promise((r) => setTimeout(r, 10));
   }
-}
-
-async function freePort(): Promise<number> {
-  const s = createServer();
-  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
-  const { port } = s.address() as AddressInfo;
-  await new Promise<void>((r) => s.close(() => r()));
-  return port;
 }
 
 // ── MCP 를 진짜 HTTP 로 ─────────────────────────────────────

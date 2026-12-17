@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { siblingDirsInUse } from '../src/util/data-dir';
+import { freePort as freePortNumber } from './free-port';
 
 const REPO = resolve(__dirname, '..');
 const SCRIPT = join(REPO, 'scripts', 'dev.cjs');
@@ -19,13 +20,7 @@ let T = '';
 let busy: Server;
 let busyPort = '';
 
-const freePort = async () => {
-  const s = createServer();
-  await new Promise<void>((ok) => s.listen(0, '127.0.0.1', ok));
-  const { port } = s.address() as AddressInfo;
-  await new Promise<void>((ok) => s.close(() => ok()));
-  return String(port);
-};
+const freePort = async () => String(await freePortNumber());
 const listening = (port: number, host: string) =>
   new Promise<boolean>((ok) => {
     const s = connect(port, host);

@@ -5,12 +5,12 @@
 //       ② 대조 — 같은 것을 묶음 없이(한 메시지) · ③ 묶음 두 원소 — 첫 원소에 호출자 없음 · 둘째에 X → 그래도 X
 // 결과 = stdout 의 `RESULT <json>` 한 줄 · 허브 로그는 stderr.
 import { TEST_TMP_DIR } from './setup-testdb';
-
 import { mkdirSync } from 'node:fs';
-import { createServer, type AddressInfo } from 'node:net';
+
 import { join } from 'node:path';
 
 import { setLogSinksForTest } from '../src/util/log';
+import { freePort } from './free-port';
 
 const lines: string[] = [];
 const sink = (l: string) => {
@@ -25,14 +25,6 @@ async function waitFor(needle: string, ms = 60_000): Promise<void> {
     await new Promise((r) => setTimeout(r, 10));
   }
 }
-async function freePort(): Promise<number> {
-  const s = createServer();
-  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
-  const { port } = s.address() as AddressInfo;
-  await new Promise<void>((r) => s.close(() => r()));
-  return port;
-}
-
 let MCP = 0;
 let rid = 100;
 const url = () => `http://127.0.0.1:${MCP}/mcp`;

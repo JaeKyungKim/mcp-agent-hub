@@ -27,6 +27,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { MIGRATIONS, TEST_DB_PATH } from './setup-testdb';
+import { freePort as freePortNumber } from './free-port';
 
 const REPO = resolve(__dirname, '..');
 const SCRIPT = join(REPO, 'init.sh');
@@ -112,13 +113,7 @@ const putMarker = (p: string) => {
   db.close();
 };
 /** 지금 비어 있는 포트 하나 */
-const freePort = async () => {
-  const s = createServer();
-  await new Promise<void>((ok) => s.listen(0, '127.0.0.1', ok));
-  const { port } = s.address() as AddressInfo;
-  await new Promise<void>((ok) => s.close(() => ok()));
-  return String(port);
-};
+const freePort = async () => String(await freePortNumber());
 /** 시험 ecosystem — 허브 포트(+ .env 에서 왔을 자리 칸)를 담는다(init.sh 가 scripts/hub-env.cjs 로 읽는 칸) */
 const ecosystem = (mcp: string, api: string, more: Record<string, string> = {}) => {
   const f = join(T, `eco-${mcp}-${api}${Object.keys(more).length ? `-${Object.keys(more).join('-')}-${Date.now()}` : ''}.cjs`);

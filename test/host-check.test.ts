@@ -12,13 +12,14 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import http from 'node:http';
-import { connect, createServer, type AddressInfo } from 'node:net';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { buildApiApp } from '../src/api/index';
 import { sqlite } from '../src/db';
 import { describeHostPolicy, hostAllowed, hostPolicy, parseHostHeader } from '../src/util/host-check';
+import { freePort } from './free-port';
 
 const REPO = path.resolve(__dirname, '..');
 after(() => {
@@ -102,13 +103,6 @@ test('③ REST — 평문이면 남의 이름은 403 · IP · localhost 는 통�
 });
 
 // ─── ④ 진짜로 ─────────────────────────────────────
-const freePort = async () => {
-  const s = createServer();
-  await new Promise<void>((ok) => s.listen(0, '127.0.0.1', ok));
-  const { port } = s.address() as AddressInfo;
-  await new Promise<void>((ok) => s.close(() => ok()));
-  return port;
-};
 const reach = (port: number) =>
   new Promise<boolean>((ok) => {
     const s = connect(port, '127.0.0.1');

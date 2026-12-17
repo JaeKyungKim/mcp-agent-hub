@@ -16,12 +16,13 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { connect, createServer, type AddressInfo } from 'node:net';
+import { connect } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { DEFAULT_BIND_HOST, hubBindHost, isLoopbackHost } from '../src/util/bind-host';
 import { DEFAULT_PORT_API, DEFAULT_PORT_MCP, DEFAULT_PORT_UI } from '../src/util/ports';
+import { freePort } from './free-port';
 
 const REPO = path.resolve(__dirname, '..');
 const env = (e: Record<string, string>) => e as NodeJS.ProcessEnv;
@@ -144,13 +145,6 @@ const lanIp = () =>
   Object.values(networkInterfaces())
     .flat()
     .find((a) => a && a.family === 'IPv4' && !a.internal)?.address;
-const freePort = async () => {
-  const s = createServer();
-  await new Promise<void>((ok) => s.listen(0, '127.0.0.1', ok));
-  const { port } = s.address() as AddressInfo;
-  await new Promise<void>((ok) => s.close(() => ok()));
-  return port;
-};
 const reach = (port: number, host: string) =>
   new Promise<boolean>((ok) => {
     const s = connect(port, host);

@@ -15,11 +15,11 @@
 //   시험은 PATH 를 새로 만든다(가짜 · node · System32 만) — 진짜 pm2(npm 전역 폴더)가 PATH 에 남지 않게.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { bundleAll, cleanEnv, nodeInfo, SHIP, writeStamp, type Stamp } from '../scripts/build-package';
 import { nativeClosure, nativePacks, OS_TARGETS, readLock, type OsTarget } from '../scripts/export-manifest';
+export { freePort } from './free-port';
 
 export const REPO = resolve(__dirname, '..');
 /** package.json's version — the version miniPackage · restamp stamp, so expectations follow it instead of a literal */
@@ -39,17 +39,6 @@ function tempDir(prefix: string): string {
 export function cleanupKit(): void {
   for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   bundled = null;
-}
-
-export async function freePort(): Promise<number> {
-  return new Promise((ok, no) => {
-    const s = createServer();
-    s.once('error', no);
-    s.listen(0, '127.0.0.1', () => {
-      const p = (s.address() as AddressInfo).port;
-      s.close(() => ok(p));
-    });
-  });
 }
 
 export function killPid(pid: number | undefined): void {

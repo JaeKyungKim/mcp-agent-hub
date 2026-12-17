@@ -50,6 +50,7 @@ import { serverInstructions } from '../src/mcp/instructions';
 import { HubInstance, makeFreshDb, type HubLine } from './reconnect/hub';
 import { makeTestTls } from './tls-helper';
 import { fixtureTlsDir } from './tls-fixture';
+import { freePort } from './free-port';
 
 const FX = fixtureTlsDir();
 const REPO = join(__dirname, '..');
@@ -409,14 +410,6 @@ test('⑧-b /health 방어 — 만료를 못 읽는 TLS 객체여도 200 · 칸�
 });
 
 test('⑨ 30일짜리 인증서로 진짜 허브(격리 · 임시 DB)가 뜬다 — 기동 경고 한 줄(out 로그 · code=tls.expiry_warning · 10-28 로거) · /health.tls_expiry', async (t) => {
-  const freePort = () =>
-    new Promise<number>((res) => {
-      const s = http.createServer();
-      s.listen(0, '127.0.0.1', () => {
-        const p = (s.address() as { port: number }).port;
-        s.close(() => res(p));
-      });
-    });
   const [mcpPort, apiPort] = [await freePort(), await freePort()];
   const fxDir = join(root, 'boot-tls');
   let tls: ReturnType<typeof makeTestTls>;
@@ -596,14 +589,6 @@ test('⑩-e new certificate address order (make-hub-tls) — default-route addre
 test('⑪ 진짜 허브 · LAN(HUB_HOST=0.0.0.0) · SAN = 루프백만 — 기동 경고 한 줄(code=tls.san_missing) · /health.tls_san = 기본 경로 주소', async (t) => {
   const route = await routeAddress();
   if (!route) return t.skip('기본 경로 없음 — 이 PC 의 주소를 못 잰다');
-  const freePort = () =>
-    new Promise<number>((res) => {
-      const s = http.createServer();
-      s.listen(0, '127.0.0.1', () => {
-        const p = (s.address() as { port: number }).port;
-        s.close(() => res(p));
-      });
-    });
   const [mcpPort, apiPort] = [await freePort(), await freePort()];
   const fxDir = join(root, 'boot-san');
   let tls: ReturnType<typeof makeTestTls>;

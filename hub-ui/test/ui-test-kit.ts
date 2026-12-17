@@ -15,14 +15,7 @@ import type { HubTlsFiles } from '../hub-tls-config'
 export const fx = (f: string) => readFileSync(join(fixtureTlsDir(), f))
 export const files: HubTlsFiles = { cert: fx('hub.pem'), key: fx('hub.key'), ca: fx('ca.pem') }
 
-export const freePort = () =>
-  new Promise<number>((resolve) => {
-    const s = net.createServer()
-    s.listen(0, '127.0.0.1', () => {
-      const p = (s.address() as net.AddressInfo).port
-      s.close(() => resolve(p))
-    })
-  })
+export { freePort } from '../../test/free-port'
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export async function waitFor(ok: () => boolean, ms = 3000) {

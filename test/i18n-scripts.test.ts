@@ -17,7 +17,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { createServer as createNetServer, type AddressInfo } from 'node:net';
+import { type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 
@@ -37,6 +37,7 @@ import { setHubLangForTest } from '../src/i18n/lang';
 import { createPlainRestGuide } from '../src/api/plain-guide';
 import { httpsGuide } from '../src/util/https-guide';
 import { helpLoginHtml, setupCommands } from '../src/auth/help-login';
+import { freePort } from './free-port';
 
 const BASH =
   process.platform === 'win32' && existsSync('C:/Program Files/Git/bin/bash.exe')
@@ -99,14 +100,6 @@ function runIn(cmd: string, args: string[], cwd: string, env: Record<string, str
       resolve({ code, out: out.trim(), err: err.trim() });
     });
   });
-}
-
-async function freePort(): Promise<number> {
-  const s = createNetServer();
-  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
-  const { port } = s.address() as AddressInfo;
-  await new Promise<void>((r) => s.close(() => r()));
-  return port;
 }
 
 interface Index {
