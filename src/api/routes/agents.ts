@@ -20,7 +20,8 @@ import {
 import { localDate } from '../../util/local-time';
 import { noteSignal } from '../../machines/signals';
 import { restEntryRow } from '../../entries/list';
-import { readEntry } from '../../entries/read';
+import { itemStore, readEntry } from '../../entries/read';
+import { itemChanges, usesNumbers, viewItems } from '../../entries/items';
 import { unreceivedRoles } from '../../entries/unreceived';
 import { tr } from '../../i18n';
 
@@ -382,8 +383,22 @@ export function registerAgentRoutes(app: FastifyInstance, mode: LoginMode) {
       reply.status(404);
       return { error: r.code, message: r.message };
     }
-    return entryDto(r.row);
+    return { ...entryDto(r.row), ...numberedDto(r.row) };
   });
+}
+
+/** What an entry that uses item numbers adds (src/entries/items.ts — the texts in full: the dashboard has no response limit) */
+function numberedDto(e: typeof entries.$inferSelect) {
+  if (!usesNumbers(e)) return {};
+  const store = itemStore();
+  return {
+    items: {
+      decided: viewItems(e, 'decided', store, true),
+      pending: viewItems(e, 'pending', store, true),
+      nextActions: viewItems(e, 'next_actions', store, true),
+    },
+    changes: itemChanges(e, store),
+  };
 }
 
 /** 엔트리 행 → REST 응답 모양(camelCase · 본문 칸은 저장된 문자열 그대로). */

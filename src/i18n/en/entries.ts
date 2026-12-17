@@ -25,6 +25,37 @@ export const entries: Msgs = {
   // src/entries/fit.ts:127
   "긴 자료는 리포트(register_report) · 공유 자료(set_context) · 파일(request_file_upload)에 두고 엔트리에는 그 번호 · 키만 적어 다시 부르세요.":
     "Keep long material in a report (register_report) · shared context (set_context) · a file (request_file_upload), write only its number · key in the entry, and call again.",
+  // src/entries/items.ts
+  "{0}: 항목 번호 \"{1}\" 의 꼴이 틀립니다 — <entry_id>.<칸><순서> (예 1569.p3 · p=pending · d=decided · n=next_actions).":
+    "{0}: item number \"{1}\" is malformed — <entry_id>.<field><position> (e.g. 1569.p3 · p=pending · d=decided · n=next_actions).",
+  "{0}: 항목 {1} 는 워크스페이스 {2} 의 엔트리가 아닙니다.":
+    "{0}: item {1} does not belong to an entry of workspace {2}.",
+  "{0}: 항목 {1} 가 없습니다.":
+    "{0}: there is no item {1}.",
+  "{0}: {1} 는 decided 항목입니다 — pending · next_actions 에는 p · n 번호만 잇습니다.":
+    "{0}: {1} is a decided item — pending · next_actions carry on only p · n numbers.",
+  "{0}: {1} 는 열린 항목입니다 — decided 에는 d 번호만 잇습니다(끝난 항목은 closes).":
+    "{0}: {1} is an open item — decided carries on only d numbers (closes is for finished items).",
+  "{0}: 항목 {1} 가 이 엔트리에 두 번 나옵니다.":
+    "{0}: item {1} appears twice in this entry.",
+  "{0}: closes 에는 pending · next_actions 항목(p · n)만 적습니다 — {1}.":
+    "{0}: closes takes only pending · next_actions items (p · n) — {1}.",
+  "{0}: 항목 {1} 를 잇기도 하고 닫기도 했습니다.":
+    "{0}: item {1} is both carried on and closed.",
+  "same 은 글 없이 적습니다 — 글을 바꾸려면 {id, text}.":
+    "same is written without a text — {id, text} changes the text.",
+  "id 에는 바꿀 글(text)이 있어야 합니다 — 그대로 이으려면 {same}.":
+    "id needs the new text (text) — {same} carries the item on as it is.",
+  "text 가 비었습니다.":
+    "text is empty.",
+  "turn · ask 는 pending · next_actions 에만 적습니다.":
+    "turn · ask belong only in pending · next_actions.",
+  "closes 는 decided 에만 적습니다.":
+    "closes belongs only in decided.",
+  "text · same · id 가운데 하나가 있어야 합니다.":
+    "one of text · same · id is required.",
+  "{0} 는 {1}자까지입니다(지금 {2}자).":
+    "{0} can be up to {1} characters (now {2}).",
   // src/entries/list.ts:139
   "본문째 보내면 {0}자라 허브의 응답 한도를 넘습니다(한도 {1}자) — ":
     "Sent with bodies, it would be {0} characters, over the hub's response limit (limit {1} characters) — ",

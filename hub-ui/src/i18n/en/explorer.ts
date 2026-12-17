@@ -62,6 +62,19 @@ export const explorer: Dict['explorer'] = {
     bodyLoading: 'Loading the body…',
     bodyFail: 'Could not load the body — close and open it again.',
   },
+  items: {
+    carried: (entry) => `← carried on from #${entry}`,
+    turnTitle: "Whose turn it is — written by the author of the handoff (not the user's approval)",
+    turnUser: "user's turn",
+    turnReceiver: "receiver's turn",
+    turnOther: (who) => `${who}'s turn`,
+    now: (line) => `Now — ${line}`,
+    ask: (line) => `To ask — ${line}`,
+    closes: (ids) => `Closes — ${ids}`,
+    changes: (previous, fresh, updated, same, closed) =>
+      `${previous === null ? 'First handoff' : `Since handoff #${previous}`} — new ${fresh} · updated ${updated} · same ${same} · closed ${closed}`,
+    missing: (n, ids) => ` · not carried on ${n} (${ids})`,
+  },
   message: {
     collapse: '▲ Collapse',
     expand: '▼ Show more',

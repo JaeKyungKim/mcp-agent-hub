@@ -62,7 +62,9 @@ export type EntryWarning =
 
 type Items = readonly unknown[] | null | undefined;
 
-const strings = (v: Items): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+/** The texts an entry writes out — an item carried on by number (src/entries/items.ts `same`) writes none, so it is no repetition */
+const strings = (v: Items): string[] =>
+  Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? x : (x as { text?: unknown } | null)?.text)).filter((x): x is string => typeof x === 'string') : [];
 
 /** 글자 두 개씩 묶음(코드포인트 · 빈칸은 하나로) */
 function bigrams(s: string): { grams: Map<string, number>; n: number } {

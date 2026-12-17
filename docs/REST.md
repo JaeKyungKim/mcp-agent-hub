@@ -88,7 +88,7 @@ curl http://127.0.0.1:4001/health
 | 경로 | 인자 | 돌려주는 것 |
 |---|---|---|
 | `GET /agents/:id/entries` | `status` · `kind`(`handoff`\|`report`) · `days`(0 ~ 365 · 기본 14) · `month=YYYY-MM` · `all=1` | 그 에이전트의 **role 앞으로 온** 엔트리 **요약 목록** — `{ agentId, role, view, count, total, bodyVia, folded, entries: [{ id, kind, fromAgentId, toRole, summary, status, supersedesId, createdAt, ackedAt, ackedBy }] }`. 기본은 **접어서**(진행 중 + 최근 `days`일 + 최근 몇 건 · 나머지는 `folded.months` 달별 색인) — 서랍은 `month` · 전부는 `all=1` |
-| `GET /entries/:id` | `workspace`(필수) | 한 건 **본문** — `summary` · `decided` · `pending` · `nextActions`(JSON 글 그대로) · `pointers` · `status` · `supersedesId` · `ackedAt` … (MCP `get_entry` 와 같은 조회) |
+| `GET /entries/:id` | `workspace`(필수) | 한 건 **본문** — `summary` · `decided` · `pending` · `nextActions`(JSON 글 그대로) · `pointers` · `status` · `supersedesId` · `ackedAt` … (MCP `get_entry` 와 같은 조회) · 항목 번호를 쓴 엔트리면 `items: { decided, pending, nextActions }`(번호 · 글 전체 · `now` · `turn` · `ask` · `closes` · `from` = 글이 있는 엔트리) 와 `changes`(바로 앞 엔트리와 견준 수 · `missing`)가 더 실린다 |
 
 엔트리는 지울 수 없고 본문은 바뀌지 않는다(DB 트리거). 인수 확인(ack)은 MCP `ack_entry` 로만.
 

@@ -214,34 +214,37 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
     },
   },
   create_entry: {
-    description: "Creates a structured handoff (handoff) or status report (report) entry — a point-in-time \"event\" (status · lineage · receipt acknowledgment). Addressing is by to_role (role) — even if the receiver registers with a new id, it receives the entry with get_latest as long as the role is the same. With supersedes, the target entry transitions to superseded (correction chain) — the target must be in the same workspace · to_role · kind (otherwise entry_workspace_mismatch · entry_role_mismatch · entry_kind_mismatch) · if the target is already acked/superseded, its status is left as is and only the lineage is recorded (supersede_note). If the sender does not exist, agent_not_found · if it is an agent of another workspace, agent_not_in_workspace. Entries cannot be deleted or edited — a correction is a new entry with supersedes. If the body is too big for the receiver to get with get_latest (hub response limit 40,000 characters), it is not stored and is rejected with entry_too_large (0 writes) — keep long material in a report · set_context · a file and write only the numbers · keys in the entry. Response warnings (only when present · the entry is stored as is) = repeats_previous (when the items in decided · pending · next_actions that are the same as or nearly the same as those of the immediately preceding entry of the same workspace · kind · to_role make up 30% or more and 1,000 characters or more — previous number · item count · characters · ratio · per field) · near_size_limit (when the largest form it can take is 80% or more of the limit). (For simple reusable \"data\" (specs/types), use set_context — \"overwrite data, accumulate events\")",
+    description: "Creates a structured handoff (handoff) or status report (report) entry — a point-in-time \"event\" (status · lineage · receipt acknowledgment). Addressing is by to_role (role) — even if the receiver registers with a new id, it receives the entry with get_latest as long as the role is the same. With supersedes, the target entry transitions to superseded (correction chain) — the target must be in the same workspace · to_role · kind (otherwise entry_workspace_mismatch · entry_role_mismatch · entry_kind_mismatch) · if the target is already acked/superseded, its status is left as is and only the lineage is recorded (supersede_note). If the sender does not exist, agent_not_found · if it is an agent of another workspace, agent_not_in_workspace. Entries cannot be deleted or edited — a correction is a new entry with supersedes. If the body is too big for the receiver to get with get_latest (hub response limit 40,000 characters), it is not stored and is rejected with entry_too_large (0 writes) — keep long material in a report · set_context · a file and write only the numbers · keys in the entry. Response warnings (only when present · the entry is stored as is) = repeats_previous (when the items in decided · pending · next_actions that are the same as or nearly the same as those of the immediately preceding entry of the same workspace · kind · to_role make up 30% or more and 1,000 characters or more — previous number · item count · characters · ratio · per field) · near_size_limit (when the largest form it can take is 80% or more of the limit). An item (decided · pending · next_actions) is a text or an object. The number of an item = the entry and place where it was first written (e.g. 1569.p3 — d=decided · p=pending · n=next_actions · from 1 · text items of existing entries have one too). {same: number} = carries an earlier item on without its text (the receiver gets the first 160 characters of the text with it) · {id: number, text} = changes the text under the same number · now = current status in one line · turn = whose turn it is (user · receiver · a role name — a value the writer gives, not the user's approval) · ask = what to ask that party · closes in decided = numbers of the pending · next_actions items that are finished. now · turn · ask that are not given continue from the item's newest value, and an empty string removes one (now · ask up to 500 characters). Unknown number item_not_found · number of another workspace entry_workspace_mismatch · malformed item_invalid · the same number twice item_duplicate — all 0 writes. For an entry with object items, the response (also of get_latest · get_entry) has the item numbers and changes (counts of new · updated · same · closed against the immediately preceding entry · missing = numbers neither carried on nor closed). (For simple reusable \"data\" (specs/types), use set_context — \"overwrite data, accumulate events\")",
     args: {
       workspace: "Workspace ID",
       kind: "Entry kind",
       from_agent_id: "Author (predecessor/reporter) agent ID",
       to_role: "Receiving role (the receiver's role, or the role the report goes to)",
       summary: "Summary",
-      decided: "List of decisions",
-      pending: "List of open items",
-      next_actions: "List of next actions",
+      decided: "List of decisions — text or {text?, closes?, same?, id?, now?}",
+      pending: "List of open items — text or {text?, same?, id?, now?, turn?, ask?}",
+      next_actions: "List of next actions — text or the same objects as pending",
       pointers: "Pointers {commit, branch, docs[], context_keys[]}",
       supersedes: "entry_id being corrected (that entry is marked superseded)",
     },
   },
   get_latest: {
-    description: "Returns 1 entry, the latest active one, for a given workspace/role (the receiver's key tool). If kind is omitted, the latest across handoff/report combined. The receiver calls it with its own role to pick up the handoff immediately. acked · superseded entries are excluded · if there is none, it is not an error but found:false.",
+    description: "Returns 1 entry, the latest active one, for a given workspace/role (the receiver's key tool). If kind is omitted, the latest across handoff/report combined. The receiver calls it with its own role to pick up the handoff immediately. acked · superseded entries are excluded · if there is none, it is not an error but found:false. Items carried on by number (same in create_entry) come with the first 160 characters of their text and its full length (chars) — full text through get_entry(items).",
     args: {
       workspace: "Workspace ID",
       role: "Receiving role (usually the receiver's own role)",
       kind: "Kind filter (all kinds combined if omitted)",
+      numbered: "If true, items of an entry written as plain text also come as {id, text} with their numbers (default false)",
     },
   },
   get_entry: {
     title: "Get Entry (single entry)",
-    description: "Reads the body of 1 entry by entry_id — use it **to open the ancestors** of a correction lineage. Passing the supersedes_id of an entry that get_latest/list_entries gave you returns the generation before it, and following supersedes_id again from there lets you walk back one generation at a time. Read-only, so it does not change status (to acknowledge receipt, use ack_entry). For old entries whose body exceeds the hub response limit, only the beginning of each field is included (too_large · field_sizes = original sizes · full text in the dashboard). Workspace isolation: an entry of another workspace is rejected with entry_workspace_mismatch.",
+    description: "Reads the body of 1 entry by entry_id — use it **to open the ancestors** of a correction lineage. Passing the supersedes_id of an entry that get_latest/list_entries gave you returns the generation before it, and following supersedes_id again from there lets you walk back one generation at a time. Read-only, so it does not change status (to acknowledge receipt, use ack_entry). For old entries whose body exceeds the hub response limit, only the beginning of each field is included (too_large · field_sizes = original sizes · full text in the dashboard). With items, only those items are returned instead of the body, with their whole text — carried items too (response {items, unmatched} · numbers that did not fit the limit are in omitted). Workspace isolation: an entry of another workspace is rejected with entry_workspace_mismatch.",
     args: {
       entry_id: "entry_id to read (to see the previous generation, that entry's supersedes_id)",
       workspace: "Workspace ID (for the isolation check)",
+      numbered: "If true, items of an entry written as plain text also come as {id, text} with their numbers (default false)",
+      items: "Numbers of the items to read in full — as they appear in that entry (e.g. 1569.p3) or their place (p3)",
     },
   },
   list_entries: {

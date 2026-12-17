@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import MessageContent from '../explorer/MessageContent';
+import { EntryChanges, EntryItemList, type EntryItemView, type EntryNumbered } from '../entries/EntryItems';
 import { clock, detailUrl, rescope, shortAgent, TYPE_LABEL, type MessageFull, type Scoped, type Target, type ThreadFull } from './mainView';
 import { fmtDateTime } from '../../i18n/format';
 import { t } from '../../i18n';
@@ -23,7 +24,7 @@ interface Props {
   initial?: Got;
 }
 
-interface EntryFull {
+interface EntryFull extends EntryNumbered {
   id: number;
   kind: string;
   fromAgentId: string | null;
@@ -185,15 +186,19 @@ function list(v: string | null): string[] {
 }
 
 function EntryBlock({ e, ws }: { e: EntryFull; ws: string }) {
-  const sec = (title: string, items: string[]) =>
+  const sec = (title: string, items: string[], numbered?: EntryItemView[] | null) =>
     items.length > 0 && (
       <div>
         <div className="text-[10px] uppercase tracking-wide text-gray-500 font-semibold mb-1">{title}</div>
-        <ul className="list-disc list-outside pl-5 space-y-0.5">
-          {items.map((it, i) => (
-            <li key={i}>{it}</li>
-          ))}
-        </ul>
+        {numbered ? (
+          <EntryItemList items={numbered} />
+        ) : (
+          <ul className="list-disc list-outside pl-5 space-y-0.5">
+            {items.map((it, i) => (
+              <li key={i}>{it}</li>
+            ))}
+          </ul>
+        )}
       </div>
     );
   const L = D();
@@ -207,9 +212,10 @@ function EntryBlock({ e, ws }: { e: EntryFull; ws: string }) {
         {e.ackedBy && <span>{L.ackedBy(shortAgent(e.ackedBy, ws))}</span>}
       </div>
       {e.summary && <div className="whitespace-pre-wrap">{e.summary}</div>}
-      {sec(L.decided, list(e.decided))}
-      {sec(L.pending, list(e.pending))}
-      {sec(L.next, list(e.nextActions))}
+      {e.changes && <EntryChanges changes={e.changes} />}
+      {sec(L.decided, list(e.decided), e.items?.decided)}
+      {sec(L.pending, list(e.pending), e.items?.pending)}
+      {sec(L.next, list(e.nextActions), e.items?.nextActions)}
     </div>
   );
 }

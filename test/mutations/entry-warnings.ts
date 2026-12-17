@@ -6,6 +6,7 @@ import type { MutationBundle } from './types';
 
 const R = 'src/entries/repeat.ts';
 const E = 'src/tools/entries.ts';
+const P = 'src/entries/read.ts';
 
 export default {
   about: 'create_entry 응답 경고 — 앞 엔트리 되풀이(repeats_previous) · 크기(near_size_limit) · 막지 않음',
@@ -14,13 +15,13 @@ export default {
     {
       id: 'W1',
       name: '앞 엔트리를 to_role 없이 고른다(다른 역할의 인계와 견준다)',
-      edits: [{ file: E, from: '.where(and(eq(entries.workspaceId, w.workspace), eq(entries.kind, w.kind), eq(entries.toRole, w.to_role)))', to: '.where(and(eq(entries.workspaceId, w.workspace), eq(entries.kind, w.kind)))' }],
+      edits: [{ file: P, from: 'eq(entries.kind, e.kind), eq(entries.toRole, e.toRole), lt(entries.id, e.id)', to: 'eq(entries.kind, e.kind), lt(entries.id, e.id)' }],
       expect: [/다른 to_role/],
     },
     {
       id: 'W2',
       name: '바로 앞 대신 가장 오래된 엔트리와 견준다',
-      edits: [{ file: E, from: '.orderBy(desc(entries.id))\n      .limit(1)\n      .get();\n    const stats', to: '.orderBy(entries.id)\n      .limit(1)\n      .get();\n    const stats' }],
+      edits: [{ file: P, from: '.orderBy(desc(entries.id))\n        .limit(1)', to: '.orderBy(entries.id)\n        .limit(1)' }],
       expect: [/바로 앞 하나만/],
     },
     {

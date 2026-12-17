@@ -72,6 +72,23 @@ export const explorer = {
     bodyLoading: '본문을 불러오는 중…',
     bodyFail: '본문을 못 불러왔습니다 — 닫고 다시 열어 보세요.',
   },
+  /** 항목 번호를 쓴 인계의 항목(components/entries/EntryItems.tsx — Flow 의 본문 칸도 쓴다) */
+  items: {
+    /** 앞 인계에서 이어 온 항목 — 글이 있는 인계 번호 */
+    carried: (entry: number) => `← #${entry} 에서 이어 옴`,
+    turnTitle: '누구 차례인가 — 인계를 쓴 쪽이 적은 값(사용자의 승인이 아니다)',
+    turnUser: '사용자 차례',
+    turnReceiver: '이어받는 쪽 차례',
+    turnOther: (who: string) => `${who} 차례`,
+    now: (line: string) => `지금 — ${line}`,
+    ask: (line: string) => `물음 — ${line}`,
+    closes: (ids: string) => `끝냄 — ${ids}`,
+    /** 앞 인계와 견준 한 줄(열린 항목만 · previous = 앞 인계 번호 · 없으면 null) */
+    changes: (previous: number | null, fresh: number, updated: number, same: number, closed: number) =>
+      `${previous === null ? '첫 인계' : `앞 인계 #${previous} 와 견주면`} — 새 ${fresh} · 바뀜 ${updated} · 그대로 ${same} · 닫힘 ${closed}`,
+    /** 잇지도 닫지도 않은 항목 */
+    missing: (n: number, ids: string) => ` · 이어지지 않음 ${n} (${ids})`,
+  },
   /** 메시지 본문 접기(MessageContent.tsx — 메인 화면 본문 칸도 쓴다) */
   message: {
     collapse: '▲ 접기',

@@ -128,6 +128,13 @@ export function chunkMessage(content: string): Chunk[] {
 
 const ENTRY_SECTIONS = ['summary', 'decided', 'pending', 'next_actions', 'pointers'] as const;
 
+/** An item object (src/entries/items.ts) → what it says itself: text · now · ask. A carried item is found in the entry that holds its text. */
+function itemText(x: unknown): string {
+  const o = x as { text?: unknown; same?: unknown; now?: unknown; ask?: unknown; closes?: unknown } | null;
+  const said = [o?.text, o?.now, o?.ask].filter((s): s is string => typeof s === 'string');
+  return said.length || o?.same !== undefined || o?.closes !== undefined ? said.join('\n') : JSON.stringify(x);
+}
+
 /** 엔트리 → 청크(칸마다 · 배열 JSON 은 줄글로 · 못 읽는 JSON 은 글 그대로) — item = 칸 이름(긴 칸은 `decided:part1` 꼴) */
 export function chunkEntry(e: { summary?: string | null; decided?: string | null; pending?: string | null; next_actions?: string | null; pointers?: string | null }): Chunk[] {
   const out: Chunk[] = [];
@@ -138,7 +145,7 @@ export function chunkEntry(e: { summary?: string | null; decided?: string | null
     if (k !== 'summary') {
       try {
         const v = JSON.parse(text) as unknown;
-        text = Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join('\n') : blockText(v).join('\n');
+        text = Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? x : itemText(x))).filter((s, i) => s || typeof v[i] === 'string').join('\n') : blockText(v).join('\n');
       } catch {
         // 저장 꼴이 우리 가정과 다르면 글 그대로 — 조용히 빼면 그 엔트리는 검색에 영원히 안 나온다
       }

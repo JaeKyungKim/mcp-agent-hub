@@ -62,9 +62,15 @@ function head(s: string, n: number): string {
 }
 const headAny = (v: unknown, n: number) => (typeof v === 'string' ? head(v, n) : head(JSON.stringify(v) ?? 'null', n));
 
+/** 항목 하나 — 번호가 붙은 항목(src/entries/items.ts)은 번호를 남기고 안의 글만 앞부분으로 */
+const headItem = (x: unknown): unknown =>
+  x !== null && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string'
+    ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'string' ? head(v, FIT_ITEM_HEAD) : v]))
+    : headAny(x, FIT_ITEM_HEAD);
+
 /** 본문 칸을 앞부분만 — 배열은 항목마다 · 포인터 객체는 열쇠마다(열쇠는 그대로). */
 function headBody(e: Record<string, unknown>): Record<string, unknown> {
-  const items = (v: unknown) => (v == null ? v : Array.isArray(v) ? v.map((x) => headAny(x, FIT_ITEM_HEAD)) : headAny(v, FIT_ITEM_HEAD));
+  const items = (v: unknown) => (v == null ? v : Array.isArray(v) ? v.map(headItem) : headAny(v, FIT_ITEM_HEAD));
   const p = e.pointers;
   return {
     summary: typeof e.summary === 'string' ? head(e.summary, FIT_SUMMARY_HEAD) : e.summary,

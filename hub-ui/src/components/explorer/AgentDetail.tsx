@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import axios from 'axios';
 import MessageContent from './MessageContent';
+import { EntryChanges, EntryItemList, type EntryNumbered } from '../entries/EntryItems';
 import { escapeHtml } from '../../util/escapeHtml';
 import { subscribeChanges, unionTables, LIVE_DEPS } from '../../live/changes';
 import { SAFETY_NET_MS } from '../../pollPolicy';
@@ -78,7 +79,7 @@ interface EntryItem {
 }
 
 /** 한 건 본문 — `GET /api/entries/:id?workspace=`(MCP get_entry 와 같은 조회 · 요약 전체 + 본문 칸). */
-interface EntryFull extends EntryItem {
+interface EntryFull extends EntryItem, EntryNumbered {
   decided: string | null;
   pending: string | null;
   nextActions: string | null;
@@ -700,9 +701,10 @@ function EntryModal({ entry: row, onClose }: EntryModalProps) {
           {failed && (
             <div className="text-[11px] text-red-400">{L.bodyFail}</div>
           )}
-          {decided.length > 0 && <Section title="Decided"><BulletList items={decided} /></Section>}
-          {pending.length > 0 && <Section title="Pending"><BulletList items={pending} /></Section>}
-          {nextActions.length > 0 && <Section title="Next Actions"><BulletList items={nextActions} /></Section>}
+          {full?.changes && <EntryChanges changes={full.changes} />}
+          {decided.length > 0 && <Section title="Decided">{full?.items?.decided ? <EntryItemList items={full.items.decided} /> : <BulletList items={decided} />}</Section>}
+          {pending.length > 0 && <Section title="Pending">{full?.items?.pending ? <EntryItemList items={full.items.pending} /> : <BulletList items={pending} />}</Section>}
+          {nextActions.length > 0 && <Section title="Next Actions">{full?.items?.nextActions ? <EntryItemList items={full.items.nextActions} /> : <BulletList items={nextActions} />}</Section>}
           {pointers && (
             <Section title="Pointers">
               <pre className="text-[11px] font-mono text-gray-300 whitespace-pre-wrap break-words bg-black/40 rounded p-2">

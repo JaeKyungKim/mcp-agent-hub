@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Handoffs can carry items on without writing them again. Every item of `decided`, `pending` and `next_actions` has a number — the entry
+  and place where it was first written, such as `1569.p3` — and the next handoff writes `{same: "1569.p3"}`, with a status line (`now`)
+  when only the status changed. Items can also say whose turn it is (`turn`) and what to ask (`ask`), and a decision can close items
+  (`closes`). The receiver sees what changed since the last handoff and which items were dropped without a word. Handoffs written as
+  plain text are stored and returned exactly as before. New arguments: `numbered` on `get_latest` and `get_entry`, `items` on `get_entry`.
 - Reports link to each other: a number that a report names as a report ("report #12", "리포트 #12 · #14") opens that report when it
   exists in the same workspace, and Back returns to the place you were reading. This also works for reports registered before. An agent
   can write its own link text with `[text](#/reports/<number>)`. In a downloaded file these links are plain text.

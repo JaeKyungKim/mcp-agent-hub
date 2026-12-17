@@ -7,7 +7,22 @@ import { touchAgent } from '../agents/liveness';
 import { clampLimit } from '../util/limit';
 import { shapeEntryList, LIST_SAFE_CHARS, ENTRY_SUMMARY_HEAD } from '../entries/list';
 import { ENTRY_SAFE_CHARS, bodyFieldSizes, worstCaseEntry, entryTooLargeMessage, fitEntry } from '../entries/fit';
-import { readEntry } from '../entries/read';
+import { itemStore, readEntry } from '../entries/read';
+import {
+  ITEM_FIELDS,
+  ITEM_HEAD,
+  ITEM_LINE_MAX,
+  itemChanges,
+  itemTexts,
+  pickItems,
+  resolveItems,
+  usesNumbers,
+  viewItems,
+  type ItemEntry,
+  type ItemField,
+  type ItemStore,
+  type StoredItem,
+} from '../entries/items';
 import {
   entryWarnings,
   fitWarnings,
@@ -50,7 +65,14 @@ function parseJson(v: string | null): unknown {
   try { return JSON.parse(v); } catch { return v; }
 }
 
-function serializeEntry(e: typeof entries.$inferSelect) {
+/**
+ * An entry as the tools return it. One that uses item numbers (src/entries/items.ts) comes with them and with `changes`; one written as
+ * plain text comes byte for byte as before — unless the caller asks for the numbers (`numbered`).
+ */
+function serializeEntry(e: typeof entries.$inferSelect, opt: { numbered?: boolean; store?: ItemStore } = {}) {
+  const uses = usesNumbers(e);
+  const store = opt.store ?? itemStore();
+  const list = (f: ItemField, raw: string | null) => (uses || opt.numbered ? (viewItems(e, f, store) ?? parseJson(raw)) : parseJson(raw));
   return {
     entry_id: e.id,
     workspace: e.workspaceId,
@@ -58,9 +80,10 @@ function serializeEntry(e: typeof entries.$inferSelect) {
     from_agent_id: e.fromAgentId,
     to_role: e.toRole,
     summary: e.summary,
-    decided: parseJson(e.decided),
-    pending: parseJson(e.pending),
-    next_actions: parseJson(e.nextActions),
+    ...(uses ? { changes: itemChanges(e, store) } : {}),
+    decided: list('decided', e.decided),
+    pending: list('pending', e.pending),
+    next_actions: list('next_actions', e.nextActions),
     pointers: parseJson(e.pointers),
     status: e.status,
     supersedes_id: e.supersedesId,
@@ -90,28 +113,17 @@ function createdPayload(entry: object, supersedeNote: string | null, warnings: E
   };
 }
 
-const itemsOf = (v: string | null): unknown[] | null => {
-  const p = parseJson(v);
-  return Array.isArray(p) ? p : null;
-};
-
 /** 같은 워크스페이스 · kind · to_role 의 바로 앞 엔트리와 견준 되풀이 + 크기 경고 — 던지지 않는다(실패 = error 로그 + 경고 없음). */
 function warningsFor(
   w: { workspace: string; kind: 'handoff' | 'report'; to_role: string },
-  cur: { decided?: string[]; pending?: string[]; next_actions?: string[] },
+  cur: Partial<Record<ItemField, StoredItem[]>>,
   ceiling: number,
+  store: ItemStore,
 ): EntryWarning[] {
   try {
-    const prev = db
-      .select({ id: entries.id, decided: entries.decided, pending: entries.pending, nextActions: entries.nextActions })
-      .from(entries)
-      .where(and(eq(entries.workspaceId, w.workspace), eq(entries.kind, w.kind), eq(entries.toRole, w.to_role)))
-      .orderBy(desc(entries.id))
-      .limit(1)
-      .get();
-    const stats: RepeatStats | null = prev
-      ? repeatStats(cur, { decided: itemsOf(prev.decided), pending: itemsOf(prev.pending), next_actions: itemsOf(prev.nextActions) })
-      : null;
+    const prev = store.previousOf({ id: Number.MAX_SAFE_INTEGER, workspaceId: w.workspace, kind: w.kind, toRole: w.to_role });
+    const texts = (e: ItemEntry) => Object.fromEntries(ITEM_FIELDS.map((f) => [f, itemTexts(e, f, store)]));
+    const stats: RepeatStats | null = prev ? repeatStats(cur, texts(prev)) : null;
     return entryWarnings({ previousId: prev?.id ?? null, stats, ceiling, limit: ENTRY_SAFE_CHARS });
   } catch (e) {
     log(EV.entries.warnFailed, { id: null, error: e instanceof Error ? e.message : String(e) });
@@ -123,6 +135,21 @@ function latestPayload(workspace: string, role: string, kind: string | undefined
   return { workspace, role, kind: kind ?? null, found: true, entry };
 }
 
+/** get_entry(items) — the chosen items in full, as many as fit the response limit (in the order asked; the rest are named in `omitted`) */
+function pickedPayload(row: typeof entries.$inferSelect, wanted: string[]) {
+  const { items, unmatched } = pickItems(row, wanted, itemStore());
+  const build = (k: number) => ({
+    entry_id: row.id,
+    workspace: row.workspaceId,
+    items: items.slice(0, k),
+    unmatched,
+    ...(k < items.length ? { omitted: items.slice(k).map((x) => x.id), limit: ENTRY_SAFE_CHARS } : {}),
+  });
+  let k = items.length;
+  while (k > 0 && renderedSize(build(k)) > ENTRY_SAFE_CHARS) k--;
+  return build(k);
+}
+
 /** 엔트리 한 건을 돌려주는 툴 — 한도 안이면 예전 그대로, 넘으면 줄여 싣는다(src/entries/fit.ts ③) · 줄였으면 한 줄. */
 function okFitted(tool: string, entry: Record<string, unknown>, wrap: (e: Record<string, unknown>) => unknown = (e) => e) {
   const fitted = fitEntry(entry, wrap);
@@ -131,6 +158,11 @@ function okFitted(tool: string, entry: Record<string, unknown>, wrap: (e: Record
   }
   return ok(fitted.payload);
 }
+
+// One item as an agent writes it — what the fields mean is in src/entries/items.ts (the checks that need the database are there too)
+const ITEM_SHAPE = { text: z.string().optional(), same: z.string().optional(), id: z.string().optional(), now: z.string().optional() };
+const openItem = z.union([z.string(), z.strictObject({ ...ITEM_SHAPE, turn: z.string().optional(), ask: z.string().optional() })]);
+const decidedItem = z.union([z.string(), z.strictObject({ ...ITEM_SHAPE, closes: z.array(z.string()).optional() })]);
 
 // ─── create_entry ──────────────────────────────────────────
 export function registerCreateEntry(server: McpServer) {
@@ -149,6 +181,11 @@ export function registerCreateEntry(server: McpServer) {
         `응답 warnings(있을 때만 · 저장은 그대로) = repeats_previous(같은 워크스페이스 · kind · to_role 의 바로 앞 엔트리와 decided · pending · next_actions 항목이 같거나 거의 같은 글이 ` +
         `${Math.round(REPEAT_WARN_RATIO * 100)}% 이상이고 ${REPEAT_WARN_MIN_CHARS.toLocaleString()}자 이상일 때 — 앞 번호 · 항목 수 · 글자 · 비율 · 칸별) · ` +
         `near_size_limit(가장 크게 실릴 꼴이 한도의 ${Math.round(NEAR_LIMIT_RATIO * 100)}% 이상일 때). ` +
+        `항목(decided · pending · next_actions)은 글이거나 객체입니다. 항목 번호 = 처음 적힌 엔트리와 자리(예 1569.p3 — d=decided · p=pending · n=next_actions · 1부터 · 이미 쓴 엔트리의 글 항목에도 있음). ` +
+        `{same: 번호} = 앞 항목을 글 없이 잇는다(받는 쪽에는 글 앞 ${ITEM_HEAD}자와 함께 실린다) · {id: 번호, text} = 같은 번호로 글을 바꾼다 · now = 지금 상태 한 줄 · turn = 누구 차례(user · receiver · 역할 이름 — 쓴 쪽이 적은 값이고 사용자의 승인이 아니다) · ` +
+        `ask = 그쪽에 물을 말 · decided 의 closes = 끝난 pending · next_actions 번호들. 적지 않은 now · turn · ask 는 그 항목의 가장 새 값이 이어지고 빈 글이면 지워집니다(now · ask 는 ${ITEM_LINE_MAX}자까지). ` +
+        '없는 번호 item_not_found · 다른 워크스페이스의 번호 entry_workspace_mismatch · 꼴이 틀림 item_invalid · 같은 번호 두 번 item_duplicate — 모두 쓰기 0. ' +
+        '객체 항목이 있는 엔트리는 응답(get_latest · get_entry 도)에 항목 번호와 changes(바로 앞 엔트리와 견준 new · updated · same · closed 수 · missing = 잇지도 닫지도 않은 번호)가 실립니다. ' +
         '(단순 재사용 "자료"(스펙/타입)는 set_context 사용 — "자료는 덮어쓰고, 사건은 쌓는다")',
       inputSchema: {
         workspace: z.string().describe('워크스페이스 ID'),
@@ -156,9 +193,9 @@ export function registerCreateEntry(server: McpServer) {
         from_agent_id: z.string().describe('작성자(선임/보고자) 에이전트 ID'),
         to_role: z.string().describe('수신 역할 (인수자 role 또는 보고 대상 role)'),
         summary: z.string().describe('요약'),
-        decided: z.array(z.string()).optional().describe('결정 사항 목록'),
-        pending: z.array(z.string()).optional().describe('미결 사항 목록'),
-        next_actions: z.array(z.string()).optional().describe('다음 액션 목록'),
+        decided: z.array(decidedItem).optional().describe('결정 사항 목록 — 글 또는 {text?, closes?, same?, id?, now?}'),
+        pending: z.array(openItem).optional().describe('미결 사항 목록 — 글 또는 {text?, same?, id?, now?, turn?, ask?}'),
+        next_actions: z.array(openItem).optional().describe('다음 액션 목록 — 글 또는 pending 과 같은 객체'),
         pointers: z.record(z.string(), z.unknown()).optional().describe('포인터 {commit, branch, docs[], context_keys[]}'),
         supersedes: z.number().optional().describe('정정 대상 entry_id (해당 엔트리를 superseded 처리)'),
       },
@@ -193,21 +230,28 @@ export function registerCreateEntry(server: McpServer) {
         supersedeTargetStatus = target.status; // active만 실제 전이. acked/superseded는 계보만 기록(핸드오프 체인 정상 동작).
       }
 
+      // 항목 번호 풀기(src/entries/items.ts) — 틀린 번호는 여기서 거절(쓰기 0) · 글로만 쓴 항목은 준 그대로
+      const store = itemStore();
+      const resolved = resolveItems({ decided, pending, next_actions }, workspace, store);
+      if (!resolved.ok) return err(resolved.error.code, resolved.error.message, { where: resolved.error.where, written: false });
+      const items = resolved.items;
+
       const now = new Date().toISOString();
       const body = {
-        decided: jsonArr(decided),
-        pending: jsonArr(pending),
-        nextActions: jsonArr(next_actions),
+        decided: jsonArr(items.decided),
+        pending: jsonArr(items.pending),
+        nextActions: jsonArr(items.next_actions),
         pointers: pointers ? JSON.stringify(pointers) : null,
       };
       const supersedeNote = supersedeNoteOf(supersedesId, supersedeTargetStatus);
 
       // 저장 전에 크기(src/entries/fit.ts) — 인수자가 get_latest 로 받을 수 없는 엔트리는 만들지 않는다(쓰기 0).
       // 저장될 행 그대로 직렬화해, 앞으로 가장 크게 실릴 꼴(번호 · 인수 확인 칸)로 잰다.
+      // 항목 번호를 쓴 엔트리는 이어 온 글 앞부분 · changes 까지 붙은 꼴로(가리키는 글은 바뀌지 않아 한 번 재면 늘 맞다).
       const worst = worstCaseEntry(serializeEntry({
-        id: 0, workspaceId: workspace, kind, fromAgentId: from_agent_id, toRole: to_role, summary, ...body,
+        id: Number.MAX_SAFE_INTEGER, workspaceId: workspace, kind, fromAgentId: from_agent_id, toRole: to_role, summary, ...body,
         status: 'active', supersedesId, createdAt: now, ackedAt: null, ackedBy: null,
-      }));
+      }, { store }));
       const ceiling = Math.max(
         renderedSize(latestPayload(workspace, to_role, kind, worst)),
         renderedSize(createdPayload(worst, supersedeNote)),
@@ -230,7 +274,7 @@ export function registerCreateEntry(server: McpServer) {
       touchAgent(from_agent_id);
 
       // 응답 경고(막지 않음 · src/entries/repeat.ts) — 바로 앞 엔트리는 이 쓰기 전에 읽는다.
-      const warnings = warningsFor({ workspace, kind, to_role }, { decided, pending, next_actions }, ceiling);
+      const warnings = warningsFor({ workspace, kind, to_role }, items, ceiling, store);
 
       const newId = db.transaction((tx) => {
         const res = tx.insert(entries).values({
@@ -274,7 +318,8 @@ export function registerCreateEntry(server: McpServer) {
           near: near ? `${Math.round(near.ratio * 100)}%` : null,
         });
       }
-      return ok(fitWarnings(warnings, (w) => createdPayload(serializeEntry(created), supersedeNote, w), ENTRY_SAFE_CHARS));
+      const view = serializeEntry(created, { store });
+      return ok(fitWarnings(warnings, (w) => createdPayload(view, supersedeNote, w), ENTRY_SAFE_CHARS));
     },
   );
 }
@@ -288,14 +333,16 @@ export function registerGetLatest(server: McpServer) {
       description:
         '특정 워크스페이스/역할의 최신 active 엔트리 1건을 반환합니다 (인수자 핵심 도구). ' +
         'kind 생략 시 handoff/report 통합 최신. 인수자가 자기 role로 호출해 인계를 즉시 수령. ' +
-        'acked · superseded 는 빠집니다 · 없으면 오류가 아니라 found:false.',
+        'acked · superseded 는 빠집니다 · 없으면 오류가 아니라 found:false. ' +
+        `항목 번호로 이어 온 항목(create_entry 의 same)은 글 앞 ${ITEM_HEAD}자와 원래 길이(chars)로 실립니다 — 전문은 get_entry(items).`,
       inputSchema: {
         workspace: z.string().describe('워크스페이스 ID'),
         role: z.string().describe('수신 역할 (보통 인수자 자신의 role)'),
         kind: z.enum(['handoff', 'report']).optional().describe('종류 필터 (생략 시 통합)'),
+        numbered: z.boolean().optional().describe('true 면 글로만 쓴 엔트리의 항목도 {id, text} 로 번호를 붙여 준다 (기본 false)'),
       },
     },
-    async ({ workspace, role, kind }) => {
+    async ({ workspace, role, kind, numbered }) => {
       const conds = [
         eq(entries.workspaceId, workspace),
         eq(entries.toRole, role),
@@ -312,7 +359,7 @@ export function registerGetLatest(server: McpServer) {
       if (!latest) {
         return ok({ workspace, role, kind: kind ?? null, found: false, entry: null });
       }
-      return okFitted('get_latest', serializeEntry(latest), (e) => latestPayload(workspace, role, kind, e));
+      return okFitted('get_latest', serializeEntry(latest, { numbered }), (e) => latestPayload(workspace, role, kind, e));
     },
   );
 }
@@ -340,17 +387,21 @@ export function registerGetEntry(server: McpServer) {
         '거기서 다시 supersedes_id를 따라가면 한 세대씩 거슬러 오를 수 있습니다. ' +
         '읽기 전용이라 상태를 바꾸지 않습니다(수령 확인은 ack_entry). ' +
         '본문이 허브 응답 한도를 넘는 옛 엔트리는 칸마다 앞부분만 실립니다(too_large · field_sizes = 원래 크기 · 전문은 대시보드). ' +
+        'items 를 주면 본문 대신 그 항목들만 글 전체로 줍니다 — 이어 온 항목도 그 글 전체로(응답 {items, unmatched} · 한도를 넘어 못 실은 번호는 omitted). ' +
         '워크스페이스 격리: 다른 워크스페이스의 엔트리는 entry_workspace_mismatch로 거부됩니다.',
       inputSchema: {
         entry_id: z.number().describe('조회할 entry_id (앞 세대를 보려면 그 엔트리의 supersedes_id)'),
         workspace: z.string().describe('워크스페이스 ID (격리 검증용)'),
+        numbered: z.boolean().optional().describe('true 면 글로만 쓴 엔트리의 항목도 {id, text} 로 번호를 붙여 준다 (기본 false)'),
+        items: z.array(z.string()).optional().describe('글 전체를 볼 항목 번호들 — 그 엔트리에 실린 것(예 1569.p3) 또는 자리(p3)'),
       },
     },
-    async ({ entry_id, workspace }) => {
+    async ({ entry_id, workspace, numbered, items }) => {
       // 조회 · 격리 판정 = REST GET /entries/:id 와 같은 함수(src/entries/read.ts)
       const r = readEntry(entry_id, workspace);
       if (!r.ok) return err(r.code, r.message);
-      return okFitted('get_entry', serializeEntry(r.row));
+      if (items?.length) return ok(pickedPayload(r.row, items));
+      return okFitted('get_entry', serializeEntry(r.row, { numbered }));
     },
   );
 }
@@ -395,7 +446,8 @@ export function registerListEntries(server: McpServer) {
         .limit(n + 1)
         .all();
       const rows = got.slice(0, n);
-      const shaped = shapeEntryList({ workspace, full: rows.map(serializeEntry), hasMore: got.length > n });
+      const store = itemStore();
+      const shaped = shapeEntryList({ workspace, full: rows.map((e) => serializeEntry(e, { store })), hasMore: got.length > n });
 
       // 호출 한 줄 — 그동안 이 툴은 `Calls(5m)` 의 개수만 남아 **누가 어떤 인자로** 불렀는지 몰랐다(3주 26회 · 2026-10-10).
       // sid 는 `Session bound` 줄과 맞춰 호출자를 찾는 열쇠다(신원 판단이 아니라 라벨 — 판단은 src/auth/principal.ts).
