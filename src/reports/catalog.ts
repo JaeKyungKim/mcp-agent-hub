@@ -102,7 +102,7 @@ export function reportCatalog() {
       chartTone: CHART_TONES,
       semanticTone: SEMANTIC_TONES,
     },
-    richText: tr`설명·본문 필드(subtitle/desc/sub/text/cell/callout/conclusion/summary/detail)는 **굵게**·\`코드\`·[링크](url)(http/https/mailto)를 지원합니다. 짧은 라벨(title/subTitle/name/label/eyebrow/badge/표 columns 등)은 **굵게**·\`코드\` 두 가지만 — 링크·목록·제목 기호는 글자 그대로(줄 앞 "1." 이 번호 목록으로 먹히지 않게). 차트 글(series name·xLabels·축)은 표시자를 뺀 평문. 그 외 마크업·위험 스킴은 보안상 무력화. 여러 줄 코드/명령은 code 블록을 쓰세요(content는 그대로 출력).`,
+    richText: tr`설명·본문 필드(subtitle/desc/sub/text/cell/callout/conclusion/summary/detail)는 **굵게**·\`코드\`·[링크](url)(http/https/mailto)를 지원합니다. 같은 워크스페이스의 다른 리포트는 "리포트 #<번호>" 로 적으면 대시보드가 저절로 링크로 바꿉니다(글을 따로 달려면 [글](#/reports/<번호>) · 내려받은 파일에서는 평문). 짧은 라벨(title/subTitle/name/label/eyebrow/badge/표 columns 등)은 **굵게**·\`코드\` 두 가지만 — 링크·목록·제목 기호는 글자 그대로(줄 앞 "1." 이 번호 목록으로 먹히지 않게). 차트 글(series name·xLabels·축)은 표시자를 뺀 평문. 그 외 마크업·위험 스킴은 보안상 무력화. 여러 줄 코드/명령은 code 블록을 쓰세요(content는 그대로 출력).`,
     meta: tr`meta(선택): { tag?, date?, footer?, layout?, theme? }. layout="full"(기본, 좌측 nav 사이드바) | "plain"(사이드바 없는 중앙정렬 문서형 — 짧거나 읽기 중심 리포트). theme="dark"(기본, 다크 대시보드) | "paper"(라이트 에디토리얼 — 모눈 배경·세리프 제목·네이비 악센트). layout×theme은 직교라 자유 조합(예: plain+paper=문서형 라이트). plain은 제목·푸터가 상/하단 인라인으로 표시됩니다.`,
     imageUpload:
       tr`image 블록은 2단계입니다(블록 JSON에 바이트 금지). ` +

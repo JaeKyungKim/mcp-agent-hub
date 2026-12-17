@@ -293,7 +293,7 @@ export function listVersions(sqlite: SqliteLike, workspaceId: string, name: stri
 }
 
 /** better-sqlite3 Database 중 이 파일이 쓰는 부분만 (테스트에서 갈아끼울 필요 없이 타입만 좁힌다) */
-interface SqliteLike {
+export interface SqliteLike {
   prepare(sql: string): { all(...params: unknown[]): unknown[]; get(...params: unknown[]): unknown };
 }
 

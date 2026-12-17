@@ -197,11 +197,14 @@ version, the status is cleared, so a confirmed report never changes silently.
 
 Click a card to read the report:
 
-![A report with its version button, download button and status banner](images/guide-report-en.png)
+![A report with its version button, download button, status banner and contents button](images/guide-report-en.png)
 
 1. **Versions** — every version that was ever registered under this name. Old versions stay as they were.
 2. **Download HTML** — one file that opens without the hub.
 3. The banner explains the status — here, that you have to decide something.
+4. **Contents** — folds the menu on the left away or brings it back. The browser remembers your choice.
+
+A number in the text such as "report #12" opens that report. Back returns to the place you were reading.
 
 ## 9. Files
 

@@ -19,6 +19,7 @@ import {
   type VersionDetail,
   type StoredReportRow,
 } from '../../reports/store';
+import { reportLinksOf } from '../../reports/report-links';
 import { setReportStatus, statusEvents, statusOf } from '../../reports/status-store';
 import { setReportCategory } from '../../reports/category-store';
 import { CATEGORY_CHOSEN_COL } from '../../reports/category-sql';
@@ -435,6 +436,7 @@ export function registerReportRoutes(app: FastifyInstance) {
       reply.status(500);
       return { error: 'corrupt report data' };
     }
-    return withStatus(json);
+    const links = reportLinksOf(sqlite, row);
+    return { ...withStatus(json), ...(links.length > 0 ? { reportLinks: links } : {}) };
   });
 }

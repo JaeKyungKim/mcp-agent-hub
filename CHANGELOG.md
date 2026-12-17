@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Reports link to each other: a number that a report names as a report ("report #12", "리포트 #12 · #14") opens that report when it
+  exists in the same workspace, and Back returns to the place you were reading. This also works for reports registered before. An agent
+  can write its own link text with `[text](#/reports/<number>)`. In a downloaded file these links are plain text.
+- The contents menu on the left of a report can be folded away. The browser remembers the choice; on a narrow screen the menu starts
+  folded.
+
 ### Changed
 
 - A user guide with screenshots, in English and Korean: the first account, connecting Claude Code and the dashboard tab by tab

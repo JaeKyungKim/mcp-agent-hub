@@ -649,7 +649,7 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
   await sleep(900);
   await B.shot('report', {
     height: 860,
-    marks: [{ sel: 'button', text: L('🕘 판 이력', '🕘 Versions') }, { sel: 'button,a', text: L('⬇ HTML 다운로드', '⬇ Download HTML') }, { sel: '[class*="border-b"]', text: L('결정 대기', 'Awaiting decision') }],
+    marks: [{ sel: 'button', text: L('🕘 판 이력', '🕘 Versions') }, { sel: 'button,a', text: L('⬇ HTML 다운로드', '⬇ Download HTML') }, { sel: '[class*="border-b"]', text: L('결정 대기', 'Awaiting decision') }, { sel: 'button', text: L('◀ 목차', '◀ Contents') }],
   });
 
   await open('files');

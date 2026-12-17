@@ -109,6 +109,11 @@ export const reports = {
     versionsTitle: (n: number) => `${n}개 판 — 같은 name 으로 등록될 때마다 새 판이 쌓입니다`,
     versionsButton: (n: number) => `🕘 판 이력 ${n}`,
     download: '⬇ HTML 다운로드',
+    /** 왼쪽 목차 접기 · 펴기 단추 */
+    navFold: '◀ 목차',
+    navOpen: '☰ 목차',
+    navFoldTitle: '왼쪽 목차 접기 — 이 브라우저가 기억합니다',
+    navOpenTitle: '왼쪽 목차 펴기',
     loading: '로딩 중…',
   },
   /** 목록 잘림 한 줄(reportList.ts truncationNote) — 수는 부르는 쪽이 형식을 입혀 넘긴다 */

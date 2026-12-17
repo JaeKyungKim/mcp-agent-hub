@@ -79,7 +79,7 @@ curl http://127.0.0.1:4001/health
 | `GET /workspaces/:ws/reports/latest` | `name`(필수) · `version`(1 = 첫 판) | 그 이름의 최신(또는 그 판) 리포트 전문 — `/reports/:id` 와 같은 모양 |
 | `GET /workspaces/:ws/reports/versions` | `name`(필수) · `detail=full\|summary`(기본 full) | `{ workspace, name, detail, latestId, count, versions: [{ id, version, title, createdAt, agentId, tag, blocks, size, deltaPct }] }` — ⚠️ 판 수에 비례 · 폴링 금지 |
 | `GET /workspaces/:ws/reports/status` | `name`(필수) | `{ workspace, name, latestId, status, lapsedStatus, events }` — 지금 상태 · 새 판으로 풀린 상태 · 바뀐 기록 |
-| `GET /reports/:id` | — | `{ id, workspaceId, agentId, template, name, title, meta, blocks, createdAt, status, lapsedStatus }` — **영구 고정 주소**(append-only — 고치면 같은 name 의 새 판) |
+| `GET /reports/:id` | — | `{ id, workspaceId, agentId, template, name, title, meta, blocks, createdAt, status, lapsedStatus, reportLinks? }` — **영구 고정 주소**(append-only — 고치면 같은 name 의 새 판) · `reportLinks` = 본문이 리포트라고 적은 번호 가운데 같은 워크스페이스에 있는 것 `[{ id, title }]`(대시보드가 링크로 그린다 · 없으면 칸 자체가 없다) |
 | `GET /reports/status-states` | — | 상태 표(이름 · 한글 · 숨김 · 누가 정하나 · 필수 칸) — 화면은 이것을 받아 그린다 |
 | `GET /reports/templates` | — | `{ categories: [{ id, label }], templates: [{ id, category, title, description }], clear }` — 대분류 표 · 템플릿 목록 · `clear` = 고른 대분류 지우기 값(대시보드 쓰기 `PUT /workspaces/:ws/reports/category` · 사람만)(글 = 요청 언어 · MCP `list_report_templates` 의 목록과 같은 함수 · 뼈대는 MCP `list_report_templates(template=…)`) |
 

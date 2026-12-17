@@ -91,6 +91,10 @@ export const reports: Dict['reports'] = {
       `${n} ${pl(n, 'version', 'versions')} — each registration under the same name adds one`,
     versionsButton: (n) => `🕘 Versions ${n}`,
     download: '⬇ Download HTML',
+    navFold: '◀ Contents',
+    navOpen: '☰ Contents',
+    navFoldTitle: 'Hide the contents on the left — this browser remembers it',
+    navOpenTitle: 'Show the contents on the left',
     loading: 'Loading…',
   },
   list: {

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { MouseEvent, RefObject } from 'react';
 import axios from 'axios';
 import { REPORT_CSS } from './reportCss';
 import {
@@ -13,6 +13,9 @@ import {
 import Md from './Md';
 import Label from './Label';
 import { labelText } from './labelParts';
+import { loadNavFolded, saveNavFolded } from './navFold';
+import { NO_REPORT_LINKS, ReportLinksContext, type ReportLinkMap } from './reportRefs';
+import { hashForReport } from '../../nav/menu';
 import ReportVersionPanel, { StaleVersionBanner } from './ReportVersionPanel';
 import { StatusBanner } from './StatusBits';
 import type { LapsedStatus, ReportStatus } from './statusView';
@@ -40,6 +43,8 @@ export interface ReportData {
   status?: ReportStatus | null;
   /** 새 판으로 풀린 상태(예: 확정 뒤 새 판 = 다시 확인할 것). */
   lapsedStatus?: LapsedStatus | null;
+  /** The reports this one points to (src/reports/report-links.ts) — missing when there are none or the hub is older */
+  reportLinks?: { id: number; title: string }[];
 }
 
 const slugify = (s: string) =>
@@ -53,6 +58,12 @@ const FONTS_HTML =
   '<link rel="preconnect" href="https://fonts.googleapis.com">' +
   '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' +
   '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">';
+
+// Only on the dashboard (next to REPORT_CSS, never in the download) — so a file downloaded with the menu folded still has its menu.
+const SCREEN_CSS = '.report-root.nav-folded aside{display:none;}';
+// Only in the download — links to other reports lead nowhere there, so they read as plain text.
+const STANDALONE_CSS =
+  '.report-root a[data-hub-link]{color:inherit;text-decoration:none;pointer-events:none;}';
 
 // Wrap rendered .report-root markup into a self-contained, scoped .html document
 // (used by both the live download button and the SSR verification script).
@@ -69,7 +80,7 @@ export function buildStandaloneHtml(
     '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
     `<title>${escapeHtml(title)}</title>\n${FONTS_HTML}\n<style>\n` +
     `html,body{margin:0;padding:0;min-height:100%;background:${pageBg};}\n` +
-    `${REPORT_CSS}\n</style>\n</head>\n<body>\n${reportRootHtml}\n</body>\n</html>`
+    `${REPORT_CSS}\n${STANDALONE_CSS}\n</style>\n</head>\n<body>\n${reportRootHtml}\n</body>\n</html>`
   );
 }
 
@@ -131,11 +142,14 @@ export function ReportBody({
   activeId = '',
   rootRef,
   images,
+  navFolded = false,
 }: {
   report: ReportData;
   activeId?: string;
   rootRef?: RefObject<HTMLDivElement | null>;
   images?: Map<string, string>;
+  /** The section menu is folded away (dashboard only) */
+  navFolded?: boolean;
 }) {
   const resolveImage = useMemo<ImageResolver>(
     () => (ref: string) => images?.get(ref) ?? null,
@@ -190,7 +204,7 @@ export function ReportBody({
 
   return (
     <ImageDataContext.Provider value={resolveImage}>
-      <div className={`report-root${themeCls}`} ref={rootRef}>
+      <div className={`report-root${themeCls}${navFolded ? ' nav-folded' : ''}`} ref={rootRef}>
         <aside>
           <div className="sidebar-logo">
             {report.meta?.tag && <div className="logo-tag">{report.meta.tag}</div>}
@@ -273,6 +287,9 @@ export default function ReportView({
   const [showVersions, setShowVersions] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const [navFolded, setNavFolded] = useState(() => loadNavFolded(window.innerWidth));
+  // Where the reader was in a report they left through a link — Back returns to that place
+  const leftAt = useRef(new Map<number, number>());
 
   useEffect(() => {
     let cancelled = false;
@@ -308,6 +325,34 @@ export default function ReportView({
   const report = loaded.id === reportId ? loaded.report : null;
   const images = loaded.id === reportId ? loaded.images : undefined;
   const error = loaded.id === reportId ? loaded.error : null;
+  const links = useMemo<ReportLinkMap>(
+    () =>
+      report?.reportLinks?.length
+        ? new Map(report.reportLinks.map((l) => [l.id, labelText(l.title)]))
+        : NO_REPORT_LINKS,
+    [report],
+  );
+
+  useLayoutEffect(() => {
+    const top = report ? leftAt.current.get(report.id) : undefined;
+    if (top === undefined || !report || !scrollRef.current) return;
+    leftAt.current.delete(report.id);
+    scrollRef.current.scrollTop = top;
+  }, [report]);
+
+  // A link to another report is an ordinary hash link (the Reports tab follows the address). A report opened from the list has no
+  // address of its own yet, so write it before leaving — otherwise Back would have nothing to return to.
+  const onReportClick = (e: MouseEvent) => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (!(e.target instanceof Element) || !e.target.closest('a[data-hub-link]')) return;
+    leftAt.current.set(reportId, scrollRef.current?.scrollTop ?? 0);
+    window.history.replaceState(window.history.state, '', hashForReport(reportId));
+  };
+
+  const toggleNav = () => {
+    setNavFolded(!navFolded);
+    saveNavFolded(!navFolded);
+  };
 
   // 판 이력 — 리포트가 도착한 뒤 (workspaceId, name) 으로 한 번. 실패는 조용히 넘긴다:
   // 이력을 못 받은 것이 리포트를 못 읽는 것은 아니므로 본문 렌더를 막지 않는다.
@@ -402,9 +447,21 @@ export default function ReportView({
     <div className="flex flex-col h-full min-h-0">
       {/* toolbar (dashboard chrome — excluded from the export) */}
       <div className="flex items-center justify-between gap-3 px-4 py-2 border-b border-gray-700 bg-gray-950 flex-shrink-0">
-        <span className="text-xs text-gray-400 truncate" title={labelText(title)}>
-          {labelText(title)}
-        </span>
+        <div className="flex items-center gap-2 min-w-0">
+          {report && report.meta?.layout !== 'plain' && (
+            <button
+              onClick={toggleNav}
+              aria-expanded={!navFolded}
+              className="text-xs rounded px-2 py-1 border flex-shrink-0 bg-gray-800 border-gray-600 text-gray-300 hover:text-white hover:border-gray-500"
+              title={navFolded ? L.navOpenTitle : L.navFoldTitle}
+            >
+              {navFolded ? L.navOpen : L.navFold}
+            </button>
+          )}
+          <span className="text-xs text-gray-400 truncate" title={labelText(title)}>
+            {labelText(title)}
+          </span>
+        </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {vdata != null && vdata.count > 1 && (
             <button
@@ -454,10 +511,12 @@ export default function ReportView({
       )}
 
       {/* scroll area hosting the natively-rendered report */}
-      <div className="flex-1 min-h-0 overflow-auto" ref={scrollRef}>
-        <style>{REPORT_CSS}</style>
+      <div className="flex-1 min-h-0 overflow-auto" ref={scrollRef} onClick={onReportClick}>
+        <style>{REPORT_CSS + SCREEN_CSS}</style>
         {report ? (
-          <ReportBody report={report} activeId={activeId} rootRef={rootRef} images={images} />
+          <ReportLinksContext.Provider value={links}>
+            <ReportBody report={report} activeId={activeId} rootRef={rootRef} images={images} navFolded={navFolded} />
+          </ReportLinksContext.Provider>
         ) : (
           <div className="p-6 text-xs text-gray-500">{L.loading}</div>
         )}
