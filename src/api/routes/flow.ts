@@ -6,6 +6,7 @@ import { notModified } from '../change-token';
 import { dayRange, weekSince } from '../../flow/day';
 import { localDate } from '../../util/local-time';
 import { nowView } from '../../flow/now';
+import { userWaiting } from '../../flow/waiting';
 import { dayThreads, threadOf } from '../../flow/threads';
 import { historyView } from '../../flow/history';
 import { messageView, readMessage } from '../../messaging/read-one';
@@ -55,6 +56,12 @@ export function registerFlowRoutes(app: FastifyInstance) {
     const since = weekSince();
     if (notModified(req, reply, `now:${ws}:${since}`, ['messages', 'message_targets', 'agents', 'entries', 'reports', 'report_status'])) return '';
     return nowView(ws, since);
+  });
+
+  // GET /waiting — what waits for the user in every workspace (src/flow/waiting.ts) · reads the database only, so it has a change token
+  app.get('/waiting', async (req, reply) => {
+    if (notModified(req, reply, 'waiting', ['reports', 'report_status'])) return '';
+    return userWaiting();
   });
 
   // GET /workspaces/:ws/threads?date=YYYY-MM-DD(허브 현지 · 기본 오늘) — 대화 줄기(D4)

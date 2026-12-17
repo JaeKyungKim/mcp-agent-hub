@@ -616,6 +616,7 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
       { sel: 'select', dx: 110 },
       { sel: 'nav', dx: 63, dy: 84 },
       { sel: 'span.uppercase', text: 'Agents', dx: 74, dy: 4 },
+      { sel: `section[aria-label="${L('내가 정할 것', 'Waiting for you')}"]` },
       { sel: `section[aria-label="${L('지금 기다리는 것', 'Waiting now')}"]` },
       { sel: `section[aria-label="${L('대화 줄기', 'Threads')}"]` },
       { sel: `section[aria-label="${L('누른 항목', 'Selected item')}"]` },

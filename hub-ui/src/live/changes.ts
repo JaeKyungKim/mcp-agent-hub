@@ -93,6 +93,8 @@ export const LIVE_DEPS = {
   // 11-07 메인 화면(Flow 탭 · src/flow/CLAUDE.md) — now · threads 는 서버가 싼 토큰을 건다(짝 = 서버 선언) ·
   // history 는 안 건다(감시 표 밖 재료 — 머신 · 상태 기록 · 기동) → 값은 그 라우트가 읽는 감시 표를 손으로(나머지는 60초 안전망)
   now: ['messages', 'message_targets', 'agents', 'entries', 'reports', 'report_status'],
+  // what waits for the user in every workspace (GET /waiting)
+  waiting: ['reports', 'report_status'],
   threads: ['messages', 'message_targets'],
   history: ['messages', 'message_targets', 'agents', 'entries', 'reports', 'report_status', 'shared_context', 'hub_files', 'hub_file_versions'],
   // 관리 탭 허브 전체 히스토리(11-18 · 기획 #2411 E · 서버 = history 와 같은 서비스 · 토큰 없음) — history 에서 agents · message_targets 를 뺐다:

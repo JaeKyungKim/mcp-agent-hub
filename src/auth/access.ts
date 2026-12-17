@@ -240,6 +240,7 @@ export const REST_ACCESS: Readonly<Record<string, Access>> = {
   'GET /messages/:id': { ...ms, read: true, note: '메시지 한 건 본문 — 메인 화면에서 누른 항목(11-07 · MCP get_message 와 같은 서비스 · 읽음 처리 없음)' },
   // 메인 화면(Flow 탭) 개편(11-07 · 기획 #2196 · src/flow/CLAUDE.md) — 목록 셋은 본문 없음(열람 기록 대상 아님) · 본문은 누른 한 건만
   'GET /workspaces/:ws/now': { ...ms, note: '지금 기다리는 것(답 없는 질문 · 안 받은 인계 · 꺼진 에이전트에 쌓인 메시지 · 결정 대기) — 본문 없음' },
+  'GET /waiting': { ...ms, note: '사용자가 정할 것 — 모든 워크스페이스의 결정 대기 리포트(정할 쪽 = user) · 본문 없음 · 대시보드 세션만' },
   'GET /workspaces/:ws/threads': { ...ms, note: '그날의 대화 줄기 — 본문 없음' },
   'GET /workspaces/:ws/history': { ...ms, note: '그날의 실행 히스토리 — 본문 없음 · 오류 · 경고는 넣지 않는다' },
   'GET /threads/:id': { ...ms, read: true, note: '줄기 하나의 본문 — 목록과 같은 묶기 · 읽음 처리 없음' },

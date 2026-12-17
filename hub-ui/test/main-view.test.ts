@@ -78,6 +78,7 @@ describe('① 서버 응답 꼴 = 화면의 꼴', () => {
     ['NowHandoff', now, 4],
     ['NowOffline', now, 3],
     ['NowReport', now, 6],
+    ['WaitingReport', read('../../src/flow/waiting.ts'), 7],
   ] as const) {
     test(`${name} 키가 같다`, () => {
       assert.deepEqual(keysOf(ui, `export interface ${name} {`), keysOf(src, `export interface ${name} {`, min));
@@ -602,6 +603,7 @@ describe('③ 자료 배선 — 주소 · 날짜 · 주기', () => {
     assert.deepEqual(mainUrls('ros 2', '2026-11-06'), {
       agents: '/api/agents?workspace=ros%202',
       now: '/api/workspaces/ros%202/now',
+      waiting: '/api/waiting',
       machines: '/api/machines',
       threads: '/api/workspaces/ros%202/threads?date=2026-11-06',
       history: '/api/workspaces/ros%202/history?date=2026-11-06',
@@ -609,7 +611,7 @@ describe('③ 자료 배선 — 주소 · 날짜 · 주기', () => {
     assert.equal(mainUrls(WS, null).history, `/api/workspaces/${WS}/history`);
   });
 
-  test('⭐ 곧바로 다섯 · 머신은 15초마다 · 나머지는 60초 안전망 · stop 뒤엔 없음', async () => {
+  test('⭐ 곧바로 여섯 · 머신은 15초마다 · 나머지는 60초 안전망 · stop 뒤엔 없음', async () => {
     const g = globalThis as unknown as { EventSource?: unknown };
     const prev = g.EventSource;
     g.EventSource = FakeEventSource;
@@ -627,11 +629,12 @@ describe('③ 자료 배선 — 주소 · 날짜 · 주기', () => {
       assert.deepEqual([...calls].sort(), [
         '/api/agents?workspace=ws',
         '/api/machines',
+        '/api/waiting',
         '/api/workspaces/ws/history?date=2026-11-06',
         '/api/workspaces/ws/now',
         '/api/workspaces/ws/threads?date=2026-11-06',
       ]);
-      assert.deepEqual([...patches].sort(), ['agents', 'history', 'machines', 'now', 'threads']);
+      assert.deepEqual([...patches].sort(), ['agents', 'history', 'machines', 'now', 'threads', 'waiting']);
       calls.length = 0;
       mock.timers.tick(MACHINES_POLL_MS);
       await new Promise((r) => setImmediate(r));
@@ -642,8 +645,8 @@ describe('③ 자료 배선 — 주소 · 날짜 · 주기', () => {
       assert.equal(calls.filter((c) => c === '/api/machines').length, 3, '30 · 45 · 60초');
       assert.deepEqual(
         calls.filter((c) => c !== '/api/machines').sort(),
-        ['/api/agents?workspace=ws', '/api/workspaces/ws/history?date=2026-11-06', '/api/workspaces/ws/now', '/api/workspaces/ws/threads?date=2026-11-06'],
-        '60초엔 나머지 넷이 한 번씩(안전망)',
+        ['/api/agents?workspace=ws', '/api/waiting', '/api/workspaces/ws/history?date=2026-11-06', '/api/workspaces/ws/now', '/api/workspaces/ws/threads?date=2026-11-06'],
+        '60초엔 나머지 다섯이 한 번씩(안전망)',
       );
       a.stop();
       d.stop();

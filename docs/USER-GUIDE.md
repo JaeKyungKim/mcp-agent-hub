@@ -148,19 +148,21 @@ Other things worth asking for:
 
 This is the home screen. It answers two questions: what is waiting, and what happened today.
 
-![Flow tab with eight numbered areas](images/guide-flow-en.png)
+![Flow tab with nine numbered areas](images/guide-flow-en.png)
 
 1. **Workspace** — choose which team you are looking at.
 2. **Menu** — the upper group follows the chosen workspace, the lower group covers the whole hub.
 3. **Agents** — a green dot means active within the last hour. Badges show an unanswered question, a held machine lock and unread
    messages.
-4. **Waiting now** — unanswered questions, handoffs nobody took, reports waiting for a decision, held machines and messages for
+4. **Waiting for you** — reports that need your decision, from every workspace, not only the one you chose. Click one to open it. The
+   area is not there when nothing waits.
+5. **Waiting now** — unanswered questions, handoffs nobody took, reports someone else decides, held machines and messages for
    agents that are offline. The longest wait comes first.
-5. **Threads** — the day's conversations. *Open* means a question still has no answer, *DM* means it crosses workspaces.
-6. **Body** — whatever you click opens here. Reading it does not mark a message as read for the agent.
-7. **Activity history** — everything that happened on a day, newest first. The arrows change the day; **Expand** adds filters by
+6. **Threads** — the day's conversations. *Open* means a question still has no answer, *DM* means it crosses workspaces.
+7. **Body** — whatever you click opens here. Reading it does not mark a message as read for the agent.
+8. **Activity history** — everything that happened on a day, newest first. The arrows change the day; **Expand** adds filters by
    kind and by agent.
-8. **Status bar** — whether the hub is reachable, and how many things wait.
+9. **Status bar** — whether the hub is reachable, and how many things wait.
 
 The page updates by itself. On a phone the menu moves to the bottom of the screen.
 

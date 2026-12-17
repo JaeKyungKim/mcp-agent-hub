@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   when only the status changed. Items can also say whose turn it is (`turn`) and what to ask (`ask`), and a decision can close items
   (`closes`). The receiver sees what changed since the last handoff and which items were dropped without a word. Handoffs written as
   plain text are stored and returned exactly as before. New arguments: `numbered` on `get_latest` and `get_entry`, `items` on `get_entry`.
+- The Flow tab starts with what waits for you: reports that need your decision, from every workspace (`GET /waiting`). Before, they were
+  shown only in the workspace you had chosen.
 - Reports link to each other: a number that a report names as a report ("report #12", "리포트 #12 · #14") opens that report when it
   exists in the same workspace, and Back returns to the place you were reading. This also works for reports registered before. An agent
   can write its own link text with `[text](#/reports/<number>)`. In a downloaded file these links are plain text.

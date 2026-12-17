@@ -8,17 +8,19 @@
 import { startLiveResource, type LiveResource } from '../../hooks/liveResource';
 import { LIVE_DEPS } from '../../live/changes';
 import type { MachineSummary } from '../machines/machinesView';
-import type { AgentRow, HistoryResponse, NowView, ThreadsResponse } from './mainView';
+import type { AgentRow, HistoryResponse, NowView, ThreadsResponse, UserWaiting } from './mainView';
 import { MACHINES_POLL_MS, SAFETY_NET_MS } from '../../pollPolicy';
 
 export interface MainData {
   agents: AgentRow[] | null;
   now: NowView | null;
+  /** What waits for the user in every workspace */
+  waiting: UserWaiting | null;
   machines: MachineSummary[] | null;
   threads: ThreadsResponse | null;
   history: HistoryResponse | null;
 }
-export const EMPTY_MAIN: MainData = { agents: null, now: null, machines: null, threads: null, history: null };
+export const EMPTY_MAIN: MainData = { agents: null, now: null, waiting: null, machines: null, threads: null, history: null };
 
 export function mainUrls(ws: string, date: string | null) {
   const w = encodeURIComponent(ws);
@@ -26,6 +28,7 @@ export function mainUrls(ws: string, date: string | null) {
   return {
     agents: `/api/agents?workspace=${w}`,
     now: `/api/workspaces/${w}/now`,
+    waiting: '/api/waiting',
     machines: '/api/machines',
     threads: `/api/workspaces/${w}/threads${q}`,
     history: `/api/workspaces/${w}/history${q}`,
@@ -47,13 +50,14 @@ function group(rs: LiveResource[]): MainHandle {
   return { reload: () => rs.forEach((r) => r.reload()), stop: () => rs.forEach((r) => r.stop()) };
 }
 
-/** 날짜와 무관한 셋 — 에이전트(왼쪽) · 지금 기다리는 것 · 머신 잠금(15초) */
+/** 날짜와 무관한 넷 — 에이전트(왼쪽) · 지금 기다리는 것 · 내가 정할 것(모든 워크스페이스) · 머신 잠금(15초) */
 export function startMainData(ws: string, h: MainHandlers): MainHandle {
   const u = mainUrls(ws, null);
   const f = h.fetch as ((url: string) => Promise<never>) | undefined;
   return group([
     startLiveResource<AgentRow[]>({ url: u.agents, intervalMs: SAFETY_NET_MS, live: { workspace: ws, tables: LIVE_DEPS.agents }, onData: (d) => h.data({ agents: d }), onError: h.error, fetch: f }),
     startLiveResource<NowView>({ url: u.now, intervalMs: SAFETY_NET_MS, live: { workspace: ws, tables: LIVE_DEPS.now }, onData: (d) => h.data({ now: d }), onError: h.error, fetch: f }),
+    startLiveResource<UserWaiting>({ url: u.waiting, intervalMs: SAFETY_NET_MS, live: { workspace: ws, tables: LIVE_DEPS.waiting }, onData: (d) => h.data({ waiting: d }), onError: h.error, fetch: f }),
     startLiveResource<{ machines: MachineSummary[] }>({ url: u.machines, intervalMs: MACHINES_POLL_MS, live: null, onData: (d) => h.data({ machines: d.machines }), onError: h.error, fetch: f }),
   ]);
 }

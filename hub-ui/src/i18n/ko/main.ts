@@ -113,6 +113,9 @@ export const main = {
     agents: (n: number) => `에이전트 ${n}`,
     /** 기다리는 것 한 줄의 종류 배지(KIND_WORD) */
     kindWord: { question: '질문', handoff: '인계', offline: '꺼짐', lock: '잠금', report: '결정' },
+    /** 맨 위 — 모든 워크스페이스에서 사용자가 정할 것(UserWaitingPanel.tsx) */
+    waitingTitle: '내가 정할 것',
+    waitingHint: (workspaces: number) => `결정 대기 리포트 · 워크스페이스 ${workspaces}곳 · 오래된 순서`,
     nowTitle: '지금 기다리는 것',
     /** min = 서버가 준 질문 기준(questionAfterMinutes) */
     nowHint: (min: number) => `오래 기다린 순서 · 질문은 ${min}분 뒤부터 · 7일`,

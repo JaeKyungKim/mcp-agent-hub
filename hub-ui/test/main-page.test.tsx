@@ -33,6 +33,7 @@ const FULL: MainData = {
     offline: { agents: 1, messages: 4, top: [{ agentId: `${WS}-sims-a`, pending: 4, lastSeen: iso(300) }] },
     reports: [],
   },
+  waiting: null,
   machines: [
     {
       name: 'mac-1',
@@ -120,6 +121,28 @@ describe('메인 화면 그려 보기', () => {
     const aside = h.slice(h.indexOf('<aside'), h.indexOf('</aside>'));
     const [on, off] = [aside.indexOf(`title="${WS}-core-mac"`), aside.indexOf(`title="${WS}-sims-a"`)];
     assert.ok(on > 0 && off > 0 && on < off, `online(core-mac) ${on} · offline(sims-a) ${off}`);
+  });
+
+  test('what waits for the user in every workspace — on top, opening the report, and not repeated in the list of this workspace', () => {
+    const report = (name: string, decider: string | null, reportId: number) => ({ name, title: `title ${name}`, reportId, setAt: iso(60), setBy: 'x', decider });
+    const now = { ...FULL.now!, reports: [report('mine', 'user', 11), report('theirs', 'pm', 12)] };
+    const waiting = {
+      reports: [
+        { workspace: 'team_b', name: 'far', title: 'far `plan`', reportId: 7, setAt: iso(3 * 24 * 60), setBy: 'y', reason: '**D1** or D2' },
+        { workspace: WS, name: 'mine', title: 'title mine', reportId: 11, setAt: iso(60), setBy: 'x', reason: null },
+      ],
+    };
+    const h = html({ ...FULL, now, waiting });
+    const [top, below] = [h.indexOf('aria-label="내가 정할 것"'), h.indexOf('aria-label="지금 기다리는 것"')];
+    assert.ok(top > 0 && top < below, 'on top');
+    const list = h.slice(top, below);
+    for (const s of ['href="#/reports/7"', 'team_b', 'far plan', 'D1 or D2', '3일째', 'href="#/reports/11"', '워크스페이스 2곳']) assert.ok(list.includes(s), `없다: ${s}`);
+    const rest = h.slice(below, h.indexOf('aria-label="대화 줄기"'));
+    assert.ok(rest.includes('title theirs') && !rest.includes('title mine'), 'the one the user decides stands above only');
+
+    assert.ok(!html({ ...FULL, waiting: { reports: [] } }).includes('내가 정할 것'), 'nothing to decide — nothing drawn');
+    const older = html({ ...FULL, now, waiting: null });
+    assert.ok(older.includes('title mine') && !older.includes('내가 정할 것'), 'not received (or an older hub) — the list of this workspace keeps it');
   });
 
   test('빈 자료 · 받기 전', () => {

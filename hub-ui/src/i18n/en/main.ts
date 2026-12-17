@@ -96,6 +96,8 @@ export const main: Dict['main'] = {
       lock: 'Lock',
       report: 'Decision',
     },
+    waitingTitle: 'Waiting for you',
+    waitingHint: (workspaces) => `Reports to decide · ${workspaces} ${pl(workspaces, 'workspace', 'workspaces')} · oldest first`,
     nowTitle: 'Waiting now',
     nowHint: (min) => `Longest waiting first · questions after ${min} min · 7 days`,
     loading: 'Loading…',

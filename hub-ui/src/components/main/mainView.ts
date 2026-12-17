@@ -49,6 +49,20 @@ export interface NowView {
   reports: NowReport[];
 }
 
+/** GET /waiting — what waits for the user in every workspace */
+export interface WaitingReport {
+  workspace: string;
+  name: string;
+  title: string;
+  reportId: number;
+  setAt: string;
+  setBy: string;
+  reason: string | null;
+}
+export interface UserWaiting {
+  reports: WaitingReport[];
+}
+
 export interface ThreadView {
   id: number;
   messageIds: number[];

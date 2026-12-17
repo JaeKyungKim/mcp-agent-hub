@@ -167,17 +167,17 @@ describe('⛔ 배선 게이트 — 화면이 실제로 구독하는가 (5초 폴
     });
   }
 
-  test('⭐ Flow 탭(메인 화면) — App 이 두 묶음을 부르고 · 다섯 자원이 제 표를 듣고 · 안전망 60초 · 머신만 15초', () => {
+  test('⭐ Flow 탭(메인 화면) — App 이 두 묶음을 부르고 · 여섯 자원이 제 표를 듣고 · 안전망 60초 · 머신만 15초', () => {
     const app = read('../src/App.tsx');
     assert.ok(app.includes('startMainData(') && app.includes('startDayData('), 'App.tsx 가 메인 화면 자료를 안 건다');
     const src = read(FILES['main/mainData.ts']);
-    for (const k of ['agents', 'now', 'threads', 'history'])
+    for (const k of ['agents', 'now', 'waiting', 'threads', 'history'])
       assert.match(src, new RegExp(`tables:\\s*LIVE_DEPS\\.${k}\\s*\\}`), `${k} 자원이 자기 표를 안 듣는다`);
     // 주기 둘의 정본 = pollPolicy.ts(11-13 #2211 G2 — 옛 MAIN_SAFETY_MS · MACHINES_POLL_MS = 숫자 · 머신은 주석으로만 Machines 탭과 맞췄다)
     assert.ok(SAFETY_NET_MS >= 60_000, `안전망이 ${SAFETY_NET_MS}ms — 60초 미만이면 안전망이 아니라 폴링이다`);
     assert.equal(MACHINES_POLL_MS, 15_000, '머신 잠금은 15초(machine_* 는 감시 표가 아니다 · Machines 탭과 같은 상수)');
     assert.match(src, /url: u\.machines, intervalMs: MACHINES_POLL_MS, live: null/);
-    assert.equal((src.match(/intervalMs: SAFETY_NET_MS/g) ?? []).length, 4, '머신 밖 넷은 안전망(60초)');
+    assert.equal((src.match(/intervalMs: SAFETY_NET_MS/g) ?? []).length, 5, '머신 밖 다섯은 안전망(60초)');
     assert.doesNotMatch(src, /intervalMs:\s*[\d_]+/, '주기를 숫자로 다시 적었다 — pollPolicy.ts 로');
   });
 

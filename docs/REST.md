@@ -97,6 +97,7 @@ curl http://127.0.0.1:4001/health
 | 경로 | 인자 | 돌려주는 것 |
 |---|---|---|
 | `GET /workspaces/:ws/now` | — | `{ workspace, since, questionAfterMinutes, questions, handoffs, handoffsFolded, offline: { agents, messages, top }, reports }` — 답 없는 질문(7일 · "N분째" · 30분 거르기는 화면) · 역할마다 가장 새 인계가 안 받힌 것(7일 넘은 것은 수만) · 꺼진 에이전트에 쌓인 7일 메시지 · 결정 대기 리포트. **본문 없음** · 변경 토큰(7일 경계는 시 단위) |
+| `GET /waiting` | — | `{ reports: [{ workspace, name, title, reportId, setAt, setBy, reason }] }` — **모든 워크스페이스**에서 사용자가 정할 것: 정할 쪽이 `user` 인 결정 대기 리포트(지금 판에 살아 있는 상태만 · 오래된 것부터 · 제목 · 이유는 앞 160자). **본문 없음** · 변경 토큰 |
 | `GET /workspaces/:ws/threads` | `date=YYYY-MM-DD`(허브 현지 · 기본 오늘) | `{ workspace, date, prevDate, nextDate, today, messages, threads: [{ id, messageIds, people, count, open, openQuestions, firstAt, lastAt, firstReplyAt, before, cross, types }] }` — 답 대상으로 이어진 메시지 · 같은 사람들 사이 30분 안의 새 메시지를 한 줄기로. **본문 없음** |
 | `GET /workspaces/:ws/history` | `date`(같다) | `{ workspace, date, prevDate, nextDate, today, lines: [{ kind, at, … }], counts, truncated, skipped }` — 새것부터 · `kind` = message · notice(허브 알림 묶음) · report · report_status · entry · entry_ack · machine(잠금 한 건에 한 줄 · 연장 수) · file · agent · context · hub_boot · migration. **본문 없음** · 오류 · 경고 없음 · 변경 토큰 없음(감시 표 밖을 읽는다 — 본문 ETag) |
 | `GET /messages/:id` | `workspace`(필수) | 한 건 **본문** — `{ id, from, fromWorkspace, isDirect, system, type, refMsgId, createdAt, targets, content, contentSize, threadId }` (MCP `get_message` 와 같은 조회 · 읽음 처리 없음 · 다른 워크스페이스 = 403) |
@@ -181,6 +182,7 @@ curl http://127.0.0.1:4001/health
 | `GET /messages` | 메시지(`agent_id` · `workspace` · `limit`) | |
 | `GET /messages/:id` | 위 "메인 화면" | |
 | `GET /workspaces/:ws/now` | 위 "메인 화면" | |
+| `GET /waiting` | 위 "메인 화면" | |
 | `GET /workspaces/:ws/threads` | 위 "메인 화면" | |
 | `GET /workspaces/:ws/history` | 위 "메인 화면" | |
 | `GET /threads/:id` | 위 "메인 화면" | |

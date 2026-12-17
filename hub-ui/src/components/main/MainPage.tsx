@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import AgentList from '../AgentList';
 import DetailPanel from './DetailPanel';
+import UserWaitingPanel from './UserWaitingPanel';
 import type { LiveStatus } from '../../live/changes';
 import type { MainData } from './mainData';
 import {
@@ -112,6 +113,7 @@ export default function MainPage({ workspace, data, sseStatus, onDate, onOpenTab
       ) : (
         <div className="flex-1 min-w-0 flex flex-col overflow-y-auto md:overflow-hidden md:flex-row">
           <main className="flex flex-col min-w-0 md:flex-1 md:min-h-0">
+            <UserWaitingPanel waiting={data.waiting} nowMs={nowMs} />
             <NowPanel workspace={workspace} data={data} locks={locks} nowMs={nowMs} onOpen={open} />
             <div className="flex md:flex-1 md:min-h-0 min-w-0">
               <ThreadsPanel workspace={workspace} threads={data.threads} onOpen={open} selectedId={selected?.kind === 'thread' ? selected.id : null} />
@@ -141,8 +143,10 @@ const KIND_TONE: Record<WaitItem['kind'], string> = {
 const KIND_WORD: Record<WaitItem['kind'], string> = liveTable((d) => d.main.page.kindWord);
 
 export function NowPanel({ workspace, data, locks, nowMs, onOpen }: { workspace: string | null; data: MainData; locks: ReturnType<typeof lockRows>; nowMs: number; onOpen: (t: Target) => void }) {
-  const { items, folded } = waitingItems(data.now, locks, workspace, nowMs);
-  const empty = nothingWaiting(data.now, nowMs, locks);
+  // Reports the user decides stand in the list above, for every workspace — here only the ones others decide
+  const now = data.now && data.waiting ? { ...data.now, reports: data.now.reports.filter((r) => r.decider !== 'user') } : data.now;
+  const { items, folded } = waitingItems(now, locks, workspace, nowMs);
+  const empty = nothingWaiting(now, nowMs, locks);
   const L = t().main.page;
   return (
     <section className="flex-shrink-0 md:max-h-[45%] flex flex-col min-h-0 border-b border-gray-700" aria-label={L.nowTitle}>

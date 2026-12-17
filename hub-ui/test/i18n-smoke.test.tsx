@@ -226,6 +226,7 @@ const FULL: MainData = {
       },
     ],
   },
+  waiting: { reports: [{ workspace: 'w2', name: 'plan', title: 'Plan', reportId: 3, setAt: iso(60), setBy: 'x', reason: null }] },
   machines: [MACHINE],
   threads: {
     workspace: WS,
