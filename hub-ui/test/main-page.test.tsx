@@ -173,6 +173,20 @@ describe('메인 화면 그려 보기', () => {
     assert.ok(h.includes('읽음 처리 없음'));
     assert.match(h, /fixed inset-0 z-40 md:static/, '폰에선 화면을 덮고 넓은 화면에선 옆 칸');
   });
+
+  // At about 870px the middle column was narrower than the 26rem panel, which then ran over the history column
+  test('opened item below xl takes the place of the threads list, so it never covers the history', () => {
+    const section = (h: string, label: string): string => h.match(new RegExp(`<section class="([^"]*)" aria-label="${label}"`))?.[1] ?? '';
+    const open = html(FULL, { initialSelected: { kind: 'message', id: 9860 } });
+    const detail = section(open, '누른 항목');
+    assert.match(detail, /(^| )md:flex-1( |$)/, 'below xl the panel fills the row');
+    assert.match(detail, /(^| )xl:w-\[26rem\]( |$)/, 'from xl it keeps its width beside the threads');
+    assert.doesNotMatch(detail, /(^| )md:w-\[26rem\]( |$)/, 'no fixed width below xl');
+    assert.match(section(open, '대화 줄기'), /(^| )md:hidden xl:flex( |$)/, 'threads step aside below xl while an item is open');
+    assert.doesNotMatch(section(html(FULL), '대화 줄기'), /md:hidden/, 'nothing open — threads stay');
+    const wide = section(html(FULL, { initialWide: true, initialSelected: { kind: 'message', id: 9860 } }), '누른 항목');
+    assert.match(wide, /(^| )md:w-\[26rem\]( |$)/, 'wide history keeps the side panel as it was');
+  });
 });
 
 // 11-14 리포트 #2211 대시보드-2 — 받은 본문을 넣은 그려 보기(SSR 은 effect 를 안 돌려 옛 시험은 "받기 전"만 봤다)

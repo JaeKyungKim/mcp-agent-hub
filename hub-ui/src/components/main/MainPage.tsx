@@ -83,7 +83,13 @@ export default function MainPage({ workspace, data, sseStatus, onDate, onOpenTab
         target={selected}
         onOpen={open}
         onClose={() => setSelected(null)}
-        className="fixed inset-0 z-40 md:static md:z-auto md:inset-auto md:w-[26rem] md:flex-shrink-0 md:border-l"
+        className={
+          wide
+            ? 'fixed inset-0 z-40 md:static md:z-auto md:inset-auto md:w-[26rem] md:flex-shrink-0 md:border-l'
+            : // Below xl the middle column is narrower than the panel's 26rem, so the panel ran over the history column.
+              // There the opened item takes the place of the threads list; from xl on the two stand side by side.
+              'fixed inset-0 z-40 md:static md:z-auto md:inset-auto md:flex-1 md:min-w-0 xl:flex-none xl:w-[26rem] xl:border-l'
+        }
       />
     ) : null;
 
@@ -116,7 +122,13 @@ export default function MainPage({ workspace, data, sseStatus, onDate, onOpenTab
             <UserWaitingPanel waiting={data.waiting} nowMs={nowMs} />
             <NowPanel workspace={workspace} data={data} locks={locks} nowMs={nowMs} onOpen={open} />
             <div className="flex md:flex-1 md:min-h-0 min-w-0">
-              <ThreadsPanel workspace={workspace} threads={data.threads} onOpen={open} selectedId={selected?.kind === 'thread' ? selected.id : null} />
+              <ThreadsPanel
+                workspace={workspace}
+                threads={data.threads}
+                onOpen={open}
+                selectedId={selected?.kind === 'thread' ? selected.id : null}
+                className={detail ? 'md:hidden xl:flex' : ''}
+              />
               {detail}
             </div>
           </main>
@@ -179,12 +191,12 @@ export function NowPanel({ workspace, data, locks, nowMs, onOpen }: { workspace:
   );
 }
 
-export function ThreadsPanel({ workspace, threads, onOpen, selectedId }: { workspace: string | null; threads: ThreadsResponse | null; onOpen: (t: Target) => void; selectedId: number | null }) {
+export function ThreadsPanel({ workspace, threads, onOpen, selectedId, className = '' }: { workspace: string | null; threads: ThreadsResponse | null; onOpen: (t: Target) => void; selectedId: number | null; className?: string }) {
   const list = threads ? sortThreads(threads.threads) : [];
   const openCount = list.filter((t) => t.open).length;
   const L = t().main.page;
   return (
-    <section className="flex-1 min-w-0 flex flex-col min-h-0" aria-label={L.threadsTitle}>
+    <section className={`flex-1 min-w-0 flex flex-col min-h-0 ${className}`} aria-label={L.threadsTitle}>
       <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-800">
         <span className="text-xs font-semibold text-gray-200">{L.threadsTitle}</span>
         <span className="text-[10px] text-gray-500">

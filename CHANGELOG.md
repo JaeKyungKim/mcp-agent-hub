@@ -43,6 +43,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   still to come.
 - `deploy-live.sh` no longer treats a lock file that changed only in this package's own version as a dependency change, so deploying a
   new release keeps the usual short restart.
+- In a window narrower than 1280 pixels, an item opened in the Flow tab no longer runs over the activity history: it takes the place
+  of the threads list until it is closed.
 
 ## [0.1.1] - 2026-12-15
 
