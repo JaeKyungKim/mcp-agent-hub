@@ -179,7 +179,10 @@ export const tools: Msgs = {
   // src/tools/unknown-args.ts:25
   "번호로 열 때는 id 칸입니다 — get_report(id=그 번호) · 또는 workspace + name 으로 그 이름의 최신본":
     "To open by number, the argument is id — get_report(id=that number) · or workspace + name for the latest version of that name",
-  // src/tools/unknown-args.ts:66
+  // src/tools/unknown-args.ts:27
+  "옛 이름은 받지 않습니다 — 지금 이름은 include_hidden 입니다(같은 뜻)":
+    "The old name is no longer accepted — the name is now include_hidden (same meaning)",
+  // src/tools/unknown-args.ts:68
   "{0} 는 칸 {1}{2} 를 받지 않습니다 — 아무것도 하지 않았습니다. 받는 칸: {3}":
     "{0} does not accept {1}{2} — nothing was done. Accepted arguments: {3}",
   // src/tools/unknown-args.ts:66

@@ -55,7 +55,8 @@ export default {
         {
           file: MACH,
           // 11-14(리포트 #2201 ②) 사실 꼴로 바뀐 같은 자리 · 11-17 2a-3 문장 끝(로그인이 켜진 허브는 401) · 11-30 D17 후속 허브별 자리 — 뜻 그대로(머리 한 마디를 뺀다)
-          from: "  '404 = 없는 머신·잠금 · 연결 실패·5xx = 일시 오류. ' +\n  '셸에서 오는 호출은 머리 Authorization: Bearer 의 스크립트 토큰(issue_script_token 이 ~/.claude/hub-script-token 에 둔 것 · 허브 여럿에 붙은 기기에 나중에 더한 허브면 ~/.claude/mcphub-ca.d/<이름표>.script-token)을 받습니다 — 로그인이 켜진 허브(HTTPS · 계정)는 그 머리가 없으면 401 입니다. ';",
+          // 12-18 the token file paths left the description (the 401 body names them) — same place, same meaning
+          from: "  '404 = 없는 머신·잠금 · 연결 실패·5xx = 일시 오류. ' +\n  '셸에서 오는 호출은 머리 Authorization: Bearer 의 스크립트 토큰(issue_script_token 으로 받는다)을 받습니다 — 로그인이 켜진 허브(HTTPS · 계정)는 그 머리가 없으면 401 이고, 401 본문에 토큰 파일 자리가 있습니다. ';",
           to: "  '404 = 없는 머신·잠금 · 연결 실패·5xx = 일시 오류. ';",
         },
       ],

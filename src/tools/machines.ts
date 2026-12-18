@@ -90,7 +90,7 @@ const WAIT_URL_NOTE =
   '**이 호출이 줄의 생존 신호입니다** — 줄에 선 잠금은 10분 넘게 소식이 없으면 줄에서 빠집니다' +
   '(MCP 툴로 줄을 섰으면 이 에이전트가 허브를 부르는 동안에도 줄에 남고, 차례가 오면 허브 알림이 옵니다). ' +
   '404 = 없는 머신·잠금 · 연결 실패·5xx = 일시 오류. ' +
-  '셸에서 오는 호출은 머리 Authorization: Bearer 의 스크립트 토큰(issue_script_token 이 ~/.claude/hub-script-token 에 둔 것 · 허브 여럿에 붙은 기기에 나중에 더한 허브면 ~/.claude/mcphub-ca.d/<이름표>.script-token)을 받습니다 — 로그인이 켜진 허브(HTTPS · 계정)는 그 머리가 없으면 401 입니다. ';
+  '셸에서 오는 호출은 머리 Authorization: Bearer 의 스크립트 토큰(issue_script_token 으로 받는다)을 받습니다 — 로그인이 켜진 허브(HTTPS · 계정)는 그 머리가 없으면 401 이고, 401 본문에 토큰 파일 자리가 있습니다. ';
 
 export function registerJoinMachine(server: McpServer) {
   server.registerTool(
@@ -295,7 +295,7 @@ export function registerClaimMachine(server: McpServer) {
         `허브가 스스로 늘리고, 세션이 죽으면 약 ${LEASE_DEFAULT_MIN}분 안에 풀립니다. 임대를 길게 밝히면 세션이 죽어도 그만큼 남습니다. ` +
         `자동 연장 상한 = 잡힌 시각 + 예상 + max(${AUTO_CAP_MARGIN_MIN}분, 예상의 50%)(예상이 없으면 + ${AUTO_CAP_NO_EXPECTED_MIN}분 · 응답의 auto_extend_until) — ` +
         `그러니 expected_minutes(선택 · 최대 ${EXPECTED_MAX_MIN} · 다른 에이전트에게도 보인다)를 **넉넉히** 밝히세요. 허브가 더 늘리지 않는 끝이 10분 안으로 들어오면 알림이 오고, 계속 쓰려면 extend_claim 으로 직접 잇습니다. ` +
-        '자동 연장의 신호는 그 세션이 살아 있다는 것(툴 호출 · 열린 스트림)이지 셸 명령이 살아 있다는 뜻이 아니고, 상한을 넘겨 도는 셸 명령 하나는 그동안 extend_claim 을 부를 수 없습니다. note 에 무엇을 하는지 적으세요(착수 통지 대신). ' +
+        '자동 연장의 신호는 그 세션이 살아 있다는 것(툴 호출 · 열린 스트림)이지 셸 명령이 살아 있다는 뜻이 아니고, 상한을 넘겨 도는 셸 명령 하나는 그동안 extend_claim 을 부를 수 없습니다. note 에 무엇을 하는지 적으세요 — 쥔 쪽과 줄을 보는 다른 에이전트에게 보입니다. ' +
         `줄에서 기다리다 잡힘 · 만료 · 사용자 강제 해제 · 자동 연장 상한의 끝 10분 전 · 잠금을 잃은 동안 남이 잡음은 **허브 알림**(보낸 쪽 ${MACHINES_SENDER} · 답장은 받지 않음)으로 수신함에 옵니다. ` +
         '같은 머신에 이미 쥐었거나 줄에 섰으면 새로 만들지 않고 그것을 돌려줍니다(already). 끝나면 반드시 release_machine. ' +
         `셸 명령 하나의 수명에 잠금을 묶는 감싸기 ${RUN_ON_MACHINE_SCRIPT}(REST 로 잡고 · 실행 중 연장 · 비정상 종료에도 풀고 · 잠금을 잃으면 그 명령만 멈춘다)가 허브가 권하는 스크립트 목록(GET /scripts)에 있습니다. ` +
@@ -318,7 +318,7 @@ export function registerClaimMachine(server: McpServer) {
           .describe(
             `예상 걸리는 시간(분) · 1~${EXPECTED_MAX_MIN} — 넉넉히(다른 에이전트에게 보이고 · 자동 연장 상한의 바탕)`,
           ),
-        note: z.string().optional().describe('무엇을 하는지(착수 통지 대신 · 500자까지)'),
+        note: z.string().optional().describe('무엇을 하는지(쥔 쪽 · 줄을 보는 다른 에이전트에게 보인다 · 500자까지)'),
         from_agent_id: z.string().describe(FROM_AGENT),
       },
     },

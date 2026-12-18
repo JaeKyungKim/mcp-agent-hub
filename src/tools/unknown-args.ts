@@ -23,6 +23,8 @@ export const UNKNOWN_ARG_HINTS: Readonly<Record<string, Readonly<Record<string, 
   send_message: { ref_msg_id: () => tr`답장은 reply_message(ref_msg_id=그 번호) — send_message 는 답장 연결을 만들지 않습니다` },
   // 10-19 17:48 라이브 실제 1건(로그 [MCP] Unknown args: tool=get_report, keys=report_id)
   get_report: { report_id: () => tr`번호로 열 때는 id 칸입니다 — get_report(id=그 번호) · 또는 workspace + name 으로 그 이름의 최신본` },
+  // 12-18 옛 이름을 스키마에서 뺐다(include_hidden 과 같은 뜻이던 칸)
+  list_reports: { include_closed: () => tr`옛 이름은 받지 않습니다 — 지금 이름은 include_hidden 입니다(같은 뜻)` },
 };
 
 /** 아는 실수의 안내(글의 언어 = tr) — 표에 없으면 undefined · 원형의 이름(constructor …)은 칸 이름일 뿐이다 */

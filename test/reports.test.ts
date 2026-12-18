@@ -703,7 +703,7 @@ describe('reports — favorites (★, name 기준)', () => {
     assert.equal(noRep.statusCode, 404, '닫을 리포트가 없으면 404');
   });
 
-  test('MCP list_reports도 종료본을 기본 제외 · include_closed로 포함', async () => {
+  test('MCP list_reports도 종료본을 기본 제외 · include_hidden으로 포함', async () => {
     const NAME = 'mcp-closed-visibility';
     await call('register_report', {
       workspace: 'rep',
@@ -719,9 +719,9 @@ describe('reports — favorites (★, name 기준)', () => {
       !def.reports.some((r: { name: string | null }) => r.name === NAME),
       'MCP 기본 목록에서도 제외',
     );
-    const inc = await call('list_reports', { workspace: 'rep', include_closed: true });
+    const inc = await call('list_reports', { workspace: 'rep', include_hidden: true });
     const row = inc.reports.find((r: { name: string | null }) => r.name === NAME);
-    assert.ok(row, 'include_closed면 포함');
+    assert.ok(row, 'include_hidden이면 포함');
     assert.equal(!!row.closed, true, 'closed 플래그 노출');
   });
 

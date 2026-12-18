@@ -30,6 +30,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   report, entry, file and machine-lock tools already did: one connection works as the first agent ID it used, or a role derived from it.
   Every `identity_mismatch` refusal now says how to work as another agent (open a new hub connection).
 
+### Removed
+
+- `list_reports` no longer accepts `include_closed`, an older name for `include_hidden`. A call that still sends it is refused with
+  `unknown_arguments` and a hint to use `include_hidden`.
+
 ### Fixed
 
 - The Files and Search tabs describe how they work now: deleting files needs a sign-in, and search covers handoffs and, with a

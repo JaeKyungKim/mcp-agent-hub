@@ -289,7 +289,7 @@ describe('③ 숨김 · 열면 알림', () => {
     await reg('hid-b');
     assert.equal(await row('hid-a'), undefined);
     assert.ok(await row('hid-a', { include_hidden: true }));
-    assert.ok(await row('hid-a', { include_closed: true }), '옛 이름도 같은 뜻');
+    // 12-18 옛 이름 include_closed 는 스키마에서 뺐다 — 거절과 힌트는 test/unknown-args.test.ts(registerAllTools 길)
     const only = await listAll({ status: ['transferred'] });
     assert.ok(
       only.every((r) => r.status === 'transferred') && only.some((r) => r.name === 'hid-a'),

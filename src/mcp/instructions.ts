@@ -41,7 +41,7 @@ export function serverInstructions(restBase: string): string {
     `  ${tr`(${agentIdPlaceholder()} = register_agent 가 준 자기 ID)`}`,
     `  ${inboxFacts()}`,
     tr`- read_messages 의 기본 호출(last_n 없이)은 받은 메시지를 읽음 처리하고, 모든 호출이 허브에 활동 시각을 씁니다 — 개수만 볼 때는 위 주소.`,
-    tr`- MCP 세션은 initialize 마다 하나씩 생기고 DELETE /mcp 로 닫힙니다 — 닫지 않은 세션은 1시간 쉬면 허브가 치웁니다.`,
+    tr`- MCP 세션은 initialize 마다 하나씩 생깁니다 — MCP 클라이언트는 세션을 스스로 닫고, HTTP 로 직접 부르는 스크립트는 DELETE /mcp 로 닫습니다 · 닫지 않은 세션은 1시간 쉬면 허브가 치웁니다.`,
     tr`- 허브가 권하는 스크립트 목록(메시지 기다리기 · 머신 잠금 · 쓰는 법 · 종료 코드 · sha256): GET ${restBase}/scripts`,
     // 2a-1 ⑦(I9 · I15) — 로그인이 필요해진 세션의 모델은 클라이언트가 만든 한 줄만 본다(K1) → 세션 시작 때 미리 알린다(11-14 사실 꼴로)
     tr`- 허브 툴이 '로그인 필요'(needs authentication)나 failed 로 사라지면: MCP 로그인은 에이전트가 할 수 없고 사람이 그 머신에서 합니다` +

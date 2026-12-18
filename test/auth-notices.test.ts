@@ -1039,10 +1039,13 @@ describe('2a-2 ⑥ 대시보드 — 스크립트 토큰 줄 · 회수 · 셸 쓰
     const server = new McpServer({ name: 'notice-test-6', version: '0.0.0' });
     registerAllTools(server);
     const claim = (server as unknown as { _registeredTools: Record<string, { description?: string }> })._registeredTools.claim_machine;
-    // 11-14(리포트 #2201 ②) — 지시("붙이세요") 대신 사실: 셸 호출이 받는 머리 · 토큰 자리 · 받는 툴
+    // 11-14(리포트 #2201 ②) — 지시("붙이세요") 대신 사실: 셸 호출이 받는 머리 · 받는 툴
     assert.match(
       claim.description ?? '',
-      /머리 Authorization: Bearer 의 스크립트 토큰\(issue_script_token 이 ~\/\.claude\/hub-script-token 에 둔 것 · 허브 여럿에 붙은 기기에 나중에 더한 허브면 ~\/\.claude\/mcphub-ca\.d\/<이름표>\.script-token\)을 받습니다/,
+      /머리 Authorization: Bearer 의 스크립트 토큰\(issue_script_token 으로 받는다\)을 받습니다/,
     );
+    // 12-18 토큰 파일 자리는 401 본문 · /help/login 7 절이 말한다 — 툴 설명에 경로를 되풀이하지 않는다
+    assert.doesNotMatch(claim.description ?? '', /~\/\.claude\//);
+    assert.match(claim.description ?? '', /401 본문에 토큰 파일 자리가 있습니다/);
   });
 });

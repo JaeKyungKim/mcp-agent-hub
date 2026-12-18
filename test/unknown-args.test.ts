@@ -72,6 +72,14 @@ describe('모르는 인자 거절 — registerAllTools 길', () => {
     assert.match(r.json.hint, /get_report\(id=/);
   });
 
+  test('① list_reports 에 옛 이름 include_closed → include_hidden 힌트(12-18 스키마에서 뺌)', async () => {
+    const r = await call('list_reports', { workspace: 'ua', include_closed: true });
+    assert.equal(r.json.error, 'unknown_arguments', JSON.stringify(r.json));
+    assert.deepEqual(r.json.unknown, ['include_closed']);
+    assert.match(r.json.hint, /include_hidden/);
+    assert.ok(r.json.accepted.includes('include_hidden'));
+  });
+
   test('① 힌트가 없는 칸 · 여러 칸 — 이름을 모두 · hint 칸 없음', async () => {
     const r = await call('list_agents', { workspace: 'ua', limit_rows: 5, verbose: true });
     assert.equal(r.json.error, 'unknown_arguments');

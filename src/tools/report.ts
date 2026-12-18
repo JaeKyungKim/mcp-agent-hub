@@ -270,7 +270,6 @@ export function registerListReports(server: McpServer) {
           .boolean()
           .optional()
           .describe(`${HIDDEN_LABELS} 상태도 포함 (기본 false=제외)`),
-        include_closed: z.boolean().optional().describe('옛 이름 — include_hidden 과 같다'),
         status: z
           .array(z.string())
           .optional()
@@ -280,7 +279,7 @@ export function registerListReports(server: McpServer) {
         before_id: z.number().optional().describe('이 id 보다 오래된 것만 — 잘린 응답의 next_before_id 로 이어 받기'),
       },
     },
-    async ({ workspace, from_agent_id, include_hidden, include_closed, status, category, limit, before_id }) => {
+    async ({ workspace, from_agent_id, include_hidden, status, category, limit, before_id }) => {
       const ws = db.select().from(workspaces).where(eq(workspaces.id, workspace)).get();
       if (!ws) return err('workspace_not_found', tr`워크스페이스 ${workspace}가 존재하지 않습니다.`);
       const bad = unknownStates(status ?? []);
@@ -290,7 +289,7 @@ export function registerListReports(server: McpServer) {
       const cats = category !== undefined ? [category.trim()] : [];
       const badCat = unknownCategories(cats);
       if (badCat.length) return err('invalid_category', tr`모르는 대분류: ${badCat.join(', ')} — ${REPORT_CATEGORIES.join(' · ')} 중에서.`);
-      const hidden = hiddenModeOf(include_hidden || include_closed ? 'include' : undefined);
+      const hidden = hiddenModeOf(include_hidden ? 'include' : undefined);
       const n = clampLimit(limit, 100, 500);
       const { from, args } = reportListFrom({ workspace, hidden, states: status, categories: cats, agentId: from_agent_id, beforeId: before_id });
       const rows = sqlite

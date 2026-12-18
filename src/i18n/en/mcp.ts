@@ -16,8 +16,8 @@ export const mcp: Msgs = {
   '({0} = register_agent 가 준 자기 ID)': '({0} = your own ID that register_agent gave you)',
   '- read_messages 의 기본 호출(last_n 없이)은 받은 메시지를 읽음 처리하고, 모든 호출이 허브에 활동 시각을 씁니다 — 개수만 볼 때는 위 주소.':
     '- A default read_messages call (without last_n) marks the received messages as read, and every call writes an activity time to the hub — to only see the count, use the address above.',
-  '- MCP 세션은 initialize 마다 하나씩 생기고 DELETE /mcp 로 닫힙니다 — 닫지 않은 세션은 1시간 쉬면 허브가 치웁니다.':
-    '- An MCP session is created per initialize and closed by DELETE /mcp — a session left open is cleaned up by the hub after 1 hour idle.',
+  '- MCP 세션은 initialize 마다 하나씩 생깁니다 — MCP 클라이언트는 세션을 스스로 닫고, HTTP 로 직접 부르는 스크립트는 DELETE /mcp 로 닫습니다 · 닫지 않은 세션은 1시간 쉬면 허브가 치웁니다.':
+    '- An MCP session is created per initialize — an MCP client closes its sessions by itself, and a script calling over HTTP directly closes one with DELETE /mcp · a session left open is cleaned up by the hub after 1 hour idle.',
   '- 허브가 권하는 스크립트 목록(메시지 기다리기 · 머신 잠금 · 쓰는 법 · 종료 코드 · sha256): GET {0}/scripts':
     '- List of scripts the hub recommends (waiting for messages · machine lock · usage · exit codes · sha256): GET {0}/scripts',
   // sign-in line (split in two like the Korean)
