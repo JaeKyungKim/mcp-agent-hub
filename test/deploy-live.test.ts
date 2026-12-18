@@ -40,7 +40,8 @@ const fwd = (p: string) => p.replace(/\\/g, '/');
 const WIN_ONLY = process.platform !== 'win32' && 'Windows 만 — 이 PC 의 라이브 배포 길(netstat -ano · tasklist · taskkill · cygpath)';
 const PATH_KEY = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
 const ROOTS: string[] = [];
-const PIDS: number[] = [];
+/** Each box's fake-hub REST port: hubs are stopped through it, never by pid (see the comment in after()) */
+const HUB_PORTS: number[] = [];
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync(
@@ -70,8 +71,10 @@ const write = (st) => fs.writeFileSync(S, JSON.stringify(st));
 const [cmd, app] = process.argv.slice(2);
 fs.appendFileSync(LOG, 'pm2 ' + cmd + (app ? ' ' + app : '') + '\\n');
 const st = read();
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Stop = ask the box's hub to exit through its port, not kill a recorded pid (Windows soon reuses the pid of an exited process)
+const bye = () => fetch('http://127.0.0.1:' + process.env.FAKE_PORT_API + '/__exit').catch(() => {});
+const down = () => new Promise((ok) => { const s = require('net').connect(Number(process.env.FAKE_PORT_API), '127.0.0.1'); s.once('connect', () => { s.destroy(); ok(false); }); s.once('error', () => ok(true)); });
 (async () => {
   if (cmd === 'jlist') {
     const list = Object.entries(st).map(([name, a]) => ({ name, pid: a.pid, pm2_env: { status: a.status, pm_cwd: a.cwd, env: { HUB_TOKEN: a.token || '' } } }));
@@ -82,7 +85,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const a = st[app];
   if (!a) process.exit(1);
   if (cmd === 'stop') {
-    if (a.pid && alive(a.pid)) { process.kill(a.pid); for (let i = 0; i < 50 && alive(a.pid); i++) await sleep(100); }
+    if (a.pid) { await bye(); for (let i = 0; i < 50 && !(await down()); i++) await sleep(100); }
     a.status = 'stopped'; a.pid = 0; write(st);
     return;
   }
@@ -92,7 +95,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const c = spawn(process.execPath, [process.env.FAKE_HUB_JS, a.cwd, process.env.FAKE_PORT_MCP, process.env.FAKE_PORT_API], { detached: true, stdio: 'ignore', windowsHide: true });
       c.unref();
       a.pid = c.pid;
-      fs.appendFileSync(process.env.FAKE_PIDS, c.pid + '\\n');
     }
     a.status = 'online'; write(st);
     return;
@@ -107,7 +109,7 @@ const [dir, pm, pa] = process.argv.slice(2);
 let commit = null;
 try { commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: dir, encoding: 'utf8', windowsHide: true }).trim(); } catch {}
 const body = JSON.stringify({ status: 'ok', commit, dirty: false, boot: 'tsx' });
-const h = (q, s) => { s.setHeader('content-type', 'application/json'); s.end(q.url === '/health' ? body : '{}'); };
+const h = (q, s) => { if (q.url === '/__exit') { s.end('{}', () => process.exit(0)); return; } s.setHeader('content-type', 'application/json'); s.end(q.url === '/health' ? body : '{}'); };
 http.createServer(h).listen(Number(pm), '127.0.0.1');
 http.createServer(h).listen(Number(pa), '127.0.0.1');
 setTimeout(() => process.exit(0), 10 * 60 * 1000);
@@ -217,6 +219,7 @@ async function box(envLines: string[] = [], opts: { tlsFromLive?: boolean } = {}
   const dev = join(T, 'dev');
   const live = join(T, 'mcphub-live');
   const [mcp, api] = [await freePort(), await freePort()];
+  HUB_PORTS.push(api);
   const b: Box = {
     T,
     dev,
@@ -296,7 +299,6 @@ async function box(envLines: string[] = [], opts: { tlsFromLive?: boolean } = {}
     FAKE_LOG: b.log,
     FAKE_PM2_STATE: b.pm2State,
     FAKE_HUB_JS: join(T, 'fake-hub.cjs'),
-    FAKE_PIDS: join(T, 'pids'),
     FAKE_PORT_MCP: String(mcp),
     FAKE_PORT_API: String(api),
     HUB_TLS_DIR: fwd(join(T, 'no-tls')), // 인증서 없음 = http(이 PC 의 허브 인증서를 보지 않게)
@@ -364,15 +366,12 @@ function deploy(
 }
 const liveHead = (b: Box) => git(b.live, 'rev-parse', '--short', 'HEAD');
 
-after(() => {
-  for (const T of ROOTS) for (const p of lines(join(T, 'pids'))) PIDS.push(Number(p));
-  for (const pid of PIDS) {
-    try {
-      process.kill(pid);
-    } catch {
-      // 이미 없다
-    }
-  }
+after(async () => {
+  // End the fake hubs through each box's port, never by a recorded pid. A hub stopped earlier (pm2 stop) has exited, and
+  // Windows soon hands its pid to another process: killing it ended an unrelated process with exit code 1 and no output,
+  // such as a git child of a test file running in parallel or that test process itself. At most one hub runs per box.
+  await Promise.all(HUB_PORTS.map((p) => fetch(`http://127.0.0.1:${p}/__exit`).catch(() => {})));
+  for (const p of HUB_PORTS) for (let i = 0; i < 50 && (await listening(p)); i++) await new Promise((r) => setTimeout(r, 100));
   for (const T of ROOTS) {
     try {
       execFileSync(
