@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
+Handoffs that carry items on by number, links between reports and a list of what waits for you. No database migration.
+
 ### Added
 
 - Handoffs can carry items on without writing them again. Every item of `decided`, `pending` and `next_actions` has a number — the entry
@@ -21,11 +25,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   can write its own link text with `[text](#/reports/<number>)`. In a downloaded file these links are plain text.
 - The contents menu on the left of a report can be folded away. The browser remembers the choice; on a narrow screen the menu starts
   folded.
+- A user guide with screenshots, in English and Korean: the first account, connecting Claude Code and the dashboard tab by tab
+  ([docs/USER-GUIDE.md](docs/USER-GUIDE.md)).
 
 ### Changed
 
-- A user guide with screenshots, in English and Korean: the first account, connecting Claude Code and the dashboard tab by tab
-  ([docs/USER-GUIDE.md](docs/USER-GUIDE.md)).
 - `send_message`, `send_direct_message`, `reply_message` and `read_messages` refuse another agent's ID with `identity_mismatch`, as the
   report, entry, file and machine-lock tools already did: one connection works as the first agent ID it used, or a role derived from it.
   Every `identity_mismatch` refusal now says how to work as another agent (open a new hub connection).
@@ -96,6 +100,7 @@ first public version contains instead of replaying that history.
   systemd unit so the hub starts at boot.
 - Project files: security policy, code of conduct, contributing guide, guidance for coding agents, and CI.
 
-[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JaeKyungKim/mcp-agent-hub/releases/tag/v0.1.0
