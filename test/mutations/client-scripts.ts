@@ -27,6 +27,19 @@ export default {
       ],
       expect: [/^㉕ PowerShell 판 — 허브에 못 닿으면 3/],
     },
+    // Windows PowerShell refuses valid JSON with keys that differ only by case (~/.claude.json with D:/x and d:/x)
+    {
+      id: 'CS1b',
+      name: 'ps1: no second parser when ConvertFrom-Json refuses the file',
+      edits: [{ file: PS, from: '  try { return (ConvertFrom-Json -InputObject $text) } catch { $why = $_ }', to: '  return (ConvertFrom-Json -InputObject $text)' }],
+      expect: [/^㉗ PowerShell version — folders that differ only by case/, /^㉗-b FromJson/],
+    },
+    {
+      id: 'CS1c',
+      name: 'ps1: an entry in a file it could not read is replaced',
+      edits: [{ file: PS, from: '    } elseif ($cjBad) {', to: '    } elseif ($false) {' }],
+      expect: [/^㉘ PowerShell version — a ~\/\.claude\.json it cannot read is left alone/],
+    },
     // M13
     {
       id: 'CS2',

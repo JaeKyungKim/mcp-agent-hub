@@ -124,12 +124,48 @@ function HandJson([string]$json) {
 }
 # 같은 파일 자리인가 — 역슬래시 · 대소문자 무시
 function SamePath([string]$a, [string]$b) { $a.Replace('\', '/').ToLowerInvariant() -eq $b.Replace('\', '/').ToLowerInvariant() }
-function LoadJson([string]$path) { [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8) | ConvertFrom-Json }
-function Show([string]$p) { $p.Replace('\', '/') }
-function Prop($o, [string]$n) {
-  if ($o -is [Management.Automation.PSCustomObject] -and $o.PSObject.Properties[$n]) { $o.PSObject.Properties[$n].Value } else { $null }
+# JSON text -> object. ConvertFrom-Json of Windows PowerShell 5.1 refuses an object whose keys differ only by case. That is valid JSON, and
+#   ~/.claude.json has it under `projects` once a folder was opened as D:/x and as d:/x. JavaScriptSerializer tells case apart, so it reads
+#   the text then; only the objects with such keys become case-sensitive dictionaries — use Prop · Entries · IsObj on parsed JSON, not PSObject.
+function FromJson([string]$text) {
+  try { return (ConvertFrom-Json -InputObject $text) } catch { $why = $_ }
+  try {
+    Add-Type -AssemblyName System.Web.Extensions
+    $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $ser.MaxJsonLength = [int]::MaxValue
+    $v = $ser.DeserializeObject($text)
+  } catch { throw $why }
+  CaseJson $v $ser
 }
-function Entries($o) { if ($o -is [Management.Automation.PSCustomObject]) { $o.PSObject.Properties } }
+# Parsed value -> what ConvertFrom-Json would give · parts without such keys go through ConvertFrom-Json itself (fast, same types)
+function CaseJson($v, $ser) {
+  if (-not ($v -is [Collections.IDictionary] -or $v -is [array])) { return $v }
+  try { return ,(ConvertFrom-Json -InputObject $ser.Serialize($v)) } catch {}
+  if ($v -is [array]) {
+    $a = New-Object object[] $v.Count
+    for ($i = 0; $i -lt $a.Count; $i++) { $a[$i] = CaseJson $v[$i] $ser }
+    return ,$a
+  }
+  $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+  $twins = @($v.Keys | Where-Object { $_ -eq '' -or -not $seen.Add($_) }).Count -gt 0
+  $o = if ($twins) { New-Object Collections.Specialized.OrderedDictionary ([StringComparer]::Ordinal) } else { New-Object psobject }
+  foreach ($k in @($v.Keys)) {
+    $x = CaseJson $v[$k] $ser
+    if ($twins) { $o.Add($k, $x) } else { Add-Member -InputObject $o -MemberType NoteProperty -Name $k -Value $x }
+  }
+  $o
+}
+function LoadJson([string]$path) { FromJson ([IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)) }
+function Show([string]$p) { $p.Replace('\', '/') }
+function IsObj($o) { $o -is [Management.Automation.PSCustomObject] -or $o -is [Collections.IDictionary] }
+function Prop($o, [string]$n) {
+  if ($o -is [Collections.IDictionary]) { $o[$n] }
+  elseif ($o -is [Management.Automation.PSCustomObject] -and $o.PSObject.Properties[$n]) { $o.PSObject.Properties[$n].Value } else { $null }
+}
+function Entries($o) {
+  if ($o -is [Collections.IDictionary]) { foreach ($k in @($o.Keys)) { [pscustomobject]@{ Name = $k; Value = $o[$k] } } }
+  elseif ($o -is [Management.Automation.PSCustomObject]) { $o.PSObject.Properties }
+}
 # (배열은 파이프라인으로 풀어 낸다 — 부르는 쪽이 @( ) 로 받는다)
 function ArgsOf($v) { $a = Prop $v 'args'; if ($a -is [array]) { $a } }
 # 항목(url · args)에서 MCP 포트를 가리키는 주소
@@ -454,10 +490,10 @@ function RunExe([string]$exe, [string[]]$argv) {
 }
 # 값 → 키를 정렬한 JSON(칸 비교용)
 function Canon($v) {
-  if ($v -is [Management.Automation.PSCustomObject]) {
-    $names = [string[]]@($v.PSObject.Properties | ForEach-Object { $_.Name })
+  if (IsObj $v) {
+    $names = [string[]]@(Entries $v | ForEach-Object { $_.Name })
     [Array]::Sort($names, [StringComparer]::Ordinal)
-    $parts = foreach ($k in $names) { (ConvertTo-Json -InputObject $k -Compress) + ':' + (Canon $v.PSObject.Properties[$k].Value) }
+    $parts = foreach ($k in $names) { (ConvertTo-Json -InputObject $k -Compress) + ':' + (Canon (Prop $v $k)) }
     return '{' + (@($parts) -join ',') + '}'
   }
   if ($v -is [array]) { $parts = foreach ($x in $v) { Canon $x }; return '[' + (@($parts) -join ',') + ']' }
@@ -604,14 +640,14 @@ function WantHeaders($ue, [string]$mode) {
   $drop = if ($mode -eq 'helper' -or $mode -eq 'oauth') { @('authorization', 'x-hub-auth') } elseif ($mode -eq 'oauth-off') { @('x-hub-auth') } else { @() }
   $hk = [ordered]@{}
   $hv = Prop $ue 'headers'
-  if ($hv -is [Management.Automation.PSCustomObject]) { foreach ($p in $hv.PSObject.Properties) { if (-not ($drop -contains $p.Name.ToLowerInvariant())) { $hk[$p.Name] = $p.Value } } }
+  foreach ($p in @(Entries $hv)) { if (-not ($drop -contains $p.Name.ToLowerInvariant())) { $hk[$p.Name] = $p.Value } }
   if ($mode -eq 'oauth') { $hk['X-Hub-Auth'] = 'oauth' }
   $hk
 }
 # 지금 headers(객체가 아니면 빈 것) ↔ 바랄 headers — 키 순서 무관
 function HeadersSame($ue, [string]$mode) {
   $cur = Prop $ue 'headers'
-  if (-not ($cur -is [Management.Automation.PSCustomObject])) { $cur = New-Object psobject }
+  if (-not (IsObj $cur)) { $cur = New-Object psobject }
   (Canon $cur) -ceq (Canon ([pscustomobject](WantHeaders $ue $mode)))
 }
 # 브라우저 CA 신뢰(현재 사용자 Root · 로컬 컴퓨터 Root) — yes · no · unknown · 읽기만
@@ -1081,7 +1117,8 @@ try {
   $userSettings = $null
   try { if (Test-Path -LiteralPath $Settings) { $userSettings = LoadJson $Settings } } catch {}
   $d = $null
-  if (Test-Path -LiteralPath $Cj) { try { $d = LoadJson $Cj } catch { Emit 'bad' (Show $Cj) '' '' '' } }
+  $cjBad = $false
+  if (Test-Path -LiteralPath $Cj) { try { $d = LoadJson $Cj } catch { $cjBad = $true; Emit 'bad' (Show $Cj) '' '' '' } }
   foreach ($e in @(Entries (Prop $d 'mcpServers'))) { foreach ($x in @(UrlsOf $e.Value)) { Emit 'user' (Show $Cj) $e.Name $x '-' } }
   $projs = Prop $d 'projects'
   foreach ($pe in @(Entries $projs)) { foreach ($e in @(Entries (Prop $pe.Value 'mcpServers'))) { foreach ($x in @(UrlsOf $e.Value)) { Emit 'local' (Show $pe.Name) $e.Name $x '-' } } }
@@ -1140,7 +1177,7 @@ try {
     if ($ua -is [Management.Automation.PSCustomObject]) {
       $hs = @()
       $hv = Prop $ua 'headers'
-      if ($hv -is [Management.Automation.PSCustomObject]) { $hs = @($hv.PSObject.Properties | ForEach-Object { $_.Name.ToLowerInvariant() }) }
+      $hs = @(Entries $hv | ForEach-Object { $_.Name.ToLowerInvariant() })
       $af = @()
       if ($hs -contains 'x-hub-auth') { $af += 'X-Hub-Auth' }
       if ($hs -contains 'authorization') { $af += 'Authorization' }
@@ -1164,6 +1201,12 @@ try {
       } else {
         [Console]::Error.WriteLine("      claude mcp add -s user --transport http $Name $McpUrl")
       }
+      $Incomplete = $true
+    } elseif ($cjBad) {
+      # remove + add would drop the other fields (headers · headersHelper · oauth) of an entry this script never saw
+      [Console]::Error.WriteLine((Tx "   ⚠️ $(Show $Cj) 을 읽지 못해 $Name 항목을 그대로 뒀다(지우고 다시 넣으면 그 항목의 다른 칸이 사라진다) → 그 파일을 고친 뒤 다시 돌리거나, 옮길 칸이 없으면 이 둘을:" "   ⚠️ Could not read $(Show $Cj), so the entry $Name was left as is (remove + add would drop its other fields) → fix that file and run again, or, if it has no other fields, run these two:"))
+      [Console]::Error.WriteLine("      claude mcp remove -s user $Name")
+      [Console]::Error.WriteLine("      claude mcp add -s user --transport http $Name $McpUrl")
       $Incomplete = $true
     } else {
       $ErrorActionPreference = 'Continue'

@@ -49,6 +49,10 @@ Handoffs that carry items on by number, links between reports and a list of what
   new release keeps the usual short restart.
 - In a window narrower than 1280 pixels, an item opened in the Flow tab no longer runs over the activity history: it takes the place
   of the threads list until it is closed.
+- `setup-hub-tls.ps1` reads a `~/.claude.json` in which one folder appears in two spellings (`D:/x` and `d:/x`), as Claude Code writes it
+  when the folder was opened both ways. Windows PowerShell refuses such a file, so the script reported it as not JSON, and running it
+  again replaced the hub's entry without its `headers`, `headersHelper` or `oauth`. If the file cannot be read at all, the entry is now
+  left as it is.
 
 ## [0.1.1] - 2026-12-15
 

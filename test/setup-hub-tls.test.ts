@@ -25,6 +25,7 @@
 //   ⑳ python3 · node 없이 claude CLI 만 — 있던 항목은 지우지 않는다(다른 칸을 못 읽는다 · 넣을 명령 + 5) · 없으면 add 만 · 같은 주소면 그대로
 //   ㉑ settings.json 의 UTF-8 BOM(파이썬 · node) · ㉒ 손으로 넣을 add-json 줄에 머리 값 0(파일로) · ㉓ 데스크톱 설정의 권한 · 링크(POSIX)
 //   ㉔ PowerShell HasCa(묶음의 장마다) · HandJson · ㉕ PowerShell 판 못 닿으면 3(5.1) · ㉖ bash has_ca(묶음의 장마다)
+//   ㉗ PowerShell version: ~/.claude.json with folders that differ only by case is read like any other · ㉘ a file it cannot read is left alone
 // 시험 DB 먼저 — src/db 를 (거쳐) 부르므로 없으면 cwd/hub.db 를 연다(개발 폴더면 라이브 DB · test/test-db-guard.test.ts)
 import './setup-testdb';
 
@@ -1157,4 +1158,78 @@ test('㉖ bash 판 has_ca — 넣을 묶음의 장마다(여러 장이면 이어
     `if has_ca "${posix(d)}/$1" "${posix(d)}/$2"; then printf 'T '; else printf 'F '; fi; done`;
   const r = spawnSync(BASH, ['-c', code], { encoding: 'utf8' });
   assert.equal(r.stdout.trim(), 'F T T T F', `${p('')}\n${r.stderr}`);
+});
+
+// Claude Code keeps one `projects` entry per spelling of a folder, so a folder opened as D:/x and as d:/x is there twice. That is valid
+// JSON, but ConvertFrom-Json of Windows PowerShell 5.1 refuses an object with keys that differ only by case.
+/** The same folder in two spellings (the drive letter's case) */
+function twins(h: string): [string, string] {
+  const p = posix(join(h, 'twin'));
+  return [p[0].toUpperCase() + p.slice(1), p[0].toLowerCase() + p.slice(1)];
+}
+
+test('㉗ PowerShell version — folders that differ only by case: the entry keeps its other fields · -Check 0 · servers under both spellings are found', { skip: WIN }, async () => {
+  const sf = stateFake();
+  const exe = join(root, 'fake-claude.exe');
+  if (!existsSync(exe)) copyFileSync(process.execPath, exe);
+  const url = `https://127.0.0.1:${MPORT}/mcp`;
+  const h = homeEntry('ps-twins', { type: 'http', url: `http://127.0.0.1:${MPORT}/mcp`, headers: HDR, oauth: OAUTH });
+  const env = {
+    HUB_SETUP_CLAUDE: exe,
+    FAKE_CJ: join(h, '.claude.json'),
+    NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --require "${posix(sf.cjs)}"`.trim(),
+  };
+  const [upper, lower] = twins(h);
+  const projects = { [upper]: { allowedTools: ['one'] }, [lower]: { allowedTools: [] } };
+  writeFileSync(join(h, '.claude.json'), json({ ...readCj(h), projects }));
+
+  const r = await runPs(h, env);
+  assert.equal(r.code, 0, `${r.out}\n${r.err}`);
+  assert.deepEqual(readCj(h).mcpServers['mcp-agent-hub'], { type: 'http', url, headers: HDR, oauth: OAUTH }, 'headers and oauth are still there');
+  assert.match(step4(r.out), /✅ 다른 칸 그대로 옮김 — headers oauth/);
+  assert.doesNotMatch(r.out, /못 읽음/);
+  assert.deepEqual(readCj(h).projects, projects);
+
+  const c = await runPs(h, env, ['-Check']);
+  assert.equal(c.code, 0, `${c.out}\n${c.err}`);
+  assert.match(step4(c.out), new RegExp(`✅ ${url}`));
+  assert.match(step4(c.out), /인증 칸: X-Hub-Auth|인증 칸: Authorization/, 'the fields of the entry are read too');
+
+  const local = (name: string) => ({ mcpServers: { [name]: { type: 'http', url: `http://127.0.0.1:${MPORT}/mcp` } } });
+  writeFileSync(join(h, '.claude.json'), json({ ...readCj(h), projects: { [upper]: local('hub-up'), [lower]: local('hub-low') } }));
+  const l = await runPs(h, env, ['-Check']);
+  assert.equal(l.code, 5, `${l.out}\n${l.err}`);
+  for (const n of ['hub-up', 'hub-low']) assert.ok(step5(l.out).includes(n), `${n} is reported\n${l.out}`);
+});
+
+test('㉗-b FromJson — the same values as ConvertFrom-Json · both spellings kept · arrays of one and none stay arrays', { skip: WIN }, () => {
+  const d = mkdtempSync(join(root, 'ps-json-'));
+  const plain = { a: [1], b: [], c: null, d: { e: 'he said "hi" <한글> & c:\\x', f: [{ g: 1.5 }, 'x'] }, n: 12345678901, t: true };
+  const twin = { ...plain, 'D:/x': { k: [['y']], '': 1 }, 'd:/x': { k: 'low', K: [{ z: [] }] }, list: [{ q: 1, Q: [2] }] };
+  writeFileSync(join(d, 'plain.json'), JSON.stringify(plain));
+  writeFileSync(join(d, 'twin.json'), JSON.stringify(twin));
+  writeFileSync(join(d, 'broken.json'), '{"a": ');
+  const code =
+    `$ErrorActionPreference = 'Stop'\n${psFunctions(['CaseJson', 'FromJson', 'Prop', 'Entries'])}\n` +
+    `foreach ($f in 'plain', 'twin') { $o = FromJson ([IO.File]::ReadAllText("${posix(d)}/$f.json")); ConvertTo-Json -InputObject $o -Depth 20 -Compress }\n` +
+    `"$(Prop (Prop $o 'd:/x') 'k') $(@(Prop (Prop $o 'D:/x') 'k').Count) $(@(Entries $o | Where-Object { $_.Name -eq 'd:/x' }).Count)"\n` +
+    `try { [void](FromJson ([IO.File]::ReadAllText("${posix(d)}/broken.json"))); 'read' } catch { 'refused' }`;
+  const r = runPsCode(code);
+  const [p, t, look, broken] = r.out.trim().split('\n');
+  assert.deepEqual(JSON.parse(p), plain, r.err);
+  assert.deepEqual(JSON.parse(t), twin, r.err);
+  assert.equal(look, 'low 1 2');
+  assert.equal(broken, 'refused');
+});
+
+test('㉘ PowerShell version — a ~/.claude.json it cannot read is left alone: claude is not called (remove + add would drop fields it never saw) · 5 and the line to run by hand', { skip: WIN }, async () => {
+  const h = homeEntry('ps-broken', { type: 'http', url: `http://127.0.0.1:${MPORT}/mcp`, headers: HDR });
+  const bytes = readFileSync(join(h, '.claude.json'), 'utf8').replace('"numStartups": 7,', '"numStartups": 7,,');
+  writeFileSync(join(h, '.claude.json'), bytes);
+  const r = await runPs(h);
+  assert.equal(r.code, 5, `${r.out}\n${r.err}`);
+  assert.ok(!existsSync(join(h, 'claude.log')), 'claude is not called');
+  assert.equal(readFileSync(join(h, '.claude.json'), 'utf8'), bytes);
+  assert.match(r.err, /⚠️ [^\n]*\.claude\.json 을 읽지 못해 mcp-agent-hub 항목을 그대로 뒀다/);
+  assert.ok(r.err.includes(`claude mcp add -s user --transport http mcp-agent-hub https://127.0.0.1:${MPORT}/mcp`), r.err);
 });
