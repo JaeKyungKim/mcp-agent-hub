@@ -1,0 +1,250 @@
+// Kanban rules — the only place that decides a card move, a stall mark, WIP warnings and progress (dev plan hub-kanban-plan
+// v3, section 05). Pure: no DB, the clock comes in as an argument. The dashboard shows what these return; it does not
+// re-implement them (same principle as src/machines/rules.ts).
+//
+// Who may do what:
+//   agent (MCP)      — create, claim a todo card, update / release / submit a card it holds
+//   person (REST)    — create (an instruction card), approve / reject / drop, reopen a closed card, unstall a stalled card
+// ⛔ An agent can never approve, reject or drop: there is no MCP tool for it, and these rules refuse it as well.
+import { tr } from '../i18n';
+import { HOUR_MS } from '../util/time-units';
+
+export const LANES = ['todo', 'doing', 'review', 'done', 'dropped'] as const;
+export type Lane = (typeof LANES)[number];
+export const isLane = (v: unknown): v is Lane => typeof v === 'string' && (LANES as readonly string[]).includes(v);
+
+export type AgentAction = 'claim' | 'update' | 'release' | 'submit';
+export type UserAction = 'approve' | 'reject' | 'drop' | 'reopen' | 'unstall';
+export type MoveAction = AgentAction | UserAction;
+export const USER_ACTIONS: readonly UserAction[] = ['approve', 'reject', 'drop', 'reopen', 'unstall'];
+const AGENT_ACTIONS: readonly AgentAction[] = ['claim', 'update', 'release', 'submit'];
+
+export type Actor = { kind: 'agent'; id: string } | { kind: 'user'; id: string };
+
+/** `status` = the HTTP status the REST side uses; MCP uses error · message only. */
+export interface RuleRefusal {
+  ok: false;
+  status: number;
+  error: string;
+  message: string;
+}
+const no = (status: number, error: string, message: string): RuleRefusal => ({ ok: false, status, error, message });
+
+// ─── Limits ─────────────────────────────
+
+export const LIMITS = {
+  title: 200,
+  why: 2000,
+  body: 20000,
+  checklistItems: 50,
+  checklistText: 300,
+  summary: 4_000, // written with _ so the port gate (test/ports.test.ts) does not read it as the REST port
+  listItems: 20,
+  listText: 300,
+  note: 2000,
+} as const;
+
+export interface ChecklistItem {
+  text: string;
+  done: boolean;
+}
+
+type Checked<T> = { ok: true; value: T } | RuleRefusal;
+
+/** A required or optional text field — trimmed, length-checked. `null` = absent (optional only). */
+export function checkText(
+  field: string,
+  v: unknown,
+  max: number,
+  required: boolean,
+): Checked<string | null> {
+  if (v === undefined || v === null || (typeof v === 'string' && !v.trim())) {
+    return required ? no(400, 'field_required', tr`${field} 가 비었습니다 — 꼭 적어야 합니다.`) : { ok: true, value: null };
+  }
+  if (typeof v !== 'string') return no(400, 'invalid_field', tr`${field} 는 글이어야 합니다.`);
+  const s = v.trim();
+  if (s.length > max) return no(400, 'field_too_long', tr`${field} 가 너무 깁니다(${s.length}자 · 한도 ${max}자).`);
+  return { ok: true, value: s };
+}
+
+/** A list of short strings (evidence · links). */
+export function checkList(field: string, v: unknown): Checked<string[]> {
+  if (v === undefined || v === null) return { ok: true, value: [] };
+  if (!Array.isArray(v) || v.some((x) => typeof x !== 'string'))
+    return no(400, 'invalid_field', tr`${field} 는 글의 배열이어야 합니다.`);
+  const items = (v as string[]).map((x) => x.trim()).filter(Boolean);
+  if (items.length > LIMITS.listItems)
+    return no(400, 'field_too_long', tr`${field} 는 ${LIMITS.listItems}개까지입니다(${items.length}개).`);
+  const long = items.find((x) => x.length > LIMITS.listText);
+  if (long) return no(400, 'field_too_long', tr`${field} 한 줄은 ${LIMITS.listText}자까지입니다.`);
+  return { ok: true, value: items };
+}
+
+/**
+ * A checklist — from plain strings (new card: all open) or from `{text, done}` items (an update replaces the whole list).
+ */
+export function checkChecklist(v: unknown): Checked<ChecklistItem[]> {
+  if (v === undefined || v === null) return { ok: true, value: [] };
+  if (!Array.isArray(v)) return no(400, 'invalid_field', tr`checklist 는 배열이어야 합니다.`);
+  const out: ChecklistItem[] = [];
+  for (const x of v as unknown[]) {
+    const item =
+      typeof x === 'string'
+        ? { text: x, done: false }
+        : x && typeof x === 'object' && typeof (x as ChecklistItem).text === 'string'
+          ? { text: (x as ChecklistItem).text, done: (x as ChecklistItem).done === true }
+          : null;
+    if (!item) return no(400, 'invalid_field', tr`checklist 의 한 줄은 글이거나 {text, done} 이어야 합니다.`);
+    const text = item.text.trim();
+    if (!text) continue;
+    if (text.length > LIMITS.checklistText)
+      return no(400, 'field_too_long', tr`checklist 한 줄은 ${LIMITS.checklistText}자까지입니다.`);
+    out.push({ text, done: item.done });
+  }
+  if (out.length > LIMITS.checklistItems)
+    return no(400, 'field_too_long', tr`checklist 는 ${LIMITS.checklistItems}줄까지입니다(${out.length}줄).`);
+  return { ok: true, value: out };
+}
+
+// ─── Moves ─────────────────────────────
+
+export interface CardState {
+  lane: Lane;
+  holder: string | null;
+}
+
+export type MoveVerdict = { ok: true; to: Lane } | RuleRefusal;
+
+/**
+ * Can `actor` do `action` on a card in `card`? Returns the lane it goes to.
+ * `stalled` matters only for unstall (the caller computes it with stallOf).
+ */
+export function decideMove(action: MoveAction, actor: Actor, card: CardState, stalled = false): MoveVerdict {
+  const forUser = (USER_ACTIONS as readonly string[]).includes(action);
+  if (forUser && actor.kind !== 'user')
+    return no(403, 'person_only', tr`승인 · 반려 · 폐기 · 다시 열기 · 풀기는 사람만 대시보드에서 합니다 — 에이전트는 결정 대기로 내는 데까지입니다.`);
+  if (!forUser && (AGENT_ACTIONS as readonly string[]).includes(action) && actor.kind !== 'agent')
+    return no(403, 'agent_only', tr`카드를 집고 · 고치고 · 내려놓고 · 내는 것은 에이전트가 합니다.`);
+
+  switch (action) {
+    case 'claim':
+      if (card.lane === 'todo') return { ok: true, to: 'doing' };
+      if (card.lane === 'doing')
+        return no(409, 'card_already_claimed', tr`이미 ${card.holder ?? '-'} 가 집은 카드입니다.`);
+      return no(409, 'card_not_open', tr`등록/대기에 있는 카드만 집을 수 있습니다(지금 ${card.lane}).`);
+    case 'update':
+    case 'release':
+    case 'submit': {
+      if (card.lane !== 'doing')
+        return no(409, 'card_not_in_progress', tr`실행 중인 카드만 고치거나 내려놓거나 낼 수 있습니다(지금 ${card.lane}).`);
+      if (card.holder !== actor.id)
+        return no(403, 'not_card_holder', tr`이 카드를 집은 에이전트(${card.holder ?? '-'})만 할 수 있습니다.`);
+      return { ok: true, to: action === 'update' ? 'doing' : action === 'release' ? 'todo' : 'review' };
+    }
+    case 'approve':
+    case 'reject':
+      if (card.lane !== 'review')
+        return no(409, 'card_not_in_review', tr`결정 대기에 있는 카드만 승인 · 반려할 수 있습니다(지금 ${card.lane}).`);
+      return { ok: true, to: action === 'approve' ? 'done' : 'doing' };
+    case 'drop':
+      if (card.lane === 'dropped') return no(409, 'card_already_dropped', tr`이미 폐기된 카드입니다.`);
+      return { ok: true, to: 'dropped' };
+    case 'reopen':
+      if (card.lane === 'done') return { ok: true, to: 'review' };
+      if (card.lane === 'dropped') return { ok: true, to: 'todo' };
+      return no(409, 'card_not_closed', tr`승인 완료나 폐기된 카드만 다시 열 수 있습니다(지금 ${card.lane}).`);
+    case 'unstall':
+      if (card.lane !== 'doing' || !stalled)
+        return no(409, 'card_not_stalled', tr`멈춘 카드만 풀 수 있습니다 — 실행 중이고 맡은 에이전트가 ${STALL_AFTER_HOURS}시간 넘게 소식이 없는 카드.`);
+      return { ok: true, to: 'todo' };
+  }
+}
+
+/** Actions that need a written note (a reject comment, a drop or reopen reason). */
+export const NOTE_REQUIRED: ReadonlySet<MoveAction> = new Set(['reject', 'drop', 'reopen']);
+
+/** Who holds the card after the move: a release, an unstall and reopening a dropped card free it; others keep it. */
+export function holderAfter(action: MoveAction | 'create', actor: Actor, card: CardState): string | null {
+  if (action === 'claim') return actor.id;
+  if (action === 'release' || action === 'unstall') return null;
+  if (action === 'reopen' && card.lane === 'dropped') return null;
+  return card.holder;
+}
+
+// ─── Stall ─────────────────────────────
+
+export const STALL_AFTER_HOURS = 24;
+export const STALL_AFTER_MS = STALL_AFTER_HOURS * HOUR_MS;
+
+/** A hub outage: from the last "alive" mark of the old process to the start of the next one (hub_boots). */
+export interface Outage {
+  downAt: number;
+  upAt: number;
+}
+
+/** Milliseconds the hub was up between `since` and `now` — outages do not count (an agent cannot talk to a hub that is down). */
+export function upMsBetween(since: number, now: number, outages: readonly Outage[]): number {
+  if (!Number.isFinite(since) || now <= since) return 0;
+  let down = 0;
+  for (const o of outages) {
+    const a = Math.max(o.downAt, since);
+    const b = Math.min(o.upAt, now);
+    if (b > a) down += b - a;
+  }
+  return Math.max(0, now - since - down);
+}
+
+/**
+ * A doing card is stalled when its holder has sent nothing for STALL_AFTER_MS of hub uptime.
+ * `signalAt` = the later of the card's last agent work and the holder's last hub activity. Nothing is released automatically —
+ * a person unstalls it.
+ */
+export function stallOf(
+  card: CardState,
+  signalAt: number,
+  now: number,
+  outages: readonly Outage[],
+): { stalled: boolean; silentMs: number } {
+  if (card.lane !== 'doing' || !card.holder) return { stalled: false, silentMs: 0 };
+  const silentMs = upMsBetween(signalAt, now, outages);
+  return { stalled: silentMs > STALL_AFTER_MS, silentMs };
+}
+
+// ─── WIP and progress ─────────────────────────────
+
+/** Soft limits — a yellow mark only, never a refusal (plan Q8). */
+export const WIP_DOING_PER_AGENT = 3;
+export const WIP_REVIEW_BOARD = 10;
+
+export interface WipWarnings {
+  doingOver: { agent: string; count: number }[];
+  reviewOver: number | null;
+}
+
+export function wipOf(cards: readonly CardState[]): WipWarnings {
+  const doing = new Map<string, number>();
+  let review = 0;
+  for (const c of cards) {
+    if (c.lane === 'doing' && c.holder) doing.set(c.holder, (doing.get(c.holder) ?? 0) + 1);
+    if (c.lane === 'review') review += 1;
+  }
+  const doingOver = [...doing]
+    .filter(([, n]) => n > WIP_DOING_PER_AGENT)
+    .map(([agent, count]) => ({ agent, count }))
+    .sort((a, b) => b.count - a.count || a.agent.localeCompare(b.agent));
+  return { doingOver, reviewOver: review > WIP_REVIEW_BOARD ? review : null };
+}
+
+export type LaneCounts = Record<Lane, number>;
+
+export function countLanes(cards: readonly CardState[]): LaneCounts {
+  const out = Object.fromEntries(LANES.map((l) => [l, 0])) as LaneCounts;
+  for (const c of cards) out[c.lane] += 1;
+  return out;
+}
+
+/** Progress = done ÷ (all − dropped) (plan K2). An empty board is 0 of 0 → percent null, not 0 or 100. */
+export function progressOf(counts: LaneCounts): { done: number; total: number; percent: number | null } {
+  const total = LANES.reduce((n, l) => n + counts[l], 0) - counts.dropped;
+  return { done: counts.done, total, percent: total > 0 ? Math.round((counts.done / total) * 100) : null };
+}

@@ -27,11 +27,14 @@ export const MACHINES_SENDER = 'hub:machines';
 
 /** 배포 때 새 · 바뀐 도구 알림(src/tools/tool-changes.ts · 2026-10-19) */
 export const TOOLS_SENDER = 'hub:tools';
+/** Kanban: a person rejected a card — sent to the agent holding it (src/kanban/store.ts) */
+export const KANBAN_SENDER = 'hub:kanban';
 /** 발신 ID → 본문 머리의 이름. 새 기능은 여기 한 줄(그리고 `hub:<기능>` 로 보낸다). */
 // 이름은 부를 때마다(글의 언어 = tr · src/i18n) — 표에 없는 발신은 deliverSystem 이 던진다.
 const SENDER_LABEL: Readonly<Record<string, () => string>> = {
   [MACHINES_SENDER]: () => tr`머신 잠금`,
   [TOOLS_SENDER]: () => tr`도구 바뀜`,
+  [KANBAN_SENDER]: () => tr`칸반`,
 };
 
 export const isSystemId = (id: string | null | undefined): id is string =>

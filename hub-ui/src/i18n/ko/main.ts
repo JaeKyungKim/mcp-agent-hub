@@ -79,7 +79,7 @@ export const main = {
     /** 메시지 종류(send_message 의 type) — DetailPanel 도 같은 표 */
     typeLabel: { notify: '알림', question: '질문', answer: '답', context: '맥락' },
     /** 허브 알림 발신 — ⚠️ 서버 src/messaging/system.ts 의 이름과 같은 글(시험 main-view 가 대조) */
-    senderLabel: { 'hub:tools': '도구 바뀜', 'hub:machines': '머신 잠금' },
+    senderLabel: { 'hub:tools': '도구 바뀜', 'hub:machines': '머신 잠금', 'hub:kanban': '칸반' },
     contextWhat: { changed: '바뀜', overwritten: '덮어씀', patched: '고침', deleted: '지움' },
     /** 히스토리 종류(서버 HistoryLine 의 kind 전부) */
     kindLabel: {

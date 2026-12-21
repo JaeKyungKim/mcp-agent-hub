@@ -64,6 +64,7 @@ export const MIGRATIONS = [
   '0047_admin_stats',
   '0048_file_tags',
   '0049_report_categories',
+  '0050_kanban',
 ];
 
 const mig = new Database(dbPath);

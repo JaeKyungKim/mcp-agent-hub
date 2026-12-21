@@ -1178,4 +1178,27 @@ export const EV = {
       (f) => `${f.key} ${f.mode} → ${f.count} related`,
     ),
   },
+  // Kanban board (src/kanban · drizzle/0050) — agents work cards, a person decides on the dashboard
+  kanban: {
+    identityMismatch: event<{ tool: V; session: V; claimed: V; ws: V }>(
+      'kanban.identity_mismatch',
+      'warn',
+      'Kanban',
+      (f) => `identity mismatch: ${f.tool} (session=${f.session}, claimed=${f.claimed}, ws=${f.ws})`,
+    ),
+    // A person's move (approve · reject · drop · reopen · unstall) — who = ip · user agent of the dashboard request
+    decided: event<{ ws: V; card: V; action: V; to: V; who: V }>(
+      'kanban.decided',
+      'info',
+      'Kanban',
+      (f) => `${f.ws} card #${f.card} ${f.action} → ${f.to} (${f.who})`,
+    ),
+    // The notice to the holder of a rejected card — sent=false when that agent is gone (deleted)
+    rejectNotice: event<{ ws: V; card: V; to: V; sent: V }>(
+      'kanban.reject_notice',
+      'info',
+      'Kanban',
+      (f) => `${f.ws} card #${f.card} reject notice → ${f.to} (sent=${f.sent})`,
+    ),
+  },
 } as const;

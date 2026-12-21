@@ -72,6 +72,8 @@ export const WATCHED_TABLES = [
   // 관리 탭 2단계(drizzle/0047) — 이용 통계 · 오류 · 경고 집계(5분 창마다 한 번 쓴다)
   'usage_daily',
   'log_issues_5m',
+  // Kanban (drizzle/0050) — the board reads the cards; events are always written with a card change in the same transaction
+  'kanban_cards',
   // 관리 탭 3단계(drizzle/0048) — 파일 꼬리표(Files 목록이 싣는다 · 사람만 대시보드에서 쓴다)
   'hub_file_tags',
   // 리포트 대분류(drizzle/0049 · 기획 #2785) — Reports 목록이 싣는다(문서에 고른 대분류 · 옛 문서 분류 넣기)

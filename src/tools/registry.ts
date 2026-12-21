@@ -96,6 +96,15 @@ import {
   registerExtendClaim,
   registerReleaseMachine,
 } from './machines';
+import {
+  registerListKanbanCards,
+  registerGetKanbanCard,
+  registerCreateKanbanCard,
+  registerClaimKanbanCard,
+  registerUpdateKanbanCard,
+  registerReleaseKanbanCard,
+  registerSubmitKanbanCard,
+} from './kanban';
 import { registerIssueScriptToken } from './script-token';
 
 export type ToolRegistrar = (server: McpServer) => void;
@@ -187,6 +196,14 @@ export const TOOL_REGISTRARS: ToolRegistrar[] = [
   registerClaimMachine,
   registerExtendClaim,
   registerReleaseMachine,
+  // Kanban (agents raise · claim · work · submit cards — approve · reject · drop are dashboard-only, for a person)
+  registerListKanbanCards,
+  registerGetKanbanCard,
+  registerCreateKanbanCard,
+  registerClaimKanbanCard,
+  registerUpdateKanbanCard,
+  registerReleaseKanbanCard,
+  registerSubmitKanbanCard,
   // 스크립트 토큰 (2a-2 ② — 로그인한 세션에서만 1회용 받는 표 · 토큰 원문은 응답에 없다 · docs/DESIGN-auth-2a-2.md 5 절)
   registerIssueScriptToken,
 ];

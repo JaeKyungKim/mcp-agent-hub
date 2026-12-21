@@ -198,6 +198,8 @@ curl http://127.0.0.1:4001/health
 | `GET /files` | 파일 보관소 사용자 화면(`workspace` — 자신만 파일까지 · 메타만 · `tag` = 그 꼬리표가 달린 파일만(상한 자르기 전) · 응답 `tag` · `tags`(워크스페이스 꼬리표 · 수) · 파일마다 `tags` — 꼬리표는 사람만 대시보드 `PATCH /files/:id/tags` · 에이전트 툴엔 없다) | `lan_socket` |
 | `GET /files/:id/versions` | 파일 판 이력(지운 판 포함) | `lan_socket` |
 | `GET /files/download/:token` | 1회용 받기 주소(MCP `request_file_download` 가 준다 · Range 이어받기) | 열림 · `lan_socket` · 토큰 |
+| `GET /workspaces/:ws/kanban` | 칸반 보드 — 칸별 수 · 진행률 · WIP 경고 · 멈춘 카드 수 · 카드 목록(`lane` · `holder` · `limit`) — 변경 토큰 없음(멈춤 표시가 시계를 읽는다) | |
+| `GET /workspaces/:ws/kanban/cards/:id` | 칸반 카드 한 장과 기록(최근 100건) | |
 | `GET /machines` | 머신 잠금 — 머신 목록(허브 전역) || 열림 · 토큰 |
 | `GET /machines/:name` | 머신 한 대(잠금 · 줄 · 서버가 판정한 끝 `holders[].effectiveExpiresAt` · `queue[].timesOutAt` — 화면은 이것으로만) || 열림 · 토큰 |
 | `GET /machines/:name/history` | 기간 이력(`since` · `until` · `events=1`) | |

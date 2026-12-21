@@ -49,6 +49,12 @@ const RULES = {
     mismatchTail: () => '',
     mismatchEvent: EV.machines.identityMismatch as LogDef<MismatchFields>,
   },
+  kanban: {
+    requireId: true,
+    notMemberTail: () => '',
+    mismatchTail: () => '',
+    mismatchEvent: EV.kanban.identityMismatch as LogDef<MismatchFields>,
+  },
 } satisfies Record<string, CallerRule>;
 
 export type CallerDomain = keyof typeof RULES;
@@ -118,7 +124,7 @@ function refusedWithLine(c: CallerCall & { ws?: string }, v: Verdict): ToolResul
  * - 머신(`ws` 없음 — 워크스페이스를 넘는 공용 자원): 등록된(지워지지 않은) 에이전트이고 · 세션 신원과 같다.
  */
 export function callerRefusal(
-  domain: 'files' | 'reports',
+  domain: 'files' | 'reports' | 'kanban',
   c: CallerCall & { ws: string },
 ): ToolResult | null;
 export function callerRefusal(domain: 'machines', c: CallerCall): ToolResult | null;

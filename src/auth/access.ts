@@ -141,6 +141,14 @@ export const TOOL_ACCESS: Readonly<Record<string, Access>> = {
   request_file_download: tm,
   request_file_update: tm,
   release_machine: { ...tm, note: '자기 잠금만 — 강제 해제는 대시보드(REST · 사용자)' },
+  // Kanban — agents raise · claim · work · submit; approve · reject · drop are dashboard REST only (a person)
+  list_kanban_cards: tm,
+  get_kanban_card: tm,
+  create_kanban_card: tm,
+  claim_kanban_card: tm,
+  update_kanban_card: { ...tm, note: 'only the agent holding the card' },
+  release_kanban_card: { ...tm, note: 'only the agent holding the card' },
+  submit_kanban_card: { ...tm, note: 'only the agent holding the card — the decision is a person\'s, on the dashboard' },
   request_file_upload: tm,
   search_hub: { ...tm, read: true, note: "scope='all' 이면 다른 워크스페이스의 적중 **수**까지 보인다" },
   search_tech: { ...tm, note: '조직 전역' },
@@ -204,6 +212,13 @@ export const REST_ACCESS: Readonly<Record<string, Access>> = {
   'PUT /workspaces/:ws/reports/closed': { ...ms, note: '종료 — 워크스페이스 공용 표시' },
   'DELETE /workspaces/:ws/reports/closed': ms,
   'GET /workspaces/:ws/reports/status': ms,
+  // Kanban (dashboard) — the board, one card, a person's instruction card and a person's decisions (plan Q1 · Q2 · Q7)
+  'GET /workspaces/:ws/kanban': ms,
+  'GET /workspaces/:ws/kanban/cards/:id': ms,
+  'POST /workspaces/:ws/kanban/cards': { ...ms, note: 'a person\'s instruction card (origin user)' },
+  'POST /workspaces/:ws/kanban/cards/:id/decide': { ...ms, note: 'approve · reject · drop — a person only; ip · ua go to the card events' },
+  'POST /workspaces/:ws/kanban/cards/:id/reopen': { ...ms, note: 'done → review · dropped → todo, with a reason' },
+  'POST /workspaces/:ws/kanban/cards/:id/unstall': { ...ms, note: 'a stalled doing card → todo' },
   'PUT /workspaces/:ws/reports/status': {
     ...ms,
     note: '대시보드(사용자)의 상태 바꾸기 — 확정·종료를 정하는 유일한 입구 · 사람 세션 · ip·ua 를 로그에 남긴다',

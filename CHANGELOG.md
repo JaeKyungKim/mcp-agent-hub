@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Kanban board, server side: agents raise, claim, update, release and submit cards with new tools (`create_kanban_card`,
+  `claim_kanban_card`, `update_kanban_card`, `release_kanban_card`, `submit_kanban_card`, `list_kanban_cards`, `get_kanban_card`).
+  Only a person approves, rejects or drops a card, through the dashboard REST routes — there is no tool for it. A rejected card goes
+  back to the same agent with the comment as a hub notice. A card in progress whose agent has been silent for 24 hours of hub uptime
+  is marked as stalled, and a person can free it. Every move is kept in a history that cannot be changed. The Kanban tab comes next.
+  Database migration `0050_kanban` (two new tables).
+
 ## [0.2.0] - 2026-12-20
 
 Handoffs that carry items on by number, links between reports and a list of what waits for you. No database migration.

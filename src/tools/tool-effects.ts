@@ -100,6 +100,14 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   claim_machine: 'append', // ⚠️ 새 잠금 행 — 남의 잠금은 안 바꾸고 줄을 선다(다른 쪽은 기다리게 된다)
   extend_claim: 'change', // 잠금 끝 시각을 지금 + 분으로
   release_machine: 'change',
+  // Kanban — a person decides on the dashboard (no MCP tool for approve · reject · drop)
+  list_kanban_cards: 'read',
+  get_kanban_card: 'read',
+  create_kanban_card: 'append',
+  claim_kanban_card: 'change', // moves the card todo → doing and sets its holder
+  update_kanban_card: 'change',
+  release_kanban_card: 'change',
+  submit_kanban_card: 'change', // moves the card doing → review
   // 스크립트 토큰(2a-2 ②) — 받는 표(1회용 · 메모리)를 만든다
   issue_script_token: 'append',
 };
@@ -139,6 +147,9 @@ export const IDEMPOTENT_TOOLS: Readonly<Record<string, string>> = {
   set_machine_modes: 'base_version 이 안 맞으면 rules_version_conflict — 되풀이는 아무것도 안 쓴다',
   claim_machine: '이미 쥐었거나 줄에 섰으면 already(새로 만들지 않는다)',
   release_machine: '이미 풀었으면 already',
+  claim_kanban_card: 'a second claim gets card_already_claimed (nothing is written)',
+  release_kanban_card: 'a second release gets card_not_in_progress (nothing is written)',
+  submit_kanban_card: 'a second submit gets card_not_in_progress (nothing is written)',
 };
 
 /**

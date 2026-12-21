@@ -762,3 +762,42 @@ export const hubNotices = sqliteTable('hub_notices', {
   ackedAt: text('acked_at'),
   ackedBy: text('acked_by'),                          // 대시보드 세션 id 앞 12자
 });
+
+// ─── 29. kanban_cards · kanban_card_events (kanban board — agents work, a person decides, 0050) ──
+// Lanes, who may move a card and stall marks are decided in src/kanban/rules.ts (no DB CHECK — same as report_status).
+// Lists (checklist · evidence · links) are JSON text. Cards are never deleted (dropping is a lane).
+export const kanbanCards = sqliteTable('kanban_cards', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: text('workspace_id').notNull().references(() => workspaces.id),
+  title: text('title').notNull(),
+  why: text('why').notNull(),
+  body: text('body'),
+  lane: text('lane').notNull(),                       // todo | doing | review | done | dropped
+  origin: text('origin').notNull(),                   // agent | user
+  createdBy: text('created_by').notNull(),            // agent ID or 'user'
+  holder: text('holder'),                             // agent working on it
+  checklist: text('checklist').notNull().default('[]'),
+  summary: text('summary'),
+  evidence: text('evidence').notNull().default('[]'),
+  links: text('links').notNull().default('[]'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  laneAt: text('lane_at').notNull(),
+  touchedAt: text('touched_at').notNull(),
+}); // indexes kanban_cards_ws_lane · kanban_cards_holder and the write_gen triggers are in SQL only
+
+// kanban_card_events — one row per move. ⚠️ Append-only is enforced by DB triggers
+// (kanban_card_events_no_update · _no_delete — SQL only, like the other triggers).
+export const kanbanCardEvents = sqliteTable('kanban_card_events', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  cardId: integer('card_id').notNull().references(() => kanbanCards.id),
+  workspaceId: text('workspace_id').notNull(),
+  at: text('at').notNull(),
+  actor: text('actor').notNull(),
+  via: text('via').notNull(),                         // mcp | dashboard
+  action: text('action').notNull(),
+  fromLane: text('from_lane'),
+  toLane: text('to_lane'),
+  note: text('note'),
+  who: text('who'),
+}); // index kanban_card_events_card(card_id, id) is in SQL only

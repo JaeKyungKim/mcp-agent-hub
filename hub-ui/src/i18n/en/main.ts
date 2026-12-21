@@ -58,7 +58,7 @@ export const main: Dict['main'] = {
     migration: (name) => `DB migration applied · ${name}`,
     // ── labels (keys = server values) ──
     typeLabel: { notify: 'Notify', question: 'Question', answer: 'Answer', context: 'Context' },
-    senderLabel: { 'hub:tools': 'tools changed', 'hub:machines': 'machine lock' },
+    senderLabel: { 'hub:tools': 'tools changed', 'hub:machines': 'machine lock', 'hub:kanban': 'kanban' },
     contextWhat: {
       changed: 'changed',
       overwritten: 'overwritten',

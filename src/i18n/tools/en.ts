@@ -731,4 +731,71 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
       note: "Which script it is for (e.g. hub_mcp · up to 60 chars · shown on the dashboard)",
     },
   },
+  list_kanban_cards: {
+    description: "The kanban board of a workspace — cards per lane · progress (done ÷ (all − dropped)) · WIP warnings · the number of stalled cards, and the card list (lane order · oldest first in each lane). Lanes = todo · doing · review · done · dropped. lane · holder narrow the list (counts and progress always cover the whole board). A WIP warning is only a mark when doing goes over 3 cards per agent; it never blocks. stalled = a doing card whose holder has been silent for more than 24 hours of hub uptime (a person unstalls it).\nAgents go as far as raising · claiming · updating · releasing a card and submitting it for review. Approve · reject · drop are for a person only, on the dashboard (there is no tool for them). Approving a submitted card means the card is finished, not an approval to deploy or delete anything.",
+    args: {
+      workspace: "Workspace ID — one board per workspace",
+      lane: "Only cards in this lane",
+      holder: "Only cards this agent holds (agent ID)",
+      limit: "How many cards to include (default 200 · at most 500)",
+    },
+  },
+  get_kanban_card: {
+    description: "One kanban card — the reason it was raised · body · checklist · what was delivered (summary · evidence · links) · the holding agent · stall mark, and its history (who moved it from which lane to which, when · reject comments · drop reasons · the last 100). The comment of a rejected card is in this history.",
+    args: {
+      workspace: "Workspace ID — one board per workspace",
+      card_id: "Card number (the id from list_kanban_cards · create_kanban_card)",
+    },
+  },
+  create_kanban_card: {
+    description: "Raises a new card on the kanban board (todo lane · nobody holds it yet — claim_kanban_card takes it). why (the reason it was raised) is required — a person reads it when deciding. checklist is an array of to-do lines (up to 50). Keep only the state and links on a card; long content goes in reports · files.\nAgents go as far as raising · claiming · updating · releasing a card and submitting it for review. Approve · reject · drop are for a person only, on the dashboard (there is no tool for them). Approving a submitted card means the card is finished, not an approval to deploy or delete anything.",
+    args: {
+      workspace: "Workspace ID — one board per workspace",
+      from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
+      title: "Title (up to 200 characters)",
+      why: "The reason it was raised — why this work is needed (required · up to 2000 characters)",
+      body: "Detail (optional)",
+      checklist: "To-do lines (optional · all start open)",
+    },
+  },
+  claim_kanban_card: {
+    description: "Takes a card from todo into doing — the claiming agent becomes its holder. If someone already claimed it, the call is rejected with card_already_claimed (one agent at a time). If the holder sends nothing to the hub for more than 24 hours while holding it, the card gets a stall mark, and when a person unstalls it, it goes back to todo.",
+    args: {
+      workspace: "Workspace ID — one board per workspace",
+      from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
+      card_id: "Card number (the id from list_kanban_cards · create_kanban_card)",
+    },
+  },
+  update_kanban_card: {
+    description: "Updates the progress of a card you hold (doing) — replaces the whole checklist (each line {text, done}) or the body. One of the two is required. Only the holding agent can do this, and every update restarts the stall clock.",
+    args: {
+      workspace: "Workspace ID — one board per workspace",
+      from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
+      card_id: "Card number (the id from list_kanban_cards · create_kanban_card)",
+      checklist: "The whole checklist (replaced as a whole)",
+      "checklist[].text": "One to-do line",
+      "checklist[].done": "true when it is finished",
+      body: "Body (replaced as a whole)",
+    },
+  },
+  release_kanban_card: {
+    description: "Releases a card you hold (doing) back to todo — another agent can claim it. Only the holding agent can do this. A reason in note stays in the history.",
+    args: {
+      workspace: "Workspace ID — one board per workspace",
+      from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
+      card_id: "Card number (the id from list_kanban_cards · create_kanban_card)",
+      note: "Why you release it (optional · stays in the history)",
+    },
+  },
+  submit_kanban_card: {
+    description: "Submits a card you hold (doing) for review — from here a person decides on the dashboard: approve · reject · drop. summary (a summary of what was delivered) is required · evidence = facts (test results · mutations · report numbers and the like — not a self-assigned score) · links = report #numbers · files · commits. On a reject, the same agent gets a hub notice with the comment and the card is back in doing.",
+    args: {
+      workspace: "Workspace ID — one board per workspace",
+      from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
+      card_id: "Card number (the id from list_kanban_cards · create_kanban_card)",
+      summary: "A summary of what was delivered (required · up to 4000 characters)",
+      evidence: "Facts — one per line (up to 20 lines)",
+      links: "Report #numbers · files · commits — one per line",
+    },
+  },
 };
