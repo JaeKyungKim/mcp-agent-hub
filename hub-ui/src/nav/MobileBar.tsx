@@ -1,4 +1,4 @@
-// 폰(좁은 화면 · md 아래) — 아래 막대(Flow · Reports · 접속 기기) + 더보기(모든 메뉴 · 계정).
+// 폰(좁은 화면 · md 아래) — 아래 막대(Flow · Kanban · Reports · 접속 기기) + 더보기(모든 메뉴 · 계정).
 // 폰에서 쓰는 길이 이미 있다: 설정 스크립트 · 로그인 도움말 "승인된 기기(폰 포함) → 접속 기기 → [허용]".
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { GROUP_CAPTION, NAV, navGroup, type NavItem, type Tab } from './menu';
@@ -61,7 +61,7 @@ export function MobileBar({ tab, waiting, account }: { tab: Tab; waiting: number
           </div>
         </div>
       )}
-      <nav aria-label={L.menu} className="md:hidden grid grid-cols-4 flex-shrink-0 bg-gray-950 border-t border-gray-700">
+      <nav aria-label={L.menu} className="md:hidden grid grid-cols-5 flex-shrink-0 bg-gray-950 border-t border-gray-700">
         {inBar.map((i) => (
           <NavLink key={i.tab} item={i} active={i.tab === tab} waiting={waiting} layout="bar" />
         ))}

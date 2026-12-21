@@ -3,6 +3,7 @@ export const nav = {
   /** 메뉴 이름 — ⛔ 바깥 글(툴 설명 · 응답 · 설정 스크립트 · 승인 화면)이 "대시보드 Reports 탭" · "대시보드 → 접속 기기" 로 부른다(nav/menu.ts 머리 ②) */
   label: {
     flow: 'Flow',
+    kanban: 'Kanban',
     explorer: 'Explorer',
     reports: 'Reports',
     files: 'Files',
@@ -26,6 +27,9 @@ export const nav = {
   /** 접속 기기 배지 */
   waitingTitle: '승인을 기다리는 새 브라우저',
   waitingSr: '승인 대기 ',
+  /** Kanban 배지 — 이 워크스페이스에서 결정 대기 칸의 카드 수 */
+  reviewTitle: '결정 대기 카드 — 사람이 정할 차례',
+  reviewSr: '결정 대기 ',
   search: '찾기',
   searchTitle: '찾기 (Ctrl K)',
   /** 언어 토글의 읽기 이름 — name = 바꿀 언어의 이름(그 언어로) */

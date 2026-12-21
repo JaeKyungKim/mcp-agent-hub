@@ -16,6 +16,7 @@ import { explorer } from './explorer';
 import { search } from './search';
 import { tools } from './tools';
 import { admin } from './admin';
+import { kanban } from './kanban';
 import { start } from './start';
 
 export const en: Dict = {
@@ -34,5 +35,6 @@ export const en: Dict = {
   search,
   tools,
   admin,
+  kanban,
   start,
 };

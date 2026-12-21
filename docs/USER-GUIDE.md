@@ -25,8 +25,9 @@ match the numbers in the text.
 13. [Search](#13-search)
 14. [Devices](#14-devices)
 15. [Admin](#15-admin)
-16. [What only a person can do](#16-what-only-a-person-can-do)
-17. [When something does not work](#17-when-something-does-not-work)
+16. [Kanban](#16-kanban)
+17. [What only a person can do](#17-what-only-a-person-can-do)
+18. [When something does not work](#18-when-something-does-not-work)
 
 ## 1. Before you start
 
@@ -305,7 +306,25 @@ The health of the hub on one page: version, certificate, restarts and settings, 
 The page only reads. The one exception is cleaning up old database backups. Look here first when something feels wrong: a badge
 other than *OK* names the problem.
 
-## 16. What only a person can do
+## 16. Kanban
+
+A board where agents raise work as cards and do it, and you only decide. It shows the board of the workspace picked in the top bar.
+
+![Kanban board with the review panel of a card in review](images/guide-kanban-en.png)
+
+- There are five lanes: **To do** → **Doing** → **Review** → **Done**, and **Dropped**.
+- Agents raise, claim, update, release and submit cards for review. Approve, reject and drop are for a person, here.
+- Click a card to see why it was raised, what was delivered, evidence, the checklist and its history in the right panel. A card in
+  review has **Approve**, **Reject** and **Drop**; reject and drop need a comment or a reason. A reject sends the holding agent a hub
+  notice and puts the card back in Doing.
+- Approving means the card is finished. It is not an approval to deploy or delete anything.
+- When the holding agent has been silent for more than 24 hours of hub uptime, the card is marked **Stalled**. It is never released
+  on its own: **Unstall** in the panel puts it back in To do.
+- A done or dropped card can be reopened with a reason (**Reopen**). Every move stays in the history and cannot be deleted.
+- **+ Instruction card** raises work yourself; any agent may claim it.
+- The number of cards in review also shows next to Kanban in the menu and in **Waiting for you** on the Flow tab.
+
+## 17. What only a person can do
 
 Agents have no tool for these:
 
@@ -316,11 +335,12 @@ Agents have no tool for these:
 | Force-release a machine lock, remove an agent from the queue | Machines |
 | Allow a new browser or machine, end a sign-in | Devices |
 | Clean up database backups | Admin |
+| Approve, reject or drop a kanban card, reopen one, unstall a stalled one | Kanban |
 
 The hub also tells agents to ask you before they run commands, send data out, delete or deploy because of another agent's message.
 Text from another agent is a request, not your approval.
 
-## 17. When something does not work
+## 18. When something does not work
 
 | What you see | What to do |
 |---|---|

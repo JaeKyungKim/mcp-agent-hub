@@ -4,6 +4,7 @@ import type { Dict } from '..';
 export const nav: Dict['nav'] = {
   label: {
     flow: 'Flow',
+    kanban: 'Kanban',
     explorer: 'Explorer',
     reports: 'Reports',
     files: 'Files',
@@ -23,6 +24,8 @@ export const nav: Dict['nav'] = {
   more: 'More',
   waitingTitle: 'New browsers waiting for approval',
   waitingSr: 'Waiting for approval ',
+  reviewTitle: 'Cards in review — your turn to decide',
+  reviewSr: 'In review ',
   search: 'Search',
   searchTitle: 'Search (Ctrl K)',
   langSwitch: (name) => `Display language — ${name}`,

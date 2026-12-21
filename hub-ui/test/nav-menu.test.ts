@@ -33,7 +33,7 @@ describe('메뉴 — 탭마다 한 줄 · 묶음 = 화면 범위', () => {
     assert.equal(new Set(tabs).size, tabs.length, '같은 탭이 두 줄');
   });
   test('⭐ 작업공간 = 워크스페이스 화면 — Reports 는 여기 따로(Docs 로 묶지 않는다 · 두 번째로 많이 쓴다)', () => {
-    assert.deepEqual(tabsOf(navGroup('workspace')), ['flow', 'explorer', 'reports', 'files', 'guides']);
+    assert.deepEqual(tabsOf(navGroup('workspace')), ['flow', 'kanban', 'explorer', 'reports', 'files', 'guides']);
   });
   test('허브 전체 · 아래 고정 · 위 막대', () => {
     assert.deepEqual(tabsOf(navGroup('hub')), ['machines', 'tech', 'tools', 'admin']);
@@ -43,8 +43,8 @@ describe('메뉴 — 탭마다 한 줄 · 묶음 = 화면 범위', () => {
   test('⭐ 허브 전체 화면 = Machines · Tech · Tools · 관리 · 접속 기기 — 위 막대에 워크스페이스 대신 "허브 전체"', () => {
     assert.deepEqual(TABS.filter(isHubWide), ['machines', 'tech', 'tools', 'admin', 'devices']);
   });
-  test('폰 아래 막대 = Flow · Reports · 접속 기기(나머지는 더보기)', () => {
-    assert.deepEqual(tabsOf(NAV.filter((i) => i.mobile)), ['flow', 'reports', 'devices']);
+  test('폰 아래 막대 = Flow · Kanban · Reports · 접속 기기(나머지는 더보기)', () => {
+    assert.deepEqual(tabsOf(NAV.filter((i) => i.mobile)), ['flow', 'kanban', 'reports', 'devices']);
   });
 });
 
@@ -183,6 +183,7 @@ describe('⭐ App 배선', () => {
     assert.deepEqual([...keys].sort(), [...TABS].sort(), '표의 줄 = 탭(빠지거나 남는 줄 없음)');
     const SCREEN: Record<(typeof TABS)[number], string> = {
       flow: 'MainPage',
+      kanban: 'KanbanPage',
       explorer: 'ExplorerPage',
       reports: 'ReportsPage',
       files: 'FilesPage',

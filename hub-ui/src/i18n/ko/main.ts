@@ -115,7 +115,9 @@ export const main = {
     kindWord: { question: '질문', handoff: '인계', offline: '꺼짐', lock: '잠금', report: '결정' },
     /** 맨 위 — 모든 워크스페이스에서 사용자가 정할 것(UserWaitingPanel.tsx) */
     waitingTitle: '내가 정할 것',
-    waitingHint: (workspaces: number) => `결정 대기 리포트 · 워크스페이스 ${workspaces}곳 · 오래된 순서`,
+    waitingHint: (workspaces: number) => `결정 대기 리포트 · 칸반 카드 · 워크스페이스 ${workspaces}곳 · 오래된 순서`,
+    /** 내가 정할 것 — 칸반 카드 줄의 배지 */
+    waitingCard: '칸반',
     nowTitle: '지금 기다리는 것',
     /** min = 서버가 준 질문 기준(questionAfterMinutes) */
     nowHint: (min: number) => `오래 기다린 순서 · 질문은 ${min}분 뒤부터 · 7일`,

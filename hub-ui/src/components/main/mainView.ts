@@ -59,8 +59,18 @@ export interface WaitingReport {
   setBy: string;
   reason: string | null;
 }
+/** GET /waiting — a kanban card in review (src/flow/waiting.ts) */
+export interface WaitingCard {
+  workspace: string;
+  cardId: number;
+  title: string;
+  holder: string | null;
+  laneAt: string;
+}
 export interface UserWaiting {
   reports: WaitingReport[];
+  /** absent from an older hub */
+  cards?: WaitingCard[];
 }
 
 export interface ThreadView {

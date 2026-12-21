@@ -10,12 +10,12 @@
 
 import { liveTable, t } from '../i18n';
 
-export const TABS = ['flow', 'explorer', 'reports', 'files', 'guides', 'machines', 'tech', 'tools', 'admin', 'devices', 'search'] as const;
+export const TABS = ['flow', 'kanban', 'explorer', 'reports', 'files', 'guides', 'machines', 'tech', 'tools', 'admin', 'devices', 'search'] as const;
 export type Tab = (typeof TABS)[number];
 export const DEFAULT_TAB: Tab = 'flow';
 
 export type NavGroup = 'workspace' | 'hub' | 'pinned' | 'top';
-export type IconName = 'flow' | 'explorer' | 'reports' | 'files' | 'guides' | 'machines' | 'tech' | 'tools' | 'admin' | 'devices' | 'search';
+export type IconName = 'flow' | 'kanban' | 'explorer' | 'reports' | 'files' | 'guides' | 'machines' | 'tech' | 'tools' | 'admin' | 'devices' | 'search';
 
 export interface NavItem {
   tab: Tab;
@@ -40,6 +40,8 @@ const item = (tab: Tab, group: NavGroup, icon: IconName, mobile?: true): NavItem
 
 export const NAV: readonly NavItem[] = [
   item('flow', 'workspace', 'flow', true),
+  // Kanban (kanban plan v3 step 2) — agents work cards, a person decides here · also on the phone bar (decisions on the phone)
+  item('kanban', 'workspace', 'kanban', true),
   item('explorer', 'workspace', 'explorer'),
   item('reports', 'workspace', 'reports', true),
   item('files', 'workspace', 'files'),

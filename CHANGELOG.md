@@ -15,6 +15,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   back to the same agent with the comment as a hub notice. A card in progress whose agent has been silent for 24 hours of hub uptime
   is marked as stalled, and a person can free it. Every move is kept in a history that cannot be changed. The Kanban tab comes next.
   Database migration `0050_kanban` (two new tables).
+- Kanban tab on the dashboard (after Flow in the menu, and on the phone bar). It shows the board of the selected workspace: five
+  lanes, search, filters (waiting for me, stalled, agent), WIP warnings and progress. Clicking a card opens a panel with why it was
+  raised, what was delivered, evidence, the checklist and its history, and the person's buttons: approve, reject or drop a card in
+  review (reject and drop need a note), reopen a closed card, unstall a stalled one, or add an instruction card. The menu shows how
+  many cards wait in review, and the Flow tab's "Waiting for you" lists them next to the reports (`GET /waiting` now has `cards`).
+  The user guide has a Kanban section.
 
 ## [0.2.0] - 2026-12-20
 

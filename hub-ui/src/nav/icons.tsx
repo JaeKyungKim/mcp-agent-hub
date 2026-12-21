@@ -6,6 +6,13 @@ import type { IconName } from './menu';
 export type GlyphName = IconName | 'refresh' | 'more' | 'start';
 
 const GLYPHS: Record<GlyphName, ReactNode> = {
+  kanban: (
+    <>
+      <rect x="3" y="4" width="5" height="16" rx="1" />
+      <rect x="9.5" y="4" width="5" height="11" rx="1" />
+      <rect x="16" y="4" width="5" height="14" rx="1" />
+    </>
+  ),
   flow: (
     <>
       <circle cx="6" cy="6" r="2.5" />

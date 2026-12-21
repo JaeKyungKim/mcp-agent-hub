@@ -56,7 +56,7 @@ export const WATCHED_TABLES = [
   // 관리 탭 2단계(drizzle/0047) — 이용 통계 · 오류 · 경고 집계(5분 창마다 한 번 쓴다)
   'usage_daily',
   'log_issues_5m',
-  // Kanban (drizzle/0050) — the board (the Kanban tab comes in step 2)
+  // Kanban (drizzle/0050) — the Kanban tab · its menu badge · the Flow waiting list
   'kanban_cards',
   // 관리 탭 3단계(drizzle/0048) — 파일 꼬리표(Files 목록이 싣는다)
   'hub_file_tags',
@@ -95,8 +95,10 @@ export const LIVE_DEPS = {
   // 11-07 메인 화면(Flow 탭 · src/flow/CLAUDE.md) — now · threads 는 서버가 싼 토큰을 건다(짝 = 서버 선언) ·
   // history 는 안 건다(감시 표 밖 재료 — 머신 · 상태 기록 · 기동) → 값은 그 라우트가 읽는 감시 표를 손으로(나머지는 60초 안전망)
   now: ['messages', 'message_targets', 'agents', 'entries', 'reports', 'report_status'],
-  // what waits for the user in every workspace (GET /waiting)
-  waiting: ['reports', 'report_status'],
+  // what waits for the user in every workspace (GET /waiting — reports awaiting the user · kanban cards in review)
+  waiting: ['reports', 'report_status', 'kanban_cards'],
+  // Kanban tab and its menu badge (GET /workspaces/:ws/kanban) — no change token (stall marks read the clock) · hand-written like reports
+  kanban: ['kanban_cards'],
   threads: ['messages', 'message_targets'],
   history: ['messages', 'message_targets', 'agents', 'entries', 'reports', 'report_status', 'shared_context', 'hub_files', 'hub_file_versions'],
   // 관리 탭 허브 전체 히스토리(11-18 · 기획 #2411 E · 서버 = history 와 같은 서비스 · 토큰 없음) — history 에서 agents · message_targets 를 뺐다:

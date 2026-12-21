@@ -59,8 +59,9 @@ export function registerFlowRoutes(app: FastifyInstance) {
   });
 
   // GET /waiting — what waits for the user in every workspace (src/flow/waiting.ts) · reads the database only, so it has a change token
+  // (reports awaiting the user's decision · kanban cards in review)
   app.get('/waiting', async (req, reply) => {
-    if (notModified(req, reply, 'waiting', ['reports', 'report_status'])) return '';
+    if (notModified(req, reply, 'waiting', ['reports', 'report_status', 'kanban_cards'])) return '';
     return userWaiting();
   });
 

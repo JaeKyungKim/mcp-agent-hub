@@ -2,6 +2,7 @@
 //   ① reports awaiting the user's decision, in all workspaces, oldest first · not those others decide · not lapsed ones
 //   ② change token: 304 while nothing changed, a new answer as soon as a status is set or a new version arrives
 //   ③ only a dashboard session may read it (it crosses workspaces)
+//   ④ kanban cards submitted for review, in every workspace, oldest first — 304 until one is submitted or decided
 import './setup-testdb';
 import { TEST_TMP_DIR } from './setup-testdb';
 
@@ -16,6 +17,7 @@ import { sqlite } from '../src/db';
 import { registerRegisterAgent } from '../src/tools/register-agent';
 import { registerRegisterReport, registerSetReportStatus } from '../src/tools/report';
 import { makeToolHarness } from './helpers';
+import { createCard, decideCard, moveCard } from '../src/kanban/store';
 
 const { call } = makeToolHarness([registerRegisterAgent, registerRegisterReport, registerSetReportStatus]);
 let app: FastifyInstance;
@@ -59,6 +61,7 @@ test('① every workspace, oldest first — not what others decide, not a status
       { workspace: 'wb', name: 'first', title: 'title first', reportId: first, setAt: '2026-01-01T00:00:00.000Z', setBy: 'wb-p-a', reason: 'A or B' },
       { workspace: 'wa', name: 'second', title: 'title second', reportId: second, setAt: '2026-01-02T00:00:00.000Z', setBy: 'wa-p-a', reason: 'A or B' },
     ],
+    cards: [],
   });
   assert.ok(!r.body.includes('SECRET BODY'));
 });
@@ -78,4 +81,36 @@ test('② 304 while nothing changed · a new version or a status change shows at
 
 test('③ dashboard session only', () => {
   assert.deepEqual(REST_ACCESS['GET /waiting'].today, ['session']);
+});
+
+test('④ kanban — only cards in review, every workspace, oldest first · a card submitted for review shows at once', async () => {
+  const agent = (ws: string) => ({ kind: 'agent' as const, id: `${ws}-p-a` });
+  const card = (ws: string, title: string) => {
+    const r = createCard({ ws, actor: agent(ws), via: 'mcp', title, why: 'test' });
+    assert.ok(r.ok);
+    return r.card.id;
+  };
+  const submit = (ws: string, id: number, now: number) => {
+    assert.ok(moveCard('claim', { ws, cardId: id, actor: agent(ws), via: 'mcp' }, now).ok);
+    assert.ok(moveCard('submit', { ws, cardId: id, actor: agent(ws), via: 'mcp', summary: 'done' }, now).ok);
+  };
+  const later = card('wa', 'card later');
+  const earlier = card('wb', 'card earlier');
+  card('wa', 'still in todo');
+  const cards = async () => ((await get()).json() as { cards: { workspace: string; cardId: number; title: string; holder: string }[] }).cards;
+  const etag = String((await get()).headers.etag);
+  submit('wa', later, Date.parse('2026-02-02T00:00:00.000Z'));
+  const changed = await get({ 'if-none-match': etag });
+  assert.equal(changed.statusCode, 200, 'a card submitted for review shows at once');
+  submit('wb', earlier, Date.parse('2026-02-01T00:00:00.000Z'));
+  assert.deepEqual(
+    (await cards()).map((c) => [c.workspace, c.cardId, c.title, c.holder]),
+    [
+      ['wb', earlier, 'card earlier', 'wb-p-a'],
+      ['wa', later, 'card later', 'wa-p-a'],
+    ],
+    'only cards in review — oldest first',
+  );
+  assert.ok(decideCard('approve', { ws: 'wb', cardId: earlier }).ok);
+  assert.deepEqual((await cards()).map((c) => c.cardId), [later]);
 });

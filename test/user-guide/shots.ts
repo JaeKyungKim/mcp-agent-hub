@@ -249,6 +249,24 @@ async function seed(lang: Lang, bearer: string): Promise<number> {
   const design = await api.call('register_report', body(2));
   await api.call('set_report_status', { workspace: WS, name: 'checkout-v2-design', state: 'awaiting_decision', decider: 'user', reason: S.report.decide, from_agent_id: A });
 
+  // Kanban — agents raise and work cards; the person's approve is a real click before the shot
+  const K = S.kanban;
+  const card = async (a: Agent, c: { title: string; why: string; list: string[] }): Promise<number> =>
+    (await a.call('create_kanban_card', { workspace: WS, from_agent_id: a.id, title: c.title, why: c.why, checklist: c.list })).card.id;
+  const work = async (a: Agent, id: number, list: string[], done: number): Promise<void> => {
+    await a.call('claim_kanban_card', { workspace: WS, from_agent_id: a.id, card_id: id });
+    await a.call('update_kanban_card', { workspace: WS, from_agent_id: a.id, card_id: id, checklist: list.map((text, i) => ({ text, done: i < done })) });
+  };
+  for (const c of [K.paging, K.codes]) {
+    const id = await card(api, c);
+    await work(api, id, c.list, c.list.length);
+    await api.call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: c.summary, evidence: c.evidence, links: ['checkout-v2-design'] });
+  }
+  await work(web, await card(web, K.scroll), K.scroll.list, 2);
+  await work(qa, await card(qa, K.e2e), K.e2e.list, 1);
+  await card(api, K.csv);
+  await card(web, K.widget);
+
   const f1 = await qa.call('request_file_upload', { workspace: WS, name: S.file.plan, scope: 'workspace', from_agent_id: C, note: S.file.v1 });
   await put(f1.upload_url, IP.qa, '# test plan\n'.repeat(40));
   const files = await qa.call('list_files', { workspace: WS, from_agent_id: C });
@@ -624,6 +642,17 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
       { sel: '[data-status-bar]', dx: 480, dy: 14 },
     ],
   });
+  await open('kanban');
+  await B.select('select[aria-label="Workspace"]', WS);
+  await B.waitText(S.kanban.codes.title);
+  await B.click('button[aria-pressed]', S.kanban.paging.title);
+  await B.waitText(S.kanban.paging.summary);
+  await B.click('aside button', L('승인', 'Approve'));
+  await B.waitText(L('— 지금 승인 완료', '— now Done'));
+  await B.click('button[aria-pressed]', S.kanban.codes.title);
+  await B.waitText(S.kanban.codes.summary);
+  await B.shot('kanban', { width: 1440, height: 860 });
+
   await open('explorer');
   await pick('shop-app-qa-c');
   await B.shot('explorer', { height: 620 });

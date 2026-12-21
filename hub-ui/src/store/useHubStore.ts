@@ -11,6 +11,9 @@ interface HubStore {
   setSelectedWorkspace: (ws: string | null) => void;
   sseStatus: LiveStatus;
   setSseStatus: (status: LiveStatus) => void;
+  /** Kanban cards in review in the selected workspace — the Kanban menu badge (components/kanban/useKanbanReview.ts) */
+  kanbanReview: number;
+  setKanbanReview: (n: number) => void;
 }
 
 export const useHubStore = create<HubStore>((set) => ({
@@ -20,4 +23,6 @@ export const useHubStore = create<HubStore>((set) => ({
   setSelectedWorkspace: (selectedWorkspace) => set({ selectedWorkspace }),
   sseStatus: 'disconnected',
   setSseStatus: (sseStatus) => set({ sseStatus }),
+  kanbanReview: 0,
+  setKanbanReview: (kanbanReview) => set({ kanbanReview }),
 }));

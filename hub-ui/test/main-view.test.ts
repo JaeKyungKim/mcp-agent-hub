@@ -79,6 +79,7 @@ describe('① 서버 응답 꼴 = 화면의 꼴', () => {
     ['NowOffline', now, 3],
     ['NowReport', now, 6],
     ['WaitingReport', read('../../src/flow/waiting.ts'), 7],
+    ['WaitingCard', read('../../src/flow/waiting.ts'), 5],
   ] as const) {
     test(`${name} 키가 같다`, () => {
       assert.deepEqual(keysOf(ui, `export interface ${name} {`), keysOf(src, `export interface ${name} {`, min));

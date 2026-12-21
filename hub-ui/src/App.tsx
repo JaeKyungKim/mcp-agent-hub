@@ -40,6 +40,9 @@ import { NavIcon } from './nav/icons';
 // 시작하기 체크리스트(12-01 · 소유자 O1 ~ O5 — 빈 허브면 저절로 · 위 막대 단추로 언제든 · start/startView.ts 머리)
 import { GettingStarted, StartButton } from './start/GettingStarted';
 import { t } from './i18n';
+// Kanban tab (kanban plan v3 step 2) — the board of the selected workspace · the menu badge counts cards in review
+import KanbanPage from './components/kanban/KanbanPage';
+import { useKanbanReview } from './components/kanban/useKanbanReview';
 
 /** 머리줄 오류 문구 — 다시 닿거나 다시 받으면 그 문구만 걷는다(옛 "REST API에 연결할 수 없습니다 (port 4001)." 는 남았고 포트도 고정 글자였다)
  *  · 글 = 사전(i18n/ko/app.ts) · 언어를 바꾸면 앱을 새로 그려 남은 문구도 걷힌다 */
@@ -62,6 +65,8 @@ export default function App() {
   const [tab, setTab] = useHashTab();
   // 새 브라우저 MCP 로그인 승인 요청 — 머리 띠 · 탭 배지 · 브라우저 알림(2a-1 ⑤)
   const authWaiting = useAuthWaiting();
+  // Kanban 배지 — 고른 워크스페이스의 결정 대기 카드 수(어느 탭에 있든 · store 로 레일 · 폰 막대가 읽는다)
+  useKanbanReview(selectedWorkspace);
   const auth = useAuth();
   // 브랜드 배너 — 노출 방식(결정 ①) · Flow 탭만 · 접기 상태(frame/frameOptions.ts)
   const banner = useBrandBanner(tab);
@@ -172,6 +177,7 @@ export default function App() {
   // 빠진 탭이 조용히 Tech 화면을 그렸다(11-14 #2211 대시보드-5 · 시험 test/nav-menu.test.ts "탭 → 화면 표") · 그리는 것은 지금 탭 하나만
   const screens: Record<Tab, () => ReactNode> = {
     flow: () => <MainPage workspace={selectedWorkspace} data={main} sseStatus={sseStatus} onDate={setMainDate} onOpenTab={(t) => setTab(t)} />,
+    kanban: () => <Screen><KanbanPage workspace={selectedWorkspace} /></Screen>,
     explorer: () => <Screen><ExplorerPage /></Screen>,
     reports: () => <Screen><ReportsPage /></Screen>,
     files: () => <Screen><FilesPage /></Screen>,
@@ -194,7 +200,7 @@ export default function App() {
         start={<StartButton />}
         bannerToggle={banner.collapsible ? <BannerToggle collapsed={banner.collapsed} onToggle={banner.toggle} /> : undefined}
         scope={
-          tab === 'flow' ? (
+          tab === 'flow' || tab === 'kanban' ? (
             <label className="flex items-center gap-2 min-w-0">
               <span className="hidden over960:inline text-[13px] text-frame-muted">Workspace</span>
               <select

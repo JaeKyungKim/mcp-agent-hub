@@ -22,7 +22,7 @@ describe('레일', () => {
     const html = rail('reports');
     assert.equal(count(html, 'aria-current="page"'), 1);
     assert.match(html, /href="#\/reports" aria-current="page"/);
-    for (const t of ['flow', 'explorer', 'files', 'guides', 'machines', 'tech', 'tools', 'devices']) {
+    for (const t of ['flow', 'kanban', 'explorer', 'files', 'guides', 'machines', 'tech', 'tools', 'devices']) {
       assert.ok(html.includes(`href="#/${t}"`), `${t} 링크가 없다`);
     }
   });
@@ -44,9 +44,9 @@ describe('레일', () => {
 });
 
 describe('폰 아래 막대', () => {
-  test('Flow · Reports · 접속 기기 + 더보기(닫힘)', () => {
+  test('Flow · Kanban · Reports · 접속 기기 + 더보기(닫힘)', () => {
     const html = bar('flow');
-    for (const t of ['flow', 'reports', 'devices']) assert.ok(html.includes(`href="#/${t}"`), t);
+    for (const t of ['flow', 'kanban', 'reports', 'devices']) assert.ok(html.includes(`href="#/${t}"`), t);
     assert.ok(!html.includes('href="#/machines"'), '나머지는 더보기 안');
     assert.match(html, /aria-expanded="false"/);
     assert.match(html, /더보기/);

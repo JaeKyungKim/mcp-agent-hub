@@ -3,6 +3,7 @@
 import { GROUP_CAPTION, hashForTab, navGroup, type NavItem, type Tab } from './menu';
 import { NavIcon } from './icons';
 import { t } from '../i18n';
+import { useHubStore } from '../store/useHubStore';
 
 /** 접속 기기 배지 — 승인을 기다리는 새 브라우저 · 짝짓기 요청 수 + 열린 경고판 알림 수(useAuthWaiting · App 이 더해 넘긴다) */
 export function WaitingBadge({ count, className = '' }: { count: number; className?: string }) {
@@ -14,6 +15,18 @@ export function WaitingBadge({ count, className = '' }: { count: number; classNa
       title={L.waitingTitle}
     >
       <span className="sr-only">{L.waitingSr}</span>
+      {count}
+    </span>
+  );
+}
+
+/** Kanban badge — cards in review in the selected workspace (a person's turn) · same pill as the devices badge, its own words */
+export function ReviewBadge({ count, className = '' }: { count: number; className?: string }) {
+  if (count <= 0) return null;
+  const L = t().nav;
+  return (
+    <span className={`px-1.5 rounded-full bg-amber-500 text-black font-semibold text-[10px] leading-4 ${className}`} title={L.reviewTitle}>
+      <span className="sr-only">{L.reviewSr}</span>
       {count}
     </span>
   );
@@ -41,6 +54,7 @@ export function NavLink({
   onSelect?: () => void;
 }) {
   const tone = active ? 'bg-gray-800 text-white' : 'text-gray-400 hover:text-white hover:bg-gray-800/60';
+  const review = useHubStore((s) => s.kanbanReview);
   return (
     <a
       href={hashForTab(item.tab)}
@@ -54,6 +68,7 @@ export function NavLink({
         count={item.tab === 'devices' ? waiting : 0}
         className={layout === 'sheet' ? 'ml-auto' : 'absolute top-0.5 right-1'}
       />
+      <ReviewBadge count={item.tab === 'kanban' ? review : 0} className={layout === 'sheet' ? 'ml-auto' : 'absolute top-0.5 right-1'} />
     </a>
   );
 }
