@@ -652,6 +652,12 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
   await B.click('button[aria-pressed]', S.kanban.codes.title);
   await B.waitText(S.kanban.codes.summary);
   await B.shot('kanban', { width: 1440, height: 860 });
+  // The live kanban report — the board drawn as a report (never stored · read only), opened from the Kanban tab
+  await B.click('a', L('리포트로 보기', 'View as report'));
+  await B.waitText(L('칸반 현황', 'Kanban status'));
+  await B.waitText(L('최근 14일', 'Last 14 days'));
+  await sleep(900);
+  await B.shot('kanban-report', { width: 1440, height: 900 });
 
   await open('explorer');
   await pick('shop-app-qa-c');

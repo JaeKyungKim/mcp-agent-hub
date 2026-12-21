@@ -8,6 +8,7 @@
 // ⛔ An agent can never approve, reject or drop: there is no MCP tool for it, and these rules refuse it as well.
 import { tr } from '../i18n';
 import { HOUR_MS } from '../util/time-units';
+import { localDate } from '../util/local-time';
 
 export const LANES = ['todo', 'doing', 'review', 'done', 'dropped'] as const;
 export type Lane = (typeof LANES)[number];
@@ -247,4 +248,59 @@ export function countLanes(cards: readonly CardState[]): LaneCounts {
 export function progressOf(counts: LaneCounts): { done: number; total: number; percent: number | null } {
   const total = LANES.reduce((n, l) => n + counts[l], 0) - counts.dropped;
   return { done: counts.done, total, percent: total > 0 ? Math.round((counts.done / total) * 100) : null };
+}
+
+// ─── Daily flow (the kanban report's 14-day charts) ─────────────────────────────
+
+/** How many days the kanban report looks back, today included (plan K3). */
+export const REPORT_DAYS = 14;
+
+/** One card event as the daily flow reads it: when, which card, from which lane to which (create = from null). */
+export interface FlowEvent {
+  cardId: number;
+  at: number;
+  from: Lane | null;
+  to: Lane | null;
+}
+
+export interface DayPoint {
+  /** Local date YYYY-MM-DD */
+  day: string;
+  /** Moves into done that day (approvals) */
+  approved: number;
+  /** Cards in each lane when that day ended — today: now */
+  lanes: LaneCounts;
+}
+
+/** The local date of a moment — the hub's own clock and zone, like the dates people read in its logs (util/local-time.ts). */
+export const dayKey = (ms: number): string => localDate(ms);
+
+/**
+ * The last `days` local days, oldest first, today last. Replays every event of the board in time order: a day's lanes
+ * are the cards' lanes when that day ended (today: now); `approved` counts the moves into done during that day.
+ * Pure — the clock comes in as `now`, the events as an argument.
+ */
+export function dailyFlow(events: readonly FlowEvent[], now: number, days = REPORT_DAYS): DayPoint[] {
+  const today = new Date(now);
+  const starts: number[] = [];
+  for (let i = days - 1; i >= -1; i--)
+    starts.push(new Date(today.getFullYear(), today.getMonth(), today.getDate() - i).getTime());
+  const sorted = [...events].sort((a, b) => a.at - b.at);
+  const lane = new Map<number, Lane>();
+  const out: DayPoint[] = [];
+  let next = 0;
+  for (let d = 0; d < days; d++) {
+    const start = starts[d];
+    const end = starts[d + 1];
+    let approved = 0;
+    while (next < sorted.length && sorted[next].at < end) {
+      const e = sorted[next++];
+      if (e.to) lane.set(e.cardId, e.to);
+      if (e.to === 'done' && e.from !== 'done' && e.at >= start) approved += 1;
+    }
+    const counts = Object.fromEntries(LANES.map((l) => [l, 0])) as LaneCounts;
+    for (const l of lane.values()) counts[l] += 1;
+    out.push({ day: dayKey(start), approved, lanes: counts });
+  }
+  return out;
 }

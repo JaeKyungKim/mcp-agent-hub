@@ -116,6 +116,17 @@ export const reports = {
     navOpenTitle: '왼쪽 목차 펴기',
     loading: '로딩 중…',
   },
+  /** 칸반 리포트 — 목록의 "칸반" 칩과 읽기만 보기(칸반 기획 3판 09 절 · 저장하지 않는 실시간 리포트) */
+  kanban: {
+    chip: (n: number) => `칸반 ${n}`,
+    chipTitle: '이 워크스페이스 칸반 보드의 실시간 현황 리포트 — 열 때마다 새로 그립니다(저장하지 않음 · 고칠 수 없음)',
+    crumb: '칸반 현황',
+    at: (time: string) => `기준 시각 ${time}`,
+    readOnly: '읽기만',
+    readOnlyTitle: '저장하지 않는 리포트라 상태 · 판 이력 · 분류가 없습니다 — 카드는 칸반 탭에서만 바뀝니다',
+    openBoard: '칸반 탭에서 열기',
+    loadFail: '칸반 리포트를 불러오지 못했습니다.',
+  },
   /** 목록 잘림 한 줄(reportList.ts truncationNote) — 수는 부르는 쪽이 형식을 입혀 넘긴다 */
   list: {
     truncated: (shown: string, total: string, older: string) =>

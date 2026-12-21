@@ -3,16 +3,22 @@ import WorkspaceCardList from '../explorer/WorkspaceCardList';
 import ReportCardList from './ReportCardList';
 import { EMPTY_LIST_STATE, type ListState } from './reportList';
 import ReportView from './ReportView';
-import { reportIdFromHash } from '../../nav/menu';
+import KanbanReportView from './KanbanReportView';
+import { kanbanReportFromHash, reportIdFromHash } from '../../nav/menu';
+import { t } from '../../i18n';
 
 type View =
   | { kind: 'workspaces' }
   | { kind: 'reports'; workspaceId: string }
   // 주소(#/reports/<id>)로 들어온 판은 받기 전까지 워크스페이스 · 제목을 모른다(null · '') — 본문이 오면 채운다(onLoaded)
-  | { kind: 'report'; workspaceId: string | null; reportId: number; reportTitle: string };
+  | { kind: 'report'; workspaceId: string | null; reportId: number; reportTitle: string }
+  // the live kanban report of a workspace (`#/reports/kanban/<ws>` · never stored, so no report number)
+  | { kind: 'kanban'; workspaceId: string };
 
 /** 주소 `#/reports/<id>` 면 그 판 · 아니면 워크스페이스 고르기(11-14 #2211 대시보드-1 — Search "열기" · 새 탭 · 즐겨찾기) */
 function viewFromHash(hash: string): View {
+  const kanbanWs = kanbanReportFromHash(hash);
+  if (kanbanWs !== null) return { kind: 'kanban', workspaceId: kanbanWs };
   const id = reportIdFromHash(hash);
   return id === null ? { kind: 'workspaces' } : { kind: 'report', workspaceId: null, reportId: id, reportTitle: '' };
 }
@@ -23,6 +29,11 @@ export default function ReportsPage() {
   // 이 탭을 보는 중에 주소가 다른 판을 가리키면(주소 칸 · 링크) 그 판으로 — 판 번호가 없는 해시(목록 `#/reports` · 목차 닻)는 그대로 둔다
   useEffect(() => {
     const onHash = () => {
+      const kanbanWs = kanbanReportFromHash(window.location.hash);
+      if (kanbanWs !== null) {
+        setView((v) => (v.kind === 'kanban' && v.workspaceId === kanbanWs ? v : { kind: 'kanban', workspaceId: kanbanWs }));
+        return;
+      }
       const id = reportIdFromHash(window.location.hash);
       if (id === null) return;
       setView((v) => (v.kind === 'report' && v.reportId === id ? v : { kind: 'report', workspaceId: null, reportId: id, reportTitle: '' }));
@@ -85,6 +96,12 @@ export default function ReportsPage() {
             <span className="text-white font-medium truncate">{view.reportTitle}</span>
           </>
         )}
+        {view.kind === 'kanban' && (
+          <>
+            <span className="text-gray-600">/</span>
+            <span className="text-white font-medium truncate">{t().reports.kanban.crumb}</span>
+          </>
+        )}
       </div>
 
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-auto">
@@ -105,8 +122,13 @@ export default function ReportsPage() {
             onStateChange={setListState}
             onReady={handleListReady}
             onSelect={(reportId, reportTitle) => openReport(reportId, reportTitle, view.workspaceId)}
+            onOpenKanban={() => {
+              savedScroll.current = scrollRef.current?.scrollTop ?? 0;
+              setView({ kind: 'kanban', workspaceId: view.workspaceId });
+            }}
           />
         )}
+        {view.kind === 'kanban' && <KanbanReportView workspace={view.workspaceId} />}
         {view.kind === 'report' && (
           <ReportView
             reportId={view.reportId}

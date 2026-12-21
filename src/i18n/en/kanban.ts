@@ -68,4 +68,103 @@ export const kanban: Msgs = {
   // src/messaging/system.ts — sender label of the kanban hub notice
   "칸반":
     "Kanban",
+  // src/kanban/report.ts — the live kanban report
+  "등록/대기":
+    "To do",
+  "결정 대기{0}":
+    "Review{0}",
+  "실행 중":
+    "Doing",
+  "승인 완료":
+    "Done",
+  "드랍/폐기":
+    "Dropped",
+  "에이전트가 집기를 기다린다":
+    "Waiting for an agent to claim it",
+  "맡은 에이전트가 일하는 중":
+    "The holding agent is working on it",
+  "사람의 결정을 기다린다":
+    "Waiting for a person's decision",
+  "사람이 승인했다":
+    "Approved by a person",
+  "진행률에서 뺀다":
+    "Left out of the progress",
+  "{0}분":
+    "{0} min",
+  "{0}시간":
+    "{0} h",
+  "{0}일 {1}시간":
+    "{0} d {1} h",
+  "칸반 · 실시간":
+    "Kanban · live",
+  "칸반 현황":
+    "Kanban status",
+  "열 때마다 칸반 보드에서 새로 그린 리포트입니다 — 저장하지 않으니 여기서는 고칠 수 없습니다. 카드는 칸반 탭에서만 바뀝니다.":
+    "Drawn from the kanban board each time it opens — it is never stored, so it cannot be edited here. Cards change only on the Kanban tab.",
+  "전체 카드":
+    "All cards",
+  "멈춤":
+    "Stalled",
+  "진행률 — 승인 완료 ÷ (전체 − 폐기)":
+    "Progress — done ÷ (all − dropped)",
+  "보드 전체":
+    "Whole board",
+  "{0} / {1} — 폐기 {2}장은 뺀다":
+    "{0} / {1} — the {2} dropped are left out",
+  "셀 카드가 없습니다":
+    "No cards to count",
+  "실행 중 카드의 체크리스트":
+    "Checklists of the cards in doing",
+  "체크리스트 없음":
+    "No checklist",
+  "실행 중 카드 {0}장 중 {1}장만 그렸습니다 — 나머지는 칸반 탭에서 봅니다.":
+    "Drawn {1} of the {0} cards in doing — see the rest on the Kanban tab.",
+  "{0} 실행 중 {1}장":
+    "{0} doing {1}",
+  "결정 대기 {0}장":
+    "{0} in review",
+  "WIP 경고(막지 않음) — {0}":
+    "WIP warning (nothing is blocked) — {0}",
+  "진행":
+    "Progress",
+  "칸마다 지금 몇 장인지 — 위에서 아래로 일이 흐른다.":
+    "How many cards each lane holds now — work flows from top to bottom.",
+  "에이전트":
+    "Agents",
+  "아직 카드를 맡은 에이전트가 없습니다 — 등록/대기 카드는 에이전트가 집으면 여기 나옵니다.":
+    "No agent holds a card yet — a card in to do shows up here once an agent claims it.",
+  "에이전트마다 맡은 카드":
+    "Cards each agent holds",
+  "에이전트 {0}곳 중 카드가 많은 {1}곳만 그렸습니다.":
+    "Drawn the {1} agents with the most cards, of {0}.",
+  "최근 {0}일":
+    "Last {0} days",
+  "카드 기록(고칠 수 없는 사건 표)에서 날마다 다시 센다 — 날짜는 허브 PC 의 시각.":
+    "Counted again for each day from the card history (an append-only event table) — dates in the hub PC's time.",
+  "하루에 승인된 카드":
+    "Cards approved per day",
+  "칸별 카드 수 — 그날이 끝날 때(오늘은 지금)":
+    "Cards in each lane — at the end of the day (today: now)",
+  "오래 기다린 결정 대기 카드":
+    "Cards waiting longest in review",
+  "맡은 에이전트":
+    "Holder",
+  "기다린 시간":
+    "Waiting",
+  "결정 대기 {0}장 중 오래된 {1}장만 적었습니다.":
+    "Listed the {1} oldest of the {0} cards in review.",
+  "결정을 기다리는 카드가 없습니다.":
+    "No card is waiting for a decision.",
+  "멈춘 카드 — 맡은 에이전트가 오래 소식이 없다(사람이 칸반 탭에서 푼다)":
+    "Stalled cards — the holder has been silent too long (a person unstalls them on the Kanban tab)",
+  "소식 없음":
+    "Silent for",
+  "멈춘 카드 {0}장 중 {1}장만 적었습니다.":
+    "Listed {1} of the {0} stalled cards.",
+  "멈춘 카드가 없습니다.":
+    "No card is stalled.",
+  "칸반 현황 — {0}":
+    "Kanban status — {0}",
+  "저장하지 않는 리포트 · 기준 시각 {0} · 카드는 칸반 탭에서만 바뀐다":
+    "A report that is never stored · as of {0} · cards change only on the Kanban tab",
 };

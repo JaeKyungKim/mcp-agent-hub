@@ -5,7 +5,7 @@
 // ⛔ The board carries no change token: stall marks read the clock (AGENTS.md — responses that read outside the DB get none).
 //    The dashboard re-reads on the `kanban_cards` change event instead.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { boardOf, cardDetail, createCard, decideCard, moveCard, type Refusal } from '../../kanban/store';
+import { boardOf, cardDetail, createCard, decideCard, kanbanReport, moveCard, type Refusal } from '../../kanban/store';
 import { clientIpOf } from '../../util/client-ip';
 
 const uaOf = (req: FastifyRequest) => {
@@ -41,6 +41,17 @@ export function registerKanbanRoutes(app: FastifyInstance) {
       return r;
     },
   );
+
+  // The kanban report (plan K1): built from the board each time, never stored — read only; no change token (it reads the clock)
+  app.get<{ Params: { ws: string } }>('/workspaces/:ws/kanban/report', async (req, reply) => {
+    const r = kanbanReport(req.params.ws);
+    if (!r.ok) {
+      reply.status(r.status);
+      return refusalBody(r);
+    }
+    const { ok: _ok, ...report } = r;
+    return report;
+  });
 
   // One card with its history (the review panel)
   app.get<{ Params: { ws: string; id: string } }>('/workspaces/:ws/kanban/cards/:id', async (req, reply) => {

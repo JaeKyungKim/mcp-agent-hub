@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { usePolledResource } from '../../hooks/usePolledResource';
 import { LIVE_DEPS } from '../../live/changes';
-import { hashForTab } from '../../nav/menu';
+import { hashForKanbanReport, hashForTab } from '../../nav/menu';
 import { t } from '../../i18n';
 import { fmtDateTime } from '../../i18n/format';
 import { ageText } from '../main/mainView';
@@ -166,7 +166,10 @@ export function KanbanBoard({
           </select>
         </label>
         <span className="text-xs text-gray-400">{progressText(board.progress)}</span>
-        <button type="button" onClick={onNewCard} className={`${btnLine} ml-auto`}>
+        <a href={hashForKanbanReport(board.workspace)} title={L.reportTitle} className={`${btnLine} ml-auto`}>
+          {L.report}
+        </a>
+        <button type="button" onClick={onNewCard} className={btnLine}>
           {L.newCard}
         </button>
       </div>

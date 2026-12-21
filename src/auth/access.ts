@@ -215,6 +215,7 @@ export const REST_ACCESS: Readonly<Record<string, Access>> = {
   // Kanban (dashboard) — the board, one card, a person's instruction card and a person's decisions (plan Q1 · Q2 · Q7)
   'GET /workspaces/:ws/kanban': ms,
   'GET /workspaces/:ws/kanban/cards/:id': ms,
+  'GET /workspaces/:ws/kanban/report': { ...ms, note: 'the live kanban report — built on each read, never stored' },
   'POST /workspaces/:ws/kanban/cards': { ...ms, note: 'a person\'s instruction card (origin user)' },
   'POST /workspaces/:ws/kanban/cards/:id/decide': { ...ms, note: 'approve · reject · drop — a person only; ip · ua go to the card events' },
   'POST /workspaces/:ws/kanban/cards/:id/reopen': { ...ms, note: 'done → review · dropped → todo, with a reason' },

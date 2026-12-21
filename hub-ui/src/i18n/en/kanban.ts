@@ -14,6 +14,8 @@ export const kanban: Dict['kanban'] = {
     agent: 'Agent',
     agentAll: 'All',
     newCard: '+ Instruction card',
+    report: 'View as report',
+    reportTitle: 'The live status report of this board — opens on the Reports tab (never stored · read only)',
     progress: (done, total, percent) => `Progress ${percent}% · done ${done} ÷ ${total} (all but dropped)`,
     progressNone: 'Progress — no cards to count',
     wipDoing: (agent, n, limit) => `WIP — ${agent} has ${n} in doing (limit ${limit})`,

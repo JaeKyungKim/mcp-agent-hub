@@ -8,6 +8,7 @@ import { StatusBadge, StatusEditor } from './StatusBits';
 import { useStatusCatalog } from './useStatusCatalog';
 import { matchesStatusView, statusCounts, type StatusRowFields } from './statusView';
 import { categoryChips, categoryLabelOf, categoryOfRow, isChosen, matchesCategory } from './categoryView';
+import KanbanReportChip from './KanbanReportChip';
 import { useTemplateCatalog } from './useTemplateCatalog';
 import { CategoryEditor } from './CategoryBits';
 import { fmtDate, fmtDateTime } from '../../i18n/format';
@@ -37,6 +38,8 @@ interface Props {
   state: ListState;
   onStateChange: (next: ListState) => void;
   onSelect: (reportId: number, title: string) => void;
+  /** Open the workspace's live kanban report (the "Kanban" chip · shown only when the board has a card) */
+  onOpenKanban?: () => void;
   /** 목록이 처음 그려졌을 때 1회 — 부모가 이때 스크롤을 복원한다(로딩 중엔 높이가 없어 실패). */
   onReady?: () => void;
 }
@@ -74,6 +77,7 @@ export default function ReportCardList({
   onStateChange,
   onSelect,
   onReady,
+  onOpenKanban,
 }: Props) {
   const L = t().reports.cards;
   // 숨김 상태(종료·이관·대체·폐기·철회)까지 한 번에 받아 클라이언트에서 거른다 — 칩에 상태별 수를 보여 준다.
@@ -176,6 +180,11 @@ export default function ReportCardList({
   if (items.length === 0)
     return (
       <div className="p-6 text-xs text-gray-500">
+        {onOpenKanban && (
+          <div className="mb-3">
+            <KanbanReportChip workspaceId={workspaceId} onOpen={onOpenKanban} />
+          </div>
+        )}
         {rich(L.empty, { tool: <code className="text-amber-300">register_report</code> })}
       </div>
     );
@@ -184,6 +193,7 @@ export default function ReportCardList({
     <div className="p-6">
       {/* 툴바: 프로젝트 필터 · 즐겨찾기만 · 종료 · 검색 */}
       <div className="flex items-center gap-1.5 flex-wrap mb-4">
+        {onOpenKanban && <KanbanReportChip workspaceId={workspaceId} onOpen={onOpenKanban} />}
         {buckets.length > 1 && (
           <>
             <span className="text-[11px] text-gray-500 mr-1">{L.project}</span>

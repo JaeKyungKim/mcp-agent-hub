@@ -12,6 +12,8 @@ export const kanban = {
     agent: '에이전트',
     agentAll: '모두',
     newCard: '+ 사람 지시 카드',
+    report: '리포트로 보기',
+    reportTitle: '이 보드의 실시간 현황 리포트 — 리포트 탭에서 엽니다(저장하지 않음 · 읽기만)',
     progress: (done: number, total: number, percent: number) => `진행률 ${percent}% · 승인 완료 ${done} ÷ ${total}(폐기 뺀 전체)`,
     progressNone: '진행률 — 셀 카드가 없습니다',
     wipDoing: (agent: string, n: number, limit: number) => `WIP — ${agent} 실행 중 ${n}장(기준 ${limit})`,

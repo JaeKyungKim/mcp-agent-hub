@@ -97,6 +97,16 @@ export const reports: Dict['reports'] = {
     navOpenTitle: 'Show the contents on the left',
     loading: 'Loading…',
   },
+  kanban: {
+    chip: (n: number) => `Kanban ${n}`,
+    chipTitle: "The live status report of this workspace's kanban board — drawn again each time it opens (never stored · cannot be edited)",
+    crumb: 'Kanban status',
+    at: (time: string) => `As of ${time}`,
+    readOnly: 'Read only',
+    readOnlyTitle: 'A report that is never stored has no status, version history or category — cards change only on the Kanban tab',
+    openBoard: 'Open on the Kanban tab',
+    loadFail: 'Could not load the kanban report.',
+  },
   list: {
     truncated: (shown, total, older) =>
       `Showing only the newest ${shown} of ${total}. Older items (${older}) are not in this list, the chip counts or search — their links always open.`,

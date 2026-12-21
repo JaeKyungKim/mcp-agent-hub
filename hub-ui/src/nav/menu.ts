@@ -104,6 +104,23 @@ export function reportIdFromHash(hash: string): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
+/** The live kanban report of one workspace — `#/reports/kanban/<workspace>` (the Reports tab reads it · plan K1: never stored, so it
+ *  has no report number of its own) */
+export function hashForKanbanReport(ws: string): string {
+  return `${hashForTab('reports')}/kanban/${encodeURIComponent(ws)}`;
+}
+
+/** `#/reports/kanban/<workspace>` (then / ? # allowed) → the workspace · anything else, or a broken escape = null */
+export function kanbanReportFromHash(hash: string): string | null {
+  const m = /^#\/reports\/kanban\/([^/?#]+)(?:[/?#]|$)/.exec(hash);
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1]) || null;
+  } catch {
+    return null;
+  }
+}
+
 /** 허브 전체 화면 — 위 막대에 워크스페이스 대신 "허브 전체" */
 export function isHubWide(tab: Tab): boolean {
   const g = navItem(tab).group;

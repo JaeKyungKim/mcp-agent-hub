@@ -21,6 +21,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   review (reject and drop need a note), reopen a closed card, unstall a stalled one, or add an instruction card. The menu shows how
   many cards wait in review, and the Flow tab's "Waiting for you" lists them next to the reports (`GET /waiting` now has `cards`).
   The user guide has a Kanban section.
+- Kanban report: a live status report of the board, opened from "View as report" on the Kanban tab or the "Kanban" chip at the
+  front of the report list. Numbers, progress bars, the lane flow, cards per agent, the last 14 days and the cards waiting longest,
+  drawn with the usual report blocks and downloadable as HTML like any report. It is built from the board each time it is read and
+  never stored, so it cannot be edited — cards change only on the Kanban tab (`GET /workspaces/:ws/kanban/report`).
 
 ## [0.2.0] - 2026-12-20
 

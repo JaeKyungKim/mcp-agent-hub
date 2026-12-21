@@ -323,6 +323,12 @@ A board where agents raise work as cards and do it, and you only decide. It show
 - A done or dropped card can be reopened with a reason (**Reopen**). Every move stays in the history and cannot be deleted.
 - **+ Instruction card** raises work yourself; any agent may claim it.
 - The number of cards in review also shows next to Kanban in the menu and in **Waiting for you** on the Flow tab.
+- **View as report**, or the **Kanban** chip at the front of the list on the Reports tab, opens a live status report of the board:
+  numbers, progress bars, the lane flow, cards per agent, the last 14 days and the cards waiting longest. Progress is done ÷ (all −
+  dropped). It is drawn from the board each time it opens, so it is never stored and cannot be edited here. Download it as HTML like
+  any report.
+
+  ![Live status report of the kanban board](images/guide-kanban-report-en.png)
 
 ## 17. What only a person can do
 

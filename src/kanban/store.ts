@@ -4,7 +4,7 @@
 // ⛔ Every write is one immediate transaction: the card row, its event row and (on reject) the hub notice to the holder
 //    commit together — never "moved but not recorded" or "notice sent but rolled back".
 // Output keys are camelCase here; the MCP side turns them into snake_case.
-import { and, asc, eq, gt, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '../db';
 import { agents, hubBoots, kanbanCardEvents, kanbanCards, workspaces } from '../db/schema';
 import { inHubLang, tr } from '../i18n';
@@ -12,6 +12,7 @@ import { deliverSystem, KANBAN_SENDER } from '../messaging/system';
 import { log } from '../util/log';
 import { EV } from '../util/log-events';
 import { HOUR_MS } from '../util/time-units';
+import { buildKanbanReport, type AgentLoad, type BoardFacts, type KanbanReportData } from './report';
 import {
   LANES,
   LIMITS,
@@ -20,6 +21,7 @@ import {
   checkList,
   checkText,
   countLanes,
+  dailyFlow,
   decideMove,
   holderAfter,
   isLane,
@@ -28,6 +30,7 @@ import {
   wipOf,
   type Actor,
   type ChecklistItem,
+  type FlowEvent,
   type Lane,
   type MoveAction,
   type Outage,
@@ -199,12 +202,9 @@ export interface BoardView {
   truncated: boolean;
 }
 
-/** The board of one workspace — lanes in order, oldest in each lane first (the longest wait on top). */
-export function boardOf(ws: string, opts: BoardOptions = {}, now = Date.now()): BoardView | Refusal {
-  if (!workspaceExists(db, ws)) return noWorkspace(ws);
-  if (opts.lane !== undefined && !isLane(opts.lane))
-    return no(400, 'invalid_lane', tr`lane 은 ${LANES.join(' · ')} 중 하나입니다.`);
-  const limit = Math.min(Math.max(Math.trunc(Number(opts.limit) || 200), 1), 500);
+/** Every card of one workspace with its stall mark and the whole-board numbers — the one place the board, its
+ *  report and the tools' summaries count from (one service function per job · AGENTS.md). Oldest in each lane first. */
+function loadBoard(ws: string, now: number) {
   const rows = db
     .select()
     .from(kanbanCards)
@@ -214,19 +214,88 @@ export function boardOf(ws: string, opts: BoardOptions = {}, now = Date.now()): 
   const marks = stallMarks(db, rows, now);
   const states = rows.map((r) => ({ lane: r.lane as Lane, holder: r.holder }));
   const counts = countLanes(states);
-  const picked = rows
+  return {
+    rows,
+    marks,
+    counts,
+    progress: progressOf(counts),
+    wip: wipOf(states),
+    stalledCount: [...marks.values()].filter((m) => m.stalled).length,
+  };
+}
+
+/** The board of one workspace — lanes in order, oldest in each lane first (the longest wait on top). */
+export function boardOf(ws: string, opts: BoardOptions = {}, now = Date.now()): BoardView | Refusal {
+  if (!workspaceExists(db, ws)) return noWorkspace(ws);
+  if (opts.lane !== undefined && !isLane(opts.lane))
+    return no(400, 'invalid_lane', tr`lane 은 ${LANES.join(' · ')} 중 하나입니다.`);
+  const limit = Math.min(Math.max(Math.trunc(Number(opts.limit) || 200), 1), 500);
+  const b = loadBoard(ws, now);
+  const picked = b.rows
     .filter((r) => (opts.lane ? r.lane === opts.lane : true) && (opts.holder ? r.holder === opts.holder : true))
     .sort((a, b) => LANES.indexOf(a.lane as Lane) - LANES.indexOf(b.lane as Lane));
   return {
     workspace: ws,
     at: iso(now),
-    counts,
-    progress: progressOf(counts),
-    wip: wipOf(states),
-    stalledCount: [...marks.values()].filter((m) => m.stalled).length,
-    cards: picked.slice(0, limit).map((r) => summaryOf(r, marks.get(r.id))),
+    counts: b.counts,
+    progress: b.progress,
+    wip: b.wip,
+    stalledCount: b.stalledCount,
+    cards: picked.slice(0, limit).map((r) => summaryOf(r, b.marks.get(r.id))),
     truncated: picked.length > limit,
   };
+}
+
+const EVENT_CHUNK = 500;
+
+/** The card moves of these cards, through the card index (the events table has no workspace index). */
+function flowEventsOf(cardIds: number[]): FlowEvent[] {
+  const out: FlowEvent[] = [];
+  for (let i = 0; i < cardIds.length; i += EVENT_CHUNK) {
+    const part = cardIds.slice(i, i + EVENT_CHUNK);
+    for (const e of db
+      .select({ cardId: kanbanCardEvents.cardId, at: kanbanCardEvents.at, from: kanbanCardEvents.fromLane, to: kanbanCardEvents.toLane })
+      .from(kanbanCardEvents)
+      .where(inArray(kanbanCardEvents.cardId, part))
+      .all())
+      out.push({ cardId: e.cardId, at: Date.parse(e.at), from: isLane(e.from) ? e.from : null, to: isLane(e.to) ? e.to : null });
+  }
+  return out;
+}
+
+export function boardFacts(ws: string, now = Date.now()): BoardFacts | Refusal {
+  if (!workspaceExists(db, ws)) return noWorkspace(ws);
+  const b = loadBoard(ws, now);
+  const cards = b.rows.map((r) => summaryOf(r, b.marks.get(r.id)));
+  const load = new Map<string, AgentLoad>();
+  for (const c of cards) {
+    if (!c.holder || (c.lane !== 'doing' && c.lane !== 'review' && c.lane !== 'done')) continue;
+    const a = load.get(c.holder) ?? { agent: c.holder, doing: 0, review: 0, done: 0 };
+    a[c.lane] += 1;
+    load.set(c.holder, a);
+  }
+  const total = (a: AgentLoad) => a.doing + a.review + a.done;
+  return {
+    workspace: ws,
+    at: iso(now),
+    counts: b.counts,
+    progress: b.progress,
+    wip: b.wip,
+    stalledCount: b.stalledCount,
+    byAgent: [...load.values()].sort((x, y) => total(y) - total(x) || x.agent.localeCompare(y.agent)),
+    doing: cards.filter((c) => c.lane === 'doing'),
+    review: cards.filter((c) => c.lane === 'review'),
+    stalled: cards.filter((c) => c.stalled).sort((x, y) => (y.silentHours ?? 0) - (x.silentHours ?? 0) || x.id - y.id),
+    days: dailyFlow(flowEventsOf(b.rows.map((r) => r.id)), now),
+  };
+}
+
+/** The kanban report (plan K1): built from the board each time it is read — never stored, so no report tool can
+ *  reach it and it cannot be edited; the cards change only on the Kanban tab. */
+export function kanbanReport(ws: string, now = Date.now()): ({ ok: true } & KanbanReportData) | Refusal {
+  const f = boardFacts(ws, now);
+  if ('ok' in f) return f;
+  return { ok: true, ...buildKanbanReport(f, now) };
 }
 
 /** One card with its history (newest last, at most the last 100 moves). */

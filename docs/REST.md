@@ -200,6 +200,7 @@ curl http://127.0.0.1:4001/health
 | `GET /files/download/:token` | 1회용 받기 주소(MCP `request_file_download` 가 준다 · Range 이어받기) | 열림 · `lan_socket` · 토큰 |
 | `GET /workspaces/:ws/kanban` | 칸반 보드 — 칸별 수 · 진행률 · WIP 경고 · 멈춘 카드 수 · 카드 목록(`lane` · `holder` · `limit`) — 변경 토큰 없음(멈춤 표시가 시계를 읽는다) | |
 | `GET /workspaces/:ws/kanban/cards/:id` | 칸반 카드 한 장과 기록(최근 100건) | |
+| `GET /workspaces/:ws/kanban/report` | 칸반 리포트 — 보드에서 그때 만든 리포트 블록(`title` · `at` · `data.meta` · `data.blocks` · 숫자 · 진행 막대 · 흐름 · 에이전트 막대 차트 · 최근 14일 선 차트 · 기다리는 카드 표) — 저장하지 않는다(리포트 툴이 닿지 않는다) · 변경 토큰 없음 | |
 | `GET /machines` | 머신 잠금 — 머신 목록(허브 전역) || 열림 · 토큰 |
 | `GET /machines/:name` | 머신 한 대(잠금 · 줄 · 서버가 판정한 끝 `holders[].effectiveExpiresAt` · `queue[].timesOutAt` — 화면은 이것으로만) || 열림 · 토큰 |
 | `GET /machines/:name/history` | 기간 이력(`since` · `until` · `events=1`) | |
