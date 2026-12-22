@@ -17,7 +17,7 @@ import { sqlite } from '../src/db';
 import { registerRegisterAgent } from '../src/tools/register-agent';
 import { registerRegisterReport, registerSetReportStatus } from '../src/tools/report';
 import { makeToolHarness } from './helpers';
-import { createCard, decideCard, moveCard } from '../src/kanban/store';
+import { createBoard, createCard, decideCard, moveCard } from '../src/kanban/store';
 
 const { call } = makeToolHarness([registerRegisterAgent, registerRegisterReport, registerSetReportStatus]);
 let app: FastifyInstance;
@@ -30,7 +30,11 @@ const get = (headers: Record<string, string> = {}) => app.inject({ method: 'GET'
 const names = async () => ((await get()).json() as { reports: { name: string }[] }).reports.map((r) => r.name);
 
 before(async () => {
-  for (const workspace of ['wa', 'wb']) await call('register_agent', { workspace, project: 'p', laptop: 'a' });
+  for (const workspace of ['wa', 'wb']) {
+    await call('register_agent', { workspace, project: 'p', laptop: 'a' });
+    // one open board per workspace (plan v4) — cards need a board
+    assert.ok(createBoard({ ws: workspace, actor: { kind: 'agent', id: `${workspace}-p-a` }, via: 'mcp', name: 'main' }).ok);
+  }
   app = await buildApiApp();
   await app.ready();
 });

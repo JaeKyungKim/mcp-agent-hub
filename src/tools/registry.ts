@@ -104,6 +104,10 @@ import {
   registerUpdateKanbanCard,
   registerReleaseKanbanCard,
   registerSubmitKanbanCard,
+  registerListKanbanBoards,
+  registerCreateKanbanBoard,
+  registerUpdateKanbanBoard,
+  registerArchiveKanbanBoard,
 } from './kanban';
 import { registerIssueScriptToken } from './script-token';
 
@@ -204,6 +208,11 @@ export const TOOL_REGISTRARS: ToolRegistrar[] = [
   registerUpdateKanbanCard,
   registerReleaseKanbanCard,
   registerSubmitKanbanCard,
+  // Kanban boards (plan v4 — any agent creates and owns a board; its participants work on it)
+  registerListKanbanBoards,
+  registerCreateKanbanBoard,
+  registerUpdateKanbanBoard,
+  registerArchiveKanbanBoard,
   // 스크립트 토큰 (2a-2 ② — 로그인한 세션에서만 1회용 받는 표 · 토큰 원문은 응답에 없다 · docs/DESIGN-auth-2a-2.md 5 절)
   registerIssueScriptToken,
 ];

@@ -1,4 +1,5 @@
-// Kanban MCP tools (7) — agents raise, claim, work and submit cards (dev plan hub-kanban-plan v3, step 1).
+// Kanban MCP tools — agents raise, claim, work and submit cards (dev plan hub-kanban-plan v3, step 1), and create and
+// manage boards (v4, step 2c: any number of boards in a workspace, each with an owner and participants).
 // Logic lives in src/kanban/store.ts (the same service the dashboard REST calls); this file checks the caller,
 // names arguments in snake_case and shapes the answer.
 //
@@ -7,8 +8,8 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { touchAgent } from '../agents/liveness';
-import { boardOf, cardDetail, createCard, moveCard, type Refusal } from '../kanban/store';
-import { LANES, LIMITS, STALL_AFTER_HOURS, WIP_DOING_PER_AGENT } from '../kanban/rules';
+import { boardOf, boardsOf, cardDetail, createBoard, createCard, moveCard, setBoardArchived, updateBoard, type Refusal } from '../kanban/store';
+import { BOARD_LIMITS, LANES, LIMITS, STALL_AFTER_HOURS, WIP_DOING_PER_AGENT, WIP_REVIEW_BOARD } from '../kanban/rules';
 import { snakeKeys } from '../util/snake-keys';
 import { ok, err } from './_response';
 import { callerRefusal } from './caller-check';
@@ -16,9 +17,12 @@ import { callerRefusal } from './caller-check';
 type Extra = { requestInfo?: { url?: URL }; sessionId?: string } | undefined;
 type ToolResult = ReturnType<typeof ok>;
 
-const WS = '워크스페이스 ID — 보드는 워크스페이스마다 하나';
+const WS = '워크스페이스 ID';
 const FROM_AGENT = '**자기** 에이전트 ID(register_agent 가 준 것). 다른 에이전트의 ID 를 적으면 거부되고 기록됩니다';
 const CARD_ID = '카드 번호(list_kanban_cards · create_kanban_card 가 준 id)';
+const BOARD_ID = '보드 번호(list_kanban_boards · create_kanban_board 가 준 id)';
+const BOARD_NOTE =
+  '보드의 참여자만 그 보드에 카드를 올리고 집습니다 — 나머지 에이전트는 읽기만 합니다. 참여자는 보드 주인(또는 사람)이 넣고 뺍니다. 승인 · 반려 · 폐기는 보드와 상관없이 사람만 대시보드에서 합니다.';
 const RULES_NOTE =
   '에이전트는 카드를 올리고 · 집고 · 고치고 · 내려놓고 · 결정 대기로 내는 데까지 합니다. 승인 · 반려 · 폐기는 사람만 대시보드에서 합니다(그 툴은 없습니다). 결정 대기로 낸 카드의 승인은 그 카드를 끝낸다는 뜻이지 배포 · 삭제의 승인이 아닙니다.';
 
@@ -43,20 +47,21 @@ export function registerListKanbanCards(server: McpServer) {
     {
       title: 'List Kanban Cards',
       description:
-        `워크스페이스의 칸반 보드 — 칸마다 카드 수 · 진행률(승인 완료 ÷ (전체 − 폐기)) · WIP 경고 · 멈춘 카드 수와 카드 목록(칸 순서 · 칸마다 오래된 것 먼저). ` +
-        `칸 = ${LANES.join(' · ')}. lane · holder 로 좁힐 수 있습니다(수 · 진행률은 늘 보드 전체). ` +
-        `WIP 경고는 실행 중이 에이전트마다 ${WIP_DOING_PER_AGENT}장을 넘을 때의 표시일 뿐 막지 않습니다. ` +
+        `칸반 보드 하나(board_id) 또는 워크스페이스의 모든 보드 — 칸마다 카드 수 · 진행률(승인 완료 ÷ (전체 − 폐기)) · WIP 경고 · 멈춘 카드 수와 카드 목록(칸 순서 · 칸마다 오래된 것 먼저 · 카드마다 board_id). ` +
+        `칸 = ${LANES.join(' · ')}. lane · holder 로 좁힐 수 있습니다(수 · 진행률은 늘 그 보드 전체). 보드 목록은 list_kanban_boards. ` +
+        `WIP 경고는 표시일 뿐 막지 않습니다 — 실행 중은 에이전트마다 ${WIP_DOING_PER_AGENT}장(모든 보드를 합쳐서) · 결정 대기는 보드마다 ${WIP_REVIEW_BOARD}장을 넘을 때. ` +
         `stalled = 실행 중인데 맡은 에이전트가 허브가 켜져 있던 시간으로 ${STALL_AFTER_HOURS}시간 넘게 소식이 없는 카드(사람이 풉니다).\n` +
         RULES_NOTE,
       inputSchema: {
         workspace: z.string().describe(WS),
+        board_id: z.number().int().positive().optional().describe('이 보드만(없으면 워크스페이스의 모든 보드)'),
         lane: z.enum(LANES).optional().describe('이 칸의 카드만'),
         holder: z.string().optional().describe('이 에이전트가 맡은 카드만(에이전트 ID)'),
         limit: z.number().int().positive().optional().describe('카드를 몇 장까지 실을지(기본 200 · 최대 500)'),
       },
     },
-    async ({ workspace, lane, holder, limit }) => {
-      const r = boardOf(workspace, { lane, holder, limit });
+    async ({ workspace, board_id, lane, holder, limit }) => {
+      const r = boardOf(workspace, { board: board_id, lane, holder, limit });
       if ('ok' in r && r.ok === false) return refused(r);
       return ok(body(r));
     },
@@ -69,7 +74,7 @@ export function registerGetKanbanCard(server: McpServer) {
     {
       title: 'Get Kanban Card',
       description:
-        '칸반 카드 한 장 — 등록 까닭 · 본문 · 체크리스트 · 낸 결과(summary · evidence · links) · 맡은 에이전트 · 멈춤 표시와 기록(누가 언제 어느 칸에서 어느 칸으로 · 반려 코멘트 · 폐기 까닭 · 최근 100건). 반려된 카드의 코멘트는 여기 기록에 있습니다.',
+        '칸반 카드 한 장 — 등록 까닭 · 본문 · 체크리스트 · 낸 결과(summary · evidence · links) · 맡은 에이전트 · 멈춤 표시 · 올라간 보드(주인 · 참여자)와 기록(누가 언제 어느 칸에서 어느 칸으로 · 반려 코멘트 · 폐기 까닭 · 최근 100건). 반려된 카드의 코멘트는 여기 기록에 있습니다.',
       inputSchema: {
         workspace: z.string().describe(WS),
         card_id: z.number().int().positive().describe(CARD_ID),
@@ -90,22 +95,24 @@ export function registerCreateKanbanCard(server: McpServer) {
       title: 'Create Kanban Card',
       description:
         '칸반 보드에 새 카드를 올립니다(등록/대기 칸 · 아직 아무도 맡지 않음 — 집으려면 claim_kanban_card). ' +
+        '그 보드의 참여자만 올립니다 — board_id 로 보드를 고르고, 워크스페이스에 열린 보드가 하나뿐이면 생략할 수 있습니다(보드가 없으면 create_kanban_board). ' +
         `why(등록 까닭)는 필수입니다 — 사람이 결정할 때 읽습니다. checklist 는 할 일 줄의 배열(${LIMITS.checklistItems}줄까지). ` +
         '카드에는 상태와 링크만 두고 긴 내용은 리포트 · 파일에 둡니다.\n' +
         RULES_NOTE,
       inputSchema: {
         workspace: z.string().describe(WS),
         from_agent_id: z.string().describe(FROM_AGENT),
+        board_id: z.number().int().positive().optional().describe('올릴 보드(list_kanban_boards) — 열린 보드가 하나뿐이면 생략 가능'),
         title: z.string().describe(`제목(${LIMITS.title}자까지)`),
         why: z.string().describe(`등록 까닭 — 왜 이 일이 필요한가(필수 · ${LIMITS.why}자까지)`),
         body: z.string().optional().describe('자세한 내용(선택)'),
         checklist: z.array(z.string()).optional().describe('할 일 줄(선택 · 모두 안 한 상태로 시작)'),
       },
     },
-    async ({ workspace, from_agent_id, title, why, body: text, checklist }, extra: Extra) => {
+    async ({ workspace, from_agent_id, board_id, title, why, body: text, checklist }, extra: Extra) => {
       const bad = checkCaller(workspace, from_agent_id, extra, 'create_kanban_card');
       if (bad) return bad;
-      const r = createCard({ ws: workspace, actor: { kind: 'agent', id: from_agent_id }, via: 'mcp', title, why, body: text, checklist });
+      const r = createCard({ ws: workspace, board: board_id, actor: { kind: 'agent', id: from_agent_id }, via: 'mcp', title, why, body: text, checklist });
       if (!r.ok) return refused(r);
       return ok(body(r));
     },
@@ -119,6 +126,7 @@ export function registerClaimKanbanCard(server: McpServer) {
       title: 'Claim Kanban Card',
       description:
         '등록/대기 칸의 카드를 집어 실행 중으로 옮깁니다 — 집은 에이전트가 맡은 쪽이 됩니다. 이미 누가 집었으면 card_already_claimed 로 거절합니다(한 번에 한 에이전트). ' +
+        '카드가 올라간 보드의 참여자만 집습니다(아니면 not_board_participant — 보드 주인에게 참여자로 넣어 달라고 하세요). ' +
         `맡은 동안 허브에 ${STALL_AFTER_HOURS}시간 넘게 소식이 없으면 카드에 멈춤 표시가 붙고, 사람이 풀면 등록/대기로 돌아갑니다.`,
       inputSchema: {
         workspace: z.string().describe(WS),
@@ -225,6 +233,115 @@ export function registerSubmitKanbanCard(server: McpServer) {
         evidence,
         links,
       });
+      if (!r.ok) return refused(r);
+      return ok(body(r));
+    },
+  );
+}
+
+// ─── Boards (plan v4 · step 2c) ─────────────────────────────
+
+export function registerListKanbanBoards(server: McpServer) {
+  server.registerTool(
+    'list_kanban_boards',
+    {
+      title: 'List Kanban Boards',
+      description:
+        '워크스페이스의 칸반 보드 목록 — 보드마다 이름 · 목적 · 주인 · 참여자 · 칸마다 카드 수 · 진행률 · 멈춘 카드 수. ' +
+        '결정 대기나 멈춘 카드가 있는 보드가 먼저 오고, 보관한 보드는 include_archived 일 때만 맨 뒤에 옵니다. ' +
+        '한 워크스페이스에 보드는 몇 개든 있고 카드는 보드 하나에 올라갑니다. ' +
+        BOARD_NOTE,
+      inputSchema: {
+        workspace: z.string().describe(WS),
+        include_archived: z.boolean().optional().describe('보관한 보드도(기본 false · 보관한 보드는 읽기만)'),
+        limit: z.number().int().positive().optional().describe('보드를 몇 개까지 실을지(기본 100 · 최대 500)'),
+      },
+    },
+    async ({ workspace, include_archived, limit }) => {
+      const r = boardsOf(workspace, { includeArchived: include_archived, limit });
+      if ('ok' in r && r.ok === false) return refused(r);
+      return ok(body(r));
+    },
+  );
+}
+
+export function registerCreateKanbanBoard(server: McpServer) {
+  server.registerTool(
+    'create_kanban_board',
+    {
+      title: 'Create Kanban Board',
+      description:
+        '새 칸반 보드를 만듭니다 — 만든 에이전트가 주인이자 참여자가 됩니다. 만들 수 있는 보드 수에 제한은 없습니다. ' +
+        'participants 로 같은 워크스페이스의 에이전트를 함께 넣을 수 있습니다(다른 워크스페이스의 에이전트는 넣지 못합니다). ' +
+        '이름은 워크스페이스 안에서 겹치지 않아야 합니다(보관한 보드 포함). ' +
+        BOARD_NOTE,
+      inputSchema: {
+        workspace: z.string().describe(WS),
+        from_agent_id: z.string().describe(FROM_AGENT),
+        name: z.string().describe(`보드 이름(${BOARD_LIMITS.name}자까지 · 워크스페이스 안에서 겹치지 않게)`),
+        purpose: z.string().optional().describe(`목적 한 줄(선택 · ${BOARD_LIMITS.purpose}자까지)`),
+        participants: z.array(z.string()).optional().describe('함께 넣을 에이전트 ID(선택 · 같은 워크스페이스 · 자기는 저절로 들어갑니다)'),
+      },
+    },
+    async ({ workspace, from_agent_id, name, purpose, participants }, extra: Extra) => {
+      const bad = checkCaller(workspace, from_agent_id, extra, 'create_kanban_board');
+      if (bad) return bad;
+      const r = createBoard({ ws: workspace, actor: { kind: 'agent', id: from_agent_id }, via: 'mcp', name, purpose, participants });
+      if (!r.ok) return refused(r);
+      return ok(body(r));
+    },
+  );
+}
+
+export function registerUpdateKanbanBoard(server: McpServer) {
+  server.registerTool(
+    'update_kanban_board',
+    {
+      title: 'Update Kanban Board',
+      description:
+        '보드의 이름 · 목적을 고치거나 참여자를 넣고 뺍니다 — 보드 주인 에이전트만 할 수 있습니다(사람은 대시보드에서 어느 보드든). ' +
+        'add · remove 는 에이전트 ID 배열이고, 이미 그런 것(있는 참여자 넣기 · 없는 참여자 빼기)은 건너뜁니다. 주인은 뺄 수 없습니다. ' +
+        '참여자에서 빠져도 지금 맡은 카드는 끝까지 고치고 · 내려놓고 · 낼 수 있습니다. purpose 를 빈 글로 주면 지웁니다. ' +
+        '바뀐 것이 없으면 아무것도 쓰지 않습니다(changed 가 모두 false).',
+      inputSchema: {
+        workspace: z.string().describe(WS),
+        from_agent_id: z.string().describe(FROM_AGENT),
+        board_id: z.number().int().positive().describe(BOARD_ID),
+        name: z.string().optional().describe('새 이름(선택)'),
+        purpose: z.string().optional().describe('새 목적(선택 · 빈 글 = 지우기)'),
+        add: z.array(z.string()).optional().describe('넣을 에이전트 ID(같은 워크스페이스)'),
+        remove: z.array(z.string()).optional().describe('뺄 에이전트 ID'),
+      },
+    },
+    async ({ workspace, from_agent_id, board_id, name, purpose, add, remove }, extra: Extra) => {
+      const bad = checkCaller(workspace, from_agent_id, extra, 'update_kanban_board');
+      if (bad) return bad;
+      const r = updateBoard({ ws: workspace, boardId: board_id, actor: { kind: 'agent', id: from_agent_id }, via: 'mcp', name, purpose, add, remove });
+      if (!r.ok) return refused(r);
+      return ok(body(r));
+    },
+  );
+}
+
+export function registerArchiveKanbanBoard(server: McpServer) {
+  server.registerTool(
+    'archive_kanban_board',
+    {
+      title: 'Archive Kanban Board',
+      description:
+        '보드를 보관합니다 — 지우지 않고 읽기만 되게 합니다(카드와 기록은 그대로). 보드 주인 에이전트만 할 수 있고, ' +
+        '실행 중이나 결정 대기 카드가 남아 있으면 board_busy 로 거절합니다(끝내거나 내려놓은 뒤 보관). 보관한 보드를 꺼내는 것은 사람만 대시보드에서 합니다.',
+      inputSchema: {
+        workspace: z.string().describe(WS),
+        from_agent_id: z.string().describe(FROM_AGENT),
+        board_id: z.number().int().positive().describe(BOARD_ID),
+        note: z.string().optional().describe('보관하는 까닭(선택 · 기록에 남음)'),
+      },
+    },
+    async ({ workspace, from_agent_id, board_id, note }, extra: Extra) => {
+      const bad = checkCaller(workspace, from_agent_id, extra, 'archive_kanban_board');
+      if (bad) return bad;
+      const r = setBoardArchived(true, { ws: workspace, boardId: board_id, actor: { kind: 'agent', id: from_agent_id }, via: 'mcp', note });
       if (!r.ok) return refused(r);
       return ok(body(r));
     },

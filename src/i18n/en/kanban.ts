@@ -167,4 +167,38 @@ export const kanban: Msgs = {
     "Kanban status — {0}",
   "저장하지 않는 리포트 · 기준 시각 {0} · 카드는 칸반 탭에서만 바뀐다":
     "A report that is never stored · as of {0} · cards change only on the Kanban tab",
+  // src/kanban/rules.ts — boards (plan v4)
+  "사람":
+    "a person",
+  "보관한 보드입니다 — 읽기만 됩니다(꺼내는 것은 사람이 대시보드에서 합니다).":
+    "This board is archived — it is read only (a person takes it out of the archive on the dashboard).",
+  "보관한 보드를 꺼내는 것은 사람만 대시보드에서 합니다.":
+    "Only a person takes a board out of the archive, on the dashboard.",
+  "보관한 보드가 아닙니다.":
+    "This board is not archived.",
+  "보드 주인({0})만 이름 · 목적 · 참여자를 고치고 보관할 수 있습니다.":
+    "Only the board owner ({0}) can change its name · purpose · participants or archive it.",
+  "실행 중 {0}장 · 결정 대기 {1}장이 남아 보관할 수 없습니다 — 끝내거나 내려놓은 뒤 보관하세요.":
+    "{0} cards in doing · {1} in review are left, so the board cannot be archived — finish or release them first.",
+  "이 보드의 참여자만 카드를 올리고 집을 수 있습니다 — 보드 주인({0})에게 참여자로 넣어 달라고 하세요.":
+    "Only participants of this board raise and claim cards on it — ask the board owner ({0}) to add you.",
+  "{0} 를 넣기와 빼기에 함께 적었습니다.":
+    "{0} is in both add and remove.",
+  "보드 주인은 참여자에서 뺄 수 없습니다.":
+    "The board owner cannot be removed from its participants.",
+  // src/kanban/store.ts — boards
+  "워크스페이스 {0} 에 보드 {1} 가 없습니다(list_kanban_boards).":
+    "Workspace {0} has no board {1} (list_kanban_boards).",
+  "board_id 가 필요합니다(list_kanban_boards).":
+    "board_id is required (list_kanban_boards).",
+  "워크스페이스 {0} 에 열린 보드가 없습니다 — create_kanban_board 로 먼저 만드세요.":
+    "Workspace {0} has no open board — create one first with create_kanban_board.",
+  "워크스페이스 {0} 에 열린 보드가 {1}개 있습니다 — board_id 로 하나를 고르세요(list_kanban_boards).":
+    "Workspace {0} has {1} open boards — pick one with board_id (list_kanban_boards).",
+  "워크스페이스 {0} 에 이름이 {1} 인 보드가 이미 있습니다(보관한 보드 포함).":
+    "Workspace {0} already has a board named {1} (archived boards included).",
+  "워크스페이스 {0} 의 에이전트가 아닙니다: {1} — 참여자는 같은 워크스페이스의 에이전트만 넣습니다.":
+    "Not agents of workspace {0}: {1} — participants come from the same workspace only.",
+  "name · purpose · add · remove 중 하나는 있어야 합니다.":
+    "Give at least one of name · purpose · add · remove.",
 };

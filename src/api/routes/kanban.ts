@@ -1,11 +1,23 @@
-// Kanban REST — the dashboard's side of the board (dev plan hub-kanban-plan v3, step 1).
+// Kanban REST — the dashboard's side of the boards (dev plan hub-kanban-plan v3 step 1 · v4 step 2c for boards).
 // Same service as the MCP tools (src/kanban/store.ts). The session gate and CSRF come from src/auth/gate.ts (access rows);
 // handlers only parse, call the service and set the status.
 //
 // ⛔ The board carries no change token: stall marks read the clock (AGENTS.md — responses that read outside the DB get none).
 //    The dashboard re-reads on the `kanban_cards` change event instead.
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { boardOf, cardDetail, createCard, decideCard, kanbanReport, moveCard, type Refusal } from '../../kanban/store';
+import {
+  boardOf,
+  boardsOf,
+  cardDetail,
+  createBoard,
+  createCard,
+  decideCard,
+  kanbanReport,
+  moveCard,
+  setBoardArchived,
+  updateBoard,
+  type Refusal,
+} from '../../kanban/store';
 import { clientIpOf } from '../../util/client-ip';
 
 const uaOf = (req: FastifyRequest) => {
@@ -28,12 +40,13 @@ const VERDICTS = ['approve', 'reject', 'drop'] as const;
 type Verdict = (typeof VERDICTS)[number];
 
 export function registerKanbanRoutes(app: FastifyInstance) {
-  // The board: counts, progress, WIP, stall marks and cards (lane order · oldest first in each lane)
-  app.get<{ Params: { ws: string }; Querystring: { lane?: string; holder?: string; limit?: string } }>(
+  // One board (?board=<id>) or every board of the workspace: counts, progress, WIP, stall marks and cards (lane order ·
+  // oldest first in each lane · each card names its board)
+  app.get<{ Params: { ws: string }; Querystring: { board?: string; lane?: string; holder?: string; limit?: string } }>(
     '/workspaces/:ws/kanban',
     async (req, reply) => {
       const q = req.query ?? {};
-      const r = boardOf(req.params.ws, { lane: q.lane, holder: q.holder, limit: q.limit ? Number(q.limit) : undefined });
+      const r = boardOf(req.params.ws, { board: q.board, lane: q.lane, holder: q.holder, limit: q.limit ? Number(q.limit) : undefined });
       if ('ok' in r && r.ok === false) {
         reply.status(r.status);
         return refusalBody(r);
@@ -68,13 +81,15 @@ export function registerKanbanRoutes(app: FastifyInstance) {
     return r;
   });
 
-  // A person's instruction card (plan Q1) — lands in todo, any agent may claim it
-  app.post<{ Params: { ws: string }; Body: { title?: unknown; why?: unknown; body?: unknown; checklist?: unknown } }>(
+  // A person's instruction card (plan Q1) — lands in todo on the board named (or the only open one · the default one), and a
+  // participant of that board claims it
+  app.post<{ Params: { ws: string }; Body: { board?: unknown; title?: unknown; why?: unknown; body?: unknown; checklist?: unknown } }>(
     '/workspaces/:ws/kanban/cards',
     async (req, reply) => {
       const b = req.body ?? {};
       const r = createCard({
         ws: req.params.ws,
+        board: b.board,
         actor: PERSON,
         via: 'dashboard',
         title: b.title,
@@ -150,4 +165,78 @@ export function registerKanbanRoutes(app: FastifyInstance) {
       return r;
     },
   );
+
+  // ─── Boards (plan v4 · step 2c) — a person may create, change, archive and unarchive any board ───
+
+  // The boards of a workspace with their numbers (waiting first · archived only with ?archived=1, last)
+  app.get<{ Params: { ws: string }; Querystring: { archived?: string; limit?: string } }>('/workspaces/:ws/kanban/boards', async (req, reply) => {
+    const q = req.query ?? {};
+    const r = boardsOf(req.params.ws, { includeArchived: q.archived === '1' || q.archived === 'true', limit: q.limit ? Number(q.limit) : undefined });
+    if ('ok' in r && r.ok === false) {
+      reply.status(r.status);
+      return refusalBody(r);
+    }
+    return r;
+  });
+
+  // A person's board — owner 'user'; participants are agents of the same workspace
+  app.post<{ Params: { ws: string }; Body: { name?: unknown; purpose?: unknown; participants?: unknown } }>(
+    '/workspaces/:ws/kanban/boards',
+    async (req, reply) => {
+      const b = req.body ?? {};
+      const r = createBoard({ ws: req.params.ws, actor: PERSON, via: 'dashboard', name: b.name, purpose: b.purpose, participants: b.participants, who: whoOf(req) });
+      if (!r.ok) {
+        reply.status(r.status);
+        return refusalBody(r);
+      }
+      reply.status(201);
+      return r;
+    },
+  );
+
+  // Rename · purpose ('' clears it) · add and remove participants
+  app.patch<{ Params: { ws: string; board: string }; Body: { name?: unknown; purpose?: unknown; add?: unknown; remove?: unknown } }>(
+    '/workspaces/:ws/kanban/boards/:board',
+    async (req, reply) => {
+      const b = req.body ?? {};
+      const r = updateBoard({
+        ws: req.params.ws,
+        boardId: req.params.board,
+        actor: PERSON,
+        via: 'dashboard',
+        name: b.name,
+        purpose: b.purpose,
+        add: b.add,
+        remove: b.remove,
+        who: whoOf(req),
+      });
+      if (!r.ok) {
+        reply.status(r.status);
+        return refusalBody(r);
+      }
+      return r;
+    },
+  );
+
+  // Archive (no card left in doing or review) · unarchive (a person only) — boards are never deleted
+  for (const [path, archive] of [
+    ['/workspaces/:ws/kanban/boards/:board/archive', true],
+    ['/workspaces/:ws/kanban/boards/:board/unarchive', false],
+  ] as const) {
+    app.post<{ Params: { ws: string; board: string }; Body: { note?: unknown } }>(path, async (req, reply) => {
+      const r = setBoardArchived(archive, {
+        ws: req.params.ws,
+        boardId: req.params.board,
+        actor: PERSON,
+        via: 'dashboard',
+        note: req.body?.note,
+        who: whoOf(req),
+      });
+      if (!r.ok) {
+        reply.status(r.status);
+        return refusalBody(r);
+      }
+      return r;
+    });
+  }
 }

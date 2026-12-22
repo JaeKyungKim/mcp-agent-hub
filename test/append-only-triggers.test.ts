@@ -63,6 +63,12 @@ const SPECS: Spec[] = [
     remove: /kanban_card_event_delete_forbidden/,
   },
   {
+    table: 'kanban_board_events',
+    insert: `INSERT INTO kanban_board_events (board_id, workspace_id, at, actor, via, action, agent) VALUES (1, 'ao', '${AT}', 'ao-agent', 'mcp', 'add', 'ao-agent')`,
+    update: /kanban_board_event_immutable/,
+    remove: /kanban_board_event_delete_forbidden/,
+  },
+  {
     table: 'report_status_events',
     insert: `INSERT INTO report_status_events (workspace_id, name, at, actor, via, report_id) VALUES ('ao', 'ao-n', '${AT}', 'ao-agent', 'mcp', 1)`,
     update: /report_status_event_immutable/,

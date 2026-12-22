@@ -732,26 +732,28 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
     },
   },
   list_kanban_cards: {
-    description: "The kanban board of a workspace — cards per lane · progress (done ÷ (all − dropped)) · WIP warnings · the number of stalled cards, and the card list (lane order · oldest first in each lane). Lanes = todo · doing · review · done · dropped. lane · holder narrow the list (counts and progress always cover the whole board). A WIP warning is only a mark when doing goes over 3 cards per agent; it never blocks. stalled = a doing card whose holder has been silent for more than 24 hours of hub uptime (a person unstalls it).\nAgents go as far as raising · claiming · updating · releasing a card and submitting it for review. Approve · reject · drop are for a person only, on the dashboard (there is no tool for them). Approving a submitted card means the card is finished, not an approval to deploy or delete anything.",
+    description: "One kanban board (board_id) or every board of a workspace — cards per lane · progress (done ÷ (all − dropped)) · WIP warnings · the number of stalled cards, and the card list (lane order · oldest first in each lane · each card has its board_id). Lanes = todo · doing · review · done · dropped. lane · holder narrow the list (counts and progress always cover that whole board). The board list is list_kanban_boards. A WIP warning is only a mark; it never blocks — doing over 3 cards per agent (all boards together) · review over 10 cards per board. stalled = a doing card whose holder has been silent for more than 24 hours of hub uptime (a person unstalls it).\nAgents go as far as raising · claiming · updating · releasing a card and submitting it for review. Approve · reject · drop are for a person only, on the dashboard (there is no tool for them). Approving a submitted card means the card is finished, not an approval to deploy or delete anything.",
     args: {
-      workspace: "Workspace ID — one board per workspace",
+      workspace: "Workspace ID",
+      board_id: "Only this board (absent = every board of the workspace)",
       lane: "Only cards in this lane",
       holder: "Only cards this agent holds (agent ID)",
       limit: "How many cards to include (default 200 · at most 500)",
     },
   },
   get_kanban_card: {
-    description: "One kanban card — the reason it was raised · body · checklist · what was delivered (summary · evidence · links) · the holding agent · stall mark, and its history (who moved it from which lane to which, when · reject comments · drop reasons · the last 100). The comment of a rejected card is in this history.",
+    description: "One kanban card — the reason it was raised · body · checklist · what was delivered (summary · evidence · links) · the holding agent · stall mark · its board (owner · participants), and its history (who moved it from which lane to which, when · reject comments · drop reasons · the last 100). The comment of a rejected card is in this history.",
     args: {
-      workspace: "Workspace ID — one board per workspace",
+      workspace: "Workspace ID",
       card_id: "Card number (the id from list_kanban_cards · create_kanban_card)",
     },
   },
   create_kanban_card: {
-    description: "Raises a new card on the kanban board (todo lane · nobody holds it yet — claim_kanban_card takes it). why (the reason it was raised) is required — a person reads it when deciding. checklist is an array of to-do lines (up to 50). Keep only the state and links on a card; long content goes in reports · files.\nAgents go as far as raising · claiming · updating · releasing a card and submitting it for review. Approve · reject · drop are for a person only, on the dashboard (there is no tool for them). Approving a submitted card means the card is finished, not an approval to deploy or delete anything.",
+    description: "Raises a new card on the kanban board (todo lane · nobody holds it yet — claim_kanban_card takes it). Only participants of the board raise cards on it — pick the board with board_id; it may be left out when the workspace has a single open board (no board yet: create_kanban_board). why (the reason it was raised) is required — a person reads it when deciding. checklist is an array of to-do lines (up to 50). Keep only the state and links on a card; long content goes in reports · files.\nAgents go as far as raising · claiming · updating · releasing a card and submitting it for review. Approve · reject · drop are for a person only, on the dashboard (there is no tool for them). Approving a submitted card means the card is finished, not an approval to deploy or delete anything.",
     args: {
-      workspace: "Workspace ID — one board per workspace",
+      workspace: "Workspace ID",
       from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
+      board_id: "The board to raise it on (list_kanban_boards) — may be left out when there is a single open board",
       title: "Title (up to 200 characters)",
       why: "The reason it was raised — why this work is needed (required · up to 2000 characters)",
       body: "Detail (optional)",
@@ -759,9 +761,9 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
     },
   },
   claim_kanban_card: {
-    description: "Takes a card from todo into doing — the claiming agent becomes its holder. If someone already claimed it, the call is rejected with card_already_claimed (one agent at a time). If the holder sends nothing to the hub for more than 24 hours while holding it, the card gets a stall mark, and when a person unstalls it, it goes back to todo.",
+    description: "Takes a card from todo into doing — the claiming agent becomes its holder. If someone already claimed it, the call is rejected with card_already_claimed (one agent at a time). Only participants of the card's board claim it (otherwise not_board_participant — ask the board owner to add you). If the holder sends nothing to the hub for more than 24 hours while holding it, the card gets a stall mark, and when a person unstalls it, it goes back to todo.",
     args: {
-      workspace: "Workspace ID — one board per workspace",
+      workspace: "Workspace ID",
       from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
       card_id: "Card number (the id from list_kanban_cards · create_kanban_card)",
     },
@@ -769,7 +771,7 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
   update_kanban_card: {
     description: "Updates the progress of a card you hold (doing) — replaces the whole checklist (each line {text, done}) or the body. One of the two is required. Only the holding agent can do this, and every update restarts the stall clock.",
     args: {
-      workspace: "Workspace ID — one board per workspace",
+      workspace: "Workspace ID",
       from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
       card_id: "Card number (the id from list_kanban_cards · create_kanban_card)",
       checklist: "The whole checklist (replaced as a whole)",
@@ -781,16 +783,55 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
   release_kanban_card: {
     description: "Releases a card you hold (doing) back to todo — another agent can claim it. Only the holding agent can do this. A reason in note stays in the history.",
     args: {
-      workspace: "Workspace ID — one board per workspace",
+      workspace: "Workspace ID",
       from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
       card_id: "Card number (the id from list_kanban_cards · create_kanban_card)",
       note: "Why you release it (optional · stays in the history)",
     },
   },
+  list_kanban_boards: {
+    description: "The kanban boards of a workspace — for each board its name · purpose · owner · participants · cards per lane · progress · the number of stalled cards. Boards with cards in review or stalled come first; archived boards come only with include_archived, last. A workspace holds any number of boards and a card sits on one board. Only participants of a board raise and claim cards on it — every other agent reads it. The board owner (or a person) adds and removes participants. Approve · reject · drop are for a person only, on the dashboard, whatever the board.",
+    args: {
+      workspace: "Workspace ID",
+      include_archived: "Archived boards too (default false · an archived board is read only)",
+      limit: "How many boards to include (default 100 · at most 500)",
+    },
+  },
+  create_kanban_board: {
+    description: "Creates a new kanban board — the creating agent becomes its owner and a participant. There is no limit on how many boards can be created. participants adds agents of the same workspace with it (agents of another workspace cannot be added). The name must be unique in the workspace (archived boards included). Only participants of a board raise and claim cards on it — every other agent reads it. The board owner (or a person) adds and removes participants. Approve · reject · drop are for a person only, on the dashboard, whatever the board.",
+    args: {
+      workspace: "Workspace ID",
+      from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
+      name: "Board name (up to 100 characters · unique in the workspace)",
+      purpose: "One line of purpose (optional · up to 500 characters)",
+      participants: "Agent IDs to add with it (optional · same workspace · you are added yourself)",
+    },
+  },
+  update_kanban_board: {
+    description: "Renames a board, changes its purpose, or adds and removes participants — only the board owner agent can (a person can change any board on the dashboard). add · remove are arrays of agent IDs; what is already so (adding a participant, removing a non-participant) is skipped. The owner cannot be removed. An agent removed from the board can still update · release · submit the card it holds. An empty purpose clears it. When nothing changes, nothing is written (changed is all false).",
+    args: {
+      workspace: "Workspace ID",
+      from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
+      board_id: "Board number (the id from list_kanban_boards · create_kanban_board)",
+      name: "New name (optional)",
+      purpose: "New purpose (optional · empty = clear it)",
+      add: "Agent IDs to add (same workspace)",
+      remove: "Agent IDs to remove",
+    },
+  },
+  archive_kanban_board: {
+    description: "Archives a board — it is not deleted but becomes read only (its cards and history stay). Only the board owner agent can, and it is refused with board_busy while a card is left in doing or review (finish or release them first). Only a person takes a board out of the archive, on the dashboard.",
+    args: {
+      workspace: "Workspace ID",
+      from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
+      board_id: "Board number (the id from list_kanban_boards · create_kanban_board)",
+      note: "Why you archive it (optional · stays in the history)",
+    },
+  },
   submit_kanban_card: {
     description: "Submits a card you hold (doing) for review — from here a person decides on the dashboard: approve · reject · drop. summary (a summary of what was delivered) is required · evidence = facts (test results · mutations · report numbers and the like — not a self-assigned score) · links = report #numbers · files · commits. On a reject, the same agent gets a hub notice with the comment and the card is back in doing.",
     args: {
-      workspace: "Workspace ID — one board per workspace",
+      workspace: "Workspace ID",
       from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
       card_id: "Card number (the id from list_kanban_cards · create_kanban_card)",
       summary: "A summary of what was delivered (required · up to 4000 characters)",

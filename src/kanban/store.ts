@@ -1,12 +1,23 @@
 // Kanban service — the one set of functions the MCP tools (src/tools/kanban.ts) and the dashboard REST
 // (src/api/routes/kanban.ts) both call. Decisions come from ./rules.ts; this file reads and writes the DB.
 //
-// ⛔ Every write is one immediate transaction: the card row, its event row and (on reject) the hub notice to the holder
-//    commit together — never "moved but not recorded" or "notice sent but rolled back".
+// ⛔ Every write is one immediate transaction: the card or board row, its event rows and (on reject) the hub notice to the
+//    holder commit together — never "moved but not recorded" or "notice sent but rolled back".
+// Boards (0051 · plan v4): a workspace has any number of boards and every card sits on one. A read without a board covers
+//    the whole workspace (the Kanban tab until its board list, the kanban report and the Flow waiting list).
 // Output keys are camelCase here; the MCP side turns them into snake_case.
-import { and, asc, eq, gt, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { db } from '../db';
-import { agents, hubBoots, kanbanCardEvents, kanbanCards, workspaces } from '../db/schema';
+import {
+  agents,
+  hubBoots,
+  kanbanBoardEvents,
+  kanbanBoardMembers,
+  kanbanBoards,
+  kanbanCardEvents,
+  kanbanCards,
+  workspaces,
+} from '../db/schema';
 import { inHubLang, tr } from '../i18n';
 import { deliverSystem, KANBAN_SENDER } from '../messaging/system';
 import { log } from '../util/log';
@@ -14,21 +25,28 @@ import { EV } from '../util/log-events';
 import { HOUR_MS } from '../util/time-units';
 import { buildKanbanReport, type AgentLoad, type BoardFacts, type KanbanReportData } from './report';
 import {
+  BOARD_LIMITS,
   LANES,
   LIMITS,
   NOTE_REQUIRED,
+  boardWip,
   checkChecklist,
   checkList,
   checkText,
   countLanes,
   dailyFlow,
+  decideBoard,
+  decideCardOnBoard,
   decideMove,
   holderAfter,
   isLane,
+  planMembers,
   progressOf,
   stallOf,
-  wipOf,
+  type WipWarnings,
   type Actor,
+  type BoardState,
+  type CardState,
   type ChecklistItem,
   type FlowEvent,
   type Lane,
@@ -39,6 +57,7 @@ import {
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type CardRow = typeof kanbanCards.$inferSelect;
+type BoardRow = typeof kanbanBoards.$inferSelect;
 
 /** `status` = the HTTP status REST uses. MCP uses error · message · extra. */
 export interface Refusal {
@@ -74,6 +93,8 @@ const parseJson = <T>(s: string | null, fallback: T): T => {
 
 export interface CardSummary {
   id: number;
+  /** null only for a card written before boards existed and not moved by 0051 */
+  boardId: number | null;
   title: string;
   lane: Lane;
   origin: string;
@@ -146,6 +167,7 @@ function summaryOf(r: CardRow, mark: { stalled: boolean; silentMs: number } | un
   const checklist = parseJson<ChecklistItem[]>(r.checklist, []);
   return {
     id: r.id,
+    boardId: r.boardId,
     title: r.title,
     lane: r.lane as Lane,
     origin: r.origin,
@@ -179,12 +201,115 @@ const workspaceExists = (tx: Tx | typeof db, ws: string) =>
   !!tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, ws)).get();
 
 const noWorkspace = (ws: string) => no(404, 'workspace_not_found', tr`워크스페이스 ${ws} 가 없습니다.`);
+const noBoard = (ws: string, id: unknown) =>
+  no(404, 'board_not_found', tr`워크스페이스 ${ws} 에 보드 ${String(id)} 가 없습니다(list_kanban_boards).`, { boardId: id });
+
+export interface BoardInfo {
+  id: number;
+  workspace: string;
+  name: string;
+  purpose: string | null;
+  /** agent ID, or 'user' for a board a person made */
+  owner: string;
+  /** the board 0051 made for the cards that existed before boards */
+  isDefault: boolean;
+  archived: boolean;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** agent IDs, the owner agent included */
+  participants: string[];
+}
+
+const CHUNK = 500;
+
+/** Participants of these boards, sorted — one read per chunk of boards. */
+function membersByBoard(tx: Tx | typeof db, boardIds: number[]): Map<number, string[]> {
+  const out = new Map<number, string[]>(boardIds.map((id) => [id, []]));
+  for (let i = 0; i < boardIds.length; i += CHUNK)
+    for (const m of tx
+      .select({ boardId: kanbanBoardMembers.boardId, agentId: kanbanBoardMembers.agentId })
+      .from(kanbanBoardMembers)
+      .where(inArray(kanbanBoardMembers.boardId, boardIds.slice(i, i + CHUNK)))
+      .all())
+      out.get(m.boardId)?.push(m.agentId);
+  for (const list of out.values()) list.sort();
+  return out;
+}
+
+function infoOf(r: BoardRow, participants: string[]): BoardInfo {
+  return {
+    id: r.id,
+    workspace: r.workspaceId,
+    name: r.name,
+    purpose: r.purpose,
+    owner: r.owner,
+    isDefault: r.isDefault === 1,
+    archived: r.archivedAt !== null,
+    archivedAt: r.archivedAt,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+    participants,
+  };
+}
+
+const stateOfBoard = (r: BoardRow, participants: string[]): BoardState => ({
+  owner: r.owner,
+  archived: r.archivedAt !== null,
+  participants: new Set(participants),
+});
+const stateOfCard = (r: CardRow): CardState => ({ lane: r.lane as Lane, holder: r.holder });
+
+/** A board id from a tool or route argument: absent → undefined · a positive integer → it · anything else → null. */
+function boardArg(v: unknown): number | null | undefined {
+  if (v === undefined || v === null || v === '') return undefined;
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^[1-9]\d{0,15}$/.test(v) ? Number(v) : NaN;
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+const boardRowOf = (tx: Tx | typeof db, ws: string, id: number): BoardRow | undefined =>
+  tx.select().from(kanbanBoards).where(and(eq(kanbanBoards.workspaceId, ws), eq(kanbanBoards.id, id))).get();
+
+/** The board an argument names — it must be a board of this workspace. */
+function boardFromArg(tx: Tx | typeof db, ws: string, v: unknown): BoardRow | Refusal {
+  const id = boardArg(v);
+  if (id === undefined) return no(400, 'board_required', tr`board_id 가 필요합니다(list_kanban_boards).`);
+  if (id === null) return noBoard(ws, v);
+  return boardRowOf(tx, ws, id) ?? noBoard(ws, id);
+}
+
+/**
+ * The board a new card goes to: the one named, or — when none is named — the only open board of the workspace. With several
+ * open boards an agent must name one; a person's card from a screen that does not know boards yet goes to the default board.
+ */
+function boardForNewCard(tx: Tx, ws: string, given: unknown, actor: Actor): BoardRow | Refusal {
+  if (boardArg(given) !== undefined) return boardFromArg(tx, ws, given);
+  const open = tx
+    .select()
+    .from(kanbanBoards)
+    .where(and(eq(kanbanBoards.workspaceId, ws), isNull(kanbanBoards.archivedAt)))
+    .orderBy(asc(kanbanBoards.id))
+    .all();
+  if (open.length === 1) return open[0];
+  if (open.length === 0)
+    return no(409, 'no_board', tr`워크스페이스 ${ws} 에 열린 보드가 없습니다 — create_kanban_board 로 먼저 만드세요.`);
+  const fallback = actor.kind === 'user' ? open.find((b) => b.isDefault === 1) : undefined;
+  if (fallback) return fallback;
+  return no(
+    400,
+    'board_required',
+    tr`워크스페이스 ${ws} 에 열린 보드가 ${open.length}개 있습니다 — board_id 로 하나를 고르세요(list_kanban_boards).`,
+    { boards: open.slice(0, 50).map((b) => ({ id: b.id, name: b.name })) },
+  );
+}
 const noCard = (ws: string, id: number) =>
   no(404, 'card_not_found', tr`워크스페이스 ${ws} 에 카드 #${id} 가 없습니다.`, { cardId: id });
 
 // ─── Reads ─────────────────────────────
 
 export interface BoardOptions {
+  /** one board of the workspace (its id); absent = every board of the workspace */
+  board?: unknown;
   lane?: string;
   holder?: string;
   /** Most cards to return (default 200, at most 500). Counts, progress and WIP always cover the whole board. */
@@ -193,49 +318,60 @@ export interface BoardOptions {
 
 export interface BoardView {
   workspace: string;
+  /** the board read, or null when the whole workspace was read */
+  board: BoardInfo | null;
   at: string;
   counts: Record<Lane, number>;
   progress: { done: number; total: number; percent: number | null };
-  wip: ReturnType<typeof wipOf>;
+  wip: WipWarnings;
   stalledCount: number;
   cards: CardSummary[];
   truncated: boolean;
 }
 
-/** Every card of one workspace with its stall mark and the whole-board numbers — the one place the board, its
- *  report and the tools' summaries count from (one service function per job · AGENTS.md). Oldest in each lane first. */
-function loadBoard(ws: string, now: number) {
-  const rows = db
+/** The cards of one workspace — or of one of its boards — with their stall marks and the numbers of that scope: the one
+ *  place the board, its report and the tools' summaries count from (one service function per job · AGENTS.md). Oldest in
+ *  each lane first. WIP doing counts across every board of the workspace (rules boardWip). */
+function loadBoard(ws: string, now: number, boardId?: number) {
+  const all = db
     .select()
     .from(kanbanCards)
     .where(eq(kanbanCards.workspaceId, ws))
     .orderBy(asc(kanbanCards.laneAt), asc(kanbanCards.id))
     .all();
+  const rows = boardId === undefined ? all : all.filter((r) => r.boardId === boardId);
   const marks = stallMarks(db, rows, now);
-  const states = rows.map((r) => ({ lane: r.lane as Lane, holder: r.holder }));
+  const states = rows.map(stateOfCard);
   const counts = countLanes(states);
   return {
     rows,
     marks,
     counts,
     progress: progressOf(counts),
-    wip: wipOf(states),
+    wip: boardWip(boardId === undefined ? states : all.map(stateOfCard), states),
     stalledCount: [...marks.values()].filter((m) => m.stalled).length,
   };
 }
 
-/** The board of one workspace — lanes in order, oldest in each lane first (the longest wait on top). */
+/** One board — or every board of the workspace — lanes in order, oldest in each lane first (the longest wait on top). */
 export function boardOf(ws: string, opts: BoardOptions = {}, now = Date.now()): BoardView | Refusal {
   if (!workspaceExists(db, ws)) return noWorkspace(ws);
   if (opts.lane !== undefined && !isLane(opts.lane))
     return no(400, 'invalid_lane', tr`lane 은 ${LANES.join(' · ')} 중 하나입니다.`);
   const limit = Math.min(Math.max(Math.trunc(Number(opts.limit) || 200), 1), 500);
-  const b = loadBoard(ws, now);
+  let board: BoardInfo | null = null;
+  if (boardArg(opts.board) !== undefined) {
+    const row = boardFromArg(db, ws, opts.board);
+    if ('ok' in row) return row;
+    board = infoOf(row, membersByBoard(db, [row.id]).get(row.id) ?? []);
+  }
+  const b = loadBoard(ws, now, board?.id);
   const picked = b.rows
     .filter((r) => (opts.lane ? r.lane === opts.lane : true) && (opts.holder ? r.holder === opts.holder : true))
     .sort((a, b) => LANES.indexOf(a.lane as Lane) - LANES.indexOf(b.lane as Lane));
   return {
     workspace: ws,
+    board,
     at: iso(now),
     counts: b.counts,
     progress: b.progress,
@@ -246,13 +382,11 @@ export function boardOf(ws: string, opts: BoardOptions = {}, now = Date.now()): 
   };
 }
 
-const EVENT_CHUNK = 500;
-
 /** The card moves of these cards, through the card index (the events table has no workspace index). */
 function flowEventsOf(cardIds: number[]): FlowEvent[] {
   const out: FlowEvent[] = [];
-  for (let i = 0; i < cardIds.length; i += EVENT_CHUNK) {
-    const part = cardIds.slice(i, i + EVENT_CHUNK);
+  for (let i = 0; i < cardIds.length; i += CHUNK) {
+    const part = cardIds.slice(i, i + CHUNK);
     for (const e of db
       .select({ cardId: kanbanCardEvents.cardId, at: kanbanCardEvents.at, from: kanbanCardEvents.fromLane, to: kanbanCardEvents.toLane })
       .from(kanbanCardEvents)
@@ -303,7 +437,7 @@ export function cardDetail(
   ws: string,
   id: number,
   now = Date.now(),
-): { ok: true; card: CardView; events: CardEventView[]; eventsTruncated: boolean } | Refusal {
+): { ok: true; card: CardView; board: BoardInfo | null; events: CardEventView[]; eventsTruncated: boolean } | Refusal {
   if (!workspaceExists(db, ws)) return noWorkspace(ws);
   const r = db.select().from(kanbanCards).where(and(eq(kanbanCards.workspaceId, ws), eq(kanbanCards.id, id))).get();
   if (!r) return noCard(ws, id);
@@ -314,9 +448,11 @@ export function cardDetail(
     .orderBy(asc(kanbanCardEvents.id))
     .all();
   const last = events.slice(-100);
+  const brow = r.boardId !== null ? boardRowOf(db, ws, r.boardId) : undefined;
   return {
     ok: true,
     card: viewOf(r, stallMarks(db, [r], now).get(r.id)),
+    board: brow ? infoOf(brow, membersByBoard(db, [brow.id]).get(brow.id) ?? []) : null,
     events: last.map((e) => ({
       at: e.at,
       actor: e.actor,
@@ -356,6 +492,8 @@ function addEvent(
 
 export interface CreateInput {
   ws: string;
+  /** the board's id; absent = the only open board (see boardForNewCard) */
+  board?: unknown;
   actor: Actor;
   via: Via;
   title: unknown;
@@ -365,7 +503,7 @@ export interface CreateInput {
   who?: string;
 }
 
-/** A new card in todo — raised by an agent (MCP) or an instruction card from a person (dashboard). */
+/** A new card in todo on a board — raised by a participant agent (MCP) or an instruction card from a person (dashboard). */
 export function createCard(input: CreateInput, now = Date.now()): { ok: true; card: CardView } | Refusal {
   const title = checkText('title', input.title, LIMITS.title, true);
   if (!title.ok) return title;
@@ -379,10 +517,15 @@ export function createCard(input: CreateInput, now = Date.now()): { ok: true; ca
   return db.transaction(
     (tx) => {
       if (!workspaceExists(tx, input.ws)) return noWorkspace(input.ws);
+      const board = boardForNewCard(tx, input.ws, input.board, input.actor);
+      if ('ok' in board) return board;
+      const bv = decideCardOnBoard('create', input.actor, stateOfBoard(board, membersByBoard(tx, [board.id]).get(board.id) ?? []));
+      if (!bv.ok) return { ...bv, extra: { boardId: board.id, owner: board.owner } } satisfies Refusal;
       const row = tx
         .insert(kanbanCards)
         .values({
           workspaceId: input.ws,
+          boardId: board.id,
           title: title.value as string,
           why: why.value as string,
           body: body.value,
@@ -461,6 +604,12 @@ export function moveCard(action: MoveAction, input: MoveInput, now = Date.now())
         .where(and(eq(kanbanCards.workspaceId, input.ws), eq(kanbanCards.id, input.cardId)))
         .get();
       if (!r) return noCard(input.ws, input.cardId);
+      const brow = r.boardId !== null ? boardRowOf(tx, input.ws, r.boardId) : undefined;
+      if (brow) {
+        const bv = decideCardOnBoard(action, input.actor, stateOfBoard(brow, membersByBoard(tx, [brow.id]).get(brow.id) ?? []));
+        if (!bv.ok)
+          return { ...bv, extra: { cardId: r.id, boardId: brow.id, owner: brow.owner, lane: r.lane, holder: r.holder } } satisfies Refusal;
+      }
       const state = { lane: r.lane as Lane, holder: r.holder };
       const mark = action === 'unstall' ? stallMarks(tx, [r], now).get(r.id) : undefined;
       const v = decideMove(action, input.actor, state, mark?.stalled ?? false);
@@ -527,3 +676,290 @@ export const decideCard = (
   input: Omit<MoveInput, 'actor' | 'via'>,
   now = Date.now(),
 ) => moveCard(verdict, { ...input, actor: { kind: 'user', id: 'user' }, via: 'dashboard' }, now);
+
+// ─── Boards (0051 · plan v4) ─────────────────────────────
+
+export interface BoardListOptions {
+  /** Archived boards too (default false — they are read only) */
+  includeArchived?: boolean;
+  /** Most boards to return (default 100, at most 500) */
+  limit?: number;
+}
+
+export interface BoardSummary extends BoardInfo {
+  counts: Record<Lane, number>;
+  progress: { done: number; total: number; percent: number | null };
+  stalledCount: number;
+}
+
+export interface BoardList {
+  workspace: string;
+  at: string;
+  boards: BoardSummary[];
+  truncated: boolean;
+  archivedCount: number;
+}
+
+/**
+ * The boards of a workspace with their numbers — boards with cards waiting for a person (review) or stalled come first,
+ * archived boards last (plan v4 · M5).
+ */
+export function boardsOf(ws: string, opts: BoardListOptions = {}, now = Date.now()): BoardList | Refusal {
+  if (!workspaceExists(db, ws)) return noWorkspace(ws);
+  const limit = Math.min(Math.max(Math.trunc(Number(opts.limit) || 100), 1), 500);
+  const rows = db.select().from(kanbanBoards).where(eq(kanbanBoards.workspaceId, ws)).all();
+  const cards = db.select().from(kanbanCards).where(eq(kanbanCards.workspaceId, ws)).all();
+  const marks = stallMarks(db, cards, now);
+  const members = membersByBoard(db, rows.map((r) => r.id));
+  const byBoard = new Map<number, CardRow[]>();
+  for (const c of cards) if (c.boardId !== null) byBoard.set(c.boardId, [...(byBoard.get(c.boardId) ?? []), c]);
+  const all: BoardSummary[] = rows.map((r) => {
+    const cs = byBoard.get(r.id) ?? [];
+    const counts = countLanes(cs.map(stateOfCard));
+    return {
+      ...infoOf(r, members.get(r.id) ?? []),
+      counts,
+      progress: progressOf(counts),
+      stalledCount: cs.filter((c) => marks.get(c.id)?.stalled).length,
+    };
+  });
+  const waiting = (b: BoardSummary) => b.counts.review + b.stalledCount;
+  all.sort((a, b) => Number(a.archived) - Number(b.archived) || waiting(b) - waiting(a) || a.id - b.id);
+  const shown = opts.includeArchived ? all : all.filter((b) => !b.archived);
+  return {
+    workspace: ws,
+    at: iso(now),
+    boards: shown.slice(0, limit),
+    truncated: shown.length > limit,
+    archivedCount: all.filter((b) => b.archived).length,
+  };
+}
+
+function addBoardEvent(
+  tx: Tx,
+  e: { boardId: number; ws: string; at: string; actor: Actor; via: Via; action: string; agent?: string | null; note?: string | null; who?: string | null },
+): void {
+  tx.insert(kanbanBoardEvents)
+    .values({
+      boardId: e.boardId,
+      workspaceId: e.ws,
+      at: e.at,
+      actor: e.actor.id,
+      via: e.via,
+      action: e.action,
+      agent: e.agent ?? null,
+      note: e.note ?? null,
+      who: e.who ?? null,
+    })
+    .run();
+}
+
+const nameTaken = (tx: Tx, ws: string, name: string) =>
+  !!tx.select({ id: kanbanBoards.id }).from(kanbanBoards).where(and(eq(kanbanBoards.workspaceId, ws), eq(kanbanBoards.name, name))).get();
+const nameTakenRefusal = (ws: string, name: string) =>
+  no(409, 'board_name_taken', tr`워크스페이스 ${ws} 에 이름이 ${name} 인 보드가 이미 있습니다(보관한 보드 포함).`);
+
+/** The ids that are not live agents of this workspace — participants come from the same workspace only (plan v4 · M2). */
+function notInWorkspace(tx: Tx, ws: string, ids: readonly string[]): string[] {
+  if (!ids.length) return [];
+  const found = new Set(
+    tx
+      .select({ id: agents.id })
+      .from(agents)
+      .where(and(eq(agents.workspaceId, ws), inArray(agents.id, [...ids]), or(isNull(agents.status), ne(agents.status, 'deleted'))))
+      .all()
+      .map((r) => r.id),
+  );
+  return ids.filter((i) => !found.has(i));
+}
+const outsidersRefusal = (ws: string, ids: string[]) =>
+  no(400, 'agent_not_in_workspace', tr`워크스페이스 ${ws} 의 에이전트가 아닙니다: ${ids.join(', ')} — 참여자는 같은 워크스페이스의 에이전트만 넣습니다.`, { agents: ids });
+
+export interface BoardCreateInput {
+  ws: string;
+  actor: Actor;
+  via: Via;
+  name: unknown;
+  purpose?: unknown;
+  /** agent IDs to add besides the creator */
+  participants?: unknown;
+  who?: string;
+}
+
+/** A new board — the creator owns it (an agent also takes part in it); more participants may come with it (plan v4 · M1 · M2). */
+export function createBoard(input: BoardCreateInput, now = Date.now()): { ok: true; board: BoardInfo } | Refusal {
+  const name = checkText('name', input.name, BOARD_LIMITS.name, true);
+  if (!name.ok) return name;
+  const purpose = checkText('purpose', input.purpose, BOARD_LIMITS.purpose, false);
+  if (!purpose.ok) return purpose;
+  const extra = checkList('participants', input.participants);
+  if (!extra.ok) return extra;
+  const at = iso(now);
+  return db.transaction(
+    (tx) => {
+      if (!workspaceExists(tx, input.ws)) return noWorkspace(input.ws);
+      if (nameTaken(tx, input.ws, name.value as string)) return nameTakenRefusal(input.ws, name.value as string);
+      const outsiders = notInWorkspace(tx, input.ws, extra.value);
+      if (outsiders.length) return outsidersRefusal(input.ws, outsiders);
+      const row = tx
+        .insert(kanbanBoards)
+        .values({
+          workspaceId: input.ws,
+          name: name.value as string,
+          purpose: purpose.value,
+          owner: input.actor.id,
+          isDefault: 0,
+          createdAt: at,
+          updatedAt: at,
+          archivedAt: null,
+        })
+        .returning()
+        .get();
+      addBoardEvent(tx, { boardId: row.id, ws: input.ws, at, actor: input.actor, via: input.via, action: 'create', who: input.who });
+      const members = [...new Set([...(input.actor.kind === 'agent' ? [input.actor.id] : []), ...extra.value])];
+      for (const a of members) {
+        tx.insert(kanbanBoardMembers).values({ boardId: row.id, agentId: a, addedBy: input.actor.id, addedAt: at }).run();
+        addBoardEvent(tx, { boardId: row.id, ws: input.ws, at, actor: input.actor, via: input.via, action: 'add', agent: a, who: input.who });
+      }
+      return { ok: true as const, board: infoOf(row, members.sort()) };
+    },
+    { behavior: 'immediate' },
+  );
+}
+
+export interface BoardUpdateInput {
+  ws: string;
+  boardId: unknown;
+  actor: Actor;
+  via: Via;
+  name?: unknown;
+  /** '' clears it */
+  purpose?: unknown;
+  add?: unknown;
+  remove?: unknown;
+  who?: string;
+}
+
+export interface BoardChanges {
+  renamed: boolean;
+  purpose: boolean;
+  added: string[];
+  removed: string[];
+}
+
+/** Rename, change the purpose, add or remove participants — the owner agent or a person (plan v4 · M2). */
+export function updateBoard(input: BoardUpdateInput, now = Date.now()): { ok: true; board: BoardInfo; changed: BoardChanges } | Refusal {
+  if (input.name === undefined && input.purpose === undefined && input.add === undefined && input.remove === undefined)
+    return no(400, 'nothing_to_update', tr`name · purpose · add · remove 중 하나는 있어야 합니다.`);
+  let newName: string | undefined;
+  if (input.name !== undefined) {
+    const c = checkText('name', input.name, BOARD_LIMITS.name, true);
+    if (!c.ok) return c;
+    newName = c.value as string;
+  }
+  let newPurpose: string | null | undefined;
+  if (input.purpose !== undefined) {
+    const c = checkText('purpose', input.purpose, BOARD_LIMITS.purpose, false);
+    if (!c.ok) return c;
+    newPurpose = c.value;
+  }
+  const add = checkList('add', input.add);
+  if (!add.ok) return add;
+  const remove = checkList('remove', input.remove);
+  if (!remove.ok) return remove;
+  const at = iso(now);
+  return db.transaction(
+    (tx) => {
+      if (!workspaceExists(tx, input.ws)) return noWorkspace(input.ws);
+      const row = boardFromArg(tx, input.ws, input.boardId);
+      if ('ok' in row) return row;
+      const members = membersByBoard(tx, [row.id]).get(row.id) ?? [];
+      const state = stateOfBoard(row, members);
+      const v = decideBoard('manage', input.actor, state);
+      if (!v.ok) return { ...v, extra: { boardId: row.id, owner: row.owner } } satisfies Refusal;
+      const plan = planMembers(state, add.value, remove.value);
+      if (!plan.ok) return plan;
+      const outsiders = notInWorkspace(tx, input.ws, plan.add);
+      if (outsiders.length) return outsidersRefusal(input.ws, outsiders);
+      const renamed = newName !== undefined && newName !== row.name;
+      if (renamed && nameTaken(tx, input.ws, newName as string)) return nameTakenRefusal(input.ws, newName as string);
+      const purposeChanged = newPurpose !== undefined && newPurpose !== row.purpose;
+      const changed: BoardChanges = { renamed, purpose: purposeChanged, added: plan.add, removed: plan.remove };
+      if (!renamed && !purposeChanged && !plan.add.length && !plan.remove.length)
+        return { ok: true as const, board: infoOf(row, members), changed };
+      const updated = tx
+        .update(kanbanBoards)
+        .set({ ...(renamed ? { name: newName } : {}), ...(purposeChanged ? { purpose: newPurpose } : {}), updatedAt: at })
+        .where(eq(kanbanBoards.id, row.id))
+        .returning()
+        .get();
+      const ev = { boardId: row.id, ws: input.ws, at, actor: input.actor, via: input.via, who: input.who };
+      if (renamed) addBoardEvent(tx, { ...ev, action: 'rename', note: row.name });
+      if (purposeChanged) addBoardEvent(tx, { ...ev, action: 'purpose', note: row.purpose });
+      for (const a of plan.add) {
+        tx.insert(kanbanBoardMembers).values({ boardId: row.id, agentId: a, addedBy: input.actor.id, addedAt: at }).run();
+        addBoardEvent(tx, { ...ev, action: 'add', agent: a });
+      }
+      for (const a of plan.remove) {
+        tx.delete(kanbanBoardMembers).where(and(eq(kanbanBoardMembers.boardId, row.id), eq(kanbanBoardMembers.agentId, a))).run();
+        addBoardEvent(tx, { ...ev, action: 'remove', agent: a });
+      }
+      const after = [...members.filter((m) => !plan.remove.includes(m)), ...plan.add].sort();
+      return { ok: true as const, board: infoOf(updated, after), changed };
+    },
+    { behavior: 'immediate' },
+  );
+}
+
+export interface BoardArchiveInput {
+  ws: string;
+  boardId: unknown;
+  actor: Actor;
+  via: Via;
+  note?: unknown;
+  who?: string;
+}
+
+/**
+ * Archive (the owner agent or a person) or take out of the archive (a person) — boards are never deleted (plan v4 · M7).
+ * Archiving needs no card left in doing or review.
+ */
+export function setBoardArchived(archive: boolean, input: BoardArchiveInput, now = Date.now()): { ok: true; board: BoardInfo } | Refusal {
+  const note = checkText('note', input.note, LIMITS.note, false);
+  if (!note.ok) return note;
+  const at = iso(now);
+  return db.transaction(
+    (tx) => {
+      if (!workspaceExists(tx, input.ws)) return noWorkspace(input.ws);
+      const row = boardFromArg(tx, input.ws, input.boardId);
+      if ('ok' in row) return row;
+      const members = membersByBoard(tx, [row.id]).get(row.id) ?? [];
+      const lanes = tx
+        .select({ lane: kanbanCards.lane })
+        .from(kanbanCards)
+        .where(and(eq(kanbanCards.boardId, row.id), inArray(kanbanCards.lane, ['doing', 'review'])))
+        .all();
+      const open = { doing: lanes.filter((l) => l.lane === 'doing').length, review: lanes.filter((l) => l.lane === 'review').length };
+      const v = decideBoard(archive ? 'archive' : 'unarchive', input.actor, stateOfBoard(row, members), open);
+      if (!v.ok) return { ...v, extra: { boardId: row.id, owner: row.owner } } satisfies Refusal;
+      const updated = tx
+        .update(kanbanBoards)
+        .set({ archivedAt: archive ? at : null, updatedAt: at })
+        .where(eq(kanbanBoards.id, row.id))
+        .returning()
+        .get();
+      addBoardEvent(tx, {
+        boardId: row.id,
+        ws: input.ws,
+        at,
+        actor: input.actor,
+        via: input.via,
+        action: archive ? 'archive' : 'unarchive',
+        note: note.value,
+        who: input.who,
+      });
+      return { ok: true as const, board: infoOf(updated, members) };
+    },
+    { behavior: 'immediate' },
+  );
+}

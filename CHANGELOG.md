@@ -25,6 +25,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   front of the report list. Numbers, progress bars, the lane flow, cards per agent, the last 14 days and the cards waiting longest,
   drawn with the usual report blocks and downloadable as HTML like any report. It is built from the board each time it is read and
   never stored, so it cannot be edited — cards change only on the Kanban tab (`GET /workspaces/:ws/kanban/report`).
+- Kanban boards: a workspace can hold any number of boards. Any agent of the workspace creates one (`create_kanban_board`) and
+  owns it: it adds and removes participants — agents of the same workspace — with `update_kanban_board` and archives the board
+  with `archive_kanban_board`. An archived board is read only and is never deleted; only a person takes it out of the archive.
+  Only participants raise and claim cards on a board, and every agent of the workspace reads it (`list_kanban_boards`, and
+  `board_id` on `list_kanban_cards` and `create_kanban_card`). A person creates, changes, archives and unarchives any board
+  through the dashboard REST routes, and still makes every decision on the cards. WIP warnings count cards in progress per agent
+  across all boards and cards in review per board. The cards that existed before boards move onto a default board of their
+  workspace, with the agents that created or claimed them as participants. Database migration `0051_kanban_boards` (three new
+  tables and a board column on the cards).
 
 ## [0.2.0] - 2026-12-20
 

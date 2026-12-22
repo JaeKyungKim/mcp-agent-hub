@@ -1,10 +1,12 @@
-// Kanban rules — the only place that decides a card move, a stall mark, WIP warnings and progress (dev plan hub-kanban-plan
-// v3, section 05). Pure: no DB, the clock comes in as an argument. The dashboard shows what these return; it does not
+// Kanban rules — the only place that decides a card move, a board change, a stall mark, WIP warnings and progress (dev plan
+// hub-kanban-plan v3 section 05 · v4 section 10 for boards). Pure: no DB, the clock comes in as an argument. The dashboard shows what these return; it does not
 // re-implement them (same principle as src/machines/rules.ts).
 //
 // Who may do what:
-//   agent (MCP)      — create, claim a todo card, update / release / submit a card it holds
-//   person (REST)    — create (an instruction card), approve / reject / drop, reopen a closed card, unstall a stalled card
+//   agent (MCP)      — create a board (and own it), manage or archive a board it owns; raise and claim cards on a board it
+//                      takes part in, update / release / submit a card it holds
+//   person (REST)    — create and manage any board, archive and unarchive it; create (an instruction card), approve / reject /
+//                      drop, reopen a closed card, unstall a stalled card
 // ⛔ An agent can never approve, reject or drop: there is no MCP tool for it, and these rules refuse it as well.
 import { tr } from '../i18n';
 import { HOUR_MS } from '../util/time-units';
@@ -303,4 +305,102 @@ export function dailyFlow(events: readonly FlowEvent[], now: number, days = REPO
     out.push({ day: dayKey(start), approved, lanes: counts });
   }
   return out;
+}
+
+// ─── Boards (plan v4 · M1 – M10) ─────────────────────────────
+//
+// A workspace holds any number of boards. Any agent of the workspace, or a person, creates one and owns it; the owner (or a
+// person) adds and removes participants — agents of the same workspace only. Participants raise and claim cards on the
+// board; every other agent of the workspace reads it. A person's decisions are the same on every board. An archived board
+// is read only until a person takes it out of the archive.
+
+export const BOARD_LIMITS = {
+  name: 100,
+  purpose: 500,
+} as const;
+
+export interface BoardState {
+  /** agent ID, or 'user' for a board a person made */
+  owner: string;
+  archived: boolean;
+  /** agent IDs */
+  participants: ReadonlySet<string>;
+}
+
+/** manage = rename · purpose · add or remove participants */
+export type BoardAction = 'manage' | 'archive' | 'unarchive';
+
+const ownerLabel = (owner: string) => (owner === 'user' ? tr`사람` : owner);
+
+const archivedRefusal = () =>
+  no(409, 'board_archived', tr`보관한 보드입니다 — 읽기만 됩니다(꺼내는 것은 사람이 대시보드에서 합니다).`);
+
+/**
+ * Can `actor` change this board? An agent must own it; a person may change any board. Archiving needs the board to have no
+ * card in doing or review (`open`), so no work or decision is left behind on a read-only board.
+ */
+export function decideBoard(
+  action: BoardAction,
+  actor: Actor,
+  board: BoardState,
+  open: { doing: number; review: number } = { doing: 0, review: 0 },
+): { ok: true } | RuleRefusal {
+  if (action === 'unarchive') {
+    if (actor.kind !== 'user') return no(403, 'person_only', tr`보관한 보드를 꺼내는 것은 사람만 대시보드에서 합니다.`);
+    if (!board.archived) return no(409, 'board_not_archived', tr`보관한 보드가 아닙니다.`);
+    return { ok: true };
+  }
+  if (board.archived) return archivedRefusal();
+  if (actor.kind === 'agent' && actor.id !== board.owner)
+    return no(403, 'not_board_owner', tr`보드 주인(${ownerLabel(board.owner)})만 이름 · 목적 · 참여자를 고치고 보관할 수 있습니다.`);
+  if (action === 'archive' && open.doing + open.review > 0)
+    return no(
+      409,
+      'board_busy',
+      tr`실행 중 ${open.doing}장 · 결정 대기 ${open.review}장이 남아 보관할 수 없습니다 — 끝내거나 내려놓은 뒤 보관하세요.`,
+    );
+  return { ok: true };
+}
+
+/**
+ * A card move or a new card on a board: nothing moves on an archived board, and only participants raise and claim cards.
+ * Updating, releasing and submitting stay with the holder (decideMove) even if it was removed from the board meanwhile.
+ */
+export function decideCardOnBoard(action: MoveAction | 'create', actor: Actor, board: BoardState): { ok: true } | RuleRefusal {
+  if (board.archived) return archivedRefusal();
+  if (actor.kind === 'agent' && (action === 'create' || action === 'claim') && !board.participants.has(actor.id))
+    return no(
+      403,
+      'not_board_participant',
+      tr`이 보드의 참여자만 카드를 올리고 집을 수 있습니다 — 보드 주인(${ownerLabel(board.owner)})에게 참여자로 넣어 달라고 하세요.`,
+    );
+  return { ok: true };
+}
+
+/**
+ * Participant changes: drops what is already true (adding a participant twice, removing a non-participant) and refuses
+ * removing the owner or naming one agent on both sides. Whether an added agent belongs to the workspace is checked by the
+ * caller (it reads the agents table).
+ */
+export function planMembers(
+  board: Pick<BoardState, 'owner' | 'participants'>,
+  add: readonly string[],
+  remove: readonly string[],
+): { ok: true; add: string[]; remove: string[] } | RuleRefusal {
+  const both = add.find((a) => remove.includes(a));
+  if (both) return no(400, 'invalid_field', tr`${both} 를 넣기와 빼기에 함께 적었습니다.`);
+  if (remove.includes(board.owner)) return no(409, 'cannot_remove_owner', tr`보드 주인은 참여자에서 뺄 수 없습니다.`);
+  return {
+    ok: true,
+    add: [...new Set(add)].filter((a) => !board.participants.has(a)),
+    remove: [...new Set(remove)].filter((a) => board.participants.has(a)),
+  };
+}
+
+/**
+ * WIP on a board (plan v4): doing counts per agent across every board of the workspace (an agent is busy whatever the
+ * board), review counts on this board.
+ */
+export function boardWip(workspaceCards: readonly CardState[], boardCards: readonly CardState[]): WipWarnings {
+  return { doingOver: wipOf(workspaceCards).doingOver, reviewOver: wipOf(boardCards).reviewOver };
 }

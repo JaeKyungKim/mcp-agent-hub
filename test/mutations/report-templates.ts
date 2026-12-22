@@ -165,7 +165,7 @@ export default {
     {
       id: 'RT23',
       name: '⭐ 감시 표에서 report_categories 를 뺀다(분류를 넣어도 대시보드가 안 깨어난다)',
-      edits: [{ file: CT, from: "  'report_categories',\n] as const;", to: '] as const;' }],
+      edits: [{ file: CT, from: "  'report_categories',\n  // Kanban boards (drizzle/0051)", to: '  // Kanban boards (drizzle/0051)' }],
       tests: ['test/change-token.test.ts', ...UIT],
       expect: [/write_gen 트리거가 세는 표 = WATCHED_TABLES|이름이 서버와 같다/],
     },

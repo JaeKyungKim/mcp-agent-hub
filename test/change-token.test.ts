@@ -304,6 +304,14 @@ function probeFor(t: WatchedTable): Probe {
         remove: () => run("DELETE FROM kanban_cards WHERE workspace_id = ? AND title = 'wg-card'", FIX_WS),
       };
     }
+    case 'kanban_boards': {
+      // Kanban boards (0051) — create = INSERT · rename · members · archive = UPDATE · boards are never deleted by the code, but AD is there too
+      return {
+        insert: () => run("INSERT INTO kanban_boards (workspace_id, name, owner, created_at, updated_at) VALUES (?, 'wg-board', 'user', ?, ?)", FIX_WS, NOW_SQL, NOW_SQL),
+        update: () => run("UPDATE kanban_boards SET name = 'wg-board2' WHERE workspace_id = ? AND name = 'wg-board'", FIX_WS),
+        remove: () => run("DELETE FROM kanban_boards WHERE workspace_id = ? AND name = 'wg-board2'", FIX_WS),
+      };
+    }
     case 'hub_file_tags': {
       // 관리 탭 3단계(0048) — 달기 = INSERT · 떼기 = DELETE(바꾸는 길은 없지만 AU 도 단다 — 다른 감시 표와 같은 셋)
       return {

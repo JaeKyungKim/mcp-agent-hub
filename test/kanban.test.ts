@@ -1,4 +1,5 @@
 // Kanban — tools (agents) and REST (a person) on one board: moves, refusals, the reject notice, stalls and the history.
+// Boards themselves (owners, participants, archive, the 0051 default board) are in test/kanban-boards.test.ts.
 import './setup-testdb';
 import { TEST_TMP_DIR } from './setup-testdb';
 import { test, before, after } from 'node:test';
@@ -26,6 +27,9 @@ let app: FastifyInstance;
 before(async () => {
   await call('register_agent', { workspace: WS, project: 'p', laptop: 'a' });
   await call('register_agent', { workspace: WS, project: 'p', laptop: 'b' });
+  // one open board with both agents taking part — card tools may then leave board_id out
+  const board = await call('create_kanban_board', { workspace: WS, from_agent_id: A, name: 'main', participants: [B] });
+  assert.equal(board.error, undefined, JSON.stringify(board));
   app = await buildApiApp();
   await app.ready();
 });
@@ -58,17 +62,22 @@ const newCard = async (title: string, by = A) => {
   return r.card.id as number;
 };
 
-test('no tool lets an agent approve, reject or drop — the kanban tools are exactly seven', () => {
+test('no tool lets an agent approve, reject or drop — the kanban tools are exactly these eleven', () => {
   const kanbanTools = Object.keys(handlers).filter((n) => n.includes('kanban')).sort();
   assert.deepEqual(kanbanTools, [
+    'archive_kanban_board',
     'claim_kanban_card',
+    'create_kanban_board',
     'create_kanban_card',
     'get_kanban_card',
+    'list_kanban_boards',
     'list_kanban_cards',
     'release_kanban_card',
     'submit_kanban_card',
+    'update_kanban_board',
     'update_kanban_card',
   ]);
+  assert.equal(Object.keys(handlers).some((n) => /unarchive/.test(n)), false, 'taking a board out of the archive is a person\'s');
   assert.equal(Object.keys(handlers).some((n) => /approve|reject|drop|decide/.test(n)), false);
 });
 

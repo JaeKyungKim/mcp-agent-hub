@@ -14,6 +14,7 @@ const AT = '2026-12-21T09:30:00.000Z';
 const ago = (hours: number) => new Date(Date.parse(AT) - hours * 3600_000).toISOString();
 const card = (over: Partial<CardSummary>): CardSummary => ({
   id: 1,
+  boardId: 1,
   title: 'card',
   lane: 'todo',
   origin: 'agent',
@@ -29,6 +30,7 @@ const card = (over: Partial<CardSummary>): CardSummary => ({
 });
 const board: BoardView = {
   workspace: 'kb',
+  board: null,
   at: AT,
   counts: { todo: 1, doing: 4, review: 1, done: 0, dropped: 0 },
   progress: { done: 0, total: 6, percent: 0 },
@@ -64,6 +66,7 @@ const detail = (over: Partial<CardDetail['card']>, events: CardDetail['events'] 
     ...over,
   },
   events,
+  board: null,
   eventsTruncated: false,
 });
 const drawPanel = (d: CardDetail, note = '') =>

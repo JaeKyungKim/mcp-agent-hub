@@ -133,6 +133,7 @@ describe('where it opens', () => {
   test('the Kanban tab links to the report of its own workspace', () => {
     const board: BoardView = {
       workspace: 'kb',
+      board: null,
       at: AT,
       counts: { todo: 0, doing: 0, review: 0, done: 0, dropped: 0 },
       progress: { done: 0, total: 0, percent: null },

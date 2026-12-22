@@ -37,6 +37,7 @@ function keysOf(src: string, start: string, min = 2): string[] {
 
 const card = (over: Partial<CardSummary> = {}): CardSummary => ({
   id: 1,
+  boardId: 1,
   title: 'card',
   lane: 'todo',
   origin: 'agent',
@@ -59,6 +60,7 @@ describe('① the server answer has the shape the tab reads', () => {
     ['export interface CardSummary {', 10],
     ['export interface CardView extends CardSummary {', 8],
     ['export interface CardEventView {', 6],
+    ['export interface BoardInfo {', 10],
     ['export interface BoardView {', 7],
   ] as const) {
     test(`${start} — same keys`, () => assert.deepEqual(keysOf(ui, start), keysOf(store, start, min)));

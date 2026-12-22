@@ -1,6 +1,6 @@
 // Kanban tab — pure view helpers (no React · no fetch). Decisions about a move stay on the server (src/kanban/rules.ts);
 // this only decides which buttons to draw for a card the server sent, how to filter and group the board, and texts.
-// Types mirror src/kanban/store.ts (CardSummary · CardView · CardEventView · BoardView) — test/kanban-view.test.ts compares the keys.
+// Types mirror src/kanban/store.ts (CardSummary · CardView · CardEventView · BoardInfo · BoardView) — test/kanban-view.test.ts compares the keys.
 import { t } from '../../i18n';
 
 export const LANES = ['todo', 'doing', 'review', 'done', 'dropped'] as const;
@@ -8,6 +8,7 @@ export type Lane = (typeof LANES)[number];
 
 export interface CardSummary {
   id: number;
+  boardId: number | null;
   title: string;
   lane: Lane;
   origin: string;
@@ -48,8 +49,25 @@ export interface WipWarnings {
   reviewOver: number | null;
 }
 
+/** A board of the workspace (plan v4) — the tab reads one board or every board; the board list comes with step 2d */
+export interface BoardInfo {
+  id: number;
+  workspace: string;
+  name: string;
+  purpose: string | null;
+  owner: string;
+  isDefault: boolean;
+  archived: boolean;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  participants: string[];
+}
+
 export interface BoardView {
   workspace: string;
+  /** null = every board of the workspace */
+  board: BoardInfo | null;
   at: string;
   counts: Record<Lane, number>;
   progress: { done: number; total: number; percent: number | null };
@@ -62,6 +80,7 @@ export interface BoardView {
 export interface CardDetail {
   ok: true;
   card: CardView;
+  board: BoardInfo | null;
   events: CardEventView[];
   eventsTruncated: boolean;
 }

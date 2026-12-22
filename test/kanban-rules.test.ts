@@ -2,20 +2,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  boardWip,
   checkChecklist,
   checkList,
   checkText,
   countLanes,
+  decideBoard,
+  decideCardOnBoard,
   decideMove,
   holderAfter,
   progressOf,
   stallOf,
+  planMembers,
   upMsBetween,
   wipOf,
   NOTE_REQUIRED,
   STALL_AFTER_MS,
   USER_ACTIONS,
   type Actor,
+  type BoardState,
   type CardState,
 } from '../src/kanban/rules';
 import { HOUR_MS } from '../src/util/time-units';
@@ -131,4 +136,59 @@ test('field checks — required text, limits, checklist shapes', () => {
   });
   assert.equal((checkChecklist([1]) as { error: string }).error, 'invalid_field');
   assert.equal((checkList('links', Array.from({ length: 21 }, (_, i) => `#${i}`)) as { error: string }).error, 'field_too_long');
+});
+
+// ─── Boards (plan v4) ─────────────────────────────
+
+const board = (owner: string, participants: string[], archived = false): BoardState => ({ owner, archived, participants: new Set(participants) });
+const err = (v: { ok: true } | { ok: false; error: string }) => (v.ok ? null : v.error);
+
+test('board participants — only participants raise and claim; the holder keeps working after removal', () => {
+  const b = board('kb-p-a', ['kb-p-a']);
+  assert.equal(err(decideCardOnBoard('create', OTHER, b)), 'not_board_participant');
+  assert.equal(err(decideCardOnBoard('claim', OTHER, b)), 'not_board_participant');
+  assert.equal(err(decideCardOnBoard('create', AGENT, b)), null);
+  assert.equal(err(decideCardOnBoard('claim', AGENT, b)), null);
+  // update · release · submit stay with the holder (decideMove), whatever the board's participants
+  for (const a of ['update', 'release', 'submit'] as const) assert.equal(err(decideCardOnBoard(a, OTHER, b)), null, a);
+  // a person is not a participant and does not need to be
+  for (const a of ['create', ...USER_ACTIONS] as const) assert.equal(err(decideCardOnBoard(a, PERSON, b)), null, a);
+});
+
+test('archived board — read only: no card is raised or moved, and only a person takes it out', () => {
+  const b = board('kb-p-a', ['kb-p-a'], true);
+  for (const a of ['create', 'claim', 'update', 'release', 'submit'] as const) assert.equal(err(decideCardOnBoard(a, AGENT, b)), 'board_archived', a);
+  for (const a of USER_ACTIONS) assert.equal(err(decideCardOnBoard(a, PERSON, b)), 'board_archived', a);
+  assert.equal(err(decideBoard('manage', AGENT, b)), 'board_archived');
+  assert.equal(err(decideBoard('archive', PERSON, b)), 'board_archived');
+  assert.equal(err(decideBoard('unarchive', AGENT, b)), 'person_only');
+  assert.equal(err(decideBoard('unarchive', PERSON, b)), null);
+  assert.equal(err(decideBoard('unarchive', PERSON, board('kb-p-a', ['kb-p-a']))), 'board_not_archived');
+});
+
+test('board owner — only the owner agent (or a person) manages or archives; archive waits for doing and review', () => {
+  const b = board('kb-p-a', ['kb-p-a', 'kb-p-b']);
+  assert.equal(err(decideBoard('manage', OTHER, b)), 'not_board_owner');
+  assert.equal(err(decideBoard('archive', OTHER, b)), 'not_board_owner');
+  assert.equal(err(decideBoard('manage', AGENT, b)), null);
+  assert.equal(err(decideBoard('manage', PERSON, b)), null);
+  assert.equal(err(decideBoard('manage', AGENT, board('user', ['kb-p-a']))), 'not_board_owner');
+  assert.equal(err(decideBoard('archive', AGENT, b, { doing: 1, review: 0 })), 'board_busy');
+  assert.equal(err(decideBoard('archive', PERSON, b, { doing: 0, review: 2 })), 'board_busy');
+  assert.equal(err(decideBoard('archive', AGENT, b, { doing: 0, review: 0 })), null);
+});
+
+test('planMembers — skips what is already so, never removes the owner, refuses one agent on both sides', () => {
+  const b = board('kb-p-a', ['kb-p-a', 'kb-p-b']);
+  assert.deepEqual(planMembers(b, ['kb-p-b', 'kb-p-c', 'kb-p-c'], ['kb-p-z']), { ok: true, add: ['kb-p-c'], remove: [] });
+  assert.deepEqual(planMembers(b, [], ['kb-p-b']), { ok: true, add: [], remove: ['kb-p-b'] });
+  assert.equal(err(planMembers(b, [], ['kb-p-a'])), 'cannot_remove_owner');
+  assert.equal(err(planMembers(b, ['kb-p-c'], ['kb-p-c'])), 'invalid_field');
+});
+
+test('board WIP — doing counts per agent across every board, review counts on the board', () => {
+  const here = [card('doing', 'kb-p-a'), card('doing', 'kb-p-a'), ...Array.from({ length: 11 }, () => card('review', 'kb-p-b'))];
+  const there = [card('doing', 'kb-p-a'), card('doing', 'kb-p-a'), card('review', 'kb-p-b')];
+  assert.deepEqual(boardWip([...here, ...there], here), { doingOver: [{ agent: 'kb-p-a', count: 4 }], reviewOver: 11 });
+  assert.deepEqual(boardWip([...here, ...there], there), { doingOver: [{ agent: 'kb-p-a', count: 4 }], reviewOver: null });
 });

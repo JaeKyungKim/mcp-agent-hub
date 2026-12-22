@@ -62,6 +62,8 @@ export const WATCHED_TABLES = [
   'hub_file_tags',
   // 리포트 대분류(drizzle/0049 · 기획 #2785) — Reports 목록이 싣는다
   'report_categories',
+  // Kanban boards (drizzle/0051) — the board list of the Kanban tab
+  'kanban_boards',
 ] as const;
 
 export type WatchedTable = (typeof WATCHED_TABLES)[number];

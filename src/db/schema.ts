@@ -766,6 +766,20 @@ export const hubNotices = sqliteTable('hub_notices', {
 // ─── 29. kanban_cards · kanban_card_events (kanban board — agents work, a person decides, 0050) ──
 // Lanes, who may move a card and stall marks are decided in src/kanban/rules.ts (no DB CHECK — same as report_status).
 // Lists (checklist · evidence · links) are JSON text. Cards are never deleted (dropping is a lane).
+// kanban_boards (0051) — many boards in a workspace; owner = agent ID or 'user'; never deleted (archived_at). Who may
+// create, manage, archive and work on a board is decided in src/kanban/rules.ts.
+export const kanbanBoards = sqliteTable('kanban_boards', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: text('workspace_id').notNull().references(() => workspaces.id),
+  name: text('name').notNull(),
+  purpose: text('purpose'),
+  owner: text('owner').notNull(),                     // agent ID or 'user'
+  isDefault: integer('is_default').notNull().default(0), // 1 = the board 0051 made for the cards that existed before boards
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  archivedAt: text('archived_at'),
+}); // unique index kanban_boards_ws_name(workspace_id, name) and the write_gen triggers are in SQL only
+
 export const kanbanCards = sqliteTable('kanban_cards', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   workspaceId: text('workspace_id').notNull().references(() => workspaces.id),
@@ -784,7 +798,8 @@ export const kanbanCards = sqliteTable('kanban_cards', {
   updatedAt: text('updated_at').notNull(),
   laneAt: text('lane_at').notNull(),
   touchedAt: text('touched_at').notNull(),
-}); // indexes kanban_cards_ws_lane · kanban_cards_holder and the write_gen triggers are in SQL only
+  boardId: integer('board_id').references(() => kanbanBoards.id), // 0051 — every card has one after that file ran
+}); // indexes kanban_cards_ws_lane · kanban_cards_holder · kanban_cards_board_lane and the write_gen triggers are in SQL only
 
 // kanban_card_events — one row per move. ⚠️ Append-only is enforced by DB triggers
 // (kanban_card_events_no_update · _no_delete — SQL only, like the other triggers).
@@ -801,3 +816,31 @@ export const kanbanCardEvents = sqliteTable('kanban_card_events', {
   note: text('note'),
   who: text('who'),
 }); // index kanban_card_events_card(card_id, id) is in SQL only
+
+// kanban_board_members (0051) — the participants of a board (the owner agent included). Removing one deletes its row;
+// kanban_board_events keeps who added and removed whom.
+export const kanbanBoardMembers = sqliteTable(
+  'kanban_board_members',
+  {
+    boardId: integer('board_id').notNull().references(() => kanbanBoards.id),
+    agentId: text('agent_id').notNull(),
+    addedBy: text('added_by').notNull(),
+    addedAt: text('added_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.boardId, t.agentId] })],
+); // index kanban_board_members_agent(agent_id) is in SQL only
+
+// kanban_board_events (0051) — one row per board change. ⚠️ Append-only is enforced by DB triggers
+// (kanban_board_events_no_update · _no_delete — SQL only).
+export const kanbanBoardEvents = sqliteTable('kanban_board_events', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  boardId: integer('board_id').notNull().references(() => kanbanBoards.id),
+  workspaceId: text('workspace_id').notNull(),
+  at: text('at').notNull(),
+  actor: text('actor').notNull(),
+  via: text('via').notNull(),                         // mcp | dashboard | migration
+  action: text('action').notNull(),                   // create | rename | purpose | add | remove | archive | unarchive
+  agent: text('agent'),                               // add · remove: the participant
+  note: text('note'),
+  who: text('who'),
+}); // index kanban_board_events_board(board_id, id) is in SQL only

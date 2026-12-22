@@ -27,9 +27,11 @@ import { TOOL_MANIFEST } from '../src/tools/manifest';
  */
 const EXPECTED_TOOLS = [
   'ack_entry',
+  'archive_kanban_board',
   'claim_kanban_card',
   'claim_machine',
   'create_entry',
+  'create_kanban_board',
   'create_kanban_card',
   'delete_agent',
   'delete_context',
@@ -64,6 +66,7 @@ const EXPECTED_TOOLS = [
   'list_feature_guides',
   'list_file_versions',
   'list_files',
+  'list_kanban_boards',
   'list_kanban_cards',
   'list_report_templates',
   'list_report_versions',
@@ -103,6 +106,7 @@ const EXPECTED_TOOLS = [
   'submit_kanban_card',
   'sync_feature_guide_repo',
   'update_agent',
+  'update_kanban_board',
   'update_kanban_card',
   'update_report_blocks',
   'verify_feature_guide',

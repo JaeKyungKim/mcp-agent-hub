@@ -149,6 +149,10 @@ export const TOOL_ACCESS: Readonly<Record<string, Access>> = {
   update_kanban_card: { ...tm, note: 'only the agent holding the card' },
   release_kanban_card: { ...tm, note: 'only the agent holding the card' },
   submit_kanban_card: { ...tm, note: 'only the agent holding the card — the decision is a person\'s, on the dashboard' },
+  list_kanban_boards: tm,
+  create_kanban_board: { ...tm, note: 'the creating agent owns the board and takes part in it' },
+  update_kanban_board: { ...tm, note: 'only the owner agent — rename · purpose · participants of the same workspace' },
+  archive_kanban_board: { ...tm, note: 'only the owner agent, with no card in doing or review — unarchive is a person\'s' },
   request_file_upload: tm,
   search_hub: { ...tm, read: true, note: "scope='all' 이면 다른 워크스페이스의 적중 **수**까지 보인다" },
   search_tech: { ...tm, note: '조직 전역' },
@@ -220,6 +224,12 @@ export const REST_ACCESS: Readonly<Record<string, Access>> = {
   'POST /workspaces/:ws/kanban/cards/:id/decide': { ...ms, note: 'approve · reject · drop — a person only; ip · ua go to the card events' },
   'POST /workspaces/:ws/kanban/cards/:id/reopen': { ...ms, note: 'done → review · dropped → todo, with a reason' },
   'POST /workspaces/:ws/kanban/cards/:id/unstall': { ...ms, note: 'a stalled doing card → todo' },
+  // Kanban boards (plan v4) — a person may create, change, archive and unarchive any board
+  'GET /workspaces/:ws/kanban/boards': ms,
+  'POST /workspaces/:ws/kanban/boards': { ...ms, note: 'a person\'s board (owner user)' },
+  'PATCH /workspaces/:ws/kanban/boards/:board': { ...ms, note: 'rename · purpose · participants (agents of the same workspace)' },
+  'POST /workspaces/:ws/kanban/boards/:board/archive': { ...ms, note: 'read only from then on · no card may be left in doing or review' },
+  'POST /workspaces/:ws/kanban/boards/:board/unarchive': { ...ms, note: 'a person only' },
   'PUT /workspaces/:ws/reports/status': {
     ...ms,
     note: '대시보드(사용자)의 상태 바꾸기 — 확정·종료를 정하는 유일한 입구 · 사람 세션 · ip·ua 를 로그에 남긴다',

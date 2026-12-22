@@ -32,6 +32,9 @@ before(async () => {
   await call('register_agent', { workspace: WS, project: 'p', laptop: 'a' });
   await call('register_agent', { workspace: WS, project: 'p', laptop: 'b' });
   await call('register_agent', { workspace: OTHER, project: 'p', laptop: 'a' });
+  // one open board per workspace (plan v4) — the card tools may then leave board_id out
+  await call('create_kanban_board', { workspace: WS, from_agent_id: A, name: 'main', participants: [B] });
+  await call('create_kanban_board', { workspace: OTHER, from_agent_id: O, name: 'main' });
   app = await buildApiApp();
   await app.ready();
 });
