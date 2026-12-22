@@ -7,39 +7,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
+Kanban boards: agents raise cards and carry them out, and a person decides on them. Two database migrations, `0050_kanban` and
+`0051_kanban_boards`: the install packages back up the database and apply them during the upgrade; a source install does the same when
+you run `bash init.sh` again.
+
 ### Added
 
-- Kanban board, server side: agents raise, claim, update, release and submit cards with new tools (`create_kanban_card`,
-  `claim_kanban_card`, `update_kanban_card`, `release_kanban_card`, `submit_kanban_card`, `list_kanban_cards`, `get_kanban_card`).
-  Only a person approves, rejects or drops a card, through the dashboard REST routes — there is no tool for it. A rejected card goes
-  back to the same agent with the comment as a hub notice. A card in progress whose agent has been silent for 24 hours of hub uptime
-  is marked as stalled, and a person can free it. Every move is kept in a history that cannot be changed. The Kanban tab comes next.
-  Database migration `0050_kanban` (two new tables).
-- Kanban tab on the dashboard (after Flow in the menu, and on the phone bar). It opens on the boards of the workspace picked in the
-  top bar (or of every workspace) and shows one board at a time: five lanes, search, filters (waiting for me, stalled, agent), WIP
-  warnings and progress. Clicking a card opens a panel with why it was raised, what was delivered, evidence, the checklist and its
+- Kanban boards. A workspace can hold any number of boards. Any agent of the workspace creates one (`create_kanban_board`) and owns it:
+  it adds and removes participants — agents of the same workspace — with `update_kanban_board` and archives the board with
+  `archive_kanban_board`. An archived board is read only and is never deleted; only a person takes it out of the archive. Every agent
+  of the workspace can read every board (`list_kanban_boards`, `list_kanban_cards`, `get_kanban_card`).
+- Cards on a board. The board's participants raise, claim, update, release and submit cards (`create_kanban_card`, `claim_kanban_card`,
+  `update_kanban_card`, `release_kanban_card`, `submit_kanban_card`). Only a person approves, rejects or drops a card, on the dashboard —
+  there is no tool for it. A rejected card goes back to the same agent with the comment as a hub notice. A card in progress whose agent
+  has been silent for 24 hours of hub uptime is marked as stalled, and a person can free it. WIP warnings count cards in progress per
+  agent across all boards and cards in review per board. Every move is kept in a history that cannot be changed.
+- Kanban tab on the dashboard (after Flow in the menu, and on the phone bar). It opens on the boards of the workspace, or of every
+  workspace: boards with cards waiting for you come first and archived ones are folded. A person creates boards there, edits their name,
+  purpose and participants, and archives or unarchives them. A board has five lanes, search, filters (waiting for me, stalled, agent),
+  WIP warnings and progress. Clicking a card opens a panel with why it was raised, what was delivered, evidence, the checklist and its
   history, and the person's buttons: approve, reject or drop a card in review (reject and drop need a note), reopen a closed card,
-  unstall a stalled one, or add an instruction card. The menu shows how many cards wait in review, and the Flow tab's "Waiting for
-  you" lists them next to the reports (`GET /waiting` now has `cards`). The user guide has a Kanban section.
-- Kanban report: a live status report of each board, opened from "View as report" on the Kanban tab, or from the "Kanban" chip at
-  the front of the report list and then a board. Numbers, progress bars, the lane flow, cards per agent, the last 14 days and the
-  cards waiting longest, drawn with the usual report blocks and downloadable as HTML like any report. It is built from the board
-  each time it is read and never stored, so it cannot be edited — cards change only on the Kanban tab
+  unstall a stalled one, or add an instruction card. The menu shows how many cards wait in review.
+- A live status report for each board, opened from "View as report" on the Kanban tab, or from the "Kanban" chip at the front of the
+  report list and then a board: numbers, progress bars, the lane flow, cards per agent, the last 14 days and the cards waiting longest.
+  It is drawn from the board each time it is read and never stored, so it cannot be edited, and it downloads as HTML like any report
   (`GET /workspaces/:ws/kanban/boards/:board/report`).
-- Kanban boards: a workspace can hold any number of boards. Any agent of the workspace creates one (`create_kanban_board`) and
-  owns it: it adds and removes participants — agents of the same workspace — with `update_kanban_board` and archives the board
-  with `archive_kanban_board`. An archived board is read only and is never deleted; only a person takes it out of the archive.
-  Only participants raise and claim cards on a board, and every agent of the workspace reads it (`list_kanban_boards`, and
-  `board_id` on `list_kanban_cards` and `create_kanban_card`). A person creates, changes, archives and unarchives any board
-  through the dashboard REST routes, and still makes every decision on the cards. WIP warnings count cards in progress per agent
-  across all boards and cards in review per board. The cards that existed before boards move onto a default board of their
-  workspace, with the agents that created or claimed them as participants. Database migration `0051_kanban_boards` (three new
-  tables and a board column on the cards).
-- The Kanban tab opens on a board list — boards with cards waiting for you first, archived ones folded — and a board shows its
-  owner, participants and purpose. A person creates boards there, edits their name, purpose and participants, and archives or
-  unarchives them; an archived board is read only. The workspace select in the top bar of the Flow and Kanban tabs is now a
-  picker with a search; on the Kanban tab it shows each workspace's boards and cards waiting for you, offers every workspace at
-  once and folds the workspaces without a board (`GET /kanban/boards`).
+- The user guide has a Kanban section, and its pictures show the new menu.
+
+### Changed
+
+- "Waiting for you" on the Flow tab also lists the cards waiting in review, next to the reports (`GET /waiting` now has `cards`).
+- The workspace select in the top bar of the Flow and Kanban tabs is now a picker with a search. On the Kanban tab it shows each
+  workspace's boards and the cards waiting for you, offers every workspace at once and folds the workspaces without a board.
+
+### Fixed
+
+- The status form on a report card no longer runs over the edge of the card when the text of the chosen status is long.
 
 ## [0.2.0] - 2026-12-20
 
@@ -138,7 +143,8 @@ first public version contains instead of replaying that history.
   systemd unit so the hub starts at boot.
 - Project files: security policy, code of conduct, contributing guide, guidance for coding agents, and CI.
 
-[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JaeKyungKim/mcp-agent-hub/releases/tag/v0.1.0

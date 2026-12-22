@@ -133,7 +133,7 @@ export function StatusEditor({
         <select
           value={state}
           onChange={(e) => setState(e.target.value)}
-          className="flex-1 bg-gray-800 border border-gray-600 rounded px-1 py-0.5 text-gray-200"
+          className="flex-1 min-w-0 bg-gray-800 border border-gray-600 rounded px-1 py-0.5 text-gray-200"
         >
           {catalog.states.map((s) => (
             <option key={s.state} value={s.state}>

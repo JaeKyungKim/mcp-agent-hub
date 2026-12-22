@@ -56,7 +56,7 @@ export function CategoryEditor({
         <select
           value={pick}
           onChange={(e) => setPick(e.target.value)}
-          className="flex-1 bg-gray-800 border border-gray-600 rounded px-1 py-0.5 text-gray-200"
+          className="flex-1 min-w-0 bg-gray-800 border border-gray-600 rounded px-1 py-0.5 text-gray-200"
         >
           {catalog.categories.map((c) => (
             <option key={c.id} value={c.id}>

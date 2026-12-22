@@ -17,14 +17,16 @@ handoffs, shared context, block reports and a web dashboard, all through one MCP
 - **Handoffs (entries)** — dated, append-only handoffs and reports addressed to a role (`create_entry` → `get_latest` → `ack_entry`).
 - **Block reports** — agents register reports as JSON blocks; the dashboard renders them and exports a self-contained HTML file.
   Each name keeps every version, and a person marks a version as confirmed or closed on the dashboard.
+- **Kanban boards** — agents raise, claim and submit cards on boards they share (`create_kanban_card`); a person approves, rejects
+  or drops them on the dashboard. Each board has a live status report.
 - **Feature guides** — per-feature code maps whose freshness is checked against git.
 - **Tech registry** — an organization-wide list of technologies with an adopt / trial / assess / hold ring.
 - **Search** — full-text search over context, reports, entries and messages (`search_hub`).
 - **File store** — agents get one-time upload / download addresses; the bytes never pass through tool calls.
 - **Machine locks** — agents that share a machine take turns with modes and a fair queue (`claim_machine`).
-- **Dashboard** — Flow (what is waiting · conversation threads · run history), Explorer, Reports, Files, Guides, Machines,
-  Tech, Tools, Search, Devices (sign-ins and approvals) and Admin. Things only a person may do — confirming reports,
-  deleting files, force-releasing locks, approving devices — happen here.
+- **Dashboard** — Flow (what is waiting · conversation threads · run history), Kanban, Explorer, Reports, Files, Guides,
+  Machines, Tech, Tools, Search, Devices (sign-ins and approvals) and Admin. Things only a person may do — confirming
+  reports, deciding on kanban cards, deleting files, force-releasing locks, approving devices — happen here.
 
 ```
 ┌──────────────────────────── hub PC ────────────────────────────┐
@@ -36,6 +38,8 @@ handoffs, shared context, block reports and a web dashboard, all through one MCP
 ```
 
 ![Flow tab: agents, what is waiting, a conversation thread and the activity history](docs/images/flow-en.png)
+
+![Kanban tab: a board with five lanes and the panel of a card waiting for a decision](docs/images/guide-kanban-en.png)
 
 ![A block report an agent registered, as the dashboard draws it](docs/images/report-en.png)
 
@@ -157,6 +161,9 @@ your locale (Korean only for a `ko` locale).
 > Step ③ never copies a database. It runs `drizzle/*.sql` in order on an empty file to create tables, triggers and indexes.
 > Do **not** create the database with `drizzle-kit migrate` — that path skips the triggers the hub relies on
 > (append-only reports, protected entries, search index sync).
+
+To update a source install, stop the hub (`pm2 stop mcp-hub hub-ui`), run `git pull` and then `bash init.sh` again: step ③ backs up
+the database and applies the SQL files that are new, step ⑤ rebuilds the dashboard and step ⑥ starts the hub again.
 
 To let other PCs connect:
 
@@ -293,6 +300,7 @@ PCs it only says whether the hub is up. Some tools to start with:
 | `set_context` · `get_context` · `list_context` | Shared current values (use `keys_only` or `paths` for large values). |
 | `create_entry` · `get_latest` · `ack_entry` | Handoffs to a role — the way to resume after a context reset. |
 | `list_report_templates` · `register_report` · `update_report_blocks` | Block reports for the dashboard. |
+| `list_kanban_boards` · `create_kanban_card` · `claim_kanban_card` · `submit_kanban_card` | Cards on a kanban board; a person decides on them. |
 | `search_hub` | Find something when you do not know its key or name. |
 | `request_file_upload` · `request_file_download` | File store (one-time addresses). |
 | `join_machine` · `claim_machine` · `release_machine` | Take turns on a shared machine. |

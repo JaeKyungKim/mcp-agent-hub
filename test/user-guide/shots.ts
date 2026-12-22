@@ -366,6 +366,8 @@ interface ShotOpts {
   /** …and no taller than this */
   clipHeight?: number;
   marks?: Mark[];
+  /** File name without the language — the README pictures are not `guide-…` */
+  as?: string;
 }
 /** Runs in the page: masks secrets, swaps texts that only this script causes (its ports, the working tree's state), and draws the
  *  numbered circles. */
@@ -494,7 +496,7 @@ class Tab {
       : undefined;
     const r = await this.send('Page.captureScreenshot', { format: 'png', ...(box ? { clip: { ...box, scale: 1 } } : {}) });
     await this.eval(`document.querySelectorAll('[data-guide-mark]').forEach((e) => e.remove())`);
-    const file = join(OUT, `guide-${name}-${this.lang}.png`);
+    const file = join(OUT, `${o.as ?? `guide-${name}`}-${this.lang}.png`);
     const png = await sharp(Buffer.from(r.data, 'base64')).png({ palette: true, quality: 90, effort: 10 }).toBuffer();
     writeFileSync(file, png);
     note(`${this.lang} ${name} · ${Math.round(png.length / 1024)} KB`);
@@ -634,7 +636,7 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
     width: 1440,
     height: 860,
     marks: [
-      { sel: 'select', dx: 110 },
+      { sel: 'button[aria-haspopup="listbox"]', dx: 160 },
       { sel: 'nav', dx: 63, dy: 84 },
       { sel: 'span.uppercase', text: 'Agents', dx: 74, dy: 4 },
       { sel: `section[aria-label="${L('내가 정할 것', 'Waiting for you')}"]` },
@@ -645,6 +647,7 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
       { sel: '[data-status-bar]', dx: 480, dy: 14 },
     ],
   });
+  await B.shot('readme-flow', { width: 1440, height: 860, as: 'flow' });
   await open('kanban');
   // the workspace picker (top bar) → the board list of that workspace, and the open picker cut out on its own (it covers the
   // first board) → one board
@@ -654,7 +657,7 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
   await B.shot('kanban-boards', {
     width: 1440,
     height: 480,
-    marks: [{ sel: 'button[aria-haspopup="listbox"]' }, { sel: 'a[data-board]', text: S.kanban.boards.release.name }, { sel: 'section button', text: L('+ 새 보드', '+ New board') }],
+    marks: [{ sel: 'button[aria-haspopup="listbox"]', dx: 160 }, { sel: 'a[data-board]', text: S.kanban.boards.release.name }, { sel: 'section button', text: L('+ 새 보드', '+ New board') }],
   });
   await B.click('button[aria-haspopup="listbox"]');
   await B.waitText(L('전체 워크스페이스', 'Every workspace'));
@@ -704,6 +707,7 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
     height: 860,
     marks: [{ sel: 'button', text: L('🕘 판 이력', '🕘 Versions') }, { sel: 'button,a', text: L('⬇ HTML 다운로드', '⬇ Download HTML') }, { sel: '[class*="border-b"]', text: L('결정 대기', 'Awaiting decision') }, { sel: 'button', text: L('◀ 목차', '◀ Contents') }],
   });
+  await B.shot('readme-report', { width: 1440, height: 860, as: 'report' });
 
   await open('files');
   await pick(S.file.plan);
@@ -737,7 +741,7 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
   await B.shot('tech', { height: 720 });
 
   await open('tools', 'register_agent');
-  await B.shot('tools', { height: 620 });
+  await B.shot('tools', { height: 720 });
 
   await open('search');
   await B.select('main select', WS);

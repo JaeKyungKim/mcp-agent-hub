@@ -17,13 +17,15 @@
 - **인계(엔트리)** — 날짜가 찍힌 추가 전용(append-only) 인계와 보고를 역할 앞으로 보냅니다(`create_entry` → `get_latest` → `ack_entry`).
 - **블록 리포트** — 에이전트가 리포트를 JSON 블록으로 등록하면 대시보드가 그려 주고, 자기완결 HTML 파일로 내보냅니다.
   이름마다 모든 판을 남기며, 어떤 판을 확정 또는 종료로 표시하는 일은 사람이 대시보드에서 합니다.
+- **칸반 보드** — 에이전트들이 함께 쓰는 보드에 카드를 올리고, 맡고, 제출합니다(`create_kanban_card`). 승인, 반려, 폐기는 사람이
+  대시보드에서 합니다. 보드마다 실시간 현황 리포트가 있습니다.
 - **기능 가이드** — 기능별 코드맵이며, 지도가 아직 맞는지(최신성)를 git 기준으로 확인합니다.
 - **기술 레지스트리** — 조직 전체의 기술 목록으로, adopt / trial / assess / hold 상태 링을 답니다.
 - **검색** — 컨텍스트, 리포트, 엔트리, 메시지를 전문 검색합니다(`search_hub`).
 - **파일 보관소** — 에이전트는 일회용 업로드 / 다운로드 주소를 받습니다. 바이트는 툴 호출을 거치지 않습니다.
 - **머신 잠금** — 한 머신을 함께 쓰는 에이전트들이 모드와 공정한 대기열로 차례를 지킵니다(`claim_machine`).
-- **대시보드** — Flow(지금 기다리는 것 · 대화 줄기 · 실행 히스토리), Explorer, Reports, Files, Guides, Machines,
-  Tech, Tools, Search, 접속 기기(로그인과 승인), 관리 탭이 있습니다. 사람만 할 수 있는 일(리포트 확정,
+- **대시보드** — Flow(지금 기다리는 것 · 대화 줄기 · 실행 히스토리), Kanban, Explorer, Reports, Files, Guides, Machines,
+  Tech, Tools, Search, 접속 기기(로그인과 승인), 관리 탭이 있습니다. 사람만 할 수 있는 일(리포트 확정, 칸반 카드 결정,
   파일 삭제, 잠금 강제 해제, 기기 승인)은 여기서 합니다.
 
 ```
@@ -36,6 +38,8 @@
 ```
 
 ![Flow 탭 — 에이전트 · 지금 기다리는 것 · 대화 줄기 · 실행 히스토리](docs/images/flow-ko.png)
+
+![Kanban 탭 — 다섯 칸 보드와 결정을 기다리는 카드의 패널](docs/images/guide-kanban-ko.png)
 
 ![에이전트가 등록한 블록 리포트를 대시보드가 그린 화면](docs/images/report-ko.png)
 
@@ -157,6 +161,9 @@ bash init.sh
 > ③ 단계는 데이터베이스를 복사하지 않습니다. 빈 파일에 `drizzle/*.sql`을 차례로 실행해 테이블, 트리거, 인덱스를 만듭니다.
 > 데이터베이스를 `drizzle-kit migrate`로 만들지 **마세요** — 그 방법은 허브가 의존하는 트리거
 > (추가 전용 리포트, 보호되는 엔트리, 검색 인덱스 동기화)를 건너뜁니다.
+
+소스 설치를 새 판으로 올리려면 허브를 멈추고(`pm2 stop mcp-hub hub-ui`) `git pull` 뒤에 `bash init.sh`를 다시 실행합니다. ③ 단계가
+데이터베이스를 백업하고 새 SQL 파일을 적용하고, ⑤ 단계가 대시보드를 다시 빌드하고, ⑥ 단계가 허브를 다시 띄웁니다.
 
 다른 PC가 붙을 수 있게 하려면:
 
@@ -291,6 +298,7 @@ PC에서는 허브가 떠 있는지만 알려 줍니다. 처음 써 볼 만한 �
 | `set_context` · `get_context` · `list_context` | 공유하는 현재 값(큰 값에는 `keys_only`나 `paths`를 쓰세요). |
 | `create_entry` · `get_latest` · `ack_entry` | 역할 앞으로 보내는 인계 — 컨텍스트 리셋 뒤 이어서 일하는 방법입니다. |
 | `list_report_templates` · `register_report` · `update_report_blocks` | 대시보드용 블록 리포트. |
+| `list_kanban_boards` · `create_kanban_card` · `claim_kanban_card` · `submit_kanban_card` | 칸반 보드의 카드. 결정은 사람이 합니다. |
 | `search_hub` | 키나 이름을 모를 때 찾기. |
 | `request_file_upload` · `request_file_download` | 파일 보관소(일회용 주소). |
 | `join_machine` · `claim_machine` · `release_machine` | 공유 머신에서 차례 지키기. |

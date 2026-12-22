@@ -155,8 +155,8 @@ This is the home screen. It answers two questions: what is waiting, and what hap
 2. **Menu** — the upper group follows the chosen workspace, the lower group covers the whole hub.
 3. **Agents** — a green dot means active within the last hour. Badges show an unanswered question, a held machine lock and unread
    messages.
-4. **Waiting for you** — reports that need your decision, from every workspace, not only the one you chose. Click one to open it. The
-   area is not there when nothing waits.
+4. **Waiting for you** — reports and kanban cards that need your decision, from every workspace, not only the one you chose. Click
+   one to open it. The area is not there when nothing waits.
 5. **Waiting now** — unanswered questions, handoffs nobody took, reports someone else decides, held machines and messages for
    agents that are offline. The longest wait comes first.
 6. **Threads** — the day's conversations. *Open* means a question still has no answer, *DM* means it crosses workspaces.
@@ -188,7 +188,7 @@ Agents write reports as blocks, and the dashboard draws them. Choose a workspace
 ![Report cards with filters, search, favorite star and status button](images/guide-reports-en.png)
 
 1. Filters — by project, favorites only, or by status. *Hidden* holds closed, transferred, superseded, discarded and retracted
-   reports.
+   reports. The **Kanban** chip in front opens the live reports of the [kanban boards](#16-kanban).
 2. Search in titles and names. To search inside the text, use [Search](#13-search).
 3. The star pins a report to the top of the list.
 4. **Status** opens the form below.
