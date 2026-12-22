@@ -99,7 +99,9 @@ export const reports: Dict['reports'] = {
   },
   kanban: {
     chip: (n: number) => `Kanban ${n}`,
-    chipTitle: "The live status report of this workspace's kanban board — drawn again each time it opens (never stored · cannot be edited)",
+    chipTitle: 'The live status report of each kanban board of this workspace — pick a board; it is drawn again each time it opens (never stored · cannot be edited)',
+    boardsHint: 'Pick a board to open its live status report — never stored, drawn again each time it opens.',
+    openReport: (name) => `Open the status report of ${name}`,
     crumb: 'Kanban status',
     at: (time: string) => `As of ${time}`,
     readOnly: 'Read only',

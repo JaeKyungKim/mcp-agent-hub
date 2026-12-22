@@ -1,14 +1,15 @@
 // Kanban boards on the dashboard (plan v4 · step 2d) — the board list keeps archived boards apart, a participant change never
-// drops the owner agent, a board address carries the open card, the workspace picker counts open boards only and a search
-// shows the workspaces the Kanban tab folds.
+// drops the owner agent, a board address carries the open card, a report address carries its board, the workspace picker
+// counts open boards only and a search shows the workspaces the Kanban tab folds.
 import type { MutationBundle } from './types';
 
 const V = 'hub-ui/src/components/kanban/kanbanView.ts';
 const P = 'hub-ui/src/nav/workspacePickerView.ts';
+const M = 'hub-ui/src/nav/menu.ts';
 
 export default {
   about: 'Kanban boards on the dashboard — archived apart, owner stays, card in the address, picker counts and search',
-  tests: ['hub-ui/test/kanban-view.test.ts', 'hub-ui/test/workspace-picker-view.test.ts'],
+  tests: ['hub-ui/test/kanban-view.test.ts', 'hub-ui/test/workspace-picker-view.test.ts', 'hub-ui/test/nav-menu.test.ts'],
   mutations: [
     {
       id: 'KBV1',
@@ -39,6 +40,12 @@ export default {
       name: 'a search does not show folded workspaces',
       edits: [{ file: P, from: "  if (mode === 'flow' || q) return { shown: hits, folded: [] };", to: "  if (mode === 'flow') return { shown: hits, folded: [] };" }],
       expect: [/a search shows every match/],
+    },
+    {
+      id: 'KBV6',
+      name: 'a report address loses its board',
+      edits: [{ file: M, from: "  return workspace ? { workspace, board: board !== null && Number.isSafeInteger(board) ? board : null } : null;", to: '  return workspace ? { workspace, board: null } : null;' }],
+      expect: [/round trip, on the Reports tab/],
     },
   ],
 } satisfies MutationBundle;

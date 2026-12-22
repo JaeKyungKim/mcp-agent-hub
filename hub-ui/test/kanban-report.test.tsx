@@ -1,4 +1,4 @@
-// Kanban report on the Reports tab — its address, the reply turned into a report, the chip, and the server's blocks drawn by
+// Kanban report on the Reports tab — the reply turned into a report, the chip, the board list, and the server's blocks drawn by
 // the shared report renderer (ReportBody). The blocks come from the server's pure builder (src/kanban/report.ts), so a
 // block the renderer or the report schema does not know fails here.
 import { test, describe } from 'node:test';
@@ -6,12 +6,13 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { hashForKanbanReport, kanbanReportFromHash, reportIdFromHash, tabFromHash } from '../src/nav/menu';
+import { hashForKanbanReport } from '../src/nav/menu';
 import { boardTotal, clockOf, kanbanFileName, kanbanReportData } from '../src/components/reports/kanbanReport';
 import { KanbanChipButton } from '../src/components/reports/KanbanReportChip';
+import { KanbanReportBoardsView } from '../src/components/reports/KanbanReportBoards';
 import { ReportBody } from '../src/components/reports/ReportView';
 import { KanbanBoard } from '../src/components/kanban/KanbanPage';
-import { NO_FILTER, type BoardView } from '../src/components/kanban/kanbanView';
+import { NO_FILTER, type BoardSummary, type BoardView } from '../src/components/kanban/kanbanView';
 import { buildKanbanReport, type BoardFacts, type ReportCard } from '../../src/kanban/report';
 import { dailyFlow } from '../../src/kanban/rules';
 import { reportDataSchema } from '../../src/reports/schema';
@@ -33,6 +34,7 @@ const rc = (over: Partial<ReportCard>): ReportCard => ({
 });
 const facts: BoardFacts = {
   workspace: 'kb',
+  board: { id: 7, name: 'release', isDefault: false, archived: false },
   at: AT,
   counts: { todo: 2, doing: 2, review: 1, done: 3, dropped: 1 },
   progress: { done: 3, total: 8, percent: 38 },
@@ -57,27 +59,10 @@ const facts: BoardFacts = {
   ),
 };
 
-describe('the kanban report address', () => {
-  test('#/reports/kanban/<workspace> — round trip, on the Reports tab, never a report number', () => {
-    for (const ws of ['kb', 'mcp_hub', 'a b/c', '한글 ws']) {
-      const h = hashForKanbanReport(ws);
-      assert.equal(kanbanReportFromHash(h), ws);
-      assert.equal(tabFromHash(h), 'reports');
-      assert.equal(reportIdFromHash(h), null);
-    }
-    assert.equal(hashForKanbanReport('kb'), '#/reports/kanban/kb');
-    assert.equal(kanbanReportFromHash('#/reports/kanban/kb?x=1'), 'kb');
-  });
-  test('anything else is not a kanban report', () => {
-    for (const h of ['#/reports', '#/reports/12', '#/reports/kanban', '#/reports/kanban/', '#/kanban/12', '#/reports/kanban/%E0%A4%A', ''])
-      assert.equal(kanbanReportFromHash(h), null, h);
-  });
-});
-
 describe('the reply as a report', () => {
   test('kanbanReportData — no number, name or status; the server title, meta and blocks', () => {
     const built = buildKanbanReport(facts, NOW);
-    const r = kanbanReportData({ workspace: built.workspace, at: built.at, title: built.title, data: built.data as never });
+    const r = kanbanReportData({ workspace: built.workspace, board: built.board, at: built.at, title: built.title, data: built.data as never });
     assert.equal(r.id, 0);
     assert.equal(r.name, null);
     assert.equal(r.status, undefined);
@@ -89,10 +74,10 @@ describe('the reply as a report', () => {
     assert.equal(boardTotal(undefined), 0);
     assert.equal(boardTotal({ todo: 0, doing: 0 }), 0);
   });
-  test('clock and file name carry the moment', () => {
+  test('clock and file name carry the moment, and the file name its board', () => {
     assert.match(clockOf(AT), /^\d\d:\d\d:\d\d$/);
     assert.equal(clockOf('not a date'), '');
-    assert.match(kanbanFileName('mcp hub/x', AT), /^kanban-mcp-hub-x-\d{8}-\d{4}\.html$/);
+    assert.match(kanbanFileName('mcp hub/x', 7, AT), /^kanban-mcp-hub-x-board-7-\d{8}-\d{4}\.html$/);
   });
 });
 
@@ -105,7 +90,7 @@ describe('the server blocks, drawn', () => {
   test('the six pictures render — numbers, bars, flow, agent chart, 14 days, the waiting tables', () => {
     const html = renderToStaticMarkup(
       createElement(ReportBody, {
-        report: kanbanReportData({ workspace: 'kb', at: AT, title: built.title, data: built.data as never }),
+        report: kanbanReportData({ workspace: 'kb', board: built.board, at: AT, title: built.title, data: built.data as never }),
       }),
     );
     // hero numbers: all 9 · doing 2 · review 1 · done 3 · stalled 1 · 38%
@@ -117,6 +102,7 @@ describe('the server blocks, drawn', () => {
     assert.ok((html.match(/<svg/g) ?? []).length >= 3, 'three charts');
     assert.doesNotMatch(html, />\d+\.\d+</, 'whole-number ticks');
     assert.ok(html.includes('kb-p-a') && html.includes('kb-p-b'));
+    assert.ok(html.includes('release'), 'the board is named');
     // the waiting tables: the review card with its wait, the stalled card with its silence
     assert.ok(html.includes('API design') && html.includes('K-14'));
     assert.ok(html.includes('Retry queue'));
@@ -130,10 +116,44 @@ describe('where it opens', () => {
     const html = renderToStaticMarkup(createElement(KanbanChipButton, { count: 12, title: 'live report', label: 'Kanban 12', onOpen: () => {} }));
     assert.ok(html.includes('Kanban 12') && html.includes('data-count="12"') && html.includes('title="live report"'));
   });
-  test('the Kanban tab links to the report of its own workspace', () => {
+  const info = (over: Partial<BoardSummary>): BoardSummary => ({
+    id: 7,
+    workspace: 'kb',
+    name: 'release',
+    purpose: null,
+    owner: 'kb-p-a',
+    isDefault: false,
+    archived: false,
+    archivedAt: null,
+    createdAt: AT,
+    updatedAt: AT,
+    participants: ['kb-p-a'],
+    counts: { todo: 1, doing: 0, review: 0, done: 0, dropped: 0 },
+    progress: { done: 0, total: 1, percent: 0 },
+    stalledCount: 0,
+    ...over,
+  });
+  test('the board list — a card leads to the report of its board, archived ones too, and nothing is made here', () => {
+    const hub = {
+      at: AT,
+      boards: [info({}), info({ id: 1, name: 'default', isDefault: true }), info({ id: 9, name: 'old', archived: true, archivedAt: AT })],
+      truncated: false,
+      archivedCount: 1,
+    };
+    const draw = (h: typeof hub, showArchived: boolean) =>
+      renderToStaticMarkup(createElement(KanbanReportBoardsView, { hub: h, workspace: 'kb', showArchived, onToggleArchived: () => {}, onOpen: () => {} }));
+    const folded = draw(hub, false);
+    assert.ok(folded.includes('href="#/reports/kanban/kb/7"') && folded.includes('href="#/reports/kanban/kb/1"'));
+    assert.ok(!folded.includes('#/kanban/board/'), 'no card leads to the Kanban tab');
+    assert.ok(folded.includes('aria-label="release 보드의 현황 리포트 열기"') && folded.includes('기본 보드'));
+    assert.ok(!folded.includes('#/reports/kanban/kb/9') && draw(hub, true).includes('href="#/reports/kanban/kb/9"'), 'archived boards unfold');
+    const none = draw({ ...hub, boards: [], archivedCount: 0 }, false);
+    for (const html of [folded, none]) assert.ok(!html.includes('+ 새 보드'), 'read only — no new board');
+  });
+  test('the Kanban tab links to the report of its own board', () => {
     const board: BoardView = {
       workspace: 'kb',
-      board: null,
+      board: info({}),
       at: AT,
       counts: { todo: 0, doing: 0, review: 0, done: 0, dropped: 0 },
       progress: { done: 0, total: 0, percent: null },
@@ -146,6 +166,6 @@ describe('where it opens', () => {
     const html = renderToStaticMarkup(
       createElement(KanbanBoard, { board, filter: NO_FILTER, onFilter: noop, selected: null, onOpen: noop, onNewCard: noop }),
     );
-    assert.ok(html.includes(`href="${hashForKanbanReport('kb')}"`));
+    assert.ok(html.includes(`href="${hashForKanbanReport('kb', 7)}"`));
   });
 });

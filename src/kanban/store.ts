@@ -3,8 +3,8 @@
 //
 // ⛔ Every write is one immediate transaction: the card or board row, its event rows and (on reject) the hub notice to the
 //    holder commit together — never "moved but not recorded" or "notice sent but rolled back".
-// Boards (0051 · plan v4): a workspace has any number of boards and every card sits on one. A read without a board covers
-//    the whole workspace (the Kanban tab until its board list, the kanban report and the Flow waiting list).
+// Boards (0051 · plan v4): a workspace has any number of boards and every card sits on one. A card list without a board covers
+//    the whole workspace (the "Kanban" chip on the Reports tab counts it); the kanban report is always about one board.
 // Output keys are camelCase here; the MCP side turns them into snake_case.
 import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { db } from '../db';
@@ -401,9 +401,12 @@ function flowEventsOf(cardIds: number[]): FlowEvent[] {
   return out;
 }
 
-export function boardFacts(ws: string, now = Date.now()): BoardFacts | Refusal {
+/** The numbers and cards one board's report draws (archived boards too — they stay readable). */
+export function boardFacts(ws: string, board: unknown, now = Date.now()): BoardFacts | Refusal {
   if (!workspaceExists(db, ws)) return noWorkspace(ws);
-  const b = loadBoard(ws, now);
+  const row = boardFromArg(db, ws, board);
+  if ('ok' in row) return row;
+  const b = loadBoard(ws, now, row.id);
   const cards = b.rows.map((r) => summaryOf(r, b.marks.get(r.id)));
   const load = new Map<string, AgentLoad>();
   for (const c of cards) {
@@ -415,6 +418,7 @@ export function boardFacts(ws: string, now = Date.now()): BoardFacts | Refusal {
   const total = (a: AgentLoad) => a.doing + a.review + a.done;
   return {
     workspace: ws,
+    board: { id: row.id, name: row.name, isDefault: row.isDefault === 1, archived: row.archivedAt !== null },
     at: iso(now),
     counts: b.counts,
     progress: b.progress,
@@ -428,10 +432,10 @@ export function boardFacts(ws: string, now = Date.now()): BoardFacts | Refusal {
   };
 }
 
-/** The kanban report (plan K1): built from the board each time it is read — never stored, so no report tool can
- *  reach it and it cannot be edited; the cards change only on the Kanban tab. */
-export function kanbanReport(ws: string, now = Date.now()): ({ ok: true } & KanbanReportData) | Refusal {
-  const f = boardFacts(ws, now);
+/** The kanban report of one board (plan K1 · M6): built from the board each time it is read — never stored, so no report
+ *  tool can reach it and it cannot be edited; the cards change only on the Kanban tab. */
+export function kanbanReport(ws: string, board: unknown, now = Date.now()): ({ ok: true } & KanbanReportData) | Refusal {
+  const f = boardFacts(ws, board, now);
   if ('ok' in f) return f;
   return { ok: true, ...buildKanbanReport(f, now) };
 }

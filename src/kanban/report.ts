@@ -1,4 +1,4 @@
-// Kanban report — the live status report of one board (dev plan hub-kanban-plan v3, section 09 · K1 ~ K4).
+// Kanban report — the live status report of one board (dev plan hub-kanban-plan, section 09 · K1 ~ K4 · one per board: M6).
 // Pure: the facts come from src/kanban/store.ts (boardFacts), the clock as `now`. No DB import here, so the dashboard
 // tests can build a report and render it with the same blocks.
 //
@@ -29,9 +29,18 @@ export interface AgentLoad {
   done: number;
 }
 
+/** The board a report is about — the same fields as BoardInfo (store.ts). */
+export interface ReportBoard {
+  id: number;
+  name: string;
+  isDefault: boolean;
+  archived: boolean;
+}
+
 /** What the report draws — boardFacts (store.ts) fills it from the same board load as the Kanban tab. */
 export interface BoardFacts {
   workspace: string;
+  board: ReportBoard;
   at: string;
   counts: Record<Lane, number>;
   progress: { done: number; total: number; percent: number | null };
@@ -53,6 +62,7 @@ type Block = Record<string, unknown>;
 
 export interface KanbanReportData {
   workspace: string;
+  board: ReportBoard;
   at: string;
   title: string;
   data: { meta: Record<string, string>; blocks: Block[] };
@@ -83,6 +93,13 @@ function laneMeaning(l: Lane): string {
 
 const cardNo = (id: number) => `K-${id}`;
 
+/** The name people read — the board 0051 made for the old cards is named 'default' in the data (as on the dashboard). */
+const boardTitle = (b: ReportBoard): string => (b.isDefault && b.name === 'default' ? tr`기본 보드` : b.name);
+
+/** "Kanban · live · <workspace>", with the archive mark on an archived board */
+const tagOf = (f: BoardFacts): string =>
+  [tr`칸반 · 실시간`, f.workspace, f.board.archived ? tr`보관한 보드` : ''].filter(Boolean).join(' · ');
+
 /** A y-axis top for card counts — a multiple of 4: a pinned axis is drawn in 4 equal steps, so the ticks stay whole cards. */
 export const countAxisMax = (values: readonly number[]): number => Math.max(4, Math.ceil(Math.max(0, ...values) / 4) * 4);
 
@@ -105,9 +122,9 @@ function heroBlock(f: BoardFacts): Block {
   const total = LANES.reduce((n, l) => n + f.counts[l], 0);
   return {
     type: 'hero',
-    eyebrow: tr`칸반 · 실시간`,
+    eyebrow: tagOf(f),
     title: tr`칸반 현황`,
-    titleEm: f.workspace,
+    titleEm: boardTitle(f.board),
     subtitle: tr`열 때마다 칸반 보드에서 새로 그린 리포트입니다 — 저장하지 않으니 여기서는 고칠 수 없습니다. 카드는 칸반 탭에서만 바뀝니다.`,
     stats: [
       { value: String(total), label: tr`전체 카드` },
@@ -161,7 +178,8 @@ function progressSection(f: BoardFacts): Block {
     if (f.doing.length > shown.length)
       blocks.push({ type: 'callout', kind: 'info', text: tr`실행 중 카드 ${f.doing.length}장 중 ${shown.length}장만 그렸습니다 — 나머지는 칸반 탭에서 봅니다.` });
   }
-  const over = f.wip.doingOver.map((w) => tr`${w.agent} 실행 중 ${w.count}장`);
+  // doing counts an agent's cards on every board of the workspace (rules.boardWip), so the line says so
+  const over = f.wip.doingOver.map((w) => tr`${w.agent} 실행 중 ${w.count}장(모든 보드)`);
   if (f.wip.reviewOver !== null) over.push(tr`결정 대기 ${f.wip.reviewOver}장`);
   if (over.length)
     blocks.push({ type: 'callout', kind: 'warn', text: tr`WIP 경고(막지 않음) — ${over.join(' · ')}` });
@@ -305,11 +323,12 @@ function waitingSection(f: BoardFacts, now: number): Block {
 export function buildKanbanReport(f: BoardFacts, now: number): KanbanReportData {
   return {
     workspace: f.workspace,
+    board: f.board,
     at: f.at,
-    title: tr`칸반 현황 — ${f.workspace}`,
+    title: tr`칸반 현황 — ${boardTitle(f.board)}`,
     data: {
       meta: {
-        tag: tr`칸반 · 실시간`,
+        tag: tagOf(f),
         date: dayKey(now),
         footer: tr`저장하지 않는 리포트 · 기준 시각 ${localTime(now)} · 카드는 칸반 탭에서만 바뀐다`,
         layout: 'full',

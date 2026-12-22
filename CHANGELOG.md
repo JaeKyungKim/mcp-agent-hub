@@ -21,10 +21,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   history, and the person's buttons: approve, reject or drop a card in review (reject and drop need a note), reopen a closed card,
   unstall a stalled one, or add an instruction card. The menu shows how many cards wait in review, and the Flow tab's "Waiting for
   you" lists them next to the reports (`GET /waiting` now has `cards`). The user guide has a Kanban section.
-- Kanban report: a live status report of the board, opened from "View as report" on the Kanban tab or the "Kanban" chip at the
-  front of the report list. Numbers, progress bars, the lane flow, cards per agent, the last 14 days and the cards waiting longest,
-  drawn with the usual report blocks and downloadable as HTML like any report. It is built from the board each time it is read and
-  never stored, so it cannot be edited — cards change only on the Kanban tab (`GET /workspaces/:ws/kanban/report`).
+- Kanban report: a live status report of each board, opened from "View as report" on the Kanban tab, or from the "Kanban" chip at
+  the front of the report list and then a board. Numbers, progress bars, the lane flow, cards per agent, the last 14 days and the
+  cards waiting longest, drawn with the usual report blocks and downloadable as HTML like any report. It is built from the board
+  each time it is read and never stored, so it cannot be edited — cards change only on the Kanban tab
+  (`GET /workspaces/:ws/kanban/boards/:board/report`).
 - Kanban boards: a workspace can hold any number of boards. Any agent of the workspace creates one (`create_kanban_board`) and
   owns it: it adds and removes participants — agents of the same workspace — with `update_kanban_board` and archives the board
   with `archive_kanban_board`. An archived board is read only and is never deleted; only a person takes it out of the archive.

@@ -104,21 +104,25 @@ export function reportIdFromHash(hash: string): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-/** The live kanban report of one workspace — `#/reports/kanban/<workspace>` (the Reports tab reads it · plan K1: never stored, so it
- *  has no report number of its own) */
-export function hashForKanbanReport(ws: string): string {
-  return `${hashForTab('reports')}/kanban/${encodeURIComponent(ws)}`;
+/** The live kanban reports of a workspace (the Reports tab reads them · plan K1: never stored, so they have no report number):
+ *  `#/reports/kanban/<workspace>` lists its boards · `#/reports/kanban/<workspace>/<board>` is the report of one board (M6) */
+export function hashForKanbanReport(ws: string, board?: number | null): string {
+  return `${hashForTab('reports')}/kanban/${encodeURIComponent(ws)}${board ? `/${board}` : ''}`;
 }
 
-/** `#/reports/kanban/<workspace>` (then / ? # allowed) → the workspace · anything else, or a broken escape = null */
-export function kanbanReportFromHash(hash: string): string | null {
-  const m = /^#\/reports\/kanban\/([^/?#]+)(?:[/?#]|$)/.exec(hash);
+/** The address back into its workspace and board (null = the board list; a broken board number lists the boards too) ·
+ *  anything else, or a broken escape = null */
+export function kanbanReportFromHash(hash: string): { workspace: string; board: number | null } | null {
+  const m = /^#\/reports\/kanban\/([^/?#]+)(?:\/([^/?#]*))?(?:[/?#]|$)/.exec(hash);
   if (!m) return null;
+  let workspace: string;
   try {
-    return decodeURIComponent(m[1]) || null;
+    workspace = decodeURIComponent(m[1]);
   } catch {
     return null;
   }
+  const board = /^[1-9]\d{0,15}$/.test(m[2] ?? '') ? Number(m[2]) : null;
+  return workspace ? { workspace, board: board !== null && Number.isSafeInteger(board) ? board : null } : null;
 }
 
 /** 허브 전체 화면 — 위 막대에 워크스페이스 대신 "허브 전체" */

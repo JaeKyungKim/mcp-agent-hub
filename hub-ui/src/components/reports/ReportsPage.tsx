@@ -3,8 +3,9 @@ import WorkspaceCardList from '../explorer/WorkspaceCardList';
 import ReportCardList from './ReportCardList';
 import { EMPTY_LIST_STATE, type ListState } from './reportList';
 import ReportView from './ReportView';
+import KanbanReportBoards from './KanbanReportBoards';
 import KanbanReportView from './KanbanReportView';
-import { kanbanReportFromHash, reportIdFromHash } from '../../nav/menu';
+import { hashForKanbanReport, kanbanReportFromHash, reportIdFromHash } from '../../nav/menu';
 import { t } from '../../i18n';
 
 type View =
@@ -12,13 +13,14 @@ type View =
   | { kind: 'reports'; workspaceId: string }
   // 주소(#/reports/<id>)로 들어온 판은 받기 전까지 워크스페이스 · 제목을 모른다(null · '') — 본문이 오면 채운다(onLoaded)
   | { kind: 'report'; workspaceId: string | null; reportId: number; reportTitle: string }
-  // the live kanban report of a workspace (`#/reports/kanban/<ws>` · never stored, so no report number)
-  | { kind: 'kanban'; workspaceId: string };
+  // the live kanban reports of a workspace (`#/reports/kanban/<ws>` = its boards · `…/<board>` = one board's report · never
+  // stored, so no report number) — the board's name comes with the report (onLoaded)
+  | { kind: 'kanban'; workspaceId: string; board: number | null; boardName: string };
 
 /** 주소 `#/reports/<id>` 면 그 판 · 아니면 워크스페이스 고르기(11-14 #2211 대시보드-1 — Search "열기" · 새 탭 · 즐겨찾기) */
 function viewFromHash(hash: string): View {
-  const kanbanWs = kanbanReportFromHash(hash);
-  if (kanbanWs !== null) return { kind: 'kanban', workspaceId: kanbanWs };
+  const kanban = kanbanReportFromHash(hash);
+  if (kanban !== null) return { kind: 'kanban', workspaceId: kanban.workspace, board: kanban.board, boardName: '' };
   const id = reportIdFromHash(hash);
   return id === null ? { kind: 'workspaces' } : { kind: 'report', workspaceId: null, reportId: id, reportTitle: '' };
 }
@@ -29,9 +31,12 @@ export default function ReportsPage() {
   // 이 탭을 보는 중에 주소가 다른 판을 가리키면(주소 칸 · 링크) 그 판으로 — 판 번호가 없는 해시(목록 `#/reports` · 목차 닻)는 그대로 둔다
   useEffect(() => {
     const onHash = () => {
-      const kanbanWs = kanbanReportFromHash(window.location.hash);
-      if (kanbanWs !== null) {
-        setView((v) => (v.kind === 'kanban' && v.workspaceId === kanbanWs ? v : { kind: 'kanban', workspaceId: kanbanWs }));
+      const kanban = kanbanReportFromHash(window.location.hash);
+      if (kanban !== null) {
+        const { workspace, board } = kanban;
+        setView((v) =>
+          v.kind === 'kanban' && v.workspaceId === workspace && v.board === board ? v : { kind: 'kanban', workspaceId: workspace, board, boardName: '' },
+        );
         return;
       }
       const id = reportIdFromHash(window.location.hash);
@@ -69,6 +74,13 @@ export default function ReportsPage() {
     setView({ kind: 'report', workspaceId, reportId, reportTitle });
   };
 
+  // The boards of the live kanban reports, or one board's report — the address follows, so Back returns from a report to the
+  // boards. The view is set here too: the address may already be this one, and then no hashchange comes.
+  const openKanban = (workspaceId: string, board: number | null, boardName = '') => {
+    setView({ kind: 'kanban', workspaceId, board, boardName });
+    window.location.hash = hashForKanbanReport(workspaceId, board);
+  };
+
   // 빵부스러기의 워크스페이스 칸 — 주소로 들어온 판은 본문이 오기 전까지 모른다(그동안 안 그린다)
   const crumbWs = view.kind === 'workspaces' ? null : view.workspaceId;
 
@@ -99,7 +111,19 @@ export default function ReportsPage() {
         {view.kind === 'kanban' && (
           <>
             <span className="text-gray-600">/</span>
-            <span className="text-white font-medium truncate">{t().reports.kanban.crumb}</span>
+            {view.board === null ? (
+              <span className="text-white font-medium truncate">{t().reports.kanban.crumb}</span>
+            ) : (
+              <button className="text-gray-400 hover:text-white" onClick={() => openKanban(view.workspaceId, null)}>
+                {t().reports.kanban.crumb}
+              </button>
+            )}
+          </>
+        )}
+        {view.kind === 'kanban' && view.board !== null && view.boardName && (
+          <>
+            <span className="text-gray-600">/</span>
+            <span className="text-white font-medium truncate">{view.boardName}</span>
           </>
         )}
       </div>
@@ -124,11 +148,21 @@ export default function ReportsPage() {
             onSelect={(reportId, reportTitle) => openReport(reportId, reportTitle, view.workspaceId)}
             onOpenKanban={() => {
               savedScroll.current = scrollRef.current?.scrollTop ?? 0;
-              setView({ kind: 'kanban', workspaceId: view.workspaceId });
+              openKanban(view.workspaceId, null);
             }}
           />
         )}
-        {view.kind === 'kanban' && <KanbanReportView workspace={view.workspaceId} />}
+        {view.kind === 'kanban' && view.board === null && (
+          <KanbanReportBoards key={view.workspaceId} workspace={view.workspaceId} onOpen={(id, name) => openKanban(view.workspaceId, id, name)} />
+        )}
+        {view.kind === 'kanban' && view.board !== null && (
+          <KanbanReportView
+            key={`${view.workspaceId}/${view.board}`}
+            workspace={view.workspaceId}
+            board={view.board}
+            onLoaded={(boardName) => setView((v) => (v.kind === 'kanban' && v.board === view.board ? { ...v, boardName } : v))}
+          />
+        )}
         {view.kind === 'report' && (
           <ReportView
             reportId={view.reportId}

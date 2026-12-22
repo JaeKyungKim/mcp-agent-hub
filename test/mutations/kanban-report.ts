@@ -1,5 +1,5 @@
 // Kanban report — the 14-day flow counts each day right (cards from before the window stay in the lanes · an approval
-// counts only on its own day), the report reads one workspace only, and its numbers are the board's numbers.
+// counts only on its own day), the report reads one board only, and its numbers are the board's numbers.
 import type { MutationBundle } from './types';
 
 const RULES = 'src/kanban/rules.ts';
@@ -7,7 +7,7 @@ const STORE = 'src/kanban/store.ts';
 const REPORT = 'src/kanban/report.ts';
 
 export default {
-  about: 'Kanban report — 14-day flow, one workspace, the board numbers',
+  about: 'Kanban report — 14-day flow, one board, the board numbers',
   tests: ['test/kanban-report.test.ts'],
   mutations: [
     {
@@ -30,9 +30,15 @@ export default {
     },
     {
       id: 'KR3',
-      name: 'the board and its report read every workspace',
+      name: 'the card list reads every workspace',
       edits: [{ file: STORE, from: '    .where(eq(kanbanCards.workspaceId, ws))\n', to: '' }],
-      expect: [/one workspace only/],
+      expect: [/one board only/],
+    },
+    {
+      id: 'KR5',
+      name: 'a report covers every board of the workspace',
+      edits: [{ file: STORE, from: '  const b = loadBoard(ws, now, row.id);\n', to: '  const b = loadBoard(ws, now);\n' }],
+      expect: [/one board only/],
     },
     {
       id: 'KR4',

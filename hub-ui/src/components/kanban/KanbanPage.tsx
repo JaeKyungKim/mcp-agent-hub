@@ -282,7 +282,7 @@ export function KanbanBoard({
           </select>
         </label>
         <span className="text-xs text-gray-400">{progressText(board.progress)}</span>
-        <a href={hashForKanbanReport(board.workspace)} title={L.reportTitle} className={`${btnLine} ml-auto`}>
+        <a href={hashForKanbanReport(board.workspace, board.board?.id)} title={L.reportTitle} className={`${btnLine} ml-auto`}>
           {L.report}
         </a>
         {onNewCard && (

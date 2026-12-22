@@ -73,6 +73,15 @@ export function BoardList({
   );
 }
 
+/** Where a board of the list leads — absent = the board itself on the Kanban tab (the Reports tab lists reports with it). */
+export interface BoardLink {
+  href: (b: BoardSummary) => string;
+  label: (name: string) => string;
+  /** A plain click calls this instead of following the address (which may already be this one — no hash change would come);
+   *  a click for a new tab or window still follows it */
+  onOpen?: (b: BoardSummary) => void;
+}
+
 /** The list itself — pure (tests draw it). `workspace` null = every workspace, grouped by workspace. */
 export function BoardListView({
   hub,
@@ -80,12 +89,14 @@ export function BoardListView({
   showArchived,
   onToggleArchived,
   onNew,
+  link,
 }: {
-  hub: HubBoardList;
+  hub: Pick<HubBoardList, 'boards' | 'truncated'>;
   workspace: string | null;
   showArchived: boolean;
   onToggleArchived: () => void;
   onNew?: () => void;
+  link?: BoardLink;
 }) {
   const L = t().kanban.boards;
   const { groups, archived } = boardGroups(hub.boards, workspace);
@@ -102,13 +113,13 @@ export function BoardListView({
           </button>
         )}
       </div>
-      {open === 0 && <p className="text-sm text-gray-400">{workspace ? L.empty : L.emptyAll}</p>}
+      {open === 0 && <p className="text-sm text-gray-400">{workspace && onNew ? L.empty : L.emptyAll}</p>}
       {groups.map((g) => (
         <div key={g.workspace} className="flex flex-col gap-2">
           {workspace === null && <h3 className="text-xs font-semibold text-gray-300">{g.workspace}</h3>}
           <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(16rem,1fr))]">
             {g.boards.map((b) => (
-              <BoardCard key={b.id} board={b} />
+              <BoardCard key={b.id} board={b} link={link} />
             ))}
           </div>
         </div>
@@ -121,7 +132,7 @@ export function BoardListView({
           {showArchived && (
             <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] opacity-75">
               {archived.map((b) => (
-                <BoardCard key={b.id} board={b} withWorkspace={workspace === null} />
+                <BoardCard key={b.id} board={b} withWorkspace={workspace === null} link={link} />
               ))}
             </div>
           )}
@@ -132,16 +143,21 @@ export function BoardListView({
   );
 }
 
-/** One board in the list — the whole card opens the board. */
-export function BoardCard({ board, withWorkspace = false }: { board: BoardSummary; withWorkspace?: boolean }) {
+/** One board in the list — the whole card opens the board (or what `link` says). */
+export function BoardCard({ board, withWorkspace = false, link }: { board: BoardSummary; withWorkspace?: boolean; link?: BoardLink }) {
   const L = t().kanban.boards;
   const name = boardName(board);
   const shares = laneShares(board.counts);
   const total = shares.reduce((n, s) => n + s.n, 0);
   return (
     <a
-      href={hashForBoard(board.workspace, board.id)}
-      aria-label={L.open(name)}
+      href={link ? link.href(board) : hashForBoard(board.workspace, board.id)}
+      onClick={(e) => {
+        if (!link?.onOpen || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        link.onOpen(board);
+      }}
+      aria-label={(link?.label ?? L.open)(name)}
       data-board={board.id}
       className="rounded border border-gray-700 bg-gray-800 px-3 py-2.5 flex flex-col gap-2 hover:bg-gray-700 hover:border-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
     >

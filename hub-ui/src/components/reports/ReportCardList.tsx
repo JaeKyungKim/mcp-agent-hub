@@ -38,7 +38,7 @@ interface Props {
   state: ListState;
   onStateChange: (next: ListState) => void;
   onSelect: (reportId: number, title: string) => void;
-  /** Open the workspace's live kanban report (the "Kanban" chip · shown only when the board has a card) */
+  /** Open the boards of the workspace's live kanban reports (the "Kanban" chip · shown only when a board has a card) */
   onOpenKanban?: () => void;
   /** 목록이 처음 그려졌을 때 1회 — 부모가 이때 스크롤을 복원한다(로딩 중엔 높이가 없어 실패). */
   onReady?: () => void;

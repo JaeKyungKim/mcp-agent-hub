@@ -18,6 +18,8 @@ import {
   isOpenSearchKey,
   navGroup,
   pageTitle,
+  hashForKanbanReport,
+  kanbanReportFromHash,
   reportIdFromHash,
   tabFromHash,
 } from '../src/nav/menu';
@@ -118,6 +120,28 @@ describe('주소 — #/<탭>', () => {
   });
   test('제목 = 화면 이름 · MCP Agent Hub', () => {
     assert.equal(pageTitle('devices'), '접속 기기 · MCP Agent Hub');
+  });
+});
+
+// The live kanban reports (never stored, so no report number) — a workspace's boards, or the report of one board
+describe('the kanban report addresses', () => {
+  test('#/reports/kanban/<workspace>[/<board>] — round trip, on the Reports tab, never a report number', () => {
+    for (const ws of ['kb', 'mcp_hub', 'a b/c', '한글 ws', '12'])
+      for (const board of [null, 7]) {
+        const h = hashForKanbanReport(ws, board);
+        assert.deepEqual(kanbanReportFromHash(h), { workspace: ws, board });
+        assert.equal(tabFromHash(h), 'reports');
+        assert.equal(reportIdFromHash(h), null);
+      }
+    assert.equal(hashForKanbanReport('kb'), '#/reports/kanban/kb');
+    assert.equal(hashForKanbanReport('kb', 7), '#/reports/kanban/kb/7');
+    assert.deepEqual(kanbanReportFromHash('#/reports/kanban/kb/7?x=1'), { workspace: 'kb', board: 7 });
+  });
+  test('a broken board number lists the boards; anything else is not a kanban report', () => {
+    for (const h of ['#/reports/kanban/kb/', '#/reports/kanban/kb/x', '#/reports/kanban/kb/0', '#/reports/kanban/kb/7x', '#/reports/kanban/kb?x=1'])
+      assert.deepEqual(kanbanReportFromHash(h), { workspace: 'kb', board: null }, h);
+    for (const h of ['#/reports', '#/reports/12', '#/reports/kanban', '#/reports/kanban/', '#/kanban/12', '#/reports/kanban/%E0%A4%A', ''])
+      assert.equal(kanbanReportFromHash(h), null, h);
   });
 });
 

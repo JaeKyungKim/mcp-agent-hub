@@ -1,27 +1,45 @@
-// Kanban report — read only (plan section 09 · K1). The server draws it from the board each time; this shows it with the
-// same renderer and the same HTML download as every report, and re-reads when a card moves (kanban_cards) — no change token,
-// it reads the clock. No status, versions or category: it is never stored. Cards change only on the Kanban tab.
-import { useRef } from 'react';
+// Kanban report of one board — read only (plan section 09 · K1 · M6). The server draws it from the board each time; this
+// shows it with the same renderer and the same HTML download as every report, and re-reads when a card moves (kanban_cards)
+// — no change token, it reads the clock. No status, versions or category: it is never stored. Cards change only on the
+// Kanban tab.
+import { useEffect, useRef } from 'react';
 import { usePolledResource } from '../../hooks/usePolledResource';
 import { LIVE_DEPS } from '../../live/changes';
 import { useHubStore } from '../../store/useHubStore';
-import { hashForTab } from '../../nav/menu';
+import { boardName, hashForBoard } from '../kanban/kanbanView';
 import { t } from '../../i18n';
 import { REPORT_CSS } from './reportCss';
 import { ReportBody, buildStandaloneHtml } from './ReportView';
 import { labelText } from './labelParts';
 import { clockOf, kanbanFileName, kanbanReportData, type KanbanReportReply } from './kanbanReport';
 
-export default function KanbanReportView({ workspace }: { workspace: string }) {
+export default function KanbanReportView({
+  workspace,
+  board,
+  onLoaded,
+}: {
+  workspace: string;
+  board: number;
+  /** The board's name, for the breadcrumb */
+  onLoaded?: (name: string) => void;
+}) {
   const L = t().reports.kanban;
   const V = t().reports.view;
   const pick = useHubStore((s) => s.setSelectedWorkspace);
   const rootRef = useRef<HTMLDivElement>(null);
   const { data, error } = usePolledResource<KanbanReportReply>(
-    `/api/workspaces/${encodeURIComponent(workspace)}/kanban/report`,
+    `/api/workspaces/${encodeURIComponent(workspace)}/kanban/boards/${board}/report`,
     { errorMessage: L.loadFail, live: { workspace, tables: LIVE_DEPS.kanban } },
   );
-  const report = data && data.workspace === workspace ? kanbanReportData(data) : null;
+  const report = data && data.workspace === workspace && data.board.id === board ? kanbanReportData(data) : null;
+  const name = report && data ? boardName(data.board) : null;
+  const onLoadedRef = useRef(onLoaded);
+  useEffect(() => {
+    onLoadedRef.current = onLoaded;
+  });
+  useEffect(() => {
+    if (name) onLoadedRef.current?.(name);
+  }, [name, board, workspace]);
 
   // Self-contained .html — the rendered .report-root + scoped CSS, like every report's download
   const download = () => {
@@ -33,7 +51,7 @@ export default function KanbanReportView({ workspace }: { workspace: string }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = kanbanFileName(workspace, data.at);
+    a.download = kanbanFileName(workspace, board, data.at);
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -55,7 +73,7 @@ export default function KanbanReportView({ workspace }: { workspace: string }) {
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <a
-            href={hashForTab('kanban')}
+            href={hashForBoard(workspace, board)}
             onClick={() => pick(workspace)}
             className="text-xs rounded px-3 py-1 border bg-gray-800 border-gray-600 text-gray-300 hover:text-white hover:border-gray-500"
           >

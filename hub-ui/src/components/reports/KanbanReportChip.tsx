@@ -1,5 +1,5 @@
-// The "Kanban" chip at the front of the report list (plan section 09) — opens the workspace's live kanban report. Shown only
-// when the board has a card; an older hub without the board answers an error, and the chip stays hidden.
+// The "Kanban" chip at the front of the report list (plan section 09) — opens the workspace's boards, each with its live
+// report (M6). Shown only when a board has a card; an older hub without boards answers an error, and the chip stays hidden.
 import { usePolledResource } from '../../hooks/usePolledResource';
 import { LIVE_DEPS } from '../../live/changes';
 import { t } from '../../i18n';

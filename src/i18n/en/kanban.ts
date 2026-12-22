@@ -99,6 +99,10 @@ export const kanban: Msgs = {
     "Kanban · live",
   "칸반 현황":
     "Kanban status",
+  "기본 보드":
+    "Default board",
+  "보관한 보드":
+    "archived board",
   "열 때마다 칸반 보드에서 새로 그린 리포트입니다 — 저장하지 않으니 여기서는 고칠 수 없습니다. 카드는 칸반 탭에서만 바뀝니다.":
     "Drawn from the kanban board each time it opens — it is never stored, so it cannot be edited here. Cards change only on the Kanban tab.",
   "전체 카드":
@@ -119,8 +123,8 @@ export const kanban: Msgs = {
     "No checklist",
   "실행 중 카드 {0}장 중 {1}장만 그렸습니다 — 나머지는 칸반 탭에서 봅니다.":
     "Drawn {1} of the {0} cards in doing — see the rest on the Kanban tab.",
-  "{0} 실행 중 {1}장":
-    "{0} doing {1}",
+  "{0} 실행 중 {1}장(모든 보드)":
+    "{0} doing {1} (all boards)",
   "결정 대기 {0}장":
     "{0} in review",
   "WIP 경고(막지 않음) — {0}":

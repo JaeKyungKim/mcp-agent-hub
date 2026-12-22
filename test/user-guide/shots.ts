@@ -646,17 +646,19 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
     ],
   });
   await open('kanban');
-  // the workspace picker (top bar) → the board list of that workspace → one board
+  // the workspace picker (top bar) → the board list of that workspace, and the open picker cut out on its own (it covers the
+  // first board) → one board
   await B.click('button[aria-haspopup="listbox"]');
   await B.click('li[role="option"]', WS);
   await B.waitText(S.kanban.boards.release.name);
-  await B.click('button[aria-haspopup="listbox"]');
-  await B.waitText(L('전체 워크스페이스', 'Every workspace'));
   await B.shot('kanban-boards', {
     width: 1440,
-    height: 640,
+    height: 480,
     marks: [{ sel: 'button[aria-haspopup="listbox"]' }, { sel: 'a[data-board]', text: S.kanban.boards.release.name }, { sel: 'section button', text: L('+ 새 보드', '+ New board') }],
   });
+  await B.click('button[aria-haspopup="listbox"]');
+  await B.waitText(L('전체 워크스페이스', 'Every workspace'));
+  await B.shot('workspace-picker', { width: 1440, height: 480, clip: 'div:has(> div > input[role="combobox"])', pad: 48 });
   await B.click('li[role="option"]', WS);
   await B.click('a[data-board]', S.kanban.boards.release.name);
   await B.waitText(S.kanban.codes.title);
@@ -667,9 +669,9 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
   await B.click('button[aria-pressed]', S.kanban.codes.title);
   await B.waitText(S.kanban.codes.summary);
   await B.shot('kanban', { width: 1440, height: 860 });
-  // The live kanban report — the board drawn as a report (never stored · read only), opened from the Kanban tab
+  // The live report of this board (never stored · read only), opened from the Kanban tab
   await B.click('a', L('리포트로 보기', 'View as report'));
-  await B.waitText(L('칸반 현황', 'Kanban status'));
+  await B.waitText(L(`칸반 현황 — ${S.kanban.boards.release.name}`, `Kanban status — ${S.kanban.boards.release.name}`));
   await B.waitText(L('최근 14일', 'Last 14 days'));
   await sleep(900);
   await B.shot('kanban-report', { width: 1440, height: 900 });

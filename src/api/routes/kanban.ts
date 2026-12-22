@@ -56,9 +56,10 @@ export function registerKanbanRoutes(app: FastifyInstance) {
     },
   );
 
-  // The kanban report (plan K1): built from the board each time, never stored — read only; no change token (it reads the clock)
-  app.get<{ Params: { ws: string } }>('/workspaces/:ws/kanban/report', async (req, reply) => {
-    const r = kanbanReport(req.params.ws);
+  // The kanban report of one board (plan K1 · M6): built from the board each time, never stored — read only; no change token
+  // (it reads the clock)
+  app.get<{ Params: { ws: string; board: string } }>('/workspaces/:ws/kanban/boards/:board/report', async (req, reply) => {
+    const r = kanbanReport(req.params.ws, req.params.board);
     if (!r.ok) {
       reply.status(r.status);
       return refusalBody(r);
