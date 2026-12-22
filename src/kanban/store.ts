@@ -152,7 +152,11 @@ function lastSeenOf(tx: Tx | typeof db, agentIds: string[]): Map<string, number>
 }
 
 /** Stall marks for many cards at once — one outage read, one last-seen read per holder. */
-function stallMarks(tx: Tx | typeof db, rows: CardRow[], now: number): Map<number, { stalled: boolean; silentMs: number }> {
+function stallMarks(
+  tx: Tx | typeof db,
+  rows: Pick<CardRow, 'id' | 'lane' | 'holder' | 'touchedAt'>[],
+  now: number,
+): Map<number, { stalled: boolean; silentMs: number }> {
   const doing = rows.filter((r) => r.lane === 'doing' && r.holder);
   const out = new Map<number, { stalled: boolean; silentMs: number }>();
   if (!doing.length) return out;
@@ -700,22 +704,29 @@ export interface BoardList {
   archivedCount: number;
 }
 
+/** The card columns a board list counts from (no bodies). */
+const LIST_CARD_COLUMNS = {
+  id: kanbanCards.id,
+  boardId: kanbanCards.boardId,
+  lane: kanbanCards.lane,
+  holder: kanbanCards.holder,
+  touchedAt: kanbanCards.touchedAt,
+};
+type ListCard = { id: number; boardId: number | null; lane: string; holder: string | null; touchedAt: string };
+
 /**
- * The boards of a workspace with their numbers — boards with cards waiting for a person (review) or stalled come first,
- * archived boards last (plan v4 · M5).
+ * Board rows with their numbers, in list order — boards with cards waiting for a person (review) or stalled first, archived
+ * boards last (plan v4 · M5). One place for a workspace's list and the hub-wide one.
  */
-export function boardsOf(ws: string, opts: BoardListOptions = {}, now = Date.now()): BoardList | Refusal {
-  if (!workspaceExists(db, ws)) return noWorkspace(ws);
-  const limit = Math.min(Math.max(Math.trunc(Number(opts.limit) || 100), 1), 500);
-  const rows = db.select().from(kanbanBoards).where(eq(kanbanBoards.workspaceId, ws)).all();
-  const cards = db.select().from(kanbanCards).where(eq(kanbanCards.workspaceId, ws)).all();
+function listBoards(rows: BoardRow[], cards: ListCard[], opts: BoardListOptions, now: number, maxLimit: number) {
+  const limit = Math.min(Math.max(Math.trunc(Number(opts.limit) || 100), 1), maxLimit);
   const marks = stallMarks(db, cards, now);
   const members = membersByBoard(db, rows.map((r) => r.id));
-  const byBoard = new Map<number, CardRow[]>();
+  const byBoard = new Map<number, ListCard[]>();
   for (const c of cards) if (c.boardId !== null) byBoard.set(c.boardId, [...(byBoard.get(c.boardId) ?? []), c]);
   const all: BoardSummary[] = rows.map((r) => {
     const cs = byBoard.get(r.id) ?? [];
-    const counts = countLanes(cs.map(stateOfCard));
+    const counts = countLanes(cs.map((c) => ({ lane: c.lane as Lane, holder: c.holder })));
     return {
       ...infoOf(r, members.get(r.id) ?? []),
       counts,
@@ -724,15 +735,41 @@ export function boardsOf(ws: string, opts: BoardListOptions = {}, now = Date.now
     };
   });
   const waiting = (b: BoardSummary) => b.counts.review + b.stalledCount;
-  all.sort((a, b) => Number(a.archived) - Number(b.archived) || waiting(b) - waiting(a) || a.id - b.id);
+  all.sort(
+    (a, b) => Number(a.archived) - Number(b.archived) || waiting(b) - waiting(a) || a.workspace.localeCompare(b.workspace) || a.id - b.id,
+  );
   const shown = opts.includeArchived ? all : all.filter((b) => !b.archived);
   return {
-    workspace: ws,
     at: iso(now),
     boards: shown.slice(0, limit),
     truncated: shown.length > limit,
     archivedCount: all.filter((b) => b.archived).length,
   };
+}
+
+/** The boards of a workspace with their numbers (default 100, at most 500). */
+export function boardsOf(ws: string, opts: BoardListOptions = {}, now = Date.now()): BoardList | Refusal {
+  if (!workspaceExists(db, ws)) return noWorkspace(ws);
+  const rows = db.select().from(kanbanBoards).where(eq(kanbanBoards.workspaceId, ws)).all();
+  const cards = db.select(LIST_CARD_COLUMNS).from(kanbanCards).where(eq(kanbanCards.workspaceId, ws)).all();
+  return { workspace: ws, ...listBoards(rows, cards, opts, now, 500) };
+}
+
+export interface HubBoardList {
+  at: string;
+  boards: BoardSummary[];
+  truncated: boolean;
+  archivedCount: number;
+}
+
+/**
+ * The boards of every workspace (each names its workspace) — the dashboard's workspace picker counts boards and cards in
+ * review per workspace from it, and the Kanban tab lists every board with it (default 500, at most 2000).
+ */
+export function hubBoards(opts: BoardListOptions = {}, now = Date.now()): HubBoardList {
+  const rows = db.select().from(kanbanBoards).all();
+  const cards = db.select(LIST_CARD_COLUMNS).from(kanbanCards).where(isNotNull(kanbanCards.boardId)).all();
+  return listBoards(rows, cards, { ...opts, limit: opts.limit ?? 500 }, now, 2000);
 }
 
 function addBoardEvent(

@@ -1,5 +1,9 @@
 import { create } from 'zustand';
 import type { LiveStatus } from '../live/changes';
+import { loadFlag, saveFlag } from '../util/rememberedFlag';
+
+/** Remembered per browser — the Kanban tab opens on the scope last picked */
+const KANBAN_ALL_KEY = 'hub.kanban.allWorkspaces';
 
 // 대시보드 공용 상태 — 워크스페이스 목록 · 고른 워크스페이스 · 실시간 연결 점.
 // 11-07 메인 화면 개편(기획 #2196): 옛 useFlowStore 에서 그래프 칸(nodes · edges · 끌기 중)과 오른쪽 메시지 목록 · 마지막 SSE 사건을 걷었다
@@ -14,6 +18,9 @@ interface HubStore {
   /** Kanban cards in review in the selected workspace — the Kanban menu badge (components/kanban/useKanbanReview.ts) */
   kanbanReview: number;
   setKanbanReview: (n: number) => void;
+  /** The Kanban tab lists the boards of every workspace (the picker's "every workspace" — plan v4 M10) instead of the selected one */
+  kanbanAll: boolean;
+  setKanbanAll: (all: boolean) => void;
 }
 
 export const useHubStore = create<HubStore>((set) => ({
@@ -25,4 +32,9 @@ export const useHubStore = create<HubStore>((set) => ({
   setSseStatus: (sseStatus) => set({ sseStatus }),
   kanbanReview: 0,
   setKanbanReview: (kanbanReview) => set({ kanbanReview }),
+  kanbanAll: loadFlag(KANBAN_ALL_KEY, false),
+  setKanbanAll: (kanbanAll) => {
+    saveFlag(KANBAN_ALL_KEY, kanbanAll);
+    set({ kanbanAll });
+  },
 }));

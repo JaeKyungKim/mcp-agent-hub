@@ -254,9 +254,9 @@ export default {
     },
     {
       id: 'A8',
-      name: 'Workspace 글자를 숨기면 고르기 상자의 이름이 사라진다',
+      name: 'Workspace 글자를 숨기면 고르기 단추의 이름이 사라진다',
       tests: T_OPT,
-      edits: [{ file: APP, from: '                aria-label="Workspace"\n', to: '' }],
+      edits: [{ file: 'hub-ui/src/nav/WorkspacePicker.tsx', from: '        aria-label={L.open(current)}\n', to: '' }],
       expect: [/위 막대 반응형/],
     },
     {

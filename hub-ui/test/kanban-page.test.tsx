@@ -81,7 +81,7 @@ describe('the board', () => {
   });
   test('card tiles — number, instruction tag, waiting age, stall mark, checklist', () => {
     const h = drawBoard();
-    for (const s of ['K-21', '사람 지시', '결정 대기 2일째', '멈춤', '26.5시간 소식 없음', '3/5', '아무나 집습니다']) assert.ok(h.includes(s), `없다: ${s}`);
+    for (const s of ['K-21', '사람 지시', '결정 대기 2일째', '멈춤', '26.5시간 소식 없음', '3/5', '참여자가 집습니다']) assert.ok(h.includes(s), `없다: ${s}`);
     assert.ok(h.includes('aria-pressed="true"'), 'the open card is marked');
   });
   test('the WIP line and the progress line', () => {

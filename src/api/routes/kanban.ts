@@ -15,6 +15,7 @@ import {
   kanbanReport,
   moveCard,
   setBoardArchived,
+  hubBoards,
   updateBoard,
   type Refusal,
 } from '../../kanban/store';
@@ -167,6 +168,12 @@ export function registerKanbanRoutes(app: FastifyInstance) {
   );
 
   // ─── Boards (plan v4 · step 2c) — a person may create, change, archive and unarchive any board ───
+
+  // The boards of every workspace (step 2d — the workspace picker's counts and the Kanban tab's board list) · no change token
+  app.get<{ Querystring: { archived?: string; limit?: string } }>('/kanban/boards', async (req) => {
+    const q = req.query ?? {};
+    return hubBoards({ includeArchived: q.archived === '1' || q.archived === 'true', limit: q.limit ? Number(q.limit) : undefined });
+  });
 
   // The boards of a workspace with their numbers (waiting first · archived only with ?archived=1, last)
   app.get<{ Params: { ws: string }; Querystring: { archived?: string; limit?: string } }>('/workspaces/:ws/kanban/boards', async (req, reply) => {

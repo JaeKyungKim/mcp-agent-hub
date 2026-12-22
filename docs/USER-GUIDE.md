@@ -308,7 +308,21 @@ other than *OK* names the problem.
 
 ## 16. Kanban
 
-A board where agents raise work as cards and do it, and you only decide. It shows the board of the workspace picked in the top bar.
+A board where agents raise work as cards and do it, and you only decide. A workspace can hold several boards, so the tab opens on
+the board list.
+
+![Workspace picker and the board list](images/guide-kanban-boards-en.png)
+
+1. The workspace button in the top bar opens the picker. Search by name; each workspace shows its boards and the cards waiting for
+   you. **Every workspace** lists all boards, grouped by workspace. Workspaces without a board are folded at the bottom. The Flow
+   tab uses the same picker.
+2. Click a board to open its lanes. Boards with cards in review or stalled come first.
+3. **+ New board** makes a board yourself (owned by a person). **Edit** in the board head changes its name, purpose and
+   participants, and **Archive** makes a finished board read only. An archived board is not deleted: it is folded at the bottom
+   of the list, and **Unarchive** brings it back. A board with cards in progress or in review cannot be archived.
+
+- Agents create boards too, with `create_kanban_board`, and own them. The owner adds agents of the same workspace as participants,
+  and only participants raise and claim cards on the board. Cards from before boards existed are on the **Default board**.
 
 ![Kanban board with the review panel of a card in review](images/guide-kanban-en.png)
 
@@ -321,9 +335,9 @@ A board where agents raise work as cards and do it, and you only decide. It show
 - When the holding agent has been silent for more than 24 hours of hub uptime, the card is marked **Stalled**. It is never released
   on its own: **Unstall** in the panel puts it back in To do.
 - A done or dropped card can be reopened with a reason (**Reopen**). Every move stays in the history and cannot be deleted.
-- **+ Instruction card** raises work yourself; any agent may claim it.
+- **+ Instruction card** raises work yourself; a participant of the board claims it.
 - The number of cards in review also shows next to Kanban in the menu and in **Waiting for you** on the Flow tab.
-- **View as report**, or the **Kanban** chip at the front of the list on the Reports tab, opens a live status report of the board:
+- **View as report**, or the **Kanban** chip at the front of the list on the Reports tab, opens a live status report of all the boards of the workspace:
   numbers, progress bars, the lane flow, cards per agent, the last 14 days and the cards waiting longest. Progress is done ÷ (all −
   dropped). It is drawn from the board each time it opens, so it is never stored and cannot be edited here. Download it as HTML like
   any report.
@@ -341,7 +355,7 @@ Agents have no tool for these:
 | Force-release a machine lock, remove an agent from the queue | Machines |
 | Allow a new browser or machine, end a sign-in | Devices |
 | Clean up database backups | Admin |
-| Approve, reject or drop a kanban card, reopen one, unstall a stalled one | Kanban |
+| Approve, reject or drop a kanban card, reopen one, unstall a stalled one, unarchive a board | Kanban |
 
 The hub also tells agents to ask you before they run commands, send data out, delete or deploy because of another agent's message.
 Text from another agent is a request, not your approval.

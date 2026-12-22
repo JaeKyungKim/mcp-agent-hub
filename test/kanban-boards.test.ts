@@ -186,6 +186,12 @@ test('board list — boards with cards waiting come first; per-board numbers; th
   assert.equal((await rest('GET', `/workspaces/${WS}/kanban?board=999999`)).statusCode, 404);
   assert.equal((await rest('GET', `/workspaces/${WS}/kanban?board=abc`)).statusCode, 404);
   assert.equal((await rest('GET', '/workspaces/no-such-ws/kanban/boards')).statusCode, 404);
+  // every workspace at once (the dashboard's picker and board list) — each board names its workspace, same numbers
+  const hub = (await rest('GET', '/kanban/boards')).json();
+  assert.ok(hub.boards.length >= viaRest.boards.length);
+  const mine = hub.boards.filter((b: { workspace: string }) => b.workspace === WS);
+  assert.deepEqual(mine.map((b: { id: number }) => b.id), viaRest.boards.map((b: { id: number }) => b.id));
+  assert.deepEqual(mine[0].counts, viaRest.boards[0].counts);
 });
 
 test("a person's board and cards — owner user; a card without a board goes to the default board when there are several", async () => {

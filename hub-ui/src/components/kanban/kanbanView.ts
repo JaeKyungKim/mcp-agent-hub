@@ -163,7 +163,7 @@ export const needsNote = (action: 'approve' | 'reject' | 'drop' | 'reopen' | 'un
 
 // ─── Addresses ─────────────────────────────
 
-/** `#/kanban/<id>` opens the tab with that card's panel. */
+/** `#/kanban/<id>` opens that card on its board (the tab finds the board — Flow's waiting list links here). */
 export const hashForCard = (id: number): string => `#/kanban/${id}`;
 
 /** The card number in `#/kanban/<id>`, or null. */
@@ -172,6 +172,97 @@ export function cardIdFromHash(hash: string): number | null {
   if (!m) return null;
   const n = Number(m[1]);
   return Number.isSafeInteger(n) ? n : null;
+}
+
+// ─── Boards (kanban plan v4 · step 2d) ─────────────────────────────
+
+/** One board of GET /kanban/boards or GET /workspaces/:ws/kanban/boards — mirrors src/kanban/store.ts BoardSummary */
+export interface BoardSummary extends BoardInfo {
+  counts: Record<Lane, number>;
+  progress: { done: number; total: number; percent: number | null };
+  stalledCount: number;
+}
+
+/** GET /kanban/boards — every workspace (mirrors src/kanban/store.ts HubBoardList) */
+export interface HubBoardList {
+  at: string;
+  boards: BoardSummary[];
+  truncated: boolean;
+  archivedCount: number;
+}
+
+/** The name people read — the board 0051 made for the old cards is named 'default' in the data. */
+export const boardName = (b: Pick<BoardInfo, 'name' | 'isDefault'>): string =>
+  b.isDefault && b.name === 'default' ? t().kanban.boards.defaultName : b.name;
+
+/** 'user' = a person (a board made on the dashboard) */
+export const ownerName = (owner: string): string => (owner === 'user' ? t().kanban.boards.ownerUser : owner);
+
+/** Boards of the list: one workspace or every workspace (grouped, in the server's order), archived ones apart. */
+export function boardGroups(
+  boards: readonly BoardSummary[],
+  workspace: string | null,
+): { groups: { workspace: string; boards: BoardSummary[] }[]; archived: BoardSummary[] } {
+  const scoped = workspace === null ? boards : boards.filter((b) => b.workspace === workspace);
+  const groups = new Map<string, BoardSummary[]>();
+  const archived: BoardSummary[] = [];
+  for (const b of scoped) {
+    if (b.archived) {
+      archived.push(b);
+      continue;
+    }
+    groups.set(b.workspace, [...(groups.get(b.workspace) ?? []), b]);
+  }
+  return { groups: [...groups].map(([ws, list]) => ({ workspace: ws, boards: list })), archived };
+}
+
+/** The lane bar of a board card — every lane with its share of the cards (0 when the board is empty). */
+export function laneShares(counts: Record<Lane, number>): { lane: Lane; n: number; pct: number }[] {
+  const total = LANES.reduce((n, l) => n + counts[l], 0);
+  return LANES.map((lane) => ({ lane, n: counts[lane], pct: total ? (counts[lane] / total) * 100 : 0 }));
+}
+
+/** Participant changes for PATCH: who to add and remove — the owner agent always stays. */
+export function memberDiff(current: readonly string[], chosen: readonly string[], owner: string): { add: string[]; remove: string[] } {
+  const want = new Set(chosen);
+  if (owner !== 'user') want.add(owner);
+  const have = new Set(current);
+  return { add: [...want].filter((a) => !have.has(a)).sort(), remove: [...have].filter((a) => !want.has(a)).sort() };
+}
+
+// ─── Kanban tab addresses (step 2d) ─────────────────────────────
+
+export type KanbanRoute =
+  | { kind: 'list' }
+  | { kind: 'board'; workspace: string; board: number; card: number | null }
+  /** `#/kanban/<card>` — a card whose board is not known yet (Flow's waiting list links here) */
+  | { kind: 'card'; card: number };
+
+/** `#/kanban/board/<workspace>/<board>` · `…/<card>` — a board, and a card open on it */
+export const hashForBoard = (workspace: string, board: number, card?: number | null): string =>
+  `#/kanban/board/${encodeURIComponent(workspace)}/${board}${card ? `/${card}` : ''}`;
+
+const positive = (s: string | undefined): number | null => {
+  if (!s || !/^[1-9]\d{0,15}$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isSafeInteger(n) ? n : null;
+};
+
+export function kanbanRoute(hash: string): KanbanRoute {
+  const m = /^#\/kanban\/board\/([^/?#]+)\/([^/?#]+)(?:\/([^/?#]+))?(?:[?#]|$)/.exec(hash);
+  if (m) {
+    let workspace: string;
+    try {
+      workspace = decodeURIComponent(m[1]);
+    } catch {
+      return { kind: 'list' };
+    }
+    const board = positive(m[2]);
+    if (board === null) return { kind: 'list' };
+    return { kind: 'board', workspace, board, card: positive(m[3]) };
+  }
+  const card = cardIdFromHash(hash);
+  return card === null ? { kind: 'list' } : { kind: 'card', card };
 }
 
 // ─── Texts ─────────────────────────────

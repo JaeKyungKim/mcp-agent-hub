@@ -1,11 +1,16 @@
-// Kanban tab — the board of the selected workspace (kanban plan v3 step 2 · design canvas "칸반 보드 디자인 시안").
+// Kanban tab — the boards of a workspace and one board at a time (kanban plan v3 step 2 · v4 step 2d · design canvas
+// "칸반 보드 디자인 시안"). The tab opens on the board list (Boards.tsx · the workspace picker in the top bar picks one
+// workspace or every workspace); a board shows its five lanes and, on the right, the panel of the open card.
 // Agents move cards with MCP tools; a person decides here: approve · reject · drop a card in review, reopen a closed card,
-// unstall a stalled one, or add an instruction card. Every move is a button (no drag and drop) and the server decides
-// whether it is allowed (src/kanban/rules.ts) — this page only draws what the server sent and shows its refusal text.
+// unstall a stalled one, add an instruction card, and create, edit or archive a board. Every move is a button (no drag and
+// drop) and the server decides whether it is allowed (src/kanban/rules.ts) — this page only draws what the server sent and
+// shows its refusal text. An archived board is read only.
 //
-// Data: GET /workspaces/:ws/kanban (no change token — stall marks read the clock) refreshed on the kanban_cards change event
-// and the 60 s safety net · the right panel reads GET /workspaces/:ws/kanban/cards/:id again whenever the board changes.
-// `#/kanban/<id>` opens that card's panel (Flow's "waiting for you" links here).
+// Addresses (kanbanView.ts kanbanRoute): `#/kanban` = the board list · `#/kanban/board/<ws>/<board>` = a board ·
+// `…/<card>` = with that card's panel · `#/kanban/<card>` = a card whose board is looked up first (Flow's waiting list).
+// Data: GET /workspaces/:ws/kanban?board=<id> (no change token — stall marks read the clock) refreshed on the kanban_cards ·
+// kanban_boards change events and the 60 s safety net · the panel reads GET /workspaces/:ws/kanban/cards/:id again whenever
+// the board changes.
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { usePolledResource } from '../../hooks/usePolledResource';
@@ -19,9 +24,9 @@ import {
   NO_FILTER,
   actionsFor,
   agentsOf,
-  cardIdFromHash,
   cardNo,
-  hashForCard,
+  hashForBoard,
+  kanbanRoute,
   laneName,
   lanesOf,
   needsNote,
@@ -32,65 +37,175 @@ import {
   type CardDetail,
   type CardSummary,
   type Filter,
+  type HubBoardList,
+  type KanbanRoute,
   type Lane,
   type Mode,
 } from './kanbanView';
+import { API, btn, btnHuman, btnLine, btnMain, field } from './kanbanStyle';
+import { ArchiveDialog, BoardFormDialog, BoardHead, BoardList } from './Boards';
 
-const API = '/api';
-const btn = 'inline-flex items-center justify-center gap-1 rounded px-2.5 py-1 text-xs whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500';
-const btnLine = `${btn} border border-gray-600 bg-gray-800 text-gray-100 hover:bg-gray-700`;
-const btnHuman = `${btn} border border-amber-700 text-amber-100 hover:bg-amber-900/40`;
-const field = 'w-full rounded border border-gray-700 bg-gray-950 px-2 py-1.5 text-xs text-gray-100 placeholder:text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500';
-
-export default function KanbanPage({ workspace }: { workspace: string | null }) {
-  if (!workspace) return <div className="p-4 text-sm text-gray-400">{t().kanban.page.noWorkspace}</div>;
-  return <Board key={workspace} workspace={workspace} />;
+export default function KanbanPage({
+  workspace,
+  all,
+  hub,
+  hubError,
+  onBoardsChanged,
+}: {
+  workspace: string | null;
+  all: boolean;
+  hub: HubBoardList | null;
+  hubError: string | null;
+  onBoardsChanged: () => void;
+}) {
+  const [route, setRoute] = useState<KanbanRoute>(() => kanbanRoute(window.location.hash));
+  useEffect(() => {
+    const onHash = () => setRoute(kanbanRoute(window.location.hash));
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  if (route.kind === 'board')
+    return (
+      <BoardScreen
+        key={`${route.workspace}/${route.board}`}
+        workspace={route.workspace}
+        boardId={route.board}
+        card={route.card}
+        onBoardsChanged={onBoardsChanged}
+      />
+    );
+  if (route.kind === 'card') return <CardFinder workspace={workspace} card={route.card} />;
+  return <BoardList workspace={workspace} all={all} hub={hub} error={hubError} onBoardsChanged={onBoardsChanged} />;
 }
 
-function Board({ workspace }: { workspace: string }) {
+/** `#/kanban/<card>` — find the card's board (in the selected workspace) and go there, the card's panel open. */
+function CardFinder({ workspace, card }: { workspace: string | null; card: number }) {
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!workspace) return;
+    let alive = true;
+    axios
+      .get<CardDetail>(`${API}/workspaces/${encodeURIComponent(workspace)}/kanban/cards/${card}`)
+      .then((r) => {
+        if (!alive) return;
+        const b = r.data.board;
+        if (b) window.location.replace(hashForBoard(b.workspace, b.id, card));
+        else setErr(t().kanban.head.notFound);
+      })
+      .catch((e: unknown) => {
+        if (alive) setErr(serverMessage(e, t().kanban.panel.loadFail));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [workspace, card]);
+  if (!workspace) return <div className="p-4 text-sm text-gray-400">{t().kanban.page.noWorkspace}</div>;
+  return (
+    <div className="p-4 flex flex-col items-start gap-2 text-xs text-gray-400">
+      <span>{err ?? t().kanban.head.findingCard}</span>
+      {err && (
+        <a href={hashForTab('kanban')} className={btnLine}>
+          {t().kanban.head.back}
+        </a>
+      )}
+    </div>
+  );
+}
+
+function BoardScreen({
+  workspace,
+  boardId,
+  card,
+  onBoardsChanged,
+}: {
+  workspace: string;
+  boardId: number;
+  card: number | null;
+  onBoardsChanged: () => void;
+}) {
   const L = t().kanban.page;
   const w = encodeURIComponent(workspace);
-  const { data, error, reload } = usePolledResource<BoardView>(`${API}/workspaces/${w}/kanban`, {
+  const { data, error, reload } = usePolledResource<BoardView>(`${API}/workspaces/${w}/kanban?board=${boardId}`, {
     errorMessage: L.loadFail,
     live: { workspace, tables: LIVE_DEPS.kanban },
   });
   const [filter, setFilter] = useState<Filter>(NO_FILTER);
-  const [selected, setSelected] = useState<number | null>(() => cardIdFromHash(window.location.hash));
   const [creating, setCreating] = useState(false);
-
-  useEffect(() => {
-    const onHash = () => setSelected(cardIdFromHash(window.location.hash));
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
+  const [dialog, setDialog] = useState<'edit' | 'archive' | null>(null);
   const open = (id: number) => {
-    window.location.hash = hashForCard(id);
+    window.location.hash = hashForBoard(workspace, boardId, id);
   };
   const close = () => {
-    window.location.hash = hashForTab('kanban');
+    window.location.hash = hashForBoard(workspace, boardId);
   };
+  const changed = () => {
+    reload();
+    onBoardsChanged();
+  };
+  const board = data?.board ?? null;
+  const readOnly = !!board?.archived;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
-      {error && <div className="px-4 py-2 text-xs text-red-400">{error}</div>}
+      {error && (
+        <div className="px-4 py-2 flex items-center gap-2 text-xs text-red-400">
+          {error}
+          <a href={hashForTab('kanban')} className={btnLine}>
+            {t().kanban.head.back}
+          </a>
+        </div>
+      )}
       {!data ? (
         !error && <div className="p-4 text-xs text-gray-500">{L.loading}</div>
       ) : (
-        <div className="flex-1 min-h-0 flex flex-wrap md:flex-nowrap">
-          <KanbanBoard board={data} filter={filter} onFilter={setFilter} selected={selected} onOpen={open} onNewCard={() => setCreating(true)} />
-          {selected !== null && (
-            <CardPanel key={selected} workspace={workspace} id={selected} boardAt={data.at} onClose={close} onDone={() => reload()} />
-          )}
-        </div>
+        <>
+          {board && <BoardHead board={board} onEdit={() => setDialog('edit')} onArchive={() => setDialog('archive')} />}
+          <div className="flex-1 min-h-0 flex flex-wrap md:flex-nowrap">
+            <KanbanBoard
+              board={data}
+              filter={filter}
+              onFilter={setFilter}
+              selected={card}
+              onOpen={open}
+              onNewCard={readOnly ? undefined : () => setCreating(true)}
+            />
+            {card !== null && (
+              <CardPanel key={card} workspace={workspace} id={card} boardAt={data.at} readOnly={readOnly} onClose={close} onDone={changed} />
+            )}
+          </div>
+        </>
       )}
       {creating && (
         <NewCardDialog
           workspace={workspace}
+          board={boardId}
           onClose={() => setCreating(false)}
           onCreated={(id) => {
             setCreating(false);
-            reload();
+            changed();
             open(id);
+          }}
+        />
+      )}
+      {dialog === 'edit' && board && (
+        <BoardFormDialog
+          workspace={workspace}
+          board={board}
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            changed();
+          }}
+        />
+      )}
+      {dialog === 'archive' && board && (
+        <ArchiveDialog
+          workspace={workspace}
+          board={board}
+          onClose={() => setDialog(null)}
+          onDone={() => {
+            setDialog(null);
+            changed();
           }}
         />
       )}
@@ -112,7 +227,8 @@ export function KanbanBoard({
   onFilter: (f: Filter) => void;
   selected: number | null;
   onOpen: (id: number) => void;
-  onNewCard: () => void;
+  /** absent = no new card (an archived board) */
+  onNewCard?: () => void;
 }) {
   const L = t().kanban.page;
   // ages ("in review 2 days") are measured against the board's own time — the server's clock when it was read
@@ -169,9 +285,11 @@ export function KanbanBoard({
         <a href={hashForKanbanReport(board.workspace)} title={L.reportTitle} className={`${btnLine} ml-auto`}>
           {L.report}
         </a>
-        <button type="button" onClick={onNewCard} className={btnLine}>
-          {L.newCard}
-        </button>
+        {onNewCard && (
+          <button type="button" onClick={onNewCard} className={btnLine}>
+            {L.newCard}
+          </button>
+        )}
       </div>
       {wip && (
         <div className="px-3 py-1 text-xs text-yellow-300 border-b border-gray-800" title={L.wipNote}>
@@ -275,12 +393,14 @@ function CardPanel({
   workspace,
   id,
   boardAt,
+  readOnly,
   onClose,
   onDone,
 }: {
   workspace: string;
   id: number;
   boardAt: string;
+  readOnly: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -338,7 +458,7 @@ function CardPanel({
       aria-label={L.label}
       className="fixed inset-0 z-40 bg-gray-900 overflow-y-auto md:static md:z-auto md:w-[26rem] md:flex-shrink-0 md:border-l md:border-gray-700"
     >
-      <CardPanelView detail={detail} error={loadError} note={note} onNote={setNote} busy={busy} msg={msg} onAct={act} onClose={onClose} />
+      <CardPanelView detail={detail} error={loadError} note={note} onNote={setNote} busy={busy} msg={msg} onAct={act} onClose={onClose} readOnly={readOnly} />
     </aside>
   );
 }
@@ -353,6 +473,7 @@ export function CardPanelView({
   msg,
   onAct,
   onClose,
+  readOnly = false,
 }: {
   detail: CardDetail | null;
   error: string | null;
@@ -362,6 +483,8 @@ export function CardPanelView({
   msg: { ok: boolean; text: string } | null;
   onAct: (a: Act) => void;
   onClose: () => void;
+  /** a card of an archived board — no buttons */
+  readOnly?: boolean;
 }) {
   const L = t().kanban.panel;
   const E = t().kanban.event as Record<string, string>;
@@ -374,7 +497,7 @@ export function CardPanelView({
   );
   if (!detail) return <>{head}<p className="px-4 py-2 text-xs text-gray-400">{error ?? t().kanban.page.loading}</p></>;
   const c = detail.card;
-  const a = actionsFor(c);
+  const a = readOnly ? { decide: false, drop: false, reopen: null, unstall: false } : actionsFor(c);
   const noNote = !note.trim();
   const off = (x: Act) => busy || (needsNote(x) && noNote);
   return (
@@ -509,14 +632,25 @@ export function CardPanelView({
             </button>
           </div>
         )}
+        {readOnly && <span className="border-t border-gray-700 pt-3 text-[11px] text-amber-200">{L.readOnly}</span>}
         {busy && <span className="text-[11px] text-gray-400">{L.busy}</span>}
       </div>
     </>
   );
 }
 
-/** A person's instruction card (plan Q1) — lands in todo, any agent may claim it. */
-function NewCardDialog({ workspace, onClose, onCreated }: { workspace: string; onClose: () => void; onCreated: (id: number) => void }) {
+/** A person's instruction card (plan Q1) — lands in todo on this board; a participant of the board claims it. */
+function NewCardDialog({
+  workspace,
+  board,
+  onClose,
+  onCreated,
+}: {
+  workspace: string;
+  board: number;
+  onClose: () => void;
+  onCreated: (id: number) => void;
+}) {
   const L = t().kanban.create;
   const w = encodeURIComponent(workspace);
   const [title, setTitle] = useState('');
@@ -529,7 +663,7 @@ function NewCardDialog({ workspace, onClose, onCreated }: { workspace: string; o
     setErr(null);
     try {
       const checklist = lines.split('\n').map((s) => s.trim()).filter(Boolean);
-      const r = await axios.post<CardDetail>(`${API}/workspaces/${w}/kanban/cards`, { title, why, checklist });
+      const r = await axios.post<CardDetail>(`${API}/workspaces/${w}/kanban/cards`, { board, title, why, checklist });
       onCreated(r.data.card.id);
     } catch (e) {
       setErr(serverMessage(e, L.fail));
@@ -565,7 +699,7 @@ function NewCardDialog({ workspace, onClose, onCreated }: { workspace: string; o
           <button type="button" onClick={onClose} className={btnLine}>
             {L.cancel}
           </button>
-          <button type="button" disabled={busy || !title.trim() || !why.trim()} onClick={() => void send()} className={`${btn} bg-blue-600 text-white hover:bg-blue-500`}>
+          <button type="button" disabled={busy || !title.trim() || !why.trim()} onClick={() => void send()} className={btnMain}>
             {L.submit}
           </button>
         </div>

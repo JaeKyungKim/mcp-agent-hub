@@ -199,6 +199,7 @@ curl http://127.0.0.1:4001/health
 | `GET /files/:id/versions` | 파일 판 이력(지운 판 포함) | `lan_socket` |
 | `GET /files/download/:token` | 1회용 받기 주소(MCP `request_file_download` 가 준다 · Range 이어받기) | 열림 · `lan_socket` · 토큰 |
 | `GET /workspaces/:ws/kanban` | 칸반 보드 하나(`board` = 보드 번호) 또는 워크스페이스의 모든 보드(`board` 없음) — `board`(보드 정보 · 모든 보드면 `null`) · 칸별 수 · 진행률 · WIP 경고(실행 중은 에이전트마다 모든 보드를 합쳐서 · 결정 대기는 그 보드) · 멈춘 카드 수 · 카드 목록(`lane` · `holder` · `limit` · 카드마다 `boardId`) — 변경 토큰 없음(멈춤 표시가 시계를 읽는다) | |
+| `GET /kanban/boards` | **모든 워크스페이스**의 칸반 보드 — 위와 같은 꼴에 보드마다 `workspace`(대시보드의 워크스페이스 고르기 창이 보드 수 · 결정 대기 수를 여기서 센다 · 칸반 탭 보드 목록) · `archived=1` · `limit`(기본 500 · 최대 2000) — 변경 토큰 없음 | |
 | `GET /workspaces/:ws/kanban/boards` | 칸반 보드 목록 — 보드마다 이름 · 목적 · 주인(에이전트 ID 또는 `user`) · 참여자 · 기본 보드인지 · 칸별 수 · 진행률 · 멈춘 카드 수(결정 대기 · 멈춘 카드가 있는 보드가 먼저 · 보관한 보드는 `archived=1` 일 때만 맨 뒤 · `limit`) · `archivedCount` — 변경 토큰 없음 | |
 | `GET /workspaces/:ws/kanban/cards/:id` | 칸반 카드 한 장과 기록(최근 100건) | |
 | `GET /workspaces/:ws/kanban/report` | 칸반 리포트 — 보드에서 그때 만든 리포트 블록(`title` · `at` · `data.meta` · `data.blocks` · 숫자 · 진행 막대 · 흐름 · 에이전트 막대 차트 · 최근 14일 선 차트 · 기다리는 카드 표) — 저장하지 않는다(리포트 툴이 닿지 않는다) · 변경 토큰 없음 | |

@@ -108,10 +108,10 @@ describe('⛔ App 배선 — 효과 · 이벤트는 SSR 이 안 돌린다(소스
     assert.match(app, /chooseInitialWorkspace\(ids, \{ remembered: loadLastWorkspace\(\), summary: fetchWorkspaceActivity \}\)/);
     assert.ok(!/setSelectedWorkspace\(ids\[0\]\)/.test(app), '옛 동작(목록 첫 번째)이 남았다');
   });
-  test('저장은 드롭다운에서 고를 때만 — 자동으로 고른 것은 안 쓴다', () => {
-    const at = app.indexOf('onChange={(e) => {');
-    assert.ok(at > 0, '드롭다운 onChange 를 못 찾았다');
-    assert.match(app.slice(at, at + 300), /if \(ws\) saveLastWorkspace\(ws\);/);
-    assert.equal((app.match(/saveLastWorkspace\(/g) ?? []).length, 1, '저장하는 자리는 하나(드롭다운)');
+  test('저장은 고르기 창에서 고를 때만 — 자동으로 고른 것은 안 쓴다', () => {
+    const at = app.indexOf('onPick={(choice: PickerChoice) => {');
+    assert.ok(at > 0, '고르기 창 onPick 을 못 찾았다');
+    assert.match(app.slice(at, at + 800), /saveLastWorkspace\(choice\);/);
+    assert.equal((app.match(/saveLastWorkspace\(/g) ?? []).length, 1, '저장하는 자리는 하나(고르기 창)');
   });
 });

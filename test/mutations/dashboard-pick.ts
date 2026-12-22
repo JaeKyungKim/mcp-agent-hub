@@ -88,9 +88,9 @@ export default {
     },
     {
       id: 'W8',
-      name: '드롭다운에서 골라도 기억하지 않는다',
-      edits: [{ file: APP, from: '                  if (ws) saveLastWorkspace(ws); // 사용자가 고를 때만 기억한다(자동으로 고른 것은 안 쓴다)\n', to: '' }],
-      expect: [/저장은 드롭다운에서 고를 때만/],
+      name: '고르기 창에서 골라도 기억하지 않는다',
+      edits: [{ file: APP, from: '                saveLastWorkspace(choice); // 사용자가 고를 때만 기억한다(자동으로 고른 것은 안 쓴다)\n', to: '' }],
+      expect: [/저장은 고르기 창에서 고를 때만/],
     },
     {
       id: 'W9',

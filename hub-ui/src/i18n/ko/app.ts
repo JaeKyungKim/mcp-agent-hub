@@ -9,4 +9,17 @@ export const app = {
   refresh: '새로고침',
   /** usePolledResource 의 기본 오류 문구 */
   fetchFail: '조회 실패',
+  /** 위 막대의 워크스페이스 고르기 창 — Flow · Kanban(nav/WorkspacePicker.tsx · 칸반 기획 4판 M10) */
+  picker: {
+    label: 'Workspace',
+    open: (name: string) => `워크스페이스 고르기 — 지금 ${name}`,
+    search: '워크스페이스 찾기',
+    all: '전체 워크스페이스',
+    none: '— 없음 —',
+    boards: (n: number) => `보드 ${n}`,
+    review: (n: number) => `결정 대기 ${n}`,
+    folded: (n: number) => `보드 없는 워크스페이스 ${n}`,
+    noMatch: '맞는 워크스페이스가 없습니다',
+    list: '워크스페이스 목록',
+  },
 };

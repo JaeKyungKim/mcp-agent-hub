@@ -226,6 +226,7 @@ export const REST_ACCESS: Readonly<Record<string, Access>> = {
   'POST /workspaces/:ws/kanban/cards/:id/unstall': { ...ms, note: 'a stalled doing card → todo' },
   // Kanban boards (plan v4) — a person may create, change, archive and unarchive any board
   'GET /workspaces/:ws/kanban/boards': ms,
+  'GET /kanban/boards': { ...ms, note: 'every workspace — the picker counts and the board list of the Kanban tab' },
   'POST /workspaces/:ws/kanban/boards': { ...ms, note: 'a person\'s board (owner user)' },
   'PATCH /workspaces/:ws/kanban/boards/:board': { ...ms, note: 'rename · purpose · participants (agents of the same workspace)' },
   'POST /workspaces/:ws/kanban/boards/:board/archive': { ...ms, note: 'read only from then on · no card may be left in doing or review' },

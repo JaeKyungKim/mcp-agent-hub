@@ -29,7 +29,7 @@ import { useBrandBanner } from './frame/useBrandBanner';
 import { StatusBar } from './frame/StatusBar';
 import { NewBuildBand } from './frame/NewBuildBand';
 import type { RestReach } from './frame/statusView';
-import { CONTROL, FRAME_FOCUS } from './frame/frameStyle';
+import { CONTROL } from './frame/frameStyle';
 // 메뉴 = nav/menu.ts(탭 · 이름 · 묶음 · 주소 `#/<탭>`) — 11-06 내비 개편 1단계(레일 · 위 막대 · 폰 막대)
 import { useHashTab } from './nav/useHashTab';
 import { isOpenSearchKey, pageTitle, SEARCH_INPUT_ID, type Tab } from './nav/menu';
@@ -43,6 +43,9 @@ import { t } from './i18n';
 // Kanban tab (kanban plan v3 step 2) — the board of the selected workspace · the menu badge counts cards in review
 import KanbanPage from './components/kanban/KanbanPage';
 import { useKanbanReview } from './components/kanban/useKanbanReview';
+import { useHubBoards } from './components/kanban/useHubBoards';
+import { WorkspacePicker, type PickerChoice } from './nav/WorkspacePicker';
+import { hashForTab } from './nav/menu';
 
 /** 머리줄 오류 문구 — 다시 닿거나 다시 받으면 그 문구만 걷는다(옛 "REST API에 연결할 수 없습니다 (port 4001)." 는 남았고 포트도 고정 글자였다)
  *  · 글 = 사전(i18n/ko/app.ts) · 언어를 바꾸면 앱을 새로 그려 남은 문구도 걷힌다 */
@@ -56,6 +59,7 @@ export default function App() {
     workspaces, selectedWorkspace,
     setWorkspaces, setSelectedWorkspace,
     sseStatus, setSseStatus,
+    kanbanAll, setKanbanAll,
   } = useHubStore();
 
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +71,8 @@ export default function App() {
   const authWaiting = useAuthWaiting();
   // Kanban 배지 — 고른 워크스페이스의 결정 대기 카드 수(어느 탭에 있든 · store 로 레일 · 폰 막대가 읽는다)
   useKanbanReview(selectedWorkspace);
+  // 모든 워크스페이스의 보드(칸반 탭에서만) — 고르기 창의 보드 수 · 결정 대기 수와 보드 목록이 같이 쓴다(칸반 기획 4판 M5 · M10)
+  const hubBoards = useHubBoards(tab === 'kanban');
   const auth = useAuth();
   // 브랜드 배너 — 노출 방식(결정 ①) · Flow 탭만 · 접기 상태(frame/frameOptions.ts)
   const banner = useBrandBanner(tab);
@@ -177,7 +183,7 @@ export default function App() {
   // 빠진 탭이 조용히 Tech 화면을 그렸다(11-14 #2211 대시보드-5 · 시험 test/nav-menu.test.ts "탭 → 화면 표") · 그리는 것은 지금 탭 하나만
   const screens: Record<Tab, () => ReactNode> = {
     flow: () => <MainPage workspace={selectedWorkspace} data={main} sseStatus={sseStatus} onDate={setMainDate} onOpenTab={(t) => setTab(t)} />,
-    kanban: () => <Screen><KanbanPage workspace={selectedWorkspace} /></Screen>,
+    kanban: () => <Screen><KanbanPage workspace={selectedWorkspace} all={kanbanAll} hub={hubBoards.data} hubError={hubBoards.error} onBoardsChanged={hubBoards.reload} /></Screen>,
     explorer: () => <Screen><ExplorerPage /></Screen>,
     reports: () => <Screen><ReportsPage /></Screen>,
     files: () => <Screen><FilesPage /></Screen>,
@@ -201,24 +207,23 @@ export default function App() {
         bannerToggle={banner.collapsible ? <BannerToggle collapsed={banner.collapsed} onToggle={banner.toggle} /> : undefined}
         scope={
           tab === 'flow' || tab === 'kanban' ? (
-            <label className="flex items-center gap-2 min-w-0">
-              <span className="hidden over960:inline text-[13px] text-frame-muted">Workspace</span>
-              <select
-                aria-label="Workspace"
-                className={`h-6.5 text-[13px] font-medium bg-frame-raised border border-control-line rounded-md px-2 text-frame-primary min-w-0 max-w-[40vw] ${FRAME_FOCUS}`}
-                value={selectedWorkspace ?? ''}
-                onChange={(e) => {
-                  const ws = e.target.value || null;
-                  if (ws) saveLastWorkspace(ws); // 사용자가 고를 때만 기억한다(자동으로 고른 것은 안 쓴다)
-                  setSelectedWorkspace(ws);
-                }}
-              >
-                {workspaces.length === 0 && <option value="">{L.noWorkspace}</option>}
-                {workspaces.map((ws) => (
-                  <option key={ws} value={ws}>{ws}</option>
-                ))}
-              </select>
-            </label>
+            <WorkspacePicker
+              mode={tab}
+              value={selectedWorkspace}
+              all={kanbanAll}
+              workspaces={workspaces}
+              boards={hubBoards.data?.boards ?? null}
+              onPick={(choice: PickerChoice) => {
+                if (tab === 'kanban') {
+                  // 칸반 = 보드 목록으로 돌아간다 · "전체 워크스페이스"는 고른 워크스페이스를 그대로 둔다(Flow 가 쓴다)
+                  setKanbanAll(choice === null);
+                  if (window.location.hash !== hashForTab('kanban')) window.location.hash = hashForTab('kanban');
+                }
+                if (choice === null) return;
+                saveLastWorkspace(choice); // 사용자가 고를 때만 기억한다(자동으로 고른 것은 안 쓴다)
+                setSelectedWorkspace(choice);
+              }}
+            />
           ) : undefined
         }
         actions={

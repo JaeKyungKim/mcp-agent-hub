@@ -18,7 +18,13 @@ import {
   serverMessage,
   wipText,
   NO_FILTER,
+  boardGroups,
+  hashForBoard,
+  kanbanRoute,
+  memberDiff,
+  type BoardSummary,
   type CardSummary,
+  type HubBoardList,
 } from '../src/components/kanban/kanbanView';
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -144,5 +150,73 @@ describe('⑤ texts', () => {
   test("a refusal shows the server's own message", () => {
     assert.equal(serverMessage({ response: { data: { error: 'note_required', message: '반려에는 코멘트가 필요합니다' } } }, 'fallback'), '반려에는 코멘트가 필요합니다');
     assert.equal(serverMessage(new Error('network'), 'fallback'), 'fallback');
+  });
+});
+
+// ─── Boards (plan v4 · step 2d) ─────────────────────────────
+
+const AT2 = '2026-12-22T09:30:00.000Z';
+const b = (over: Partial<BoardSummary>): BoardSummary => ({
+  id: 1,
+  workspace: 'kb',
+  name: 'release',
+  purpose: null,
+  owner: 'kb-p-a',
+  isDefault: false,
+  archived: false,
+  archivedAt: null,
+  createdAt: AT2,
+  updatedAt: AT2,
+  participants: ['kb-p-a', 'kb-p-b'],
+  counts: { todo: 1, doing: 2, review: 1, done: 4, dropped: 0 },
+  progress: { done: 4, total: 8, percent: 50 },
+  stalledCount: 0,
+  ...over,
+});
+const HUB: HubBoardList = {
+  at: AT2,
+  truncated: false,
+  archivedCount: 1,
+  boards: [
+    b({ id: 3, workspace: 'kb', name: 'tests', owner: 'kb-p-c', participants: ['kb-p-c'], counts: { todo: 0, doing: 0, review: 2, done: 0, dropped: 0 } }),
+    b({ id: 1, workspace: 'kb', name: 'default', isDefault: true, owner: 'user', participants: ['kb-p-a'] }),
+    b({ id: 7, workspace: 'other', name: 'ops', owner: 'user', participants: [] }),
+    b({ id: 5, workspace: 'kb', name: 'old', archived: true, archivedAt: AT2 }),
+  ],
+};
+
+describe('board addresses', () => {
+  test('the board list, a board, a card on it, and a card whose board is not known yet', () => {
+    assert.deepEqual(kanbanRoute('#/kanban'), { kind: 'list' });
+    assert.deepEqual(kanbanRoute('#/kanban/board/kb/3'), { kind: 'board', workspace: 'kb', board: 3, card: null });
+    assert.deepEqual(kanbanRoute('#/kanban/board/kb/3/12'), { kind: 'board', workspace: 'kb', board: 3, card: 12 });
+    assert.deepEqual(kanbanRoute('#/kanban/12'), { kind: 'card', card: 12 });
+    assert.deepEqual(kanbanRoute('#/kanban/board/kb/abc'), { kind: 'list' });
+    assert.deepEqual(kanbanRoute('#/kanban/board/%E0%A4%A/3'), { kind: 'list' }, 'a broken escape is the list, not a crash');
+  });
+  test('hashForBoard and kanbanRoute agree — workspace names are escaped', () => {
+    for (const ws of ['kb', 'my ws', 'a/b']) {
+      assert.deepEqual(kanbanRoute(hashForBoard(ws, 9)), { kind: 'board', workspace: ws, board: 9, card: null });
+      assert.deepEqual(kanbanRoute(hashForBoard(ws, 9, 4)), { kind: 'board', workspace: ws, board: 9, card: 4 });
+    }
+  });
+});
+
+describe('board list and participants', () => {
+  test('one workspace — its open boards in the server order, archived apart', () => {
+    const g = boardGroups(HUB.boards, 'kb');
+    assert.deepEqual(g.groups.map((x) => [x.workspace, x.boards.map((y) => y.id)]), [['kb', [3, 1]]]);
+    assert.deepEqual(g.archived.map((y) => y.id), [5]);
+  });
+  test('every workspace — grouped by workspace', () => {
+    assert.deepEqual(boardGroups(HUB.boards, null).groups.map((x) => x.workspace), ['kb', 'other']);
+  });
+  test('every workspace — grouped by workspace', () => {
+    assert.deepEqual(boardGroups(HUB.boards, null).groups.map((x) => x.workspace), ['kb', 'other']);
+  });
+  test('participant changes — add and remove the difference; the owner agent always stays', () => {
+    assert.deepEqual(memberDiff(['a', 'b'], ['b', 'c'], 'user'), { add: ['c'], remove: ['a'] });
+    assert.deepEqual(memberDiff(['o', 'b'], [], 'o'), { add: [], remove: ['b'] });
+    assert.deepEqual(memberDiff(['b'], ['b'], 'o'), { add: ['o'], remove: [] }, 'an owner missing from the list is put back');
   });
 });

@@ -249,10 +249,13 @@ async function seed(lang: Lang, bearer: string): Promise<number> {
   const design = await api.call('register_report', body(2));
   await api.call('set_report_status', { workspace: WS, name: 'checkout-v2-design', state: 'awaiting_decision', decider: 'user', reason: S.report.decide, from_agent_id: A });
 
-  // Kanban — agents raise and work cards; the person's approve is a real click before the shot
+  // Kanban — two boards (plan v4): the API agent's release board with the web agent taking part, and QA's own regression
+  // board; agents raise and work cards on them; the person's approve is a real click before the shot
   const K = S.kanban;
-  const card = async (a: Agent, c: { title: string; why: string; list: string[] }): Promise<number> =>
-    (await a.call('create_kanban_card', { workspace: WS, from_agent_id: a.id, title: c.title, why: c.why, checklist: c.list })).card.id;
+  const release = (await api.call('create_kanban_board', { workspace: WS, from_agent_id: A, ...K.boards.release, participants: [web.id] })).board.id as number;
+  const regression = (await qa.call('create_kanban_board', { workspace: WS, from_agent_id: C, ...K.boards.regression })).board.id as number;
+  const card = async (a: Agent, c: { title: string; why: string; list: string[] }, board = release): Promise<number> =>
+    (await a.call('create_kanban_card', { workspace: WS, from_agent_id: a.id, board_id: board, title: c.title, why: c.why, checklist: c.list })).card.id;
   const work = async (a: Agent, id: number, list: string[], done: number): Promise<void> => {
     await a.call('claim_kanban_card', { workspace: WS, from_agent_id: a.id, card_id: id });
     await a.call('update_kanban_card', { workspace: WS, from_agent_id: a.id, card_id: id, checklist: list.map((text, i) => ({ text, done: i < done })) });
@@ -263,7 +266,7 @@ async function seed(lang: Lang, bearer: string): Promise<number> {
     await api.call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: c.summary, evidence: c.evidence, links: ['checkout-v2-design'] });
   }
   await work(web, await card(web, K.scroll), K.scroll.list, 2);
-  await work(qa, await card(qa, K.e2e), K.e2e.list, 1);
+  await work(qa, await card(qa, K.e2e, regression), K.e2e.list, 1);
   await card(api, K.csv);
   await card(web, K.widget);
 
@@ -643,7 +646,19 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
     ],
   });
   await open('kanban');
-  await B.select('select[aria-label="Workspace"]', WS);
+  // the workspace picker (top bar) → the board list of that workspace → one board
+  await B.click('button[aria-haspopup="listbox"]');
+  await B.click('li[role="option"]', WS);
+  await B.waitText(S.kanban.boards.release.name);
+  await B.click('button[aria-haspopup="listbox"]');
+  await B.waitText(L('전체 워크스페이스', 'Every workspace'));
+  await B.shot('kanban-boards', {
+    width: 1440,
+    height: 640,
+    marks: [{ sel: 'button[aria-haspopup="listbox"]' }, { sel: 'a[data-board]', text: S.kanban.boards.release.name }, { sel: 'section button', text: L('+ 새 보드', '+ New board') }],
+  });
+  await B.click('li[role="option"]', WS);
+  await B.click('a[data-board]', S.kanban.boards.release.name);
   await B.waitText(S.kanban.codes.title);
   await B.click('button[aria-pressed]', S.kanban.paging.title);
   await B.waitText(S.kanban.paging.summary);

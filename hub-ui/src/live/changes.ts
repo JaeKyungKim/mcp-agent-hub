@@ -100,7 +100,10 @@ export const LIVE_DEPS = {
   // what waits for the user in every workspace (GET /waiting — reports awaiting the user · kanban cards in review)
   waiting: ['reports', 'report_status', 'kanban_cards'],
   // Kanban tab and its menu badge (GET /workspaces/:ws/kanban) — no change token (stall marks read the clock) · hand-written like reports
-  kanban: ['kanban_cards'],
+  // (kanban_boards: the board head — name · participants · archive)
+  kanban: ['kanban_cards', 'kanban_boards'],
+  // the boards of every workspace (GET /kanban/boards — the picker counts and the board list · plan v4 step 2d) · no change token
+  'kanban/boards': ['kanban_boards', 'kanban_cards'],
   threads: ['messages', 'message_targets'],
   history: ['messages', 'message_targets', 'agents', 'entries', 'reports', 'report_status', 'shared_context', 'hub_files', 'hub_file_versions'],
   // 관리 탭 허브 전체 히스토리(11-18 · 기획 #2411 E · 서버 = history 와 같은 서비스 · 토큰 없음) — history 에서 agents · message_targets 를 뺐다:

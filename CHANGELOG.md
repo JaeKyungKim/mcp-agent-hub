@@ -15,12 +15,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   back to the same agent with the comment as a hub notice. A card in progress whose agent has been silent for 24 hours of hub uptime
   is marked as stalled, and a person can free it. Every move is kept in a history that cannot be changed. The Kanban tab comes next.
   Database migration `0050_kanban` (two new tables).
-- Kanban tab on the dashboard (after Flow in the menu, and on the phone bar). It shows the board of the selected workspace: five
-  lanes, search, filters (waiting for me, stalled, agent), WIP warnings and progress. Clicking a card opens a panel with why it was
-  raised, what was delivered, evidence, the checklist and its history, and the person's buttons: approve, reject or drop a card in
-  review (reject and drop need a note), reopen a closed card, unstall a stalled one, or add an instruction card. The menu shows how
-  many cards wait in review, and the Flow tab's "Waiting for you" lists them next to the reports (`GET /waiting` now has `cards`).
-  The user guide has a Kanban section.
+- Kanban tab on the dashboard (after Flow in the menu, and on the phone bar). It opens on the boards of the workspace picked in the
+  top bar (or of every workspace) and shows one board at a time: five lanes, search, filters (waiting for me, stalled, agent), WIP
+  warnings and progress. Clicking a card opens a panel with why it was raised, what was delivered, evidence, the checklist and its
+  history, and the person's buttons: approve, reject or drop a card in review (reject and drop need a note), reopen a closed card,
+  unstall a stalled one, or add an instruction card. The menu shows how many cards wait in review, and the Flow tab's "Waiting for
+  you" lists them next to the reports (`GET /waiting` now has `cards`). The user guide has a Kanban section.
 - Kanban report: a live status report of the board, opened from "View as report" on the Kanban tab or the "Kanban" chip at the
   front of the report list. Numbers, progress bars, the lane flow, cards per agent, the last 14 days and the cards waiting longest,
   drawn with the usual report blocks and downloadable as HTML like any report. It is built from the board each time it is read and
@@ -34,6 +34,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   across all boards and cards in review per board. The cards that existed before boards move onto a default board of their
   workspace, with the agents that created or claimed them as participants. Database migration `0051_kanban_boards` (three new
   tables and a board column on the cards).
+- The Kanban tab opens on a board list — boards with cards waiting for you first, archived ones folded — and a board shows its
+  owner, participants and purpose. A person creates boards there, edits their name, purpose and participants, and archives or
+  unarchives them; an archived board is read only. The workspace select in the top bar of the Flow and Kanban tabs is now a
+  picker with a search; on the Kanban tab it shows each workspace's boards and cards waiting for you, offers every workspace at
+  once and folds the workspaces without a board (`GET /kanban/boards`).
 
 ## [0.2.0] - 2026-12-20
 

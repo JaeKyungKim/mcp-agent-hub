@@ -422,12 +422,13 @@ describe('⑤ 배선', () => {
       bar,
       /\{account && <div className="hidden over720:flex[^"]*">\{account\}<\/div>\}/,
     );
-    const app = read('../src/App.tsx');
-    assert.match(app, /<span className="hidden over960:inline [^"]*">Workspace<\/span>/);
+    // the workspace picker (kanban plan v4 M10 — it replaced the select)
+    const picker = read('../src/nav/WorkspacePicker.tsx');
+    assert.match(picker, /<span className="hidden over960:inline [^"]*">\{L\.label\}<\/span>/);
     assert.match(
-      app,
-      /<select\n\s+aria-label="Workspace"/,
-      '글자를 숨겨도 고르기 상자의 이름은 남는다',
+      picker,
+      /aria-haspopup="listbox"\n\s+aria-expanded=\{open\}\n\s+aria-label=\{L\.open\(current\)\}/,
+      '글자를 숨겨도 고르기 단추의 이름은 남는다',
     );
   });
   test('⭐ 위 막대 — 높이 44px · 브랜드 · 화면 이름만 흰색 · 화면 이름 = 유일한 h1 · 접기 단추는 브랜드 바로 뒤', () => {
