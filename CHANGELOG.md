@@ -7,6 +7,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-23
+
+A hub installed for one PC can move to the LAN. No database migration.
+
+### Fixed
+
+- `make-hub-tls --renew-server` works on a hub that was installed for this PC only (the installer's default). It stopped with
+  "permitted subtree violation", because it added the PC's name to a certificate whose CA allows only `localhost`, so other PCs could
+  not be connected without a new CA. The name is now left out, the LAN addresses go in, and the CA — and every client that trusts it —
+  stays as it is. The same goes for a hub PC that was renamed. A name you ask for with `--dns` still stops when the CA does not allow it.
+- The installer's note about a certificate without a LAN address says to start the hub again after the renewal.
+- The README walkthrough for one PC no longer asks for a first account: the default install has no sign-in. It also shows how to switch
+  that hub to the LAN.
+
 ## [0.3.0] - 2026-12-22
 
 Kanban boards: agents raise cards and carry them out, and a person decides on them. Two database migrations, `0050_kanban` and
@@ -143,7 +157,8 @@ first public version contains instead of replaying that history.
   systemd unit so the hub starts at boot.
 - Project files: security policy, code of conduct, contributing guide, guidance for coding agents, and CI.
 
-[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.1.0...v0.1.1

@@ -13,7 +13,8 @@
 //
 // 실행: npx tsx scripts/make-hub-tls.ts [--force | --renew-server] [--days 825] [--ip a,b] [--dns h1,h2] [--crl-port 4001] [--loopback-only]
 //   (없음)          처음 만들기 — 이미 있으면 거절
-//   --renew-server  CA 는 그대로 서버 인증서 · 폐기 목록만 새로(IP 가 바뀌었을 때 · 만료 전) — 클라이언트 무변화
+//   --renew-server  CA 는 그대로 서버 인증서 · 폐기 목록만 새로(IP 가 바뀌었을 때 · 만료 전 · 이 PC 만 쓰던 허브를 LAN 으로) — 클라이언트 무변화
+//                   이 PC 의 이름이 그 CA 의 이름 제한 밖이면 이름만 빼고 만든다(주소로 붙는 데는 지장 없다)
 //   --force         CA 까지 새로 — ⚠️ 모든 클라이언트가 새 ca.pem 을 다시 받아야 한다
 //   --loopback-only SAN · 폐기 목록 주소를 127.0.0.1 · localhost 만(시험 · 격리 허브용)
 //   --check-openssl openssl 만 찾고 끝(0 있음 · 2 없음 · 아무것도 안 만든다 — 설치 꾸러미 install.cjs 의 앞 조건)
@@ -87,7 +88,21 @@ const routeNow = (): string | null => {
 // Order = default-route address (the LAN address clients use) · the rest of this PC · --ip · 127.0.0.1 last — the revocation-list URLs follow it
 const ips = orderSanIps(local, extraIps, routeNow());
 const dns = new Set<string>(['localhost']);
-if (!loopbackOnly) dns.add(hostname());
+// DNS names the CA in use allows (its name constraints) · null = no limit. A CA made for this PC only allows just "localhost".
+const caNames = (): string[] | null => {
+  const r = spawnSync(openssl, ['x509', '-in', P(TLS_CA_FILE), '-noout', '-ext', 'nameConstraints'], { encoding: 'utf8' });
+  const allowed = [...(r.stdout || '').split('Excluded')[0].matchAll(/DNS:([^\s,]+)/g)].map((m) => m[1].toLowerCase());
+  return allowed.length ? allowed : null;
+};
+// A renewal keeps the CA, so this PC's name goes in only when that CA allows it: with a name outside, every client refuses the whole
+// certificate. Clients connect by address, which is not limited. A name asked for with --dns is never left out — the check below stops.
+const leftOut: string[] = [];
+if (!loopbackOnly) {
+  const allowed = renew ? caNames() : null;
+  const name = hostname().toLowerCase();
+  if (!allowed || allowed.some((a) => name === a || name.endsWith(`.${a}`))) dns.add(hostname());
+  else leftOut.push(hostname());
+}
 for (const d of (opt('--dns') ?? '').split(',').map((s) => s.trim()).filter(Boolean)) dns.add(d);
 const san = [...[...ips].map((i) => `IP:${i}`), ...[...dns].map((d) => `DNS:${d}`)].join(',');
 const cdp = [...ips].map((i) => `URI:http://${i}:${crlPort}/tls/ca.crl`).join(',');
@@ -98,7 +113,7 @@ const cdp = [...ips].map((i) => `URI:http://${i}:${crlPort}/tls/ca.crl`).join(',
 // BoringSSL)가 IP SAN 이 있는 서버 인증서를 맞든 틀리든 "unsupported name constraint type"(UNSUPPORTED_CONSTRAINT_TYPE)으로
 // 거절한다 — curl(Schannel) · node(OpenSSL)는 IP 제한도 지켰다. 그래서 IP SAN 은 제한 밖(어떤 IP 든)이다 — 흉내 낼 수 있는 것은
 // IP 로 직접 붙는 곳뿐이고 도메인으로 붙는 사이트는 막힌다.
-// 이름이 늘면(--dns · 호스트 이름 변경) 새 서버 인증서가 제한 밖이라 아래 확인이 3 으로 멈춘다 → --force(CA 새로).
+// --dns 로 제한 밖 이름을 더하면 아래 확인이 3 으로 멈춘다 → --force(CA 새로) · 이 PC 의 이름은 위에서 뺀다(leftOut).
 const permitted = [...dns].map((d) => `permitted;DNS:${d}`).join(',');
 
 const work = mkdtempSync(path.join(tmpdir(), 'hub-tls-'));
@@ -186,7 +201,7 @@ try {
   const v = spawnSync(openssl, ['verify', '-purpose', 'sslserver', '-CAfile', 'ca.pem', 'hub.pem'], { encoding: 'utf8', cwd: work });
   if (v.status !== 0) {
     console.error(`🔴 서버 인증서가 CA 검증을 못 넘는다: ${(v.stdout + v.stderr).trim().slice(0, 300)}`);
-    console.error('   CA 이름 제한 밖의 이름이면(새 --dns · 호스트 이름 변경) CA 를 새로(--force — 클라이언트가 전부 다시 받는다)');
+    console.error('   CA 이름 제한 밖의 이름이면(새 --dns) CA 를 새로(--force — 클라이언트가 전부 다시 받는다)');
     process.exit(3);
   }
   const nc = spawnSync(openssl, ['x509', '-in', 'ca.pem', '-noout', '-ext', 'nameConstraints'], { encoding: 'utf8', cwd: work });
@@ -204,6 +219,8 @@ try {
   console.log(`✅ ${dir}${renew ? ' (서버 인증서 · 폐기 목록만 새로 — CA 그대로)' : ''}`);
   console.log(`   CA 지문(SHA-256) ${ca.fingerprint256}   ← 클라이언트가 받은 ca.pem 과 맞춰 볼 값`);
   console.log(`   서버 SAN  ${leaf.subjectAltName}`);
+  if (leftOut.length)
+    console.log(`   뺀 이름   ${leftOut.join(' · ')} — 지금 CA 가 허용하는 이름이 아니다 · 주소로 붙는 데는 지장 없다(이름으로도 붙으려면 --force = CA 새로)`);
   console.log(`   폐기 목록 ${cdp.replace(/URI:/g, '')}`);
   console.log(
     ncText

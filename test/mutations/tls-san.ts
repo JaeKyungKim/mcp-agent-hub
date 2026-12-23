@@ -3,10 +3,12 @@
 // 지키는 것: SAN 대조 = 주소 하나씩(글자 일부 아님) · 루프백 받기는 안 본다 · 모든 주소 = 기본 경로의 주소 · 같은 주소 경고는 한 번 ·
 //   경로 재기 실패는 던지지 않는다 · 기동이 잰다(경고 한 줄 code=tls.san_missing) · /health.tls_san
 //   · new certificate address order (make-hub-tls): default-route address first (12-13 a tunnel address came first)
+//   · a renewal leaves out this PC's name when the CA does not allow it, and only that name (12-23 a this-PC-only hub could not move to the LAN)
 // 돌리기 = npm run mutate -- tls-san
 import type { MutationBundle } from './types';
 
 const TLS = 'src/util/hub-tls.ts';
+const MAKE = 'scripts/make-hub-tls.ts';
 export default {
   about: '이 PC 의 주소 ↔ 서버 인증서 SAN — 판정 · 다시 재기 · 기동 경고 · /health.tls_san',
   tests: ['test/hub-tls.test.ts'],
@@ -64,6 +66,24 @@ export default {
       name: 'new certificate keeps the listed order (default-route address not moved first)',
       edits: [{ file: TLS, from: '  if (route && local.includes(route)) ips.add(route);\n', to: '' }],
       expect: [/^⑩-e /],
+    },
+    {
+      id: 'S10',
+      name: 'a renewal adds this PC name even when the CA does not allow it (0.3.0: stops with 3)',
+      edits: [{ file: MAKE, from: 'const allowed = renew ? caNames() : null;', to: 'const allowed: string[] | null = null as string[] | null;' }],
+      expect: [/^③-c /],
+    },
+    {
+      id: 'S11',
+      name: 'a renewal always leaves out this PC name, allowed or not',
+      edits: [{ file: MAKE, from: 'if (!allowed || allowed.some((a) => name === a || name.endsWith(`.${a}`))) dns.add(hostname());', to: 'if (!allowed) dns.add(hostname());' }],
+      expect: [/^③ 만들기 스크립트/],
+    },
+    {
+      id: 'S12',
+      name: 'the left-out name is not reported',
+      edits: [{ file: MAKE, from: '  if (leftOut.length)\n', to: '  if (leftOut.length > 1)\n' }],
+      expect: [/^③-c /],
     },
   ],
 } satisfies MutationBundle;

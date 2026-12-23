@@ -53,17 +53,24 @@ One hub PC is enough to see the whole loop: two Claude Code windows on the same 
 
 1. Download the three Windows files (`.zip`, `.zip.sha256`, `install-hub.ps1`) from the
    [releases](https://github.com/JaeKyungKim/mcp-agent-hub/releases) into one folder and run the navigator as in
-   [Install](#install), Option A (on Linux, Option B). The defaults are fine: the last steps attach this PC's Claude Code
-   to the hub (answer Yes to the certificate trust prompt) and walk you through the first account and the first MCP sign-in.
+   [Install](#install), Option A (on Linux, Option B). The defaults are fine: they install a hub for this PC only, which needs
+   no account and no sign-in, and the last steps attach this PC's Claude Code to it (answer Yes to the certificate trust prompt).
 2. Open Claude Code in two different folders.
    - First window: "Register on the hub as workspace `demo`, project `api`, laptop `a`."
    - Second window: "Register on the hub as workspace `demo`, project `web`, laptop `a`, then ask `demo-api-a`:
      how many orders per page?"
 3. In the first window: "Read your hub messages and answer them." The answer joins the same thread.
-4. Open `https://127.0.0.1:5173` in this PC's browser and sign in with the first account: the Flow tab shows both agents,
-   the thread and the activity history.
+4. Open `https://127.0.0.1:5173` in this PC's browser: the Flow tab shows both agents, the thread and the activity history.
 
-To add other PCs, see [Connect a client PC](#connect-a-client-pc).
+To add other PCs, the hub has to listen on the LAN. If you know that from the start, answer `y` when the navigator asks whether other
+PCs will connect. To switch later, run these two in the package folder:
+
+```bash
+node tools/make-hub-tls.cjs --renew-server   # puts this PC's LAN addresses in the certificate, keeps the hub CA
+node install.cjs --lan                       # listens on the LAN and restarts the hub
+```
+
+Either way, create the [first account](#first-account) next, then [connect the client PCs](#connect-a-client-pc).
 
 ## Requirements
 

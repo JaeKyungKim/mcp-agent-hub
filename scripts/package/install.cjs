@@ -633,8 +633,8 @@ async function main(argv) {
       const lanIp = /IP Address:(?!127\.0\.0\.1\b)(?!0:0:0:0:0:0:0:1\b)\d+\.\d+\.\d+\.\d+/.test(san);
       if (!loopback && !lanIp)
         note = T(
-          ' · ⚠️ 서버 인증서에 이 PC 의 LAN 주소가 없다 — 다른 PC 가 붙으려면 node tools/make-hub-tls.cjs --renew-server(CA 그대로 · 클라이언트 무변화)',
-          " · ⚠️ the server certificate lacks this PC's LAN address — for other PCs: node tools/make-hub-tls.cjs --renew-server (same CA · clients unchanged)",
+          ' · ⚠️ 서버 인증서에 이 PC 의 LAN 주소가 없다 — 다른 PC 가 붙으려면 node tools/make-hub-tls.cjs --renew-server → node install.cjs --relaunch(CA 그대로 · 클라이언트 무변화)',
+          " · ⚠️ the server certificate lacks this PC's LAN address — for other PCs: node tools/make-hub-tls.cjs --renew-server → node install.cjs --relaunch (same CA · clients unchanged)",
         );
     } catch {
       note = T(' · ⚠️ hub.pem 을 못 읽었다', ' · ⚠️ could not read hub.pem');

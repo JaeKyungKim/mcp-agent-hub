@@ -17,7 +17,8 @@
   원래 어떤 사이트든 서명할 수 있어 ca.key 가 새면 다른 사이트를 흉내 낸다. 같은 CA 가 `www.google.com` 을 섞어 서명한 인증서를 curl.exe · Git Bash curl
   (Schannel `0x00004000`) · node(permitted subtree violation) · Claude Code(PERMITTED_VIOLATION) · 크롬(오류 페이지)이 모두 거절했다. ⚠️ **IP 제한은 못 넣는다**
   — 넣으면 Claude Code(Bun · BoringSSL)가 IP SAN 이 있는 인증서를 맞든 틀리든 `unsupported name constraint type` 으로 거절한다(curl · node 는 지켰다).
-  남는 틈 = IP 로 직접 붙는 곳의 흉내(도메인으로 붙는 사이트는 막힌다). 이름이 늘면(--dns · 호스트 이름 변경) `--renew-server` 가 3 으로 멈춘다 → `--force`.
+  남는 틈 = IP 로 직접 붙는 곳의 흉내(도메인으로 붙는 사이트는 막힌다). `--dns` 로 제한 밖 이름을 더하면 `--renew-server` 가 3 으로 멈춘다 → `--force`.
+  이 PC 의 이름이 제한 밖이면(이 PC 만 쓰던 허브를 LAN 으로 · 호스트 이름 변경) 이름만 빼고 갱신한다 — 클라이언트는 주소로 붙는다(12-23).
 - **인증서를 바꾸면** 허브는 기동 때만 읽으므로 `bash scripts/deploy-live.sh <라이브 커밋> --restart`(예행 기동 · 백업 · 쥔 잠금 확인 그대로)
   + 대시보드(hub-ui) 따로 다시 띄우기 · `--force` 면 클라이언트마다 설정 스크립트를 다시(지문이 바뀐다) · 브라우저 신뢰 루트도 새 CA 로.
 - 아래 4-1 · 4-6 · 4-7 · 7 · 8 의 4443 · 4444 · "옛 HTTP 그대로"는 이 변경 앞의 글이다 — 포트는 4000 · 4001 로 읽는다.

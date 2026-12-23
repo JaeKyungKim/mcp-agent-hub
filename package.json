@@ -1,6 +1,6 @@
 {
   "name": "mcphub",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Self-hosted hub for Claude agents on one LAN: targeted messages, handoffs, shared context, reports and a web dashboard",
   "repository": {

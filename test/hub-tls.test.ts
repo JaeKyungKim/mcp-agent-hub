@@ -3,6 +3,8 @@
 //   ② 스킴은 **기동이 정한다**(startHubTls) — 파일이 있어도 리스너 없이 부르는 restBase 는 http 그대로
 //   ③ 만들기 스크립트 — CA + 서버 + 폐기 목록 · SAN 127.0.0.1 · 키 짝 · 같은 자리 덮어쓰기 거부(--force 만)
 //   ③-b CA 이름 제한 — 같은 CA 가 서명해도 제한 밖 이름(www.google.com)이면 클라이언트가 거절 · renew 로 이름을 늘리면 3
+//   ③-c a hub made for this PC only moves to the LAN with a plain --renew-server: the PC's name, which that CA does not allow, is left
+//        out and the LAN addresses go in · same CA · a name asked for with --dns still stops with 3
 //   ⑥~⑨ 만료 — 폐기 목록 nextUpdate 읽기 · 가장 가까운 것 · 남은 날(내림) · 기동 경고(60일 · 현지 날짜 · 갱신 명령 · 던지지 않음)
 //        · /health.tls_expiry(TLS 일 때만 · 못 만들면 칸만 뺀다) · 30일짜리 인증서로 진짜 허브가 뜨고 경고 한 줄
 //   ⑩ 이 PC 의 주소 ↔ 서버 인증서 SAN(12-08 실기기 — DHCP 로 주소가 바뀌어 SAN 에 없었다) — 판정(루프백 · 이름 · 모든 주소 = 기본 경로 ·
@@ -16,7 +18,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { X509Certificate, createPrivateKey } from 'node:crypto';
 
@@ -137,6 +139,7 @@ test('③ 만들기 스크립트 — CA + 서버 + 폐기 목록 · SAN · 폐�
   assert.equal(ca2.fingerprint256, ca.fingerprint256, '--renew-server 는 CA 를 안 바꾼다(클라이언트 무변화)');
   assert.notEqual(leaf2.fingerprint256, leaf.fingerprint256, '서버 인증서는 새로');
   assert.ok(leaf2.checkIssued(ca2));
+  assert.ok((leaf2.subjectAltName ?? '').includes(`DNS:${hostname()}`), 'a name the CA allows stays in the renewed certificate');
 });
 
 test('③-b CA 이름 제한 — 허브 이름(DNS)만 · IP 제한 없음 · 같은 CA 가 서명해도 제한 밖 이름이면 클라이언트가 거절 · renew 로 이름을 늘리면 3', async (t) => {
@@ -187,6 +190,36 @@ test('③-b CA 이름 제한 — 허브 이름(DNS)만 · IP 제한 없음 · �
   assert.equal(renew.status, 3, renew.stdout + renew.stderr);
   assert.match(renew.stderr, /이름 제한 밖/);
   assert.equal(readFileSync(join(dir, TLS_CERT_FILE), 'utf8'), before, '실패한 renew 는 파일을 안 바꾼다');
+});
+
+test('③-c a hub made for this PC only moves to the LAN — --renew-server leaves out the PC name its CA does not allow', async (t) => {
+  // The install default (this PC only) makes a CA limited to "localhost". The hint after `install.cjs --lan` is a plain --renew-server,
+  // which adds this PC's name: outside the CA's name limits, so it used to stop with 3 and other PCs could never connect.
+  if (hostname().toLowerCase() === 'localhost') return t.skip('this PC is called localhost');
+  const dir = join(root, 'to-lan');
+  const tsx = join(__dirname, '..', 'node_modules', 'tsx', 'dist', 'cli.mjs');
+  const script = join(__dirname, '..', 'scripts', 'make-hub-tls.ts');
+  const env = { ...process.env, HUB_TLS_DIR: dir };
+  const make = (...args: string[]) => spawnSync(process.execPath, [tsx, script, ...args, '--days', '30'], { env, encoding: 'utf8' });
+  const first = make('--loopback-only');
+  if (first.status === 2) return t.skip('openssl 없음');
+  assert.equal(first.status, 0, first.stderr);
+  const ca = readFileSync(join(dir, 'ca.pem'), 'utf8');
+  const lan = Object.values(networkInterfaces()).flatMap((l) => (l ?? []).filter((a) => a.family === 'IPv4' && !a.internal).map((a) => a.address));
+
+  const renew = make('--renew-server');
+  assert.equal(renew.status, 0, renew.stdout + renew.stderr);
+  assert.equal(readFileSync(join(dir, 'ca.pem'), 'utf8'), ca, 'same CA — the clients that trust it keep working');
+  const names = (new X509Certificate(readFileSync(join(dir, TLS_CERT_FILE))).subjectAltName ?? '').split(', ');
+  for (const a of lan) assert.ok(names.includes(`IP Address:${a}`), `LAN address missing: ${names.join(' ')}`);
+  assert.deepEqual(names.filter((n) => n.startsWith('DNS:')), ['DNS:localhost']);
+  assert.ok(renew.stdout.includes(`뺀 이름   ${hostname()} `), `says which name was left out: ${renew.stdout}`);
+
+  const before = readFileSync(join(dir, TLS_CERT_FILE), 'utf8');
+  const asked = make('--renew-server', '--dns', 'other.example');
+  assert.equal(asked.status, 3, 'a name asked for by hand is not dropped in silence');
+  assert.match(asked.stderr, /이름 제한 밖/);
+  assert.equal(readFileSync(join(dir, TLS_CERT_FILE), 'utf8'), before);
 });
 
 test('④ REST 가 같은 포트에서 HTTPS 로 — CA 로 붙으면 200 · 같은 포트에 HTTP 는 실패 · /health.tls', async () => {
