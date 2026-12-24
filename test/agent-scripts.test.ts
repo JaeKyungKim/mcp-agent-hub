@@ -25,8 +25,6 @@ import { setHubTlsForTest } from '../src/util/hub-tls';
 import { listenDual } from '../src/util/dual-port';
 import { createPlainRestGuide } from '../src/api/plain-guide';
 import { freePort as freeTlsPort, makeTestTls } from './tls-helper';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import {
   AGENT_SCRIPTS,
   HUB_BASE_TOKEN,
@@ -43,6 +41,7 @@ import { agents } from '../src/db/schema';
 import { makeToolHarness } from './helpers';
 import { readDaily, resetReadAuthForTest } from '../src/auth/read-auth';
 import { freePort } from './free-port';
+import { tempDir } from './temp-dir';
 
 const { call } = makeToolHarness([
   registerRegisterAgent,
@@ -468,7 +467,7 @@ describe('③ wait-inbox.sh — 진짜 HTTP 허브에 대고 돈다', () => {
 describe('④ wait-inbox.sh — HTTPS 허브(CA · 폐기 목록 · 같은 포트에 평문 갈래)에 대고 돈다', () => {
   test('허브 CA 로 붙는다(HUB_CA) · 인증서 파일이 없으면 1(설정 — 3 은 "허브 상태 확인" · 11-13 #2211 하 8.5) — 기다리지 않고 이유를 말한다', async () => {
     const sport = await freeTlsPort();
-    const fx = mkdtempSync(join(tmpdir(), 'wait-tls-'));
+    const fx = tempDir('wait-tls-');
     const tls = makeTestTls(fx, sport); // 폐기 목록 주소 = 이 시험 허브(Windows curl 이 받아 본다)
     setHubTlsForTest(tls);
     const sapp = await buildApiApp({ tls });

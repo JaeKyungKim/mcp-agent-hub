@@ -34,6 +34,7 @@ import {
   sweepMachines,
 } from '../src/machines/store';
 import { makeToolHarness } from './helpers';
+import { tempDir } from './temp-dir';
 
 const { call } = makeToolHarness([registerRegisterAgent]);
 const BASH =
@@ -594,7 +595,7 @@ describe('run-on-machine.sh — 로그인 머리(2a-2 ③)', () => {
   /** 이 묶음을 시작한 날 — 셈은 이날부터 모든 날을 더한다. 허브는 요청마다 그 순간의 날(localDate)로 센다 →
    *  "오늘" 하나만 읽으면 자정을 넘긴 실행(앞 셈 · 잡기는 어제 · 풀기 · 뒤 셈은 오늘)이 빨갰다(11-14 23:55 시작한 전체 시험에서 실제로 걸림). */
   let day0 = '';
-  const emptyHome = () => mkdtempSync(join(tmpdir(), 'rom-home-'));
+  const emptyHome = () => tempDir('rom-home-');
   const sums = (): Record<string, number> =>
     Object.fromEntries(
       (
@@ -620,7 +621,7 @@ describe('run-on-machine.sh — 로그인 머리(2a-2 ③)', () => {
 
   test('⭐ 토큰 파일이 있으면 잡기 · 늘이기 · 풀기에 머리를 싣는다 — 허브가 script 로 센다 · 출력 · 남은 파일에 토큰 0', async () => {
     const home = emptyHome();
-    const tmp = mkdtempSync(join(tmpdir(), 'rom-tmp-'));
+    const tmp = tempDir('rom-tmp-');
     const file = join(home, 'tok');
     writeFileSync(file, `${token}\n`);
     const before = sums();
@@ -675,7 +676,7 @@ describe('run-on-machine.sh — 로그인 머리(2a-2 ③)', () => {
 //   (proxyGate)이 낸다. 그 밖의 4xx 가 바로 6 인 것은 위 "잠금을 잃으면(강제 해제)" 시험이 지킨다(돌연변이 rom-login-401 L2).
 describe('run-on-machine.sh — 실행 중 연장 401(11-23 B안)', () => {
   const tokenHome = (tok: string) => {
-    const home = mkdtempSync(join(tmpdir(), 'rom-401-'));
+    const home = tempDir('rom-401-');
     const file = join(home, 'tok');
     writeFileSync(file, `${tok}\n`);
     return { home, file };

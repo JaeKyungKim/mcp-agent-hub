@@ -8,15 +8,15 @@
 //   ④ 배선 = Calls(5m) · Reqs(5m) · Clients(5m) 와 같은 자리(소스 대조 + 진짜 REST 요청) · 요약 창 · 끝날 때 · 정리 시작
 //   ⑤ REST = 접근 표(관리 · 세션) · days · 꼴(날 채움 · 위 열 · 주소 끝자리만) · 판정 · 싼 변경 토큰(쓰기 · 날짜가 바뀌면 200) · 값 0 · 쓰기 0
 import './setup-testdb';
+import { tempDir } from './temp-dir';
 
 import { test, describe, before, after, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 
-const KEYS = mkdtempSync(path.join(tmpdir(), 'mcphub-stats-keys-'));
+const KEYS = tempDir('mcphub-stats-keys-');
 process.env.HUB_KEYS_DIR = KEYS;
 
 import { sqlite } from '../src/db';

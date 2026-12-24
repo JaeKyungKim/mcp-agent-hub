@@ -17,13 +17,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import zlib from 'node:zlib'
 import https from 'node:https'
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MIME, NOT_BUILT, staticTarget, type UiServerOptions } from '../ui-server'
 import { APP_JS, files, freePort, h1, h2, INDEX_HTML, raw, startUi, tempDist } from './ui-test-kit'
+import { tempDir } from '../../test/temp-dir'
 
 /** 시험 하나의 상한 — 프록시 · 서버 결함은 멈춤으로 나기 쉽다(돌연변이 P7 이 300초 시간 초과로만 잡혔다 → 곧바로 실패하게) */
 const CAP = { timeout: 20_000 }
@@ -216,7 +217,7 @@ test('⑦ 정적은 GET · HEAD 만(405 · Allow) · 없는 주소 = 404(index.h
 })
 
 test('⑧ 빌드가 없으면 `/` = 503 안내 · 빌드하면 다시 띄우지 않아도 된다', CAP, async () => {
-  const empty = join(mkdtempSync(join(tmpdir(), 'ui-nobuild-')), 'dist')
+  const empty = join(tempDir('ui-nobuild-'), 'dist')
   const { ui, port } = await startUi({ apiPort: 1, distDir: empty })
   try {
     const r = await h1(port, '/')
@@ -342,7 +343,7 @@ test('⑪ import 는 node:* 와 저장소 파일만 — 꾸러미에 의존성 �
 test('⑫ 한 파일로 묶을 수 있다(esbuild · CJS · 꾸러미 ③ 이 허브처럼) — 경고 0 · 맨 이름 require 는 node:* 뿐 · 묶은 판이 뜬다', CAP, async () => {
   const req = createRequire(join(HUB_UI, '..', 'package.json'))
   const esbuild = req('esbuild') as typeof import('esbuild')
-  const out = join(mkdtempSync(join(tmpdir(), 'ui-bundle-')), 'ui-server.cjs')
+  const out = join(tempDir('ui-bundle-'), 'ui-server.cjs')
   const r = await esbuild.build({
     entryPoints: [join(HUB_UI, 'ui-server.ts')],
     bundle: true,

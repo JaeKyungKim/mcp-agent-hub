@@ -33,6 +33,7 @@ import { FINGERPRINT_PREFIX } from '../src/machines/rules';
 import { claimMachine, joinMachine, releaseClaim, type Refusal } from '../src/machines/store';
 import { registerRegisterAgent } from '../src/tools/register-agent';
 import { makeToolHarness } from './helpers';
+import { tempDir } from './temp-dir';
 
 const REPO = resolve(__dirname, '..');
 const SCRIPT = join(REPO, 'scripts', 'held-locks.sh').replace(/\\/g, '/');
@@ -220,7 +221,7 @@ describe('④⑤ HTTPS 허브 — 주소가 https 면 HUB_CA 로 확인 · 인�
   const plainPort = () => new URL(base).port;
   before(async () => {
     sport = await freeTlsPort();
-    fx = mkdtempSync(join(tmpdir(), 'held-tls-'));
+    fx = tempDir('held-tls-');
     const tls = makeTestTls(fx, sport); // 폐기 목록 주소 = 이 시험 허브(Windows curl 이 받아 본다)
     sapp = await buildApiApp({ tls });
     await sapp.ready();

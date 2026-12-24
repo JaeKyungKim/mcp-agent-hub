@@ -9,14 +9,14 @@
 //   ⑤ 나머지 표시 — X-Forwarded-Proto = https · Port = 대시보드 포트 · Host = 브라우저가 연 주소 · Host 머리도 그 주소(옛 http-proxy-3 과 같은 꼴)
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import https from 'node:https'
 import http2 from 'node:http2'
 import net from 'node:net'
 import { startUiServer, type UiServer } from '../ui-server'
 import { fixtureTlsDir } from '../../test/tls-fixture'
+import { tempDir } from '../../test/temp-dir'
 
 const fx = (f: string) => readFileSync(join(fixtureTlsDir(), f))
 const files = { cert: fx('hub.pem'), key: fx('hub.key'), ca: fx('ca.pem') }
@@ -59,7 +59,7 @@ before(async () => {
   })
   const UP = await freePort()
   await new Promise<void>((r) => upstream.listen(UP, '127.0.0.1', r))
-  const dist = join(mkdtempSync(join(tmpdir(), 'proxy-xfwd-')), 'dist')
+  const dist = join(tempDir('proxy-xfwd-'), 'dist')
   mkdirSync(dist)
   writeFileSync(join(dist, 'index.html'), '<!doctype html><title>x</title>')
   // 라이브와 같은 꼴 — HTTPS 페이지(HTTP/2 + HTTP/1.1) · /api 프록시는 CA 로 확인하는 https(ui-server.ts 의 uiServerConfig 가 주는 값)

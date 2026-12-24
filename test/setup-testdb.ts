@@ -4,12 +4,12 @@
 // import time. This side-effect module sets DB_PATH to a throwaway file and applies
 // the drizzle migrations BEFORE that singleton is constructed, so the real tool
 // handlers run against a fresh, isolated schema (never the production hub.db).
-import { readFileSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
+import { beforeCleanup, tempDir } from './temp-dir';
 
-const tmpDir = mkdtempSync(join(tmpdir(), 'mcphub-test-'));
+const tmpDir = tempDir('mcphub-test-');
 const dbPath = join(tmpDir, 'test.db');
 process.env.DB_PATH = dbPath;
 
@@ -73,6 +73,13 @@ for (const name of MIGRATIONS) {
   mig.exec(readFileSync(join(process.cwd(), 'drizzle', `${name}.sql`), 'utf8'));
 }
 mig.close();
+
+// The folder goes when the test's process ends (./temp-dir.ts). Until then src/db keeps the database open, unless the test closed it —
+// src/db is not imported here, because it opens DB_PATH when it is loaded.
+beforeCleanup(() => {
+  const db = require.cache[require.resolve('../src/db')] as { exports: { sqlite?: Database.Database } } | undefined;
+  db?.exports.sqlite?.close();
+});
 
 export const TEST_TMP_DIR = tmpDir;
 /** 두 번째 연결로 락 경합을 재현하는 테스트가 쓴다(test/*-write-busy.test.ts). */

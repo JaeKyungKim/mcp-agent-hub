@@ -6,11 +6,10 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import tls from 'node:tls';
 import {
@@ -27,6 +26,7 @@ import { HubInstance, isolatedHubEnv, isolationProblem } from './reconnect/hub';
 import { QUICK, SCENARIOS, selectScenarios } from './reconnect/scenarios';
 import { judge, shortReason } from './reconnect/verdict';
 import { fixtureTlsDir } from './tls-fixture';
+import { tempDir } from './temp-dir';
 
 const t0 = performance.now();
 const now = () => performance.now() - t0;
@@ -449,7 +449,7 @@ test('시험대 안의 fetch — tls.setDefaultCACertificates 로 시험 CA 를 
 // ── 격리 가드 · 장면 고르기 · 2층 재접속 줄 ──────────────────────────────────────────────────────────────
 test('격리 가드 — 라이브 DB · 보관소 · 인증서 자리를 가리키면 거절한다(실험 스크립트의 results/hub.db 는 된다)', () => {
   const repo = join(__dirname, '..');
-  const tmp = mkdtempSync(join(tmpdir(), 'iso-'));
+  const tmp = tempDir('iso-');
   const ok = {
     repoDir: repo,
     dbPath: join(tmp, 'A6.db'),
@@ -533,7 +533,7 @@ test('격리 허브 환경 — 부모의 HUB_* · DB_PATH · LOG_DIR … 을 지
 
 test('HubInstance.start — 가드에 걸리면 프로세스를 안 띄우고 그 까닭으로 던진다', async () => {
   // 허브 코드가 없는 폴더 — 가드가 빠진 돌연변이가 띄우려 해도 아무것도 못 띄운다(라이브 DB 를 열 길이 없다)
-  const fake = mkdtempSync(join(tmpdir(), 'iso-repo-'));
+  const fake = tempDir('iso-repo-');
   const hub = new HubInstance({
     tag: 'g',
     repoDir: fake,
@@ -668,7 +668,7 @@ test('2층 재접속 줄 — 2.1.310 문구를 읽고, 끝 포기 줄만 끝으�
 });
 
 test('2층 드라이버 — debug 파일의 재접속 줄을 모으고, 끝 포기 줄이 와야 재접속이 끝난 것이다(장면 AW · AHW 의 끝 조건)', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'cc-debug-'));
+  const dir = tempDir('cc-debug-');
   const d = new ClaudeCodeDriver(
     'cc-2.1.310',
     'x',
@@ -743,7 +743,7 @@ test('실행기 — --late-deadline 은 0 보다 큰 초만 받는다', () => {
 // ── 늦은 복구 관찰(2층 긴 장면 · 10-27 AW 탐침 뒤) ───────────────────────────────────────────────────────
 /** debug 파일에 줄을 써 넣는 2층 드라이버 — 프로세스는 안 띄운다(살아 있는 척은 alive 로) */
 function ccWithDebug() {
-  const dir = mkdtempSync(join(tmpdir(), 'cc-late-'));
+  const dir = tempDir('cc-late-');
   const d = new ClaudeCodeDriver(
     'cc-2.1.310',
     'x',

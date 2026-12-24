@@ -9,14 +9,14 @@
 // 참고: 운영 서버도 옛 http-proxy-3 처럼 agent 없이 요청마다 새 상류 연결을 쓴다 — 그래서 "keep-alive 소켓을 끊는다"는 걱정은 지금 없다.
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import https from 'node:https'
 import http2 from 'node:http2'
 import net from 'node:net'
 import { startUiServer, type UiServer } from '../ui-server'
 import { fixtureTlsDir } from '../../test/tls-fixture'
+import { tempDir } from '../../test/temp-dir'
 
 const fx = (f: string) => readFileSync(join(fixtureTlsDir(), f))
 const files = { cert: fx('hub.pem'), key: fx('hub.key'), ca: fx('ca.pem') }
@@ -54,7 +54,7 @@ before(async () => {
   })
   const UP = await freePort()
   await new Promise<void>((r) => upstream.listen(UP, '127.0.0.1', r))
-  const dist = join(mkdtempSync(join(tmpdir(), 'proxy-close-')), 'dist')
+  const dist = join(tempDir('proxy-close-'), 'dist')
   mkdirSync(dist)
   writeFileSync(join(dist, 'index.html'), '<!doctype html><title>x</title>')
   // 라이브와 같은 꼴 — HTTPS 페이지(HTTP/2 + HTTP/1.1) · /api 프록시는 CA 로 확인하는 https(ui-server.ts 의 uiServerConfig 가 주는 값)

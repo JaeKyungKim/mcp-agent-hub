@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The tests no longer leave folders in the temporary folder. Every run left dozens of them.
+
 ## [0.4.0] - 2026-12-24
 
 New screens for the Kanban tab. Only the dashboard changes: no database migration, no tool change.

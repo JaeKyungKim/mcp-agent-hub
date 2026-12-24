@@ -78,6 +78,8 @@ Breaking one of these turns a test red — fix the code, not the test.
 - Import `./setup-testdb` before anything that loads `src/` — otherwise `src/db` opens `./hub.db` in the working folder.
 - Never start a real pm2 (on Windows a different `PM2_HOME` still reaches the user's daemon); use the fake in
   `test/package-kit.ts`. Never open a database or certificate folder outside a temporary directory.
+- Make temporary folders with `tempDir()` (`test/temp-dir.ts`): it removes them when the test's process ends. A file that calls
+  `mkdtemp` itself removes the folder itself.
 - Do not print secrets (tokens, codes, passwords) in assertion messages.
 - Tests that need a platform tool (Windows PowerShell, bash) skip themselves when it is missing.
 - A new gate (a test that guards a rule) comes with a mutation bundle in `test/mutations/` that shows the test catches a
