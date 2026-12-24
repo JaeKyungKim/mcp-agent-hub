@@ -69,6 +69,9 @@ Breaking one of these turns a test red — fix the code, not the test.
 - **Tool descriptions** are NFKC-normalized in transit — avoid characters that change under NFKC (for example `…`).
 - **No counts in docs:** do not write tool counts or measured numbers into documentation; point to the command or
   endpoint that measures them (`/health` reports the tool count).
+- **Every released version has its news:** a version in CHANGELOG.md needs an entry with the same date in
+  `hub-ui/src/news/entries.ts`, in Korean and English — the News tab ships in every install package.
+  (`hub-ui/test/news-entries.test.ts`)
 - **Public-tree hygiene:** tracked files must not contain real private network addresses, personal absolute paths,
   machine names or private keys. Use documentation addresses (`192.0.2.x`), example LAN addresses (`192.168.1.x`) and
   relative paths. (`test/tree-hygiene.test.ts`)

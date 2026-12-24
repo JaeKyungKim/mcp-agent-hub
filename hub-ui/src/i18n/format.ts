@@ -25,6 +25,11 @@ export function fmtDate(x: When): string {
   return new Date(x).toLocaleDateString(formatLocale());
 }
 
+/** A month and its year from `YYYY-MM` — no time zone moves it */
+export function fmtMonth(month: string): string {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(formatLocale(), { year: 'numeric', month: 'long', timeZone: 'UTC' });
+}
+
 /** 시각만(옛 `toLocaleTimeString()`) */
 export function fmtTime(x: When): string {
   return new Date(x).toLocaleTimeString(formatLocale());

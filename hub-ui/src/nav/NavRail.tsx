@@ -32,6 +32,16 @@ export function ReviewBadge({ count, className = '' }: { count: number; classNam
   );
 }
 
+/** News the browser has not shown yet — a white dot: amber is for what a person has to do, blue for the current place */
+export function NewsDot({ className = '' }: { className?: string }) {
+  const L = t().nav;
+  return (
+    <span className={`w-2 h-2 rounded-full bg-frame-strong ring-2 ring-frame-base ${className}`} title={L.newsDot} data-news-dot="">
+      <span className="sr-only">{L.newsDot}</span>
+    </span>
+  );
+}
+
 type Layout = 'rail' | 'bar' | 'sheet';
 
 const SHAPE: Record<Layout, string> = {
@@ -55,6 +65,7 @@ export function NavLink({
 }) {
   const tone = active ? 'bg-gray-800 text-white' : 'text-gray-400 hover:text-white hover:bg-gray-800/60';
   const review = useHubStore((s) => s.kanbanReview);
+  const unseen = useHubStore((s) => s.newsUnseen);
   return (
     <a
       href={hashForTab(item.tab)}
@@ -69,6 +80,7 @@ export function NavLink({
         className={layout === 'sheet' ? 'ml-auto' : 'absolute top-0.5 right-1'}
       />
       <ReviewBadge count={item.tab === 'kanban' ? review : 0} className={layout === 'sheet' ? 'ml-auto' : 'absolute top-0.5 right-1'} />
+      {item.tab === 'news' && unseen && <NewsDot className={layout === 'sheet' ? 'ml-auto' : 'absolute top-1.5 right-3'} />}
     </a>
   );
 }

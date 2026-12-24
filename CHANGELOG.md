@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+A News tab in the dashboard. Only the dashboard changes: no database migration, no tool change.
+
+### Added
+
+- News tab: what each release brought, with pictures, in Korean and English, and what to do when you upgrade. The hub's milestones and
+  what happened elsewhere are there too. The news is part of the dashboard, so an install package carries it up to its own version; the
+  hub fetches nothing. A button opens the releases on GitHub.
+- After an upgrade a white dot in the menu points to the News tab, and the list starts with what is new since your last visit.
+- The user guide has a News section, and its pictures show the new menu.
+
 ## [0.4.1] - 2026-12-24
 
 Two fixes around the keys on the hub PC, and one in the tests. No database migration, no tool change, nothing new on the dashboard.

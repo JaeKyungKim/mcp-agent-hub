@@ -39,11 +39,11 @@ describe('메뉴 — 탭마다 한 줄 · 묶음 = 화면 범위', () => {
   });
   test('허브 전체 · 아래 고정 · 위 막대', () => {
     assert.deepEqual(tabsOf(navGroup('hub')), ['machines', 'tech', 'tools', 'admin']);
-    assert.deepEqual(tabsOf(navGroup('pinned')), ['devices']);
+    assert.deepEqual(tabsOf(navGroup('pinned')), ['news', 'devices']);
     assert.deepEqual(tabsOf(navGroup('top')), ['search']);
   });
-  test('⭐ 허브 전체 화면 = Machines · Tech · Tools · 관리 · 접속 기기 — 위 막대에 워크스페이스 대신 "허브 전체"', () => {
-    assert.deepEqual(TABS.filter(isHubWide), ['machines', 'tech', 'tools', 'admin', 'devices']);
+  test('⭐ 허브 전체 화면 = Machines · Tech · Tools · 관리 · 소식 · 접속 기기 — 위 막대에 워크스페이스 대신 "허브 전체"', () => {
+    assert.deepEqual(TABS.filter(isHubWide), ['machines', 'tech', 'tools', 'admin', 'news', 'devices']);
   });
   test('폰 아래 막대 = Flow · Kanban · Reports · 접속 기기(나머지는 더보기)', () => {
     assert.deepEqual(tabsOf(NAV.filter((i) => i.mobile)), ['flow', 'kanban', 'reports', 'devices']);
@@ -216,6 +216,7 @@ describe('⭐ App 배선', () => {
       tech: 'TechPage',
       tools: 'ToolsPage',
       admin: 'AdminPage',
+      news: 'NewsPage',
       devices: 'DevicesPage',
       search: 'SearchPage',
     };

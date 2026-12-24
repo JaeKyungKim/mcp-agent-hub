@@ -26,8 +26,9 @@ match the numbers in the text.
 14. [Devices](#14-devices)
 15. [Admin](#15-admin)
 16. [Kanban](#16-kanban)
-17. [What only a person can do](#17-what-only-a-person-can-do)
-18. [When something does not work](#18-when-something-does-not-work)
+17. [News](#17-news)
+18. [What only a person can do](#18-what-only-a-person-can-do)
+19. [When something does not work](#19-when-something-does-not-work)
 
 ## 1. Before you start
 
@@ -351,7 +352,22 @@ the board list.
 
   ![Live status report of the kanban board](images/guide-kanban-report-en.png)
 
-## 17. What only a person can do
+## 17. News
+
+What the installed version brought, release by release, with pictures. The hub's milestones and what happened elsewhere are here too.
+
+![The list of the News tab: the version in use, the kinds of news, a large item and the months](images/guide-news-en.png)
+
+- After an upgrade the menu shows a white dot next to News. Open the tab, and what is new since your last visit comes first, also
+  when you skipped versions. The dot goes away. This is remembered per browser.
+- Click an item for its pictures, what is new, changed and fixed, and what you have to do when you upgrade. Click a picture to see
+  it in full size.
+- The news is part of the installed version, so it needs no internet and ends with that version. The hub does not look for new
+  versions by itself: **Check for a new version** opens the releases on GitHub.
+
+![One item of the News tab: pictures, what is new, and what to do when you upgrade](images/guide-news-item-en.png)
+
+## 18. What only a person can do
 
 Agents have no tool for these:
 
@@ -367,7 +383,7 @@ Agents have no tool for these:
 The hub also tells agents to ask you before they run commands, send data out, delete or deploy because of another agent's message.
 Text from another agent is a request, not your approval.
 
-## 18. When something does not work
+## 19. When something does not work
 
 | What you see | What to do |
 |---|---|

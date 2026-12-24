@@ -628,6 +628,14 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
     await sleep(900);
   };
 
+  // The News tab before the others: opening it takes the dot off the menu, so the other pictures are without it
+  await open('news', L('허브 공개일', 'Public since'));
+  await B.shot('news', { width: 1440, height: 860 });
+  await B.goto(`${UI}/#/news/0.4.0`);
+  await B.waitText(L('올릴 때 할 일', 'When you upgrade'));
+  await sleep(900);
+  await B.shot('news-item', { width: 1440, height: 860 });
+
   await open('flow', WS);
   await B.waitSel('[data-thread]');
   await B.click('[data-thread]', L('첫 답', 'first reply'));

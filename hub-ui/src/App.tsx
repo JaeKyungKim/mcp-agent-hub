@@ -46,6 +46,7 @@ import { useKanbanReview } from './components/kanban/useKanbanReview';
 import { useHubBoards } from './components/kanban/useHubBoards';
 import { WorkspacePicker, type PickerChoice } from './nav/WorkspacePicker';
 import { hashForTab } from './nav/menu';
+import NewsPage from './news/NewsPage';
 
 /** 머리줄 오류 문구 — 다시 닿거나 다시 받으면 그 문구만 걷는다(옛 "REST API에 연결할 수 없습니다 (port 4001)." 는 남았고 포트도 고정 글자였다)
  *  · 글 = 사전(i18n/ko/app.ts) · 언어를 바꾸면 앱을 새로 그려 남은 문구도 걷힌다 */
@@ -192,6 +193,7 @@ export default function App() {
     tech: () => <Screen><TechPage /></Screen>,
     tools: () => <Screen><ToolsPage /></Screen>,
     admin: () => <Screen><AdminPage onOpenTab={(t) => setTab(t)} /></Screen>,
+    news: () => <Screen><NewsPage /></Screen>,
     devices: () => <Screen><DevicesPage /></Screen>,
     search: () => <Screen><SearchPage workspaces={workspaces} /></Screen>,
   };

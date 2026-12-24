@@ -54,7 +54,7 @@ export default {
     {
       id: 'E6',
       name: '영어 사전에서 영역 하나가 빠진다',
-      edits: [{ file: 'hub-ui/src/i18n/en/index.ts', from: '  start,\n};', to: '};' }],
+      edits: [{ file: 'hub-ui/src/i18n/en/index.ts', from: '  news,\n};', to: '};' }],
       expect: [/빈손 금지 — 영역/],
     },
     {

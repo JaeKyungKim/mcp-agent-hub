@@ -53,6 +53,13 @@ const GLYPHS: Record<GlyphName, ReactNode> = {
       <path d="M12 13l3.5-3.5M7 13.5h.01M17 13.5h.01M12 8h.01" />
     </>
   ),
+  // News — a megaphone
+  news: (
+    <>
+      <path d="M4 9.5v5h3.2l8.3 4.3V5.2L7.2 9.5z" />
+      <path d="M18.5 9.2a4 4 0 0 1 0 5.6M7.5 14.8l1.3 4.7h2.3l-1.2-3.6" />
+    </>
+  ),
   devices: (
     <>
       <rect x="2" y="5" width="13" height="9" rx="1" />

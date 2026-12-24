@@ -17,6 +17,7 @@ import { tools } from './tools';
 import { admin } from './admin';
 import { kanban } from './kanban';
 import { start } from './start';
+import { news } from './news';
 
 export const ko = {
   nav,
@@ -36,4 +37,5 @@ export const ko = {
   admin,
   kanban,
   start,
+  news,
 };

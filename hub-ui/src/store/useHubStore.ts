@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { LiveStatus } from '../live/changes';
 import { loadFlag, saveFlag } from '../util/rememberedFlag';
+import { hasUnseen, loadSeen, saveSeen } from '../news/newsView';
 
 /** Remembered per browser — the Kanban tab opens on the scope last picked */
 const KANBAN_ALL_KEY = 'hub.kanban.allWorkspaces';
@@ -21,6 +22,9 @@ interface HubStore {
   /** The Kanban tab lists the boards of every workspace (the picker's "every workspace" — plan v4 M10) instead of the selected one */
   kanbanAll: boolean;
   setKanbanAll: (all: boolean) => void;
+  /** The dashboard has news this browser has not shown (after an upgrade) — the dot in the menu, until the News tab is opened */
+  newsUnseen: boolean;
+  markNewsSeen: () => void;
 }
 
 export const useHubStore = create<HubStore>((set) => ({
@@ -36,5 +40,10 @@ export const useHubStore = create<HubStore>((set) => ({
   setKanbanAll: (kanbanAll) => {
     saveFlag(KANBAN_ALL_KEY, kanbanAll);
     set({ kanbanAll });
+  },
+  newsUnseen: hasUnseen(loadSeen()),
+  markNewsSeen: () => {
+    saveSeen();
+    set({ newsUnseen: false });
   },
 }));

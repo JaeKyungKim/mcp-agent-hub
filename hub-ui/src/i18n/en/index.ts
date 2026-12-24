@@ -18,6 +18,7 @@ import { tools } from './tools';
 import { admin } from './admin';
 import { kanban } from './kanban';
 import { start } from './start';
+import { news } from './news';
 
 export const en: Dict = {
   nav,
@@ -37,4 +38,5 @@ export const en: Dict = {
   admin,
   kanban,
   start,
+  news,
 };

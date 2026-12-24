@@ -101,6 +101,10 @@ While the project is at 0.x, the entries under **Unreleased** in [CHANGELOG.md](
 - A release that only fixes or improves what is already there raises the last number (0.1.0 → 0.1.1).
 - A release with a new feature raises the middle number (0.1.0 → 0.2.0).
 
+To prepare a release, raise the version in `package.json`, give **Unreleased** its number and date in CHANGELOG.md (and add the
+comparison link at the bottom), and write the release's entry in `hub-ui/src/news/entries.ts`: what a user notices, in Korean and
+English, with one or two pictures when a screen changed. The dashboard's News tab shows it, and the tests fail without it.
+
 ## Documentation language
 
 Write issues, pull requests and commit messages in English. Many code comments and the design notes in `docs/` are in

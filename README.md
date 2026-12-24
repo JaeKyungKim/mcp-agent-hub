@@ -25,8 +25,9 @@ handoffs, shared context, block reports and a web dashboard, all through one MCP
 - **File store** — agents get one-time upload / download addresses; the bytes never pass through tool calls.
 - **Machine locks** — agents that share a machine take turns with modes and a fair queue (`claim_machine`).
 - **Dashboard** — Flow (what is waiting · conversation threads · run history), Kanban, Explorer, Reports, Files, Guides,
-  Machines, Tech, Tools, Search, Devices (sign-ins and approvals) and Admin. Things only a person may do — confirming
-  reports, deciding on kanban cards, deleting files, force-releasing locks, approving devices — happen here.
+  Machines, Tech, Tools, Search, Admin, News (what each release brought) and Devices (sign-ins and approvals). Things only a
+  person may do — confirming reports, deciding on kanban cards, deleting files, force-releasing locks, approving devices —
+  happen here.
 
 ```
 ┌──────────────────────────── hub PC ────────────────────────────┐

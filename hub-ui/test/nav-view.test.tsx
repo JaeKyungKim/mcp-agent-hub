@@ -22,7 +22,7 @@ describe('레일', () => {
     const html = rail('reports');
     assert.equal(count(html, 'aria-current="page"'), 1);
     assert.match(html, /href="#\/reports" aria-current="page"/);
-    for (const t of ['flow', 'kanban', 'explorer', 'files', 'guides', 'machines', 'tech', 'tools', 'devices']) {
+    for (const t of ['flow', 'kanban', 'explorer', 'files', 'guides', 'machines', 'tech', 'tools', 'news', 'devices']) {
       assert.ok(html.includes(`href="#/${t}"`), `${t} 링크가 없다`);
     }
   });
@@ -33,12 +33,12 @@ describe('레일', () => {
     assert.match(rail('flow', 2), /승인 대기 <\/span>2<\/span>/);
     assert.ok(!rail('flow', 0).includes('승인 대기'));
   });
-  test('묶음 순서 — 작업공간 → 허브 전체 → 아래 고정(접속 기기)', () => {
+  test('묶음 순서 — 작업공간 → 허브 전체 → 아래 고정(소식 · 접속 기기)', () => {
     const html = rail('flow');
     const at = (s: string) => html.indexOf(s);
     assert.ok(at('작업공간') > -1 && at('작업공간') < at('href="#/flow"'));
     assert.ok(at('href="#/guides"') < at('허브 전체') && at('허브 전체') < at('href="#/machines"'));
-    assert.ok(at('href="#/tools"') < at('href="#/devices"'));
+    assert.ok(at('href="#/tools"') < at('href="#/news"') && at('href="#/news"') < at('href="#/devices"'));
     assert.match(html, /<nav aria-label="메뉴"/);
   });
 });

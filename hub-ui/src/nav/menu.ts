@@ -10,12 +10,12 @@
 
 import { liveTable, t } from '../i18n';
 
-export const TABS = ['flow', 'kanban', 'explorer', 'reports', 'files', 'guides', 'machines', 'tech', 'tools', 'admin', 'devices', 'search'] as const;
+export const TABS = ['flow', 'kanban', 'explorer', 'reports', 'files', 'guides', 'machines', 'tech', 'tools', 'admin', 'news', 'devices', 'search'] as const;
 export type Tab = (typeof TABS)[number];
 export const DEFAULT_TAB: Tab = 'flow';
 
 export type NavGroup = 'workspace' | 'hub' | 'pinned' | 'top';
-export type IconName = 'flow' | 'kanban' | 'explorer' | 'reports' | 'files' | 'guides' | 'machines' | 'tech' | 'tools' | 'admin' | 'devices' | 'search';
+export type IconName = 'flow' | 'kanban' | 'explorer' | 'reports' | 'files' | 'guides' | 'machines' | 'tech' | 'tools' | 'admin' | 'news' | 'devices' | 'search';
 
 export interface NavItem {
   tab: Tab;
@@ -51,6 +51,8 @@ export const NAV: readonly NavItem[] = [
   item('tools', 'hub', 'tools'),
   // 관리(11-18 · 기획 #2411 D1) — 허브 전체를 한 화면에서 · 읽기만 · 있는 탭은 그대로(칸마다 "자세히 = 그 탭")
   item('admin', 'hub', 'admin'),
+  // News — what the installed version brought (news/entries.ts · part of the build) · the dot = something this browser has not seen
+  item('news', 'pinned', 'news'),
   item('devices', 'pinned', 'devices', true),
   item('search', 'top', 'search'),
 ];

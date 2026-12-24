@@ -3,14 +3,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { GROUP_CAPTION, NAV, navGroup, type NavItem, type Tab } from './menu';
 import { NavIcon } from './icons';
-import { NavLink } from './NavRail';
+import { NavLink, NewsDot } from './NavRail';
 import { t } from '../i18n';
+import { useHubStore } from '../store/useHubStore';
 
 const SHEET_ID = 'hub-more-menu';
 
 export function MobileBar({ tab, waiting, account }: { tab: Tab; waiting: number; account?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  const unseen = useHubStore((s) => s.newsUnseen);
 
   useEffect(() => {
     if (!open) return;
@@ -70,12 +72,14 @@ export function MobileBar({ tab, waiting, account }: { tab: Tab; waiting: number
           aria-expanded={open}
           aria-controls={open ? SHEET_ID : undefined}
           onClick={() => setOpen((v) => !v)}
-          className={`flex flex-col items-center gap-0.5 py-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500 ${
+          className={`relative flex flex-col items-center gap-0.5 py-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500 ${
             inBar.some((i) => i.tab === tab) ? 'text-gray-400 hover:text-white' : 'text-white bg-gray-800'
           }`}
         >
           <NavIcon name="more" />
           <span className="text-[11px] leading-tight">{L.more}</span>
+          {/* the News tab is behind this button on a phone */}
+          {unseen && <NewsDot className="absolute top-1.5 right-[calc(50%-18px)]" />}
         </button>
       </nav>
     </>
