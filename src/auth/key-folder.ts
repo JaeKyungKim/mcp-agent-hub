@@ -9,7 +9,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { userInfo } from 'node:os';
 import path from 'node:path';
 import { hubKeysDir } from '../util/data-dir';
 import { log, errorMessage } from '../util/log';
@@ -19,15 +18,27 @@ export const keysDir = (env: NodeJS.ProcessEnv = process.env): string => hubKeys
 
 const execFileAsync = promisify(execFile);
 
+/** A tool of Windows by its full path: PATH may find another one first (Git Bash has a `whoami` of its own) */
+const windowsTool = async (exe: string, args: string[]): Promise<string> =>
+  (await execFileAsync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', exe), args, { timeout: 10_000, windowsHide: true })).stdout;
+
+/**
+ * The SID of the user this process runs as. Not the name: icacls finds a name only with the right domain, and USERDOMAIN is not always
+ * that — a hub started over SSH has WORKGROUP there, and icacls stopped with 1332 (no such user) at every start.
+ */
+async function ownSid(): Promise<string> {
+  const sid = /"(S-1-[\d-]+)"\s*$/.exec(await windowsTool('whoami.exe', ['/user', '/fo', 'csv', '/nh']))?.[1];
+  if (!sid) throw new Error('whoami gave no SID');
+  return sid;
+}
+
 /** 기동 때 한 번 — 키 폴더를 만들고 이 사용자만 읽고 쓰게(하위 파일이 물려받는다) · 던지지 않는다 */
 export async function prepareKeysDir(env: NodeJS.ProcessEnv = process.env): Promise<string> {
   const dir = keysDir(env);
   mkdirSync(dir, { recursive: true });
   try {
     if (process.platform === 'win32') {
-      const user = userInfo().username;
-      const who = env.USERDOMAIN ? `${env.USERDOMAIN}\\${user}` : user;
-      await execFileAsync('icacls', [dir, '/inheritance:r', '/grant:r', `${who}:(OI)(CI)F`], { timeout: 10_000, windowsHide: true });
+      await windowsTool('icacls.exe', [dir, '/inheritance:r', '/grant:r', `*${await ownSid()}:(OI)(CI)F`]);
     } else {
       chmodSync(dir, 0o700);
     }

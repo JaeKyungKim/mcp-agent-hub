@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `make-hub-tls` removes its working folder also when it stops with an error. It used to stay in the user's temporary folder with the
   private keys in it: the new ones and, for `--renew-server`, a copy of the CA key. Folders of earlier runs are called `hub-tls-` plus
   six characters and can be deleted.
+- Windows: a hub that was started over SSH now also limits the folder with the sign-in keys to its own user. It named the user with
+  `USERDOMAIN`, which is `WORKGROUP` there, and Windows found no such user: every start warned `auth.key_acl_failed`, and a new folder
+  kept the permissions of the folder above it. The hub now uses the user's SID.
 - The tests no longer leave folders in the temporary folder. Every run left dozens of them.
 
 ## [0.4.0] - 2026-12-24
