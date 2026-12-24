@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
 A News tab in the dashboard. Only the dashboard changes: no database migration, no tool change.
 
 ### Added
@@ -204,7 +206,8 @@ first public version contains instead of replaying that history.
   systemd unit so the hub starts at boot.
 - Project files: security policy, code of conduct, contributing guide, guidance for coding agents, and CI.
 
-[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.3.0...v0.3.1

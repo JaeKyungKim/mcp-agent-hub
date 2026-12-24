@@ -69,6 +69,33 @@ const WEBP = { ko: 'webp', en: 'webp' } as const;
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    id: '0.5.0',
+    kind: 'release',
+    version: '0.5.0',
+    date: '2026-12-25',
+    title: { ko: '소식 탭', en: 'A News tab' },
+    lead: {
+      ko: '판마다 달라진 것을 허브 안에서 그림과 함께 봅니다. 지금 보고 있는 화면입니다.',
+      en: 'See what each release brought, with pictures, inside the hub. You are looking at it.',
+    },
+    added: {
+      ko: [
+        '판마다 달라진 것과 올릴 때 할 일을 한국어와 영어로 보여 줍니다. 허브의 이정표와 바깥 소식도 있습니다.',
+        '판을 올리면 메뉴에 흰 점이 붙고, 지난번에 본 뒤의 새 소식이 맨 위에 모입니다.',
+        '소식은 설치한 판에 들어 있어 인터넷 없이도 보입니다. 새 판이 나왔는지는 "새 판 확인"을 눌러 GitHub에서 봅니다.',
+      ],
+      en: [
+        "What each release brought and what to do when you upgrade, in English and Korean, with the hub's milestones and news from elsewhere",
+        'After an upgrade the menu shows a white dot, and what is new since your last visit comes first.',
+        'The news is part of the installed version, so it needs no internet. "Check for a new version" opens the releases on GitHub.',
+      ],
+    },
+    shots: [
+      shot('0.5.0-news', PNG, '소식 탭의 목록', 'The list of the News tab', { zoom: 1.7, left: 0.05, top: 0 }),
+      shot('0.5.0-item', PNG, '소식 한 건. 그림과 올릴 때 할 일', 'One item, with its pictures and what to do when you upgrade'),
+    ],
+  },
+  {
     id: '0.4.1',
     kind: 'release',
     version: '0.4.1',
