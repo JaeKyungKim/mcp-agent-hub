@@ -85,5 +85,11 @@ export default {
       edits: [{ file: MAKE, from: '  if (leftOut.length)\n', to: '  if (leftOut.length > 1)\n' }],
       expect: [/^③-c /],
     },
+    {
+      id: 'S13',
+      name: 'a run that stops with 3 leaves its working folder, with a copy of the CA key',
+      edits: [{ file: MAKE, from: "process.on('exit', () => rmSync(work, { recursive: true, force: true }));\n", to: '' }],
+      expect: [/^③-d /],
+    },
   ],
 } satisfies MutationBundle;

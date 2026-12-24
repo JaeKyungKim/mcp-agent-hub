@@ -5,6 +5,7 @@
 //   ③-b CA 이름 제한 — 같은 CA 가 서명해도 제한 밖 이름(www.google.com)이면 클라이언트가 거절 · renew 로 이름을 늘리면 3
 //   ③-c a hub made for this PC only moves to the LAN with a plain --renew-server: the PC's name, which that CA does not allow, is left
 //        out and the LAN addresses go in · same CA · a name asked for with --dns still stops with 3
+//   ③-d nothing of its working folder stays in the temporary folder, whether it succeeds or stops with 3 (it holds a copy of the CA key)
 //   ⑥~⑨ 만료 — 폐기 목록 nextUpdate 읽기 · 가장 가까운 것 · 남은 날(내림) · 기동 경고(60일 · 현지 날짜 · 갱신 명령 · 던지지 않음)
 //        · /health.tls_expiry(TLS 일 때만 · 못 만들면 칸만 뺀다) · 30일짜리 인증서로 진짜 허브가 뜨고 경고 한 줄
 //   ⑩ 이 PC 의 주소 ↔ 서버 인증서 SAN(12-08 실기기 — DHCP 로 주소가 바뀌어 SAN 에 없었다) — 판정(루프백 · 이름 · 모든 주소 = 기본 경로 ·
@@ -17,7 +18,7 @@ import './setup-testdb';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { X509Certificate, createPrivateKey } from 'node:crypto';
@@ -52,6 +53,7 @@ import { serverInstructions } from '../src/mcp/instructions';
 import { HubInstance, makeFreshDb, type HubLine } from './reconnect/hub';
 import { makeTestTls } from './tls-helper';
 import { fixtureTlsDir } from './tls-fixture';
+import { tempDir } from './temp-dir';
 import { freePort } from './free-port';
 
 const FX = fixtureTlsDir();
@@ -220,6 +222,22 @@ test('③-c a hub made for this PC only moves to the LAN — --renew-server leav
   assert.equal(asked.status, 3, 'a name asked for by hand is not dropped in silence');
   assert.match(asked.stderr, /이름 제한 밖/);
   assert.equal(readFileSync(join(dir, TLS_CERT_FILE), 'utf8'), before);
+});
+
+test('③-d the folder it works in is gone at the end, also when it stops with 3 — a renewal works on a copy of the CA key', async (t) => {
+  const dir = join(root, 'work');
+  const temp = tempDir('hub-tls-work-');
+  const tsx = join(__dirname, '..', 'node_modules', 'tsx', 'dist', 'cli.mjs');
+  const script = join(__dirname, '..', 'scripts', 'make-hub-tls.ts');
+  const env = { ...process.env, HUB_TLS_DIR: dir, TEMP: temp, TMP: temp, TMPDIR: temp };
+  const make = (...args: string[]) => spawnSync(process.execPath, [tsx, script, ...args, '--days', '30'], { env, encoding: 'utf8' });
+  const left = () => readdirSync(temp).filter((n) => !/^(tsx-|node-compile-cache)/.test(n));
+  const first = make('--loopback-only');
+  if (first.status === 2) return t.skip('openssl 없음');
+  assert.equal(first.status, 0, first.stderr);
+  assert.deepEqual(left(), []);
+  assert.equal(make('--renew-server', '--dns', 'other.example').status, 3);
+  assert.deepEqual(left(), [], 'a run that failed left its folder, with the CA key in it');
 });
 
 test('④ REST 가 같은 포트에서 HTTPS 로 — CA 로 붙으면 200 · 같은 포트에 HTTP 는 실패 · /health.tls', async () => {

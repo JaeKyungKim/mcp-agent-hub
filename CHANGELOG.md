@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `make-hub-tls` removes its working folder also when it stops with an error. It used to stay in the user's temporary folder with the
+  private keys in it: the new ones and, for `--renew-server`, a copy of the CA key. Folders of earlier runs are called `hub-tls-` plus
+  six characters and can be deleted.
 - The tests no longer leave folders in the temporary folder. Every run left dozens of them.
 
 ## [0.4.0] - 2026-12-24

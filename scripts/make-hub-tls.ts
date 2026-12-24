@@ -117,6 +117,9 @@ const cdp = [...ips].map((i) => `URI:http://${i}:${crlPort}/tls/ca.crl`).join(',
 const permitted = [...dns].map((d) => `permitted;DNS:${d}`).join(',');
 
 const work = mkdtempSync(path.join(tmpdir(), 'hub-tls-'));
+// It holds the new keys, and a renewal copies the CA key into it — so it goes however this ends. `process.exit` below does not run a
+// `finally`: a run that stopped with 3 used to leave the folder, keys and all, in the user's temporary folder.
+process.on('exit', () => rmSync(work, { recursive: true, force: true }));
 const run = (args: string[]) => {
   const r = spawnSync(openssl, args, { encoding: 'utf8', cwd: work });
   if (r.status !== 0) {
