@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-24
+
+Two fixes around the keys on the hub PC, and one in the tests. No database migration, no tool change, nothing new on the dashboard.
+
 ### Fixed
 
 - `make-hub-tls` removes its working folder also when it stops with an error. It used to stay in the user's temporary folder with the
@@ -190,7 +194,9 @@ first public version contains instead of replaying that history.
   systemd unit so the hub starts at boot.
 - Project files: security policy, code of conduct, contributing guide, guidance for coding agents, and CI.
 
-[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.1.1...v0.2.0
