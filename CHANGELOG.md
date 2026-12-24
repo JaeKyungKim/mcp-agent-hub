@@ -7,7 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-The Kanban tab has new screens. No database migration.
+## [0.4.0] - 2026-12-24
+
+New screens for the Kanban tab. Only the dashboard changes: no database migration, no tool change.
 
 ### Added
 
