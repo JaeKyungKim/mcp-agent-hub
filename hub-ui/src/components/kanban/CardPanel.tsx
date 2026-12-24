@@ -1,0 +1,395 @@
+// Kanban tab — the panel of one card: what the card says, and under it — always in view — what a person can do with it. Approve is
+// one click; reject, drop and reopen open one text box each (what was typed for one is never sent with another). The server
+// decides (src/kanban/rules.ts) and its refusal is shown. There is no undo: a reject has already told the agent, and a closed card is
+// reopened with a reason. CardPanelView is pure (tests draw it).
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import axios from 'axios';
+import { t } from '../../i18n';
+import { fmtDateTime } from '../../i18n/format';
+import { Glyph } from './kanbanIcons';
+import { API, btnDecide, btnLine, btnQuiet, field, personTag, tag } from './kanbanStyle';
+import {
+  NO_NOTES,
+  actionsFor,
+  cardNo,
+  isPersonTag,
+  laneName,
+  noteOf,
+  serverMessage,
+  splitTitle,
+  type CardDetail,
+  type CardView,
+  type NoteAction,
+  type Notes,
+  type PersonAction,
+} from './kanbanView';
+
+/** Reads the card, draws it (CardPanelView) and sends a person's move. */
+export function CardPanel({
+  workspace,
+  id,
+  boardAt,
+  readOnly,
+  waiting,
+  onNext,
+  onClose,
+  onDone,
+}: {
+  workspace: string;
+  id: number;
+  boardAt: string;
+  readOnly: boolean;
+  /** other cards of the board waiting for a person */
+  waiting: number;
+  onNext: () => void;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const L = t().kanban.panel;
+  const base = `${API}/workspaces/${encodeURIComponent(workspace)}/kanban/cards/${id}`;
+  const panel = useRef<HTMLElement>(null);
+  const [detail, setDetail] = useState<CardDetail | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [notes, setNotes] = useState<Notes>(NO_NOTES);
+  const [form, setForm] = useState<NoteAction | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    panel.current?.focus({ preventScroll: true });
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    axios
+      .get<CardDetail>(base)
+      .then((r) => {
+        if (alive) {
+          setDetail(r.data);
+          setLoadError(null);
+        }
+      })
+      .catch((e: unknown) => {
+        if (alive) setLoadError(serverMessage(e, L.loadFail));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [base, boardAt, L.loadFail]);
+
+  const act = async (action: PersonAction) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const note = noteOf(action, notes);
+      const body = note ? { note } : {};
+      const r =
+        action === 'approve' || action === 'reject' || action === 'drop'
+          ? await axios.post<{ card: CardView }>(`${base}/decide`, { verdict: action, ...body })
+          : await axios.post<{ card: CardView }>(`${base}/${action}`, body);
+      // the reply has the card but not its history — that comes when the board is read again
+      setDetail((d) => (d ? { ...d, card: r.data.card } : d));
+      setNotes(NO_NOTES);
+      setForm(null);
+      // the button that was pressed is gone — without this the keyboard would leave the panel
+      panel.current?.focus({ preventScroll: true });
+      setMsg({ ok: true, text: L.sent(t().kanban.event[action], cardNo(id), laneName(r.data.card.lane)) });
+      onDone();
+    } catch (e) {
+      setMsg({ ok: false, text: serverMessage(e, L.sendFail) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const open = (f: NoteAction | null) => {
+    setMsg(null);
+    setForm(f);
+    if (f === null) panel.current?.focus({ preventScroll: true });
+  };
+  // Escape closes the text box first, then the panel (not while a Korean syllable is being put together)
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.nativeEvent.isComposing) return;
+    e.stopPropagation();
+    if (form) open(null);
+    else onClose();
+  };
+  return (
+    <aside
+      ref={panel}
+      tabIndex={-1}
+      aria-label={L.label}
+      onKeyDown={onKey}
+      className="fixed inset-0 z-40 flex flex-col bg-frame-surface outline-none md:absolute md:left-auto md:w-[30rem] md:border-l md:border-frame-line md:shadow-[-24px_0_48px_rgb(0_0_0/0.45)] min-[85rem]:static min-[85rem]:flex-none min-[85rem]:shadow-none"
+    >
+      <CardPanelView
+        detail={detail}
+        error={loadError}
+        notes={notes}
+        onNote={(action, text) => setNotes((n) => ({ ...n, [action]: text }))}
+        form={form}
+        onForm={open}
+        busy={busy}
+        msg={msg}
+        onAct={(a) => void act(a)}
+        onClose={onClose}
+        waiting={waiting}
+        onNext={onNext}
+        readOnly={readOnly}
+      />
+    </aside>
+  );
+}
+
+interface PanelProps {
+  detail: CardDetail | null;
+  error: string | null;
+  notes: Notes;
+  onNote: (action: NoteAction, text: string) => void;
+  /** the open text box */
+  form: NoteAction | null;
+  onForm: (form: NoteAction | null) => void;
+  busy: boolean;
+  msg: { ok: boolean; text: string } | null;
+  onAct: (a: PersonAction) => void;
+  onClose: () => void;
+  waiting: number;
+  onNext: () => void;
+  /** a card of an archived board — no buttons */
+  readOnly?: boolean;
+}
+
+/** The panel body — pure but for the "write something first" mark (tests render it with a card the server would send). */
+export function CardPanelView(p: PanelProps) {
+  const L = t().kanban.panel;
+  const c = p.detail?.card;
+  return (
+    <>
+      <div className="flex-none flex items-center gap-2.5 min-h-[60px] pl-5 pr-2 py-2">
+        {c && (
+          <>
+            <span className="font-semibold text-frame-secondary tabular-nums">{cardNo(c.id)}</span>
+            <span className={c.lane === 'review' ? personTag : tag}>{laneName(c.lane)}</span>
+            {c.stalled && <span className={personTag}>{t().kanban.card.stalled}</span>}
+          </>
+        )}
+        <button type="button" onClick={p.onClose} aria-label={L.close} className={`${btnQuiet} ml-auto w-11`}>
+          <Glyph name="close" />
+        </button>
+      </div>
+      {!p.detail ? (
+        <p className="px-5 py-2 text-sm text-frame-muted">{p.error ?? t().kanban.page.loading}</p>
+      ) : (
+        <>
+          <CardBody detail={p.detail} />
+          <Decision {...p} card={p.detail.card} />
+        </>
+      )}
+    </>
+  );
+}
+
+function CardBody({ detail }: { detail: CardDetail }) {
+  const L = t().kanban.panel;
+  const E = t().kanban.event as Record<string, string>;
+  const c = detail.card;
+  const { tags, text } = splitTitle(c.title);
+  const rows: [string, string | null][] = [
+    [L.maker, c.origin === 'user' ? L.userMaker : L.agentMaker(c.createdBy)],
+    [L.holder, c.holder ?? L.nobody],
+    [L.why, c.why],
+    [L.body, c.body],
+    [L.summary, c.summary],
+  ];
+  const label = 'text-[13px] text-frame-muted';
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-1 pb-6 flex flex-col gap-4 text-sm leading-[22px]">
+      <div>
+        <h2 className="text-xl leading-snug font-bold text-frame-strong break-keep wrap-anywhere">{text}</h2>
+        {tags.length > 0 && (
+          <p className="mt-2 flex flex-wrap gap-1.5">
+            {tags.map((x) => (
+              <span key={x} className={isPersonTag(x) ? personTag : tag}>
+                {x}
+              </span>
+            ))}
+          </p>
+        )}
+      </div>
+      <dl className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 pt-4 border-t border-frame-raised">
+        {rows.map(
+          ([name, value]) =>
+            value && (
+              <div key={name} className="contents">
+                <dt className="text-frame-muted">{name}</dt>
+                <dd className="text-frame-primary whitespace-pre-wrap break-keep wrap-anywhere">{value}</dd>
+              </div>
+            ),
+        )}
+      </dl>
+      {c.evidence.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <span className={label}>{L.evidence}</span>
+          <span className="flex flex-wrap gap-1.5">
+            {c.evidence.map((x) => (
+              <span key={x} className="px-2 py-px rounded bg-frame-raised text-[13px] text-frame-primary">
+                {x}
+              </span>
+            ))}
+          </span>
+        </div>
+      )}
+      {c.links.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <span className={label}>{L.links}</span>
+          <ul className="list-disc pl-4 text-frame-primary">
+            {c.links.map((x) => (
+              <li key={x} className="wrap-anywhere">
+                {x}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {c.checklist.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <span className={label}>{L.checklist(c.checklistDone, c.checklistTotal)}</span>
+          <ul className="flex flex-col gap-1">
+            {c.checklist.map((x, i) => (
+              <li key={i} className={x.done ? 'text-frame-muted' : 'text-frame-primary'}>
+                {x.done ? '☑' : '☐'} {x.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="flex flex-col gap-1.5 pt-4 border-t border-frame-raised">
+        <span className={label}>{L.history}</span>
+        <ol className="flex flex-col gap-0.5 text-[13px] text-frame-secondary">
+          {detail.events.map((e, i) => (
+            <li key={i}>
+              <span className="tabular-nums text-frame-muted">{fmtDateTime(e.at)}</span> {E[e.action] ?? e.action} · {e.actor === 'user' ? L.userMaker : e.actor}
+              {e.note && <span className="block pl-3 text-frame-muted whitespace-pre-wrap">{e.note}</span>}
+            </li>
+          ))}
+        </ol>
+        {detail.eventsTruncated && <span className={label}>{L.historyCut}</span>}
+      </div>
+    </div>
+  );
+}
+
+/** What a person can do with the card, under the body and always in view — or the text box of the move they chose. */
+function Decision({ card: c, notes, onNote, form, onForm, busy, msg, onAct, waiting, onNext, readOnly }: PanelProps & { card: CardView }) {
+  const L = t().kanban.panel;
+  const a = actionsFor(c);
+  const note = 'text-[13px] leading-5 text-frame-muted';
+  const buttons = 'mt-2.5 flex flex-wrap gap-2';
+  const drop = (
+    <button type="button" disabled={busy} onClick={() => onForm('drop')} className={btnQuiet}>
+      {L.drop}
+    </button>
+  );
+  if (readOnly) return <p className="flex-none px-5 py-4 bg-frame-base border-t border-frame-line text-sm text-notice-text">{L.readOnly}</p>;
+  return (
+    <div className={`flex-none px-5 pt-3.5 pb-4 bg-frame-base border-t ${a.decide || a.unstall ? 'border-notice-line' : 'border-frame-line'}`}>
+      {msg && (
+        <div role="status" className="mb-3 flex items-center gap-3">
+          <p className={`flex-1 text-[15px] font-semibold ${msg.ok ? 'text-frame-strong' : 'text-red-400'}`}>{msg.text}</p>
+          {msg.ok && waiting > 0 && c.lane !== 'review' && (
+            <button type="button" onClick={onNext} className={btnDecide}>
+              {L.next(waiting)}
+            </button>
+          )}
+        </div>
+      )}
+      {form ? (
+        <NoteForm key={form} action={form} text={notes[form]} onText={(s) => onNote(form, s)} busy={busy} onSend={() => onAct(form)} onCancel={() => onForm(null)} />
+      ) : a.decide ? (
+        <>
+          <h3 className="text-[15px] font-semibold text-frame-strong">{L.ask}</h3>
+          <div className={buttons}>
+            <button type="button" disabled={busy} onClick={() => onAct('approve')} className={`${btnDecide} flex-1`}>
+              {L.approve}
+            </button>
+            <button type="button" disabled={busy} onClick={() => onForm('reject')} className={btnLine}>
+              {L.reject}
+            </button>
+            {drop}
+          </div>
+          <p className={`mt-2.5 ${note}`}>{L.approveNote}</p>
+        </>
+      ) : a.reopen ? (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={() => onForm('reopen')} className={`${btnLine} flex-1`}>
+            {L.reopen(laneName(a.reopen))}
+          </button>
+          {a.drop && drop}
+        </div>
+      ) : a.unstall ? (
+        <>
+          <p className="text-sm text-notice-text">{L.stalledLine(c.silentHours ?? 0)}</p>
+          <div className={buttons}>
+            <button type="button" disabled={busy} onClick={() => onAct('unstall')} className={`${btnLine} flex-1`}>
+              {L.unstall}
+            </button>
+            {drop}
+          </div>
+        </>
+      ) : (
+        <div className="flex items-center gap-3">
+          <p className={`flex-1 ${note}`}>{c.lane === 'todo' ? L.unclaimed : L.working}</p>
+          {drop}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One text box — the button is always on, and says what is missing when nothing was written */
+function NoteForm({ action, text, onText, busy, onSend, onCancel }: { action: NoteAction; text: string; onText: (s: string) => void; busy: boolean; onSend: () => void; onCancel: () => void }) {
+  const L = t().kanban.panel;
+  const F = L.form[action];
+  const box = useRef<HTMLTextAreaElement>(null);
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    box.current?.focus();
+  }, []);
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    if (text.trim()) return onSend();
+    setMissing(true);
+    box.current?.focus();
+  };
+  return (
+    <form noValidate data-form={action} onSubmit={send}>
+      <label className="flex flex-col gap-2 text-[15px] font-semibold text-frame-strong">
+        {F.label}
+        <textarea
+          ref={box}
+          rows={3}
+          value={text}
+          placeholder={F.hint}
+          aria-invalid={missing}
+          onChange={(e) => {
+            setMissing(false);
+            onText(e.target.value);
+          }}
+          className={`${field} font-normal resize-y`}
+        />
+      </label>
+      {missing && (
+        <p role="alert" className="mt-1.5 text-sm text-yellow-300">
+          {F.missing}
+        </p>
+      )}
+      <div className="mt-2.5 flex gap-2">
+        <button type="submit" disabled={busy} className={`${action === 'drop' ? btnLine : btnDecide} flex-1`}>
+          {busy ? L.busy : F.send}
+        </button>
+        <button type="button" onClick={onCancel} className={btnQuiet}>
+          {L.cancel}
+        </button>
+      </div>
+      <p className="mt-2.5 text-[13px] leading-5 text-frame-muted">{F.note}</p>
+    </form>
+  );
+}

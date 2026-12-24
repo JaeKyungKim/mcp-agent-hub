@@ -5,10 +5,21 @@ import assert from 'node:assert/strict';
 import { Children, createElement, isValidElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { KanbanBoard, CardPanelView } from '../src/components/kanban/KanbanPage';
+import { KanbanBoard } from '../src/components/kanban/KanbanPage';
+import { CardPanelView } from '../src/components/kanban/CardPanel';
 import UserWaitingPanel from '../src/components/main/UserWaitingPanel';
 import { ReviewBadge } from '../src/nav/NavRail';
-import { NO_FILTER, NO_NOTES, type BoardView, type CardDetail, type CardSummary, type NoteBox, type Notes } from '../src/components/kanban/kanbanView';
+import {
+  NO_FILTER,
+  NO_NOTES,
+  type BoardView,
+  type CardDetail,
+  type CardSummary,
+  type Filter,
+  type LaneTab,
+  type NoteAction,
+  type Notes,
+} from '../src/components/kanban/kanbanView';
 
 const AT = '2026-12-21T09:30:00.000Z';
 const ago = (hours: number) => new Date(Date.parse(AT) - hours * 3600_000).toISOString();
@@ -47,7 +58,12 @@ const board: BoardView = {
   ],
 };
 const noop = () => undefined;
-const drawBoard = (b = board) => renderToStaticMarkup(createElement(KanbanBoard, { board: b, filter: NO_FILTER, onFilter: noop, selected: 14, onOpen: noop, onNewCard: noop }));
+const drawBoard = (b = board, tab: LaneTab = 'review', filter: Filter = NO_FILTER) =>
+  renderToStaticMarkup(
+    createElement(KanbanBoard, { board: b, filter, onFilter: noop, tab, onTab: noop, selected: 14, onOpen: noop, onNewCard: noop, onEdit: noop, onArchive: noop }),
+  );
+/** The numbers of the cards drawn */
+const drawn = (html: string) => [...html.matchAll(/data-card="(\d+)"/g)].map((m) => Number(m[1]));
 const detail = (over: Partial<CardDetail['card']>, events: CardDetail['events'] = []): CardDetail => ({
   ok: true,
   card: {
@@ -69,80 +85,122 @@ const detail = (over: Partial<CardDetail['card']>, events: CardDetail['events'] 
   board: null,
   eventsTruncated: false,
 });
-const drawPanel = (d: CardDetail, notes: Partial<Notes> = {}) =>
-  renderToStaticMarkup(createElement(CardPanelView, { detail: d, error: null, notes: { ...NO_NOTES, ...notes }, onNote: noop, busy: false, msg: null, onAct: noop, onClose: noop }));
-/** What typing in each textarea of the panel writes — the element tree itself (the panel body has no hooks) */
-const typeInEach = (d: CardDetail): Record<string, NoteBox> => {
-  const wrote: Record<string, NoteBox> = {};
-  let last: NoteBox | null = null;
+const PANEL = { error: null, notes: NO_NOTES, onNote: noop, form: null, onForm: noop, busy: false, msg: null, onAct: noop, onClose: noop, waiting: 0, onNext: noop };
+type PanelProps = Parameters<typeof CardPanelView>[0];
+const drawPanel = (d: CardDetail, over: Partial<PanelProps> = {}) => renderToStaticMarkup(createElement(CardPanelView, { ...PANEL, detail: d, ...over }));
+/** The labels of the panel's buttons, in order */
+const buttons = (html: string) => [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]).filter(Boolean);
+/** Which move's text the open box writes — the element tree itself, down to the box (the components above it have no hooks) */
+const typedInto = (d: CardDetail, form: NoteAction): NoteAction | null => {
+  let wrote: NoteAction | null = null;
   const walk = (n: ReactNode): void =>
     Children.forEach(n, (x) => {
-      if (!isValidElement<{ id?: string; children?: ReactNode; onChange?: (e: unknown) => void }>(x)) return;
-      if (x.type === 'textarea') {
-        last = null;
-        x.props.onChange?.({ target: { value: 'typed' } });
-        if (last) wrote[x.props.id ?? ''] = last;
-      }
-      walk(x.props.children);
+      if (!isValidElement<{ children?: ReactNode; onText?: (s: string) => void }>(x)) return;
+      if (x.props.onText) x.props.onText('typed');
+      else if (typeof x.type === 'function') walk((x.type as (p: unknown) => ReactNode)(x.props));
+      else walk(x.props.children);
     });
-  walk(CardPanelView({ detail: d, error: null, notes: NO_NOTES, onNote: (box) => { last = box; }, busy: false, msg: null, onAct: noop, onClose: noop }));
+  walk(CardPanelView({ ...PANEL, detail: d, form, onNote: (action) => { wrote = action; } }));
   return wrote;
 };
-const disabled = (html: string, label: string) => new RegExp(`<button[^>]*disabled=""[^>]*>${label}</button>`).test(html);
 
 describe('the board', () => {
-  test('five lanes with counts · review lane counts in amber · filters carry the numbers', () => {
+  test('one tab per lane and one for stalled cards, with counts — amber only where something waits for a person', () => {
     const h = drawBoard();
-    for (const s of ['등록/대기 1', '실행 중 4', '결정 대기 1', '승인 완료 0', '드랍/폐기 0']) assert.ok(h.includes(`aria-label="${s}"`), s);
-    for (const s of ['전체 6', '내 결정 대기 1', '멈춤 1']) assert.ok(h.includes(s), s);
+    const tabs = [...h.matchAll(/<button type="button" data-tab="(\w+)" aria-pressed="(\w+)" class="([^"]*)">([^<]*)<span[^>]*>(\d+)<\/span>/g)].map((m) => [m[4], Number(m[5]), m[2] === 'true', m[3].includes('bg-notice-bg')]);
+    assert.deepEqual(tabs, [
+      ['등록/대기', 1, false, false],
+      ['실행 중', 4, false, false],
+      ['결정 대기', 1, true, true],
+      ['승인 완료', 0, false, false],
+      ['드랍/폐기', 0, false, false],
+      ['멈춤', 1, false, true],
+    ]);
   });
-  test('card tiles — number, instruction tag, waiting age, stall mark, checklist', () => {
-    const h = drawBoard();
-    for (const s of ['K-21', '사람 지시', '결정 대기 2일째', '멈춤', '26.5시간 소식 없음', '3/5', '참여자가 집습니다']) assert.ok(h.includes(s), `없다: ${s}`);
-    assert.ok(h.includes('aria-pressed="true"'), 'the open card is marked');
+  test('only the cards of the picked tab are drawn', () => {
+    assert.deepEqual(drawn(drawBoard()), [14]);
+    assert.deepEqual(drawn(drawBoard(board, 'doing')), [17, 22, 23, 26]);
+    assert.deepEqual(drawn(drawBoard(board, 'stalled')), [22]);
+    assert.ok(drawBoard(board, 'done').includes('카드 없음'));
   });
-  test('the WIP line and the progress line', () => {
-    const h = drawBoard();
-    assert.ok(h.includes('WIP — kb-p-a 실행 중 4장(기준 3)'));
-    assert.ok(h.includes('진행률 0% · 승인 완료 0 ÷ 6'));
+  test('a search shows the matches of every lane at once, with a way out of it', () => {
+    const h = drawBoard(board, 'done', { ...NO_FILTER, query: 'kb-p-a' });
+    assert.deepEqual(drawn(h), [17, 22, 23, 26, 14]);
+    assert.ok(h.includes('찾은 카드 5장') && h.includes('찾기 지우기') && !h.includes('data-tab='));
+    assert.ok(drawBoard(board, 'done', { ...NO_FILTER, query: 'nothing' }).includes('맞는 카드가 없습니다'));
   });
-  test('an empty board says how cards arrive, not five empty lanes', () => {
+  test('who — tags of titles and agents to pick from; the tabs count what is left', () => {
+    const b = { ...board, cards: [...board.cards, card({ id: 30, title: '[web · 사용자] Refund screen' })], counts: { ...board.counts, todo: 2 } };
+    const h = drawBoard(b, 'todo', { ...NO_FILTER, who: 'tag:web' });
+    for (const s of ['<option value="tag:web" selected="">web</option>', '<option value="agent:kb-p-a">p-a</option>']) assert.ok(h.includes(s), s);
+    assert.deepEqual(drawn(h), [30]);
+    assert.match(h, /data-tab="doing"[^>]*>실행 중<span[^>]*>0</);
+  });
+  test('who — a pick that left the board stays in the menu, so the filter is seen and can be taken off', () => {
+    const h = drawBoard(board, 'doing', { ...NO_FILTER, who: 'agent:kb-gone' });
+    assert.ok(h.includes('<option value="agent:kb-gone" selected="">gone</option>') && h.includes('맞는 카드가 없습니다'));
+    assert.equal(drawBoard(board, 'doing', { ...NO_FILTER, who: 'agent:kb-p-a' }).match(/value="agent:kb-p-a"/g)?.length, 1);
+  });
+  test('card tiles — number, tags out of the title, instruction tag, waiting age, stall mark, holder, checklist', () => {
+    const todo = drawBoard({ ...board, cards: [card({ id: 21, title: '[web · 사용자] Owner wish', origin: 'user', createdBy: 'user', checklistDone: 1, checklistTotal: 3 })] }, 'todo');
+    for (const s of ['K-21', '>Owner wish<', '사람 지시', '>web<', '1/3', '참여자가 집습니다']) assert.ok(todo.includes(s), `없다: ${s}`);
+    assert.match(todo, /bg-notice-bg[^>]*>사용자</, 'a tag that names a person is in the colour of a person’s work');
+    const doing = drawBoard(board, 'doing');
+    for (const s of ['멈춤 · 26.5시간 소식 없음', '3/5', '맡은 쪽 p-a']) assert.ok(doing.includes(s), `없다: ${s}`);
+    const review = drawBoard();
+    assert.ok(review.includes('결정 대기 2일째') && review.includes('>결정<'));
+    assert.match(review, /data-card="14" aria-pressed="true"/, 'the open card is marked');
+  });
+  test('the WIP line', () => {
+    assert.ok(drawBoard().includes('WIP — kb-p-a 실행 중 4장(기준 3)'));
+  });
+  test('an empty board says how cards arrive, not empty tabs', () => {
     const h = drawBoard({ ...board, counts: { todo: 0, doing: 0, review: 0, done: 0, dropped: 0 }, cards: [], wip: { doingOver: [], reviewOver: null }, stalledCount: 0 });
     assert.ok(h.includes('create_kanban_card'));
-    assert.ok(!h.includes('aria-label="칸반 칸"'));
+    assert.ok(!h.includes('data-tab='));
   });
 });
 
-describe('the review panel', () => {
-  test('in review — approve is ready, reject and drop wait for a note', () => {
+describe('the card panel', () => {
+  test('in review — approve · reject · drop, what approving means, and the whole card', () => {
     const h = drawPanel(detail({}));
-    assert.ok(!disabled(h, '승인'), 'approve needs no note');
-    assert.ok(disabled(h, '반려') && disabled(h, '폐기'), 'reject and drop wait for a note');
-    const withNote = drawPanel(detail({}), { decide: 'use 422' });
-    assert.ok(!disabled(withNote, '반려') && !disabled(withNote, '폐기'));
+    assert.deepEqual(buttons(h), ['승인', '반려', '폐기']);
     for (const s of ['needed before v2', 'six endpoints', 'tests 48/48', 'report #12', '체크리스트 1/1', '배포 · 삭제의 승인이 아닙니다']) assert.ok(h.includes(s), `없다: ${s}`);
+    assert.ok(!h.includes('<textarea'), 'no box until a move that needs one is chosen');
   });
-  test('done — only reopen (to review) and drop; dropped — reopen to todo, no drop', () => {
-    const done = drawPanel(detail({ lane: 'done' }), { reopen: 'again' });
-    assert.ok(done.includes('다시 열기 — 결정 대기') && !done.includes('>승인<'));
-    const dropped = drawPanel(detail({ lane: 'dropped' }), { reopen: 'again' });
-    assert.ok(dropped.includes('다시 열기 — 등록/대기') && !dropped.includes('>폐기<'));
+  test('done — reopen (to review) and drop; dropped — reopen to todo only', () => {
+    assert.deepEqual(buttons(drawPanel(detail({ lane: 'done' }))), ['다시 열기 — 결정 대기', '폐기']);
+    assert.deepEqual(buttons(drawPanel(detail({ lane: 'dropped' }))), ['다시 열기 — 등록/대기']);
   });
-  test('done — the reopen reason and the drop reason are two boxes: one neither fills nor unlocks the other', () => {
-    const boxes = typeInEach(detail({ lane: 'done' }));
-    assert.deepEqual(boxes, { 'kanban-reopen': 'reopen', 'kanban-drop': 'drop' });
-    const text = (h: string, id: string) => new RegExp(`<textarea id="${id}"[^>]*>([^<]*)</textarea>`).exec(h)?.[1];
-    const re = drawPanel(detail({ lane: 'done' }), { reopen: 'again' });
-    assert.equal(text(re, 'kanban-reopen'), 'again');
-    assert.equal(text(re, 'kanban-drop'), '');
-    assert.ok(!disabled(re, '다시 열기 — 결정 대기') && disabled(re, '폐기'), 'a reopen reason must not unlock drop');
-    const drop = drawPanel(detail({ lane: 'done' }), { drop: 'not needed' });
-    assert.equal(text(drop, 'kanban-reopen'), '');
-    assert.ok(disabled(drop, '다시 열기 — 결정 대기') && !disabled(drop, '폐기'), 'a drop reason must not unlock reopen');
-  });
-  test('a stalled doing card — the unstall button with the silent hours', () => {
+  test('todo and doing — a person can only drop it; stalled — unstall too, with the silent hours', () => {
+    assert.deepEqual(buttons(drawPanel(detail({ lane: 'todo' }))), ['폐기']);
+    assert.deepEqual(buttons(drawPanel(detail({ lane: 'doing' }))), ['폐기']);
     const h = drawPanel(detail({ lane: 'doing', stalled: true, silentHours: 26.5 }));
-    assert.ok(h.includes('26.5시간 소식 없음') && h.includes('풀기 — 등록/대기로'));
+    assert.deepEqual(buttons(h), ['풀기 — 등록/대기로', '폐기']);
+    assert.ok(h.includes('26.5시간 소식 없음'));
+  });
+  test('one box at a time — it shows and writes the text of its own move only', () => {
+    const notes: Notes = { reject: 'use 422', drop: 'not needed', reopen: 'look again' };
+    for (const [form, lane, send] of [['reject', 'review', '반려하기'], ['drop', 'review', '폐기하기'], ['reopen', 'done', '다시 열기'], ['drop', 'done', '폐기하기']] as const) {
+      const h = drawPanel(detail({ lane }), { form, notes });
+      assert.deepEqual([...h.matchAll(/<textarea[^>]*>([^<]*)<\/textarea>/g)].map((m) => m[1]), [notes[form]], `${form} · ${lane}`);
+      assert.deepEqual(buttons(h), [send, '취소']);
+      assert.equal(typedInto(detail({ lane }), form), form);
+    }
+  });
+  test('after a move — what happened and the next waiting card; no next while this one waits, or after a refusal', () => {
+    const msg = { ok: true, text: 'K-14 승인 — 지금 승인 완료' };
+    assert.ok(buttons(drawPanel(detail({ lane: 'done' }), { msg, waiting: 2 })).includes('다음 카드(2)'));
+    assert.ok(!drawPanel(detail({ lane: 'done' }), { msg, waiting: 0 }).includes('다음 카드'));
+    assert.ok(!drawPanel(detail({}), { msg, waiting: 2 }).includes('다음 카드'));
+    const refused = drawPanel(detail({ lane: 'done' }), { msg: { ok: false, text: 'the server said no' }, waiting: 2 });
+    assert.ok(refused.includes('the server said no') && !refused.includes('다음 카드'));
+  });
+  test('while a move is being sent no button starts another', () => {
+    for (const d of [detail({}), detail({ lane: 'done' }), detail({ lane: 'doing', stalled: true, silentHours: 26.5 })]) {
+      const decision = drawPanel(d, { busy: true }).split('</ol>')[1];
+      assert.equal(decision.match(/<button/g)?.length, decision.match(/<button[^>]* disabled=""/g)?.length);
+    }
   });
   test('history lines — action names and the person', () => {
     const h = drawPanel(detail({}, [

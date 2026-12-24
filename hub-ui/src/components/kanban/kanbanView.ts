@@ -89,18 +89,35 @@ export interface CardDetail {
 export const WIP_DOING_PER_AGENT = 3;
 export const WIP_REVIEW_BOARD = 10;
 
-// ─── Filters ─────────────────────────────
+// ─── Titles ─────────────────────────────
 
-export type Mode = 'all' | 'review' | 'stalled';
+/** Tags that name a person: work the reader of the dashboard does. Drawn in the colour of a person's to-do. */
+const PERSON_TAGS = new Set(['사용자', '사람', '소유자', 'user', 'owner', 'person', 'human']);
+export const isPersonTag = (tag: string): boolean => PERSON_TAGS.has(tag.toLowerCase());
 
-export interface Filter {
-  mode: Mode;
-  query: string;
-  /** '' = every agent */
-  agent: string;
+/**
+ * Agents write who does a card in front of its title: `[web · user] Title`. The board shows that part as tags. It is only text —
+ * the card has no such field, and some boards put other words there.
+ */
+export function splitTitle(title: string): { tags: string[]; text: string } {
+  const m = /^\s*\[([^[\]]{1,60})\]\s*(\S[\s\S]*)$/.exec(title);
+  const tags = m ? [...new Set(m[1].split(/\s*[·,]\s*/).map((s) => s.trim()).filter(Boolean))] : [];
+  return m && tags.length ? { tags, text: m[2] } : { tags: [], text: title };
 }
 
-export const NO_FILTER: Filter = { mode: 'all', query: '', agent: '' };
+/** `shop-app-api-a` → `api-a` inside workspace `shop-app` … the part of an agent id that tells agents of one workspace apart. */
+export const shortAgent = (id: string, workspace: string): string =>
+  id.startsWith(`${workspace}-`) && id.length > workspace.length + 1 ? id.slice(workspace.length + 1) : id;
+
+// ─── Filters ─────────────────────────────
+
+export interface Filter {
+  query: string;
+  /** '' = everyone · `tag:<tag in the title>` · `agent:<holder or maker>` */
+  who: string;
+}
+
+export const NO_FILTER: Filter = { query: '', who: '' };
 
 /** A card matches the text query by number (`12` · `#12` · `k-12`), title or the agents on it. */
 export function matchesQuery(c: CardSummary, query: string): boolean {
@@ -112,18 +129,35 @@ export function matchesQuery(c: CardSummary, query: string): boolean {
 }
 
 export function matches(c: CardSummary, f: Filter): boolean {
-  if (f.mode === 'review' && c.lane !== 'review') return false;
-  if (f.mode === 'stalled' && !c.stalled) return false;
-  if (f.agent && c.holder !== f.agent && c.createdBy !== f.agent) return false;
+  if (f.who.startsWith('tag:') && !splitTitle(c.title).tags.includes(f.who.slice(4))) return false;
+  if (f.who.startsWith('agent:') && c.holder !== f.who.slice(6) && c.createdBy !== f.who.slice(6)) return false;
   return matchesQuery(c, f.query);
 }
 
-/** Cards per lane, in the server's order (oldest first in each lane). */
-export function lanesOf(cards: readonly CardSummary[], f: Filter): Record<Lane, CardSummary[]> {
-  const out = Object.fromEntries(LANES.map((l) => [l, [] as CardSummary[]])) as Record<Lane, CardSummary[]>;
-  for (const c of cards) if (matches(c, f)) out[c.lane].push(c);
+/** What the tabs over the cards pick: a lane, or the stalled cards (they are in doing). */
+export type LaneTab = Lane | 'stalled';
+export const LANE_TABS: readonly LaneTab[] = [...LANES, 'stalled'];
+
+/** Cards per tab, in the server's order (oldest first in each lane). */
+export function tabsOf(cards: readonly CardSummary[], f: Filter): Record<LaneTab, CardSummary[]> {
+  const out = Object.fromEntries(LANE_TABS.map((l) => [l, [] as CardSummary[]])) as Record<LaneTab, CardSummary[]>;
+  for (const c of cards) {
+    if (!matches(c, f)) continue;
+    out[c.lane].push(c);
+    if (c.stalled) out.stalled.push(c);
+  }
   return out;
 }
+
+/** The tab a board opens on: the lane of the card in the address, else what waits for a person, else the first lane with cards. */
+export function firstTab(view: Pick<BoardView, 'cards' | 'counts'>, card: number | null): LaneTab {
+  const open = card === null ? undefined : view.cards.find((c) => c.id === card);
+  if (open) return open.lane;
+  return (['review', 'todo', 'doing', 'done'] as const).find((l) => view.counts[l] > 0) ?? 'todo';
+}
+
+/** The next card waiting for a person after `current` — the one that waited longest. */
+export const waitingAfter = (cards: readonly CardSummary[], current: number): CardSummary[] => cards.filter((c) => c.lane === 'review' && c.id !== current);
 
 /** Agents for the filter menu — holders and agent makers, sorted. */
 export function agentsOf(cards: readonly CardSummary[]): string[] {
@@ -133,6 +167,13 @@ export function agentsOf(cards: readonly CardSummary[]): string[] {
     if (c.origin === 'agent') s.add(c.createdBy);
   }
   return [...s].sort();
+}
+
+/** Tags for the filter menu, the most used first. */
+export function tagsOf(cards: readonly CardSummary[]): string[] {
+  const n = new Map<string, number>();
+  for (const c of cards) for (const tag of splitTitle(c.title).tags) n.set(tag, (n.get(tag) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag]) => tag);
 }
 
 // ─── What a person can do with a card ─────────────────────────────
@@ -163,17 +204,13 @@ export type PersonAction = 'approve' | 'reject' | 'drop' | 'reopen' | 'unstall';
 export const needsNote = (action: PersonAction): boolean =>
   action === 'reject' || action === 'drop' || action === 'reopen';
 
-/** The panel's text boxes. An approved card shows two at once (reopen · drop), so each keeps its own text. */
-export type NoteBox = 'decide' | 'reopen' | 'drop';
-export type Notes = Record<NoteBox, string>;
-export const NO_NOTES: Notes = { decide: '', reopen: '', drop: '' };
+/** The moves with a text of their own. The panel opens one form at a time, and what was typed for one never goes with another. */
+export type NoteAction = 'reject' | 'drop' | 'reopen';
+export type Notes = Record<NoteAction, string>;
+export const NO_NOTES: Notes = { reject: '', drop: '', reopen: '' };
 
-/** The box whose text goes with a move: in review one box serves approve, reject and drop; unstall sends none. */
-export function noteBoxOf(action: PersonAction, lane: Lane): NoteBox | null {
-  if (action === 'unstall') return null;
-  if (action === 'reopen') return 'reopen';
-  return lane === 'review' ? 'decide' : 'drop';
-}
+/** The text sent with a move — approve and unstall send none. */
+export const noteOf = (action: PersonAction, notes: Notes): string => (action === 'approve' || action === 'unstall' ? '' : notes[action].trim());
 
 // ─── Addresses ─────────────────────────────
 
@@ -230,11 +267,91 @@ export function boardGroups(
   return { groups: [...groups].map(([ws, list]) => ({ workspace: ws, boards: list })), archived };
 }
 
-/** The lane bar of a board card — every lane with its share of the cards (0 when the board is empty). */
-export function laneShares(counts: Record<Lane, number>): { lane: Lane; n: number; pct: number }[] {
-  const total = LANES.reduce((n, l) => n + counts[l], 0);
-  return LANES.map((lane) => ({ lane, n: counts[lane], pct: total ? (counts[lane] / total) * 100 : 0 }));
+/** Lanes of the progress bar, finished first. Dropped cards are not in the progress, so they are not in the bar. */
+export const METER_LANES = ['done', 'review', 'doing', 'todo'] as const;
+export const meterText = (counts: Record<Lane, number>): string => METER_LANES.map((l) => `${laneName(l)} ${counts[l]}`).join(' · ');
+
+/** run = a card in doing or review · rest = some done, nothing going on · new = nothing done yet · end = every card done */
+export type BoardState = 'run' | 'rest' | 'new' | 'end';
+export function boardState(b: Pick<BoardSummary, 'counts' | 'progress'>): BoardState {
+  if (b.progress.total > 0 && b.progress.done === b.progress.total) return 'end';
+  if (b.counts.doing + b.counts.review > 0) return 'run';
+  return b.progress.done > 0 ? 'rest' : 'new';
 }
+
+/** The chips over the board list */
+export const BOARD_PICKS = ['all', 'review', 'stalled', 'run', 'rest', 'new', 'end'] as const;
+export type BoardPick = (typeof BOARD_PICKS)[number];
+export function inPick(b: BoardSummary, pick: BoardPick): boolean {
+  if (pick === 'all') return true;
+  if (pick === 'review') return b.counts.review > 0;
+  if (pick === 'stalled') return b.stalledCount > 0;
+  return boardState(b) === pick;
+}
+
+export const BOARD_SORTS = ['waiting', 'progress', 'name'] as const;
+export type BoardSort = (typeof BOARD_SORTS)[number];
+const RANK: Record<BoardState, number> = { run: 1, rest: 2, new: 3, end: 4 };
+const waitingOf = (b: BoardSummary) => b.counts.review + b.stalledCount;
+/** waiting = what a person has to look at first, then boards at work, resting, not started, finished */
+export function sortBoards(boards: readonly BoardSummary[], sort: BoardSort): BoardSummary[] {
+  const rank = (b: BoardSummary) => (waitingOf(b) > 0 ? 0 : RANK[boardState(b)]);
+  const by: Record<BoardSort, (a: BoardSummary, b: BoardSummary) => number> = {
+    waiting: (a, b) => rank(a) - rank(b) || waitingOf(b) - waitingOf(a),
+    progress: (a, b) => (b.progress.percent ?? -1) - (a.progress.percent ?? -1),
+    name: (a, b) => boardName(a).localeCompare(boardName(b)),
+  };
+  return [...boards].sort(by[sort]);
+}
+
+/** What a person set on the board list */
+export interface ListView {
+  query: string;
+  pick: BoardPick;
+  sort: BoardSort;
+  /** one line per board instead of cards */
+  rows: boolean;
+  /** folded workspaces */
+  folded: string[];
+}
+export const LIST_VIEW: ListView = { query: '', pick: 'all', sort: 'waiting', rows: false, folded: [] };
+
+export interface BoardListing {
+  /** open boards before any filter, and their workspaces */
+  total: number;
+  workspaces: number;
+  shown: number;
+  picks: Record<BoardPick, number>;
+  groups: { workspace: string; boards: BoardSummary[]; review: number }[];
+  archived: BoardSummary[];
+}
+
+/** The list a person sees. The chips count what the search leaves; archived boards follow the search and show under "all" only. */
+export function boardListing(boards: readonly BoardSummary[], workspace: string | null, view: ListView): BoardListing {
+  const { groups, archived } = boardGroups(boards, workspace);
+  const q = view.query.trim().toLowerCase();
+  const found = (b: BoardSummary) => !q || [b.workspace, boardName(b), b.purpose ?? '', b.owner].some((s) => s.toLowerCase().includes(q));
+  const open = groups.flatMap((g) => g.boards);
+  const pool = open.filter(found);
+  const shown = groups
+    .map((g) => {
+      const list = sortBoards(g.boards.filter((b) => found(b) && inPick(b, view.pick)), view.sort);
+      return { workspace: g.workspace, boards: list, review: list.reduce((n, b) => n + b.counts.review, 0) };
+    })
+    .filter((g) => g.boards.length > 0);
+  return {
+    total: open.length,
+    workspaces: groups.length,
+    shown: shown.reduce((n, g) => n + g.boards.length, 0),
+    picks: Object.fromEntries(BOARD_PICKS.map((k) => [k, pool.filter((b) => inPick(b, k)).length])) as Record<BoardPick, number>,
+    groups: shown,
+    archived: view.pick === 'all' ? archived.filter(found) : [],
+  };
+}
+
+/** Card columns that fit in `width` pixels */
+export const BOARD_GAP = 12;
+export const columnsFor = (width: number): number => Math.max(1, Math.floor((width + BOARD_GAP) / (320 + BOARD_GAP)));
 
 /** Participant changes for PATCH: who to add and remove — the owner agent always stays. */
 export function memberDiff(current: readonly string[], chosen: readonly string[], owner: string): { add: string[]; remove: string[] } {
@@ -299,7 +416,7 @@ export function wipText(w: WipWarnings): string {
 
 export function progressText(p: BoardView['progress']): string {
   const L = t().kanban.page;
-  return p.percent === null ? L.progressNone : L.progress(p.done, p.total, p.percent);
+  return p.percent === null ? L.progressNone : L.progress(p.done, p.total);
 }
 
 /** The refusal message the server sent (it is in the dashboard's language), or the fallback. */

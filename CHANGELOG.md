@@ -7,6 +7,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+The Kanban tab has new screens. No database migration.
+
+### Added
+
+- The board list can be searched, narrowed by state (to decide, stalled, under way, paused, not started, finished), ordered, and shown
+  as one line per board. A workspace can be folded.
+- Tags on cards: a `[name]` in front of a card's title is shown as a tag, and a board can be narrowed to one. Nothing changes for agents;
+  the title is stored as it was written.
+- "Next card" in the card panel opens the next card waiting for a decision.
+
+### Changed
+
+- A board shows one lane at a time, with a button per lane and one for stalled cards. It opens on the cards waiting for a decision when
+  there are any. A search still looks in every lane. Lanes no longer get narrow when a card is open, and a phone needs no sideways scroll.
+- The decision buttons stay in view at the bottom of the card panel. Reject, drop and reopen open one text box each.
+- An approval has no comment box any more. Reject still needs one.
+
+### Fixed
+
+- Typing a reason to reopen an approved card also filled in the reason to drop it, and turned that button on.
+
 ## [0.3.1] - 2026-12-23
 
 A hub installed for one PC can move to the LAN. No database migration.

@@ -5,7 +5,7 @@ import { usePolledResource } from '../../hooks/usePolledResource';
 import { LIVE_DEPS } from '../../live/changes';
 import { hashForKanbanReport } from '../../nav/menu';
 import { t } from '../../i18n';
-import { BoardListView } from '../kanban/Boards';
+import { BoardListView } from '../kanban/BoardList';
 import { boardName, type HubBoardList } from '../kanban/kanbanView';
 
 export default function KanbanReportBoards({ workspace, onOpen }: { workspace: string; onOpen: (board: number, name: string) => void }) {
@@ -49,7 +49,7 @@ export function KanbanReportBoardsView({
   const L = t().reports.kanban;
   return (
     <div>
-      <p className="px-3 pt-3 text-xs text-gray-400">{L.boardsHint}</p>
+      <p className="px-4 md:px-6 pt-4 text-sm text-frame-muted">{L.boardsHint}</p>
       <BoardListView
         hub={hub}
         workspace={workspace}

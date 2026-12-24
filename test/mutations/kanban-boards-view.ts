@@ -1,6 +1,6 @@
 // Kanban boards on the dashboard (plan v4 · step 2d) — the board list keeps archived boards apart, a participant change never
 // drops the owner agent, a board address carries the open card, a report address carries its board, the workspace picker
-// counts open boards only and a search shows the workspaces the Kanban tab folds.
+// counts open boards only and a search shows the workspaces the Kanban tab folds; the list's states, chips and order.
 import type { MutationBundle } from './types';
 
 const V = 'hub-ui/src/components/kanban/kanbanView.ts';
@@ -46,6 +46,30 @@ export default {
       name: 'a report address loses its board',
       edits: [{ file: M, from: "  return workspace ? { workspace, board: board !== null && Number.isSafeInteger(board) ? board : null } : null;", to: '  return workspace ? { workspace, board: null } : null;' }],
       expect: [/round trip, on the Reports tab/],
+    },
+    {
+      id: 'KBV7',
+      name: 'an empty board counts as finished',
+      edits: [{ file: V, from: 'if (b.progress.total > 0 && b.progress.done === b.progress.total)', to: 'if (b.progress.done === b.progress.total)' }],
+      expect: [/the state of a board/],
+    },
+    {
+      id: 'KBV8',
+      name: 'the chips ignore the search',
+      edits: [{ file: V, from: 'pool.filter((b) => inPick(b, k)).length', to: 'open.filter((b) => inPick(b, k)).length' }],
+      expect: [/chips count what the search leaves/],
+    },
+    {
+      id: 'KBV9',
+      name: 'archived boards show under every chip',
+      edits: [{ file: V, from: "archived: view.pick === 'all' ? archived.filter(found) : [],", to: 'archived: archived.filter(found),' }],
+      expect: [/archived boards follow the search/],
+    },
+    {
+      id: 'KBV10',
+      name: 'a board with a stalled card does not come first',
+      edits: [{ file: V, from: 'const waitingOf = (b: BoardSummary) => b.counts.review + b.stalledCount;', to: 'const waitingOf = (b: BoardSummary) => b.counts.review;' }],
+      expect: [/order — what waits for a person first/],
     },
   ],
 } satisfies MutationBundle;

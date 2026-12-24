@@ -656,20 +656,21 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
   await B.waitText(S.kanban.boards.release.name);
   await B.shot('kanban-boards', {
     width: 1440,
-    height: 480,
-    marks: [{ sel: 'button[aria-haspopup="listbox"]', dx: 160 }, { sel: 'a[data-board]', text: S.kanban.boards.release.name }, { sel: 'section button', text: L('+ 새 보드', '+ New board') }],
+    height: 540,
+    marks: [{ sel: 'button[aria-haspopup="listbox"]', dx: 160 }, { sel: 'a[data-board]', text: S.kanban.boards.release.name }, { sel: 'section button', text: L('새 보드', 'New board') }],
   });
   await B.click('button[aria-haspopup="listbox"]');
   await B.waitText(L('전체 워크스페이스', 'Every workspace'));
   await B.shot('workspace-picker', { width: 1440, height: 480, clip: 'div:has(> div > input[role="combobox"])', pad: 48 });
   await B.click('li[role="option"]', WS);
   await B.click('a[data-board]', S.kanban.boards.release.name);
+  // the board opens on the cards in review
   await B.waitText(S.kanban.codes.title);
-  await B.click('button[aria-pressed]', S.kanban.paging.title);
+  await B.click('button[data-card]', S.kanban.paging.title);
   await B.waitText(S.kanban.paging.summary);
   await B.click('aside button', L('승인', 'Approve'));
   await B.waitText(L('— 지금 승인 완료', '— now Done'));
-  await B.click('button[aria-pressed]', S.kanban.codes.title);
+  await B.click('button[data-card]', S.kanban.codes.title);
   await B.waitText(S.kanban.codes.summary);
   await B.shot('kanban', { width: 1440, height: 860 });
   // The live report of this board (never stored · read only), opened from the Kanban tab

@@ -148,7 +148,7 @@ describe('where it opens', () => {
     assert.ok(folded.includes('aria-label="release 보드의 현황 리포트 열기"') && folded.includes('기본 보드'));
     assert.ok(!folded.includes('#/reports/kanban/kb/9') && draw(hub, true).includes('href="#/reports/kanban/kb/9"'), 'archived boards unfold');
     const none = draw({ ...hub, boards: [], archivedCount: 0 }, false);
-    for (const html of [folded, none]) assert.ok(!html.includes('+ 새 보드'), 'read only — no new board');
+    for (const html of [folded, none]) assert.ok(!html.includes('새 보드</button>') && !html.includes('type="search"'), 'read only — no new board, no tools');
   });
   test('the Kanban tab links to the report of its own board', () => {
     const board: BoardView = {
@@ -164,7 +164,7 @@ describe('where it opens', () => {
     };
     const noop = () => {};
     const html = renderToStaticMarkup(
-      createElement(KanbanBoard, { board, filter: NO_FILTER, onFilter: noop, selected: null, onOpen: noop, onNewCard: noop }),
+      createElement(KanbanBoard, { board, filter: NO_FILTER, onFilter: noop, tab: 'todo', onTab: noop, selected: null, onOpen: noop, onNewCard: noop, onEdit: noop, onArchive: noop }),
     );
     assert.ok(html.includes(`href="${hashForKanbanReport('kb', 7)}"`));
   });

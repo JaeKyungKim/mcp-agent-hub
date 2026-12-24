@@ -8,18 +8,21 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import {
+  LIST_VIEW,
+  NO_FILTER,
   NO_NOTES,
   boardName,
   hashForBoard,
-  laneShares,
-  NO_FILTER,
   type BoardSummary,
   type BoardView,
   type CardDetail,
   type HubBoardList,
+  type ListView,
 } from '../src/components/kanban/kanbanView';
-import { BoardCard, BoardHead, BoardListView } from '../src/components/kanban/Boards';
-import { CardPanelView, KanbanBoard } from '../src/components/kanban/KanbanPage';
+import { BoardCard, BoardListView, BoardRow } from '../src/components/kanban/BoardList';
+import { BoardHead } from '../src/components/kanban/Boards';
+import { CardPanelView } from '../src/components/kanban/CardPanel';
+import { KanbanBoard } from '../src/components/kanban/KanbanPage';
 
 const AT = '2026-12-22T09:30:00.000Z';
 const noop = () => {};
@@ -53,25 +56,55 @@ const HUB: HubBoardList = {
 };
 
 describe('the board list', () => {
-  test('drawn — waiting boards say so, a new board only for one workspace, archived folded', () => {
-    const one = renderToStaticMarkup(createElement(BoardListView, { hub: HUB, workspace: 'kb', showArchived: false, onToggleArchived: noop, onNew: noop }));
-    for (const s of ['보드 목록', '+ 새 보드', '결정 대기 2', '기본 보드', '보관한 보드 1 ▸']) assert.ok(one.includes(s), s);
-    assert.ok(!one.includes('data-board="5"'), 'archived stays folded');
-    assert.ok(one.indexOf('data-board="3"') < one.indexOf('data-board="1"'));
-    const all = renderToStaticMarkup(createElement(BoardListView, { hub: HUB, workspace: null, showArchived: true, onToggleArchived: noop }));
-    assert.ok(!all.includes('+ 새 보드'), 'every workspace — pick one to make a board');
-    assert.ok(all.includes('>other</h3>') && all.includes('data-board="5"'));
+  const draw = (workspace: string | null, over: Partial<Parameters<typeof BoardListView>[0]> = {}, view: Partial<ListView> = {}) =>
+    renderToStaticMarkup(createElement(BoardListView, { hub: HUB, workspace, showArchived: false, onToggleArchived: noop, view: { ...LIST_VIEW, ...view }, onView: noop, ...over }));
+  const drawn = (h: string) => [...h.matchAll(/data-board="(\d+)"/g)].map((m) => Number(m[1]));
+  test('drawn — waiting boards say so and come first, a new board only for one workspace, archived folded', () => {
+    const one = draw('kb', { onNew: noop });
+    for (const s of ['보드 목록', '보드 2개', '새 보드</button>', '결정 대기 2', '기본 보드', '보관한 보드 1']) assert.ok(one.includes(s), s);
+    assert.deepEqual(drawn(one), [3, 1], 'archived stays folded');
+    const all = draw(null, { showArchived: true });
+    assert.ok(!all.includes('새 보드</button>'), 'every workspace — pick one to make a board');
+    assert.ok(all.includes('워크스페이스 2곳, 보드 3개') && all.includes('data-group="other"'));
+    assert.deepEqual(drawn(all), [3, 1, 7, 5]);
+  });
+  test('chips count the boards by state — amber where something waits for a person', () => {
+    const chips = [...draw('kb').matchAll(/<button type="button" data-pick="(\w+)" aria-pressed="(\w+)" class="([^"]*)">([^<]*)<span[^>]*>(\d+)<\/span>/g)].map((m) => [m[4], Number(m[5]), m[2] === 'true', m[3].includes('bg-notice-bg')]);
+    assert.deepEqual(chips, [
+      ['전체', 2, true, false],
+      ['결정 대기', 2, false, true],
+      ['멈춤', 0, false, false],
+      ['하는 중', 2, false, false],
+      ['쉬는 중', 0, false, false],
+      ['시작 전', 0, false, false],
+      ['다 끝남', 0, false, false],
+    ]);
+  });
+  test('search, chip, fold and lines — what is drawn, how many of how many, and a way out when nothing matches', () => {
+    const found = draw(null, {}, { query: 'ops' });
+    assert.deepEqual(drawn(found), [7]);
+    assert.ok(found.includes('보드 3개 가운데 1개'));
+    const folded = draw(null, {}, { folded: ['kb'] });
+    assert.deepEqual(drawn(folded), [7]);
+    assert.ok(folded.includes('aria-expanded="false"') && folded.includes('결정 대기 카드 3장'), 'a folded workspace still says what waits');
+    const none = draw('kb', {}, { pick: 'end' });
+    assert.ok(none.includes('맞는 보드가 없습니다') && none.includes('조건 모두 지우기'));
+    assert.deepEqual(drawn(draw('kb', {}, { rows: true })), [3, 1]);
+  });
+  test('without a view to change (the Reports tab) — the boards only, no tools', () => {
+    const h = draw('kb', { onView: undefined });
+    assert.ok(!h.includes('type="search"') && !h.includes('data-pick=') && drawn(h).length === 2);
   });
   test('empty — how boards arrive', () => {
-    const none = renderToStaticMarkup(createElement(BoardListView, { hub: { ...HUB, boards: [] }, workspace: 'kb', showArchived: false, onToggleArchived: noop, onNew: noop }));
-    assert.ok(none.includes('create_kanban_board'));
+    assert.ok(draw('kb', { hub: { ...HUB, boards: [] }, onNew: noop }).includes('create_kanban_board'));
   });
-  test('a board card — lane bar shares, cards, progress, owner and participants; it opens the board', () => {
-    const h = renderToStaticMarkup(createElement(BoardCard, { board: b({ id: 4 }) }));
-    assert.ok(h.includes(`href="${hashForBoard('kb', 4)}"`));
-    for (const s of ['카드 8', '진행률 50%', '주인 kb-p-a', '참여자 2', '등록/대기 1 · 실행 중 2 · 결정 대기 1 · 승인 완료 4 · 드랍/폐기 0']) assert.ok(h.includes(s), s);
-    assert.deepEqual(laneShares({ todo: 0, doing: 0, review: 0, done: 0, dropped: 0 }).map((s) => s.pct), [0, 0, 0, 0, 0]);
-    assert.equal(laneShares({ todo: 1, doing: 1, review: 0, done: 2, dropped: 0 })[3].pct, 50);
+  test('a board as a card and as a line — progress, what waits, owner and participants; both open the board', () => {
+    for (const View of [BoardCard, BoardRow]) {
+      const h = renderToStaticMarkup(createElement(View, { board: b({ id: 4, purpose: 'ship it', stalledCount: 1 }) }));
+      assert.ok(h.includes(`href="${hashForBoard('kb', 4)}"`));
+      for (const s of ['>50<', '8장 중 4장 승인 완료', '결정 대기 1', '멈춤 1', '실행 중 2', '주인 p-a', '참여자 2', 'ship it', '승인 완료 4 · 결정 대기 1 · 실행 중 2 · 등록/대기 1']) assert.ok(h.includes(s), s);
+      assert.deepEqual([...h.matchAll(/data-lane="(\w+)"[^>]*style="flex:(\d+) 1 0"/g)].map((m) => [m[1], Number(m[2])]), [['done', 4], ['review', 1], ['doing', 2], ['todo', 1]], 'finished first, each as long as its cards');
+    }
   });
   test('the default board reads as "기본 보드" · a board a person made is owned by "사람"', () => {
     assert.equal(boardName({ name: 'default', isDefault: true }), '기본 보드');
@@ -81,13 +114,14 @@ describe('the board list', () => {
 });
 
 describe('one board', () => {
+  const NUMBERS = { counts: b({}).counts, progress: b({}).progress };
   test('the head — owner, participants (+ more), purpose, edit and archive', () => {
     const many = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8'];
-    const h = renderToStaticMarkup(createElement(BoardHead, { board: b({ participants: many, purpose: 'ship the next release' }), onEdit: noop, onArchive: noop }));
-    for (const s of ['← 보드 목록', 'release', 'kb-p-a', 'a1, a2, a3, a4, a5, a6 +2', 'ship the next release', '>고치기<', '>보관<']) assert.ok(h.includes(s), s);
+    const h = renderToStaticMarkup(createElement(BoardHead, { ...NUMBERS, board: b({ participants: many, purpose: 'ship the next release' }), onEdit: noop, onArchive: noop }));
+    for (const s of ['href="#/kanban"', '보드 목록', 'release', 'title="kb-p-a"', 'a1, a2, a3, a4, a5, a6 +2', 'ship the next release', '50%', '8장 중 4장 승인 완료', '>고치기<', '>보관<']) assert.ok(h.includes(s), s);
   });
   test('an archived board — no edit, "unarchive" instead of "archive", and it says it is read only', () => {
-    const h = renderToStaticMarkup(createElement(BoardHead, { board: b({ archived: true, archivedAt: AT }), onEdit: noop, onArchive: noop }));
+    const h = renderToStaticMarkup(createElement(BoardHead, { ...NUMBERS, board: b({ archived: true, archivedAt: AT }), onEdit: noop, onArchive: noop }));
     assert.ok(!h.includes('>고치기<') && h.includes('>꺼내기<') && h.includes('읽기만'));
   });
   test('an archived board has no new card button and its cards no decision buttons', () => {
@@ -102,9 +136,9 @@ describe('one board', () => {
       truncated: false,
       cards: [],
     };
-    const props = { board: view, filter: NO_FILTER, onFilter: noop, selected: null, onOpen: noop };
-    assert.ok(!renderToStaticMarkup(createElement(KanbanBoard, props)).includes('>+ 사람 지시 카드</button>'));
-    assert.ok(renderToStaticMarkup(createElement(KanbanBoard, { ...props, onNewCard: noop })).includes('>+ 사람 지시 카드</button>'));
+    const props = { board: view, filter: NO_FILTER, onFilter: noop, tab: 'todo' as const, onTab: noop, selected: null, onOpen: noop, onEdit: noop, onArchive: noop };
+    assert.ok(!renderToStaticMarkup(createElement(KanbanBoard, props)).includes('사람 지시 카드</button>'));
+    assert.ok(renderToStaticMarkup(createElement(KanbanBoard, { ...props, onNewCard: noop })).includes('사람 지시 카드</button>'));
     const detail: CardDetail = {
       ok: true,
       board: b({ archived: true }),
@@ -136,7 +170,7 @@ describe('one board', () => {
       },
     };
     const panel = (readOnly: boolean) =>
-      renderToStaticMarkup(createElement(CardPanelView, { detail, error: null, notes: NO_NOTES, onNote: noop, busy: false, msg: null, onAct: noop, onClose: noop, readOnly }));
+      renderToStaticMarkup(createElement(CardPanelView, { detail, error: null, notes: NO_NOTES, onNote: noop, form: null, onForm: noop, busy: false, msg: null, onAct: noop, onClose: noop, waiting: 0, onNext: noop, readOnly }));
     assert.ok(panel(false).includes('>승인<'));
     const ro = panel(true);
     assert.ok(!ro.includes('>승인<') && !ro.includes('>반려<') && ro.includes('보관한 보드의 카드'));

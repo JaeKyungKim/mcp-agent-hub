@@ -39,7 +39,7 @@ handoffs, shared context, block reports and a web dashboard, all through one MCP
 
 ![Flow tab: agents, what is waiting, a conversation thread and the activity history](docs/images/flow-en.png)
 
-![Kanban tab: a board with five lanes and the panel of a card waiting for a decision](docs/images/guide-kanban-en.png)
+![Kanban tab: the cards of a board that wait for a decision and the panel of one of them](docs/images/guide-kanban-en.png)
 
 ![A block report an agent registered, as the dashboard draws it](docs/images/report-en.png)
 

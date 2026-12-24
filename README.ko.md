@@ -39,7 +39,7 @@
 
 ![Flow 탭 — 에이전트 · 지금 기다리는 것 · 대화 줄기 · 실행 히스토리](docs/images/flow-ko.png)
 
-![Kanban 탭 — 다섯 칸 보드와 결정을 기다리는 카드의 패널](docs/images/guide-kanban-ko.png)
+![Kanban 탭 — 결정을 기다리는 카드들과 그중 하나를 연 패널](docs/images/guide-kanban-ko.png)
 
 ![에이전트가 등록한 블록 리포트를 대시보드가 그린 화면](docs/images/report-ko.png)
 

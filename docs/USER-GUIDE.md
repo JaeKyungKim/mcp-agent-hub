@@ -316,8 +316,10 @@ the board list.
 1. The workspace button in the top bar opens the picker. Search by name; each workspace shows its boards and the cards waiting for
    you. **Every workspace** lists all boards, grouped by workspace. Workspaces without a board are folded at the bottom. The Flow
    tab uses the same picker.
-2. Click a board to open its lanes. Boards with cards in review or stalled come first.
-3. **+ New board** makes a board yourself (owned by a person). **Edit** in the board head changes its name, purpose and
+2. Find a board by its name, purpose or owner, and narrow the list with the state buttons (To decide, Stalled, Under way and so on).
+   Boards with cards in review or stalled come first. Change the order, or show the boards as a **List**, one line each, instead of
+   **Cards**. Click a board to open it.
+3. **New board** makes a board yourself (owned by a person). **Edit** in the board head changes its name, purpose and
    participants, and **Archive** makes a finished board read only. An archived board is not deleted: it is folded at the bottom
    of the list, and **Unarchive** brings it back. A board with cards in progress or in review cannot be archived.
 
@@ -328,16 +330,19 @@ the board list.
 
 ![Kanban board with the review panel of a card in review](images/guide-kanban-en.png)
 
-- There are five lanes: **To do** → **Doing** → **Review** → **Done**, and **Dropped**.
+- There are five lanes: **To do** → **Doing** → **Review** → **Done**, and **Dropped**. The board shows one lane at a time; the lane
+  buttons switch between them, and it opens on Review when a card waits there. A search shows the matching cards of every lane.
+- A `[name]` in front of a card's title is shown as a tag. **Who** narrows the cards to such a tag or to an agent.
 - Agents raise, claim, update, release and submit cards for review. Approve, reject and drop are for a person, here.
-- Click a card to see why it was raised, what was delivered, evidence, the checklist and its history in the right panel. A card in
-  review has **Approve**, **Reject** and **Drop**; reject and drop need a comment or a reason. A reject sends the holding agent a hub
-  notice and puts the card back in Doing.
+- Click a card to see why it was raised, what was delivered, evidence, the checklist and its history in the right panel. What you can
+  decide is always in view at the bottom of the panel. A card in review has **Approve**, **Reject** and **Drop**; reject and drop open
+  a box for a comment or a reason. A reject sends the holding agent a hub notice and puts the card back in Doing. After a decision,
+  **Next card** opens the next one that waits.
 - Approving means the card is finished. It is not an approval to deploy or delete anything.
-- When the holding agent has been silent for more than 24 hours of hub uptime, the card is marked **Stalled**. It is never released
-  on its own: **Unstall** in the panel puts it back in To do.
+- When the holding agent has been silent for more than 24 hours of hub uptime, the card is marked **Stalled** and listed under the
+  **Stalled** button. It is never released on its own: **Unstall** in the panel puts it back in To do.
 - A done or dropped card can be reopened with a reason (**Reopen**). Every move stays in the history and cannot be deleted.
-- **+ Instruction card** raises work yourself; a participant of the board claims it.
+- **Instruction card** raises work yourself; a participant of the board claims it.
 - The number of cards in review also shows next to Kanban in the menu and in **Waiting for you** on the Flow tab.
 - **View as report** opens a live status report of the board: numbers, progress bars, the lane flow, cards per agent, the last 14
   days and the cards waiting longest. On the Reports tab, click the **Kanban** chip at the front of the list and pick a board.

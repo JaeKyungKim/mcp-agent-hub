@@ -11,13 +11,24 @@ import {
   agentsOf,
   cardIdFromHash,
   hashForCard,
-  lanesOf,
+  boardListing,
+  boardState,
+  columnsFor,
+  firstTab,
+  isPersonTag,
   matches,
   needsNote,
-  noteBoxOf,
+  noteOf,
   progressText,
   serverMessage,
+  shortAgent,
+  sortBoards,
+  splitTitle,
+  tabsOf,
+  tagsOf,
+  waitingAfter,
   wipText,
+  LIST_VIEW,
   NO_FILTER,
   boardGroups,
   hashForBoard,
@@ -102,11 +113,12 @@ describe('② which buttons a card gets', () => {
     );
     assert.match(read('../../src/kanban/rules.ts'), /NOTE_REQUIRED[^=]*= new Set\(\['reject', 'drop', 'reopen'\]\)/);
   });
-  test('each move sends its own box — in review one box is shared, a drop elsewhere and a reopen have their own, unstall none', () => {
-    for (const a of ['approve', 'reject', 'drop'] as const) assert.equal(noteBoxOf(a, 'review'), 'decide');
-    for (const lane of ['todo', 'doing', 'done'] as const) assert.equal(noteBoxOf('drop', lane), 'drop');
-    for (const lane of ['done', 'dropped'] as const) assert.equal(noteBoxOf('reopen', lane), 'reopen');
-    assert.equal(noteBoxOf('unstall', 'doing'), null);
+  test('each move sends the text typed for it, trimmed — approve and unstall send none', () => {
+    const notes = { reject: ' use 422 ', drop: 'not needed', reopen: '' };
+    assert.deepEqual(
+      (['approve', 'reject', 'drop', 'reopen', 'unstall'] as const).map((a) => noteOf(a, notes)),
+      ['', 'use 422', 'not needed', '', ''],
+    );
   });
 });
 
@@ -122,17 +134,48 @@ describe('③ filters and lanes', () => {
     assert.deepEqual(cards.filter((c) => matches(c, { ...NO_FILTER, query: 'paging' })).map((c) => c.id), [12]);
     assert.deepEqual(cards.filter((c) => matches(c, { ...NO_FILTER, query: 'p-b' })).map((c) => c.id), [12]);
   });
-  test('modes — waiting for me = review lane · stalled = stall marks', () => {
-    assert.deepEqual(cards.filter((c) => matches(c, { ...NO_FILTER, mode: 'review' })).map((c) => c.id), [12]);
-    assert.deepEqual(cards.filter((c) => matches(c, { ...NO_FILTER, mode: 'stalled' })).map((c) => c.id), [7]);
-    assert.deepEqual(cards.filter((c) => matches(c, { ...NO_FILTER, agent: 'kb-p-b' })).map((c) => c.id), [12]);
+  test('who — an agent on the card, or a tag in front of the title (never the same word later in it)', () => {
+    assert.deepEqual(cards.filter((c) => matches(c, { ...NO_FILTER, who: 'agent:kb-p-b' })).map((c) => c.id), [12]);
+    const tagged = [card({ id: 1, title: '[web · user] Refund screen' }), card({ id: 2, title: '[api] web hooks' }), card({ id: 3, title: 'web' })];
+    assert.deepEqual(tagged.filter((c) => matches(c, { ...NO_FILTER, who: 'tag:web' })).map((c) => c.id), [1]);
+    assert.deepEqual(tagsOf([...tagged, card({ id: 4, title: '[api] Paging' })]), ['api', 'user', 'web'], 'the most used first');
   });
-  test('lanes keep the server order and every lane is there', () => {
-    const lanes = lanesOf(cards, NO_FILTER);
-    assert.deepEqual(Object.keys(lanes), [...LANES]);
-    assert.deepEqual(lanes.doing.map((c) => c.id), [3, 7]);
-    assert.deepEqual(lanes.done, []);
+  test('tabs keep the server order, every lane is there, and stalled cards have a tab of their own', () => {
+    const tabs = tabsOf(cards, NO_FILTER);
+    assert.deepEqual(Object.keys(tabs), [...LANES, 'stalled']);
+    assert.deepEqual(tabs.doing.map((c) => c.id), [3, 7]);
+    assert.deepEqual(tabs.stalled.map((c) => c.id), [7]);
+    assert.deepEqual(tabs.done, []);
     assert.deepEqual(agentsOf(cards), ['kb-p-a', 'kb-p-b']);
+  });
+  test('a board opens on what waits for a person — else the first lane with cards; a card in the address brings its lane', () => {
+    const at = (over: Partial<Record<(typeof LANES)[number], number>>) => ({ cards, counts: { todo: 0, doing: 0, review: 0, done: 0, dropped: 0, ...over } });
+    assert.equal(firstTab(at({ todo: 9, review: 1 }), null), 'review');
+    assert.equal(firstTab(at({ todo: 2, doing: 3 }), null), 'todo');
+    assert.equal(firstTab(at({ doing: 3, done: 1 }), null), 'doing');
+    assert.equal(firstTab(at({}), null), 'todo');
+    assert.equal(firstTab(at({ review: 1 }), 3), 'doing');
+    assert.equal(firstTab(at({ review: 1 }), 999), 'review', 'a card that is not on the board');
+  });
+  test('the next card — others in review, the longest wait first', () => {
+    const q = [card({ id: 5, lane: 'review' }), card({ id: 6, lane: 'doing' }), card({ id: 8, lane: 'review' })];
+    assert.deepEqual(waitingAfter(q, 5).map((c) => c.id), [8]);
+    assert.deepEqual(waitingAfter(q, 1).map((c) => c.id), [5, 8]);
+  });
+});
+
+describe('titles and agent names', () => {
+  test('tags in front of a title — split at · and , · a title that is only brackets, or has them later, stays whole', () => {
+    assert.deepEqual(splitTitle('[web · user] T1 — Refund'), { tags: ['web', 'user'], text: 'T1 — Refund' });
+    assert.deepEqual(splitTitle('[a, a]  b'), { tags: ['a'], text: 'b' });
+    for (const s of ['Refund [web]', '[web]', '[] x', '[ · ] x', 'x']) assert.deepEqual(splitTitle(s), { tags: [], text: s }, s);
+    assert.ok(isPersonTag('사용자') && isPersonTag('User') && !isPersonTag('web'));
+  });
+  test('an agent id without its own workspace in front', () => {
+    assert.equal(shortAgent('kb-p-a', 'kb'), 'p-a');
+    assert.equal(shortAgent('other-p-a', 'kb'), 'other-p-a');
+    assert.equal(shortAgent('kb-', 'kb'), 'kb-');
+    assert.equal(shortAgent('user', 'kb'), 'user');
   });
 });
 
@@ -151,8 +194,8 @@ describe('⑤ texts', () => {
     assert.equal(wipText({ doingOver: [{ agent: 'kb-p-a', count: 4 }], reviewOver: 11 }), 'WIP — kb-p-a 실행 중 4장(기준 3) · WIP — 결정 대기 11장(기준 10)');
   });
   test('progress — an empty board says so instead of 0% or 100%', () => {
-    assert.equal(progressText({ done: 5, total: 17, percent: 29 }), '진행률 29% · 승인 완료 5 ÷ 17(폐기 뺀 전체)');
-    assert.equal(progressText({ done: 0, total: 0, percent: null }), '진행률 — 셀 카드가 없습니다');
+    assert.equal(progressText({ done: 5, total: 17, percent: 29 }), '17장 중 5장 승인 완료');
+    assert.equal(progressText({ done: 0, total: 0, percent: null }), '셀 카드가 없습니다');
   });
   test("a refusal shows the server's own message", () => {
     assert.equal(serverMessage({ response: { data: { error: 'note_required', message: '반려에는 코멘트가 필요합니다' } } }, 'fallback'), '반려에는 코멘트가 필요합니다');
@@ -218,8 +261,50 @@ describe('board list and participants', () => {
   test('every workspace — grouped by workspace', () => {
     assert.deepEqual(boardGroups(HUB.boards, null).groups.map((x) => x.workspace), ['kb', 'other']);
   });
-  test('every workspace — grouped by workspace', () => {
-    assert.deepEqual(boardGroups(HUB.boards, null).groups.map((x) => x.workspace), ['kb', 'other']);
+  const st = (over: Partial<Record<(typeof LANES)[number], number>>, more: Partial<BoardSummary> = {}) => {
+    const counts = { todo: 0, doing: 0, review: 0, done: 0, dropped: 0, ...over };
+    const total = counts.todo + counts.doing + counts.review + counts.done;
+    return b({ counts, progress: { done: counts.done, total, percent: total ? Math.round((counts.done / total) * 100) : null }, ...more });
+  };
+  test('the state of a board — finished only when every counted card is done, and an empty board is not', () => {
+    assert.equal(boardState(st({ done: 3, dropped: 2 })), 'end');
+    assert.equal(boardState(st({ done: 3, review: 1 })), 'run');
+    assert.equal(boardState(st({ done: 3, todo: 1 })), 'rest');
+    assert.equal(boardState(st({ todo: 4 })), 'new');
+    assert.equal(boardState(st({})), 'new');
+    assert.equal(boardState(st({ dropped: 2 })), 'new');
+  });
+  const many = [
+    st({ done: 5 }, { id: 1, name: 'a finished' }),
+    st({ todo: 5 }, { id: 2, name: 'b new' }),
+    st({ doing: 2 }, { id: 5, name: 'e run' }),
+    st({ doing: 1, done: 1 }, { id: 3, name: 'c run', stalledCount: 1 }),
+    st({ review: 3 }, { id: 4, name: 'd waits', workspace: 'other' }),
+  ];
+  const ids = (l: ReturnType<typeof boardListing>) => l.groups.flatMap((g) => g.boards.map((x) => x.id));
+  test('order — what waits for a person first, then at work, not started, finished · by progress · by name', () => {
+    assert.deepEqual(sortBoards(many, 'waiting').map((x) => x.id), [4, 3, 5, 2, 1]);
+    assert.deepEqual(sortBoards(many, 'progress').map((x) => x.id), [1, 3, 2, 5, 4]);
+    assert.deepEqual(sortBoards(many, 'name').map((x) => x.id), [1, 2, 3, 4, 5]);
+  });
+  test('the list — chips count what the search leaves, groups without a match go, the total stays', () => {
+    const all = boardListing(many, null, LIST_VIEW);
+    assert.deepEqual([all.total, all.workspaces, all.shown], [5, 2, 5]);
+    assert.deepEqual(all.picks, { all: 5, review: 1, stalled: 1, run: 3, rest: 0, new: 1, end: 1 });
+    assert.deepEqual(all.groups.map((g) => [g.workspace, g.review]), [['kb', 0], ['other', 3]]);
+    const run = boardListing(many, null, { ...LIST_VIEW, query: 'RUN', pick: 'run' });
+    assert.deepEqual([ids(run), run.picks.all, run.picks.end, run.shown, run.total], [[3, 5], 2, 0, 2, 5]);
+    assert.deepEqual(ids(boardListing(many, null, { ...LIST_VIEW, pick: 'stalled' })), [3]);
+    assert.deepEqual(ids(boardListing(many, 'kb', { ...LIST_VIEW, pick: 'review' })), []);
+  });
+  test('archived boards follow the search and show under "all" only — they are in no count', () => {
+    const l = boardListing(HUB.boards, 'kb', LIST_VIEW);
+    assert.deepEqual([l.total, l.picks.all, l.archived.map((x) => x.id)], [2, 2, [5]]);
+    assert.deepEqual(boardListing(HUB.boards, 'kb', { ...LIST_VIEW, query: 'tests' }).archived, []);
+    assert.deepEqual(boardListing(HUB.boards, 'kb', { ...LIST_VIEW, pick: 'review' }).archived, []);
+  });
+  test('card columns — one on a phone, as many as fit elsewhere', () => {
+    assert.deepEqual([300, 358, 651, 652, 1316].map(columnsFor), [1, 1, 1, 2, 4]);
   });
   test('participant changes — add and remove the difference; the owner agent always stays', () => {
     assert.deepEqual(memberDiff(['a', 'b'], ['b', 'c'], 'user'), { add: ['c'], remove: ['a'] });
