@@ -2,13 +2,13 @@
 // JSX, so outside the mutation runner — the button rules themselves are in kanban-view.test.ts (with a bundle).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { createElement } from 'react';
+import { Children, createElement, isValidElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { KanbanBoard, CardPanelView } from '../src/components/kanban/KanbanPage';
 import UserWaitingPanel from '../src/components/main/UserWaitingPanel';
 import { ReviewBadge } from '../src/nav/NavRail';
-import { NO_FILTER, type BoardView, type CardDetail, type CardSummary } from '../src/components/kanban/kanbanView';
+import { NO_FILTER, NO_NOTES, type BoardView, type CardDetail, type CardSummary, type NoteBox, type Notes } from '../src/components/kanban/kanbanView';
 
 const AT = '2026-12-21T09:30:00.000Z';
 const ago = (hours: number) => new Date(Date.parse(AT) - hours * 3600_000).toISOString();
@@ -69,8 +69,25 @@ const detail = (over: Partial<CardDetail['card']>, events: CardDetail['events'] 
   board: null,
   eventsTruncated: false,
 });
-const drawPanel = (d: CardDetail, note = '') =>
-  renderToStaticMarkup(createElement(CardPanelView, { detail: d, error: null, note, onNote: noop, busy: false, msg: null, onAct: noop, onClose: noop }));
+const drawPanel = (d: CardDetail, notes: Partial<Notes> = {}) =>
+  renderToStaticMarkup(createElement(CardPanelView, { detail: d, error: null, notes: { ...NO_NOTES, ...notes }, onNote: noop, busy: false, msg: null, onAct: noop, onClose: noop }));
+/** What typing in each textarea of the panel writes — the element tree itself (the panel body has no hooks) */
+const typeInEach = (d: CardDetail): Record<string, NoteBox> => {
+  const wrote: Record<string, NoteBox> = {};
+  let last: NoteBox | null = null;
+  const walk = (n: ReactNode): void =>
+    Children.forEach(n, (x) => {
+      if (!isValidElement<{ id?: string; children?: ReactNode; onChange?: (e: unknown) => void }>(x)) return;
+      if (x.type === 'textarea') {
+        last = null;
+        x.props.onChange?.({ target: { value: 'typed' } });
+        if (last) wrote[x.props.id ?? ''] = last;
+      }
+      walk(x.props.children);
+    });
+  walk(CardPanelView({ detail: d, error: null, notes: NO_NOTES, onNote: (box) => { last = box; }, busy: false, msg: null, onAct: noop, onClose: noop }));
+  return wrote;
+};
 const disabled = (html: string, label: string) => new RegExp(`<button[^>]*disabled=""[^>]*>${label}</button>`).test(html);
 
 describe('the board', () => {
@@ -101,15 +118,27 @@ describe('the review panel', () => {
     const h = drawPanel(detail({}));
     assert.ok(!disabled(h, '승인'), 'approve needs no note');
     assert.ok(disabled(h, '반려') && disabled(h, '폐기'), 'reject and drop wait for a note');
-    const withNote = drawPanel(detail({}), 'use 422');
+    const withNote = drawPanel(detail({}), { decide: 'use 422' });
     assert.ok(!disabled(withNote, '반려') && !disabled(withNote, '폐기'));
     for (const s of ['needed before v2', 'six endpoints', 'tests 48/48', 'report #12', '체크리스트 1/1', '배포 · 삭제의 승인이 아닙니다']) assert.ok(h.includes(s), `없다: ${s}`);
   });
   test('done — only reopen (to review) and drop; dropped — reopen to todo, no drop', () => {
-    const done = drawPanel(detail({ lane: 'done' }), 'again');
+    const done = drawPanel(detail({ lane: 'done' }), { reopen: 'again' });
     assert.ok(done.includes('다시 열기 — 결정 대기') && !done.includes('>승인<'));
-    const dropped = drawPanel(detail({ lane: 'dropped' }), 'again');
+    const dropped = drawPanel(detail({ lane: 'dropped' }), { reopen: 'again' });
     assert.ok(dropped.includes('다시 열기 — 등록/대기') && !dropped.includes('>폐기<'));
+  });
+  test('done — the reopen reason and the drop reason are two boxes: one neither fills nor unlocks the other', () => {
+    const boxes = typeInEach(detail({ lane: 'done' }));
+    assert.deepEqual(boxes, { 'kanban-reopen': 'reopen', 'kanban-drop': 'drop' });
+    const text = (h: string, id: string) => new RegExp(`<textarea id="${id}"[^>]*>([^<]*)</textarea>`).exec(h)?.[1];
+    const re = drawPanel(detail({ lane: 'done' }), { reopen: 'again' });
+    assert.equal(text(re, 'kanban-reopen'), 'again');
+    assert.equal(text(re, 'kanban-drop'), '');
+    assert.ok(!disabled(re, '다시 열기 — 결정 대기') && disabled(re, '폐기'), 'a reopen reason must not unlock drop');
+    const drop = drawPanel(detail({ lane: 'done' }), { drop: 'not needed' });
+    assert.equal(text(drop, 'kanban-reopen'), '');
+    assert.ok(disabled(drop, '다시 열기 — 결정 대기') && !disabled(drop, '폐기'), 'a drop reason must not unlock reopen');
   });
   test('a stalled doing card — the unstall button with the silent hours', () => {
     const h = drawPanel(detail({ lane: 'doing', stalled: true, silentHours: 26.5 }));

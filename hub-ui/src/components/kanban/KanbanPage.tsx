@@ -22,6 +22,7 @@ import { ageText } from '../main/mainView';
 import {
   LANES,
   NO_FILTER,
+  NO_NOTES,
   actionsFor,
   agentsOf,
   cardNo,
@@ -30,6 +31,7 @@ import {
   laneName,
   lanesOf,
   needsNote,
+  noteBoxOf,
   progressText,
   serverMessage,
   wipText,
@@ -41,6 +43,9 @@ import {
   type KanbanRoute,
   type Lane,
   type Mode,
+  type NoteBox,
+  type Notes,
+  type PersonAction,
 } from './kanbanView';
 import { API, btn, btnHuman, btnLine, btnMain, field } from './kanbanStyle';
 import { ArchiveDialog, BoardFormDialog, BoardHead, BoardList } from './Boards';
@@ -386,8 +391,6 @@ function CardTile({ card, selected, onOpen, nowMs }: { card: CardSummary; select
   );
 }
 
-type Act = 'approve' | 'reject' | 'drop' | 'reopen' | 'unstall';
-
 /** The right panel — reads the card, draws it (CardPanelView) and sends a person's move. */
 function CardPanel({
   workspace,
@@ -408,7 +411,7 @@ function CardPanel({
   const w = encodeURIComponent(workspace);
   const [detail, setDetail] = useState<CardDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [note, setNote] = useState('');
+  const [notes, setNotes] = useState<Notes>(NO_NOTES);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -431,17 +434,19 @@ function CardPanel({
   }, [w, id, boardAt, L.loadFail]);
 
   const act = useCallback(
-    async (action: Act) => {
+    async (action: PersonAction, lane: Lane) => {
       setBusy(true);
       setMsg(null);
       const base = `${API}/workspaces/${w}/kanban/cards/${id}`;
       try {
-        const body = note.trim() ? { note: note.trim() } : {};
+        const box = noteBoxOf(action, lane);
+        const note = box ? notes[box].trim() : '';
+        const body = note ? { note } : {};
         const r =
           action === 'approve' || action === 'reject' || action === 'drop'
             ? await axios.post<CardDetail>(`${base}/decide`, { verdict: action, ...body })
             : await axios.post<CardDetail>(`${base}/${action}`, body);
-        setNote('');
+        setNotes(NO_NOTES);
         setMsg({ ok: true, text: L.sent(t().kanban.event[action], cardNo(id), laneName(r.data.card.lane)) });
         onDone();
       } catch (e) {
@@ -450,7 +455,7 @@ function CardPanel({
         setBusy(false);
       }
     },
-    [w, id, note, onDone, L],
+    [w, id, notes, onDone, L],
   );
 
   return (
@@ -458,7 +463,17 @@ function CardPanel({
       aria-label={L.label}
       className="fixed inset-0 z-40 bg-gray-900 overflow-y-auto md:static md:z-auto md:w-[26rem] md:flex-shrink-0 md:border-l md:border-gray-700"
     >
-      <CardPanelView detail={detail} error={loadError} note={note} onNote={setNote} busy={busy} msg={msg} onAct={act} onClose={onClose} readOnly={readOnly} />
+      <CardPanelView
+        detail={detail}
+        error={loadError}
+        notes={notes}
+        onNote={(box, text) => setNotes((n) => ({ ...n, [box]: text }))}
+        busy={busy}
+        msg={msg}
+        onAct={act}
+        onClose={onClose}
+        readOnly={readOnly}
+      />
     </aside>
   );
 }
@@ -467,7 +482,7 @@ function CardPanel({
 export function CardPanelView({
   detail,
   error,
-  note,
+  notes,
   onNote,
   busy,
   msg,
@@ -477,11 +492,11 @@ export function CardPanelView({
 }: {
   detail: CardDetail | null;
   error: string | null;
-  note: string;
-  onNote: (s: string) => void;
+  notes: Notes;
+  onNote: (box: NoteBox, text: string) => void;
   busy: boolean;
   msg: { ok: boolean; text: string } | null;
-  onAct: (a: Act) => void;
+  onAct: (a: PersonAction, lane: Lane) => void;
   onClose: () => void;
   /** a card of an archived board — no buttons */
   readOnly?: boolean;
@@ -498,8 +513,11 @@ export function CardPanelView({
   if (!detail) return <>{head}<p className="px-4 py-2 text-xs text-gray-400">{error ?? t().kanban.page.loading}</p></>;
   const c = detail.card;
   const a = readOnly ? { decide: false, drop: false, reopen: null, unstall: false } : actionsFor(c);
-  const noNote = !note.trim();
-  const off = (x: Act) => busy || (needsNote(x) && noNote);
+  const off = (x: PersonAction) => {
+    const box = noteBoxOf(x, c.lane);
+    return busy || (needsNote(x) && !(box && notes[box].trim()));
+  };
+  const act = (x: PersonAction) => onAct(x, c.lane);
   return (
     <>
       {head}
@@ -583,7 +601,7 @@ export function CardPanelView({
         {a.unstall && (
           <div className="flex flex-col gap-2 border-t border-gray-700 pt-3">
             <span className="text-xs text-amber-100">{L.stalledLine(c.silentHours ?? 0)}</span>
-            <button type="button" disabled={off('unstall')} onClick={() => onAct('unstall')} className={`${btnHuman} h-11`}>
+            <button type="button" disabled={off('unstall')} onClick={() => act('unstall')} className={`${btnHuman} h-11`}>
               {L.unstall}
             </button>
           </div>
@@ -593,15 +611,15 @@ export function CardPanelView({
             <label className="text-[11px] text-gray-400" htmlFor="kanban-note">
               {L.noteLabel}
             </label>
-            <textarea id="kanban-note" rows={3} value={note} placeholder={L.notePlaceholder} onChange={(e) => onNote(e.target.value)} className={field} />
+            <textarea id="kanban-note" rows={3} value={notes.decide} placeholder={L.notePlaceholder} onChange={(e) => onNote('decide', e.target.value)} className={field} />
             <div className="grid grid-cols-3 gap-2">
-              <button type="button" disabled={busy} onClick={() => onAct('approve')} className={`${btn} h-11 bg-amber-500 text-black font-bold hover:bg-amber-400`}>
+              <button type="button" disabled={busy} onClick={() => act('approve')} className={`${btn} h-11 bg-amber-500 text-black font-bold hover:bg-amber-400`}>
                 {L.approve}
               </button>
-              <button type="button" disabled={off('reject')} onClick={() => onAct('reject')} className={`${btnHuman} h-11`}>
+              <button type="button" disabled={off('reject')} onClick={() => act('reject')} className={`${btnHuman} h-11`}>
                 {L.reject}
               </button>
-              <button type="button" disabled={off('drop')} onClick={() => onAct('drop')} className={`${btnLine} h-11`}>
+              <button type="button" disabled={off('drop')} onClick={() => act('drop')} className={`${btnLine} h-11`}>
                 {L.drop}
               </button>
             </div>
@@ -613,8 +631,8 @@ export function CardPanelView({
             <label className="text-[11px] text-gray-400" htmlFor="kanban-reopen">
               {L.reopenLabel}
             </label>
-            <textarea id="kanban-reopen" rows={2} value={note} onChange={(e) => onNote(e.target.value)} className={field} />
-            <button type="button" disabled={off('reopen')} onClick={() => onAct('reopen')} className={`${btnHuman} h-11`}>
+            <textarea id="kanban-reopen" rows={2} value={notes.reopen} onChange={(e) => onNote('reopen', e.target.value)} className={field} />
+            <button type="button" disabled={off('reopen')} onClick={() => act('reopen')} className={`${btnHuman} h-11`}>
               {L.reopen(laneName(a.reopen))}
             </button>
             <span className="text-[11px] text-gray-400">{L.reopenNote}</span>
@@ -626,8 +644,8 @@ export function CardPanelView({
             <label className="text-[11px] text-gray-400" htmlFor="kanban-drop">
               {L.dropLabel}
             </label>
-            <textarea id="kanban-drop" rows={2} value={note} onChange={(e) => onNote(e.target.value)} className={field} />
-            <button type="button" disabled={off('drop')} onClick={() => onAct('drop')} className={`${btnLine} h-11`}>
+            <textarea id="kanban-drop" rows={2} value={notes.drop} onChange={(e) => onNote('drop', e.target.value)} className={field} />
+            <button type="button" disabled={off('drop')} onClick={() => act('drop')} className={`${btnLine} h-11`}>
               {L.drop}
             </button>
           </div>

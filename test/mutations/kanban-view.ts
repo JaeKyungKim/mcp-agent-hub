@@ -33,5 +33,17 @@ export default {
       edits: [{ file: V, from: 'const m = /^#\\/kanban\\/([1-9]\\d{0,15})(?:[/?#]|$)/.exec(hash);', to: 'const m = /^#\\/\\w+\\/([1-9]\\d{0,15})(?:[/?#]|$)/.exec(hash);' }],
       expect: [/anything else does not/],
     },
+    {
+      id: 'KV5',
+      name: 'the drop reason of a closed card sent from the reopen box',
+      edits: [{ file: V, from: "  return lane === 'review' ? 'decide' : 'drop';", to: "  return lane === 'review' ? 'decide' : 'reopen';" }],
+      expect: [/each move sends its own box/],
+    },
+    {
+      id: 'KV6',
+      name: 'unstall sends the text typed for a drop',
+      edits: [{ file: V, from: "  if (action === 'unstall') return null;", to: "  if (action === 'unstall') return 'drop';" }],
+      expect: [/each move sends its own box/],
+    },
   ],
 } satisfies MutationBundle;

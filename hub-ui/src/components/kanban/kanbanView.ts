@@ -157,9 +157,23 @@ export function actionsFor(c: Pick<CardSummary, 'lane' | 'stalled'>): CardAction
   };
 }
 
+export type PersonAction = 'approve' | 'reject' | 'drop' | 'reopen' | 'unstall';
+
 /** Reject · drop · reopen need a written note (src/kanban/rules.ts NOTE_REQUIRED) — the button stays off until there is one. */
-export const needsNote = (action: 'approve' | 'reject' | 'drop' | 'reopen' | 'unstall'): boolean =>
+export const needsNote = (action: PersonAction): boolean =>
   action === 'reject' || action === 'drop' || action === 'reopen';
+
+/** The panel's text boxes. An approved card shows two at once (reopen · drop), so each keeps its own text. */
+export type NoteBox = 'decide' | 'reopen' | 'drop';
+export type Notes = Record<NoteBox, string>;
+export const NO_NOTES: Notes = { decide: '', reopen: '', drop: '' };
+
+/** The box whose text goes with a move: in review one box serves approve, reject and drop; unstall sends none. */
+export function noteBoxOf(action: PersonAction, lane: Lane): NoteBox | null {
+  if (action === 'unstall') return null;
+  if (action === 'reopen') return 'reopen';
+  return lane === 'review' ? 'decide' : 'drop';
+}
 
 // ─── Addresses ─────────────────────────────
 

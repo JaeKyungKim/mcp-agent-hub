@@ -8,6 +8,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import {
+  NO_NOTES,
   boardName,
   hashForBoard,
   laneShares,
@@ -135,7 +136,7 @@ describe('one board', () => {
       },
     };
     const panel = (readOnly: boolean) =>
-      renderToStaticMarkup(createElement(CardPanelView, { detail, error: null, note: '', onNote: noop, busy: false, msg: null, onAct: noop, onClose: noop, readOnly }));
+      renderToStaticMarkup(createElement(CardPanelView, { detail, error: null, notes: NO_NOTES, onNote: noop, busy: false, msg: null, onAct: noop, onClose: noop, readOnly }));
     assert.ok(panel(false).includes('>승인<'));
     const ro = panel(true);
     assert.ok(!ro.includes('>승인<') && !ro.includes('>반려<') && ro.includes('보관한 보드의 카드'));

@@ -14,6 +14,7 @@ import {
   lanesOf,
   matches,
   needsNote,
+  noteBoxOf,
   progressText,
   serverMessage,
   wipText,
@@ -100,6 +101,12 @@ describe('② which buttons a card gets', () => {
       ['reject', 'drop', 'reopen'],
     );
     assert.match(read('../../src/kanban/rules.ts'), /NOTE_REQUIRED[^=]*= new Set\(\['reject', 'drop', 'reopen'\]\)/);
+  });
+  test('each move sends its own box — in review one box is shared, a drop elsewhere and a reopen have their own, unstall none', () => {
+    for (const a of ['approve', 'reject', 'drop'] as const) assert.equal(noteBoxOf(a, 'review'), 'decide');
+    for (const lane of ['todo', 'doing', 'done'] as const) assert.equal(noteBoxOf('drop', lane), 'drop');
+    for (const lane of ['done', 'dropped'] as const) assert.equal(noteBoxOf('reopen', lane), 'reopen');
+    assert.equal(noteBoxOf('unstall', 'doing'), null);
   });
 });
 
