@@ -3,7 +3,6 @@ import type { Dict } from '..';
 
 export const kanban: Dict['kanban'] = {
   page: {
-    noWorkspace: 'Pick a workspace to see its boards (top bar).',
     loadFail: 'Could not load the board.',
     loading: 'Loading',
     search: 'Find cards',
@@ -34,6 +33,15 @@ export const kanban: Dict['kanban'] = {
     clearFind: 'Clear the search',
     noMatch: 'No card matches.',
   },
+  find: {
+    label: 'Card found by its number',
+    found: 'Found by its number. Click it or press Enter to open it.',
+    away: 'No card of this board has that number. This one is on another board.',
+    asking: (no) => `Looking for ${no}`,
+    none: (no) => `There is no card ${no}.`,
+    failed: 'Could not look for the card — the hub did not answer. Try again.',
+    open: (no, title, where) => `Open ${no} — ${title} · ${where}`,
+  },
   lane: {
     todo: 'To do',
     doing: 'Doing',
@@ -49,6 +57,8 @@ export const kanban: Dict['kanban'] = {
     silent: (hours) => `Stalled · silent ${hours} h`,
     checklist: 'Checklist',
     decide: 'Decide',
+    dropProposal: 'Drop proposal',
+    proposedBy: (who) => `Proposed by ${who}`,
     open: (no, title) => `Open ${no} — ${title}`,
   },
   panel: {
@@ -60,6 +70,8 @@ export const kanban: Dict['kanban'] = {
     why: 'Why',
     body: 'Body',
     summary: 'Delivered',
+    dropWhy: 'Why drop it',
+    proposer: 'Proposed by',
     evidence: 'Evidence',
     links: 'Links',
     checklist: (done, total) => `Checklist ${done}/${total}`,
@@ -72,6 +84,9 @@ export const kanban: Dict['kanban'] = {
     approve: 'Approve',
     reject: 'Reject',
     drop: 'Drop',
+    askDrop: 'The agent proposes dropping this card. Drop it?',
+    keep: 'Keep it',
+    dropNote: "Nothing is deleted; the card stays in Dropped and in the history. The agent's reason is kept.",
     approveNote: 'Approving means the card is finished — it is not an approval to deploy or delete anything.',
     reopen: (to) => `Reopen — ${to}`,
     form: {
@@ -81,6 +96,13 @@ export const kanban: Dict['kanban'] = {
         send: 'Reject',
         missing: 'Write a comment to reject the card.',
         note: 'The holding agent gets a hub notice, and the card goes back to Doing.',
+      },
+      keep: {
+        label: 'Why keep it',
+        hint: 'Why is it still needed, and what should be done?',
+        send: 'Keep the card',
+        missing: 'Write why the card stays.',
+        note: (lane) => `The agent that proposed it gets a hub notice, and the card goes back to the lane it came from (${lane}).`,
       },
       drop: {
         label: 'Drop reason',
@@ -114,6 +136,8 @@ export const kanban: Dict['kanban'] = {
     update: 'updated',
     release: 'released',
     submit: 'submitted',
+    propose_drop: 'proposed dropping it',
+    keep: 'kept',
     approve: 'approved',
     reject: 'rejected',
     drop: 'dropped',
@@ -154,8 +178,8 @@ export const kanban: Dict['kanban'] = {
     sum: (boards) => `${boards} board${boards === 1 ? '' : 's'}`,
     sumAll: (workspaces, boards) => `${boards} board${boards === 1 ? '' : 's'} in ${workspaces} workspace${workspaces === 1 ? '' : 's'}`,
     sumOf: (shown, boards) => `${shown} of ${boards} boards`,
-    search: 'Find boards',
-    searchHint: 'Name · purpose · owner',
+    search: 'Find boards or a card number',
+    searchHint: 'Name · purpose · owner · card number',
     sort: 'Order',
     sorts: { waiting: 'Waiting first', progress: 'Most progress', name: 'By name' },
     shape: 'Show as',
@@ -178,8 +202,6 @@ export const kanban: Dict['kanban'] = {
     archive: 'Archive',
     unarchive: 'Unarchive',
     archivedNote: 'This board is archived — it is read only. Unarchive it to raise and move cards again.',
-    notFound: 'Board not found — pick one again from the board list.',
-    findingCard: 'Finding the board of this card',
   },
   boardForm: {
     newTitle: 'New board',

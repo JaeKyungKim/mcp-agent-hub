@@ -38,6 +38,10 @@ export const kanban: Msgs = {
     "Only the agent holding this card ({0}) can do that.",
   "결정 대기에 있는 카드만 승인 · 반려할 수 있습니다(지금 {0}).":
     "Only a card in review can be approved or rejected (now {0}).",
+  "등록/대기나 실행 중인 카드만 폐기를 제안할 수 있습니다(지금 {0}).":
+    "Only a card in todo or doing can be proposed for dropping (now {0}).",
+  "폐기를 제안한 카드입니다 — 승인이 아니라 폐기하거나 계속하게(반려) 하세요.":
+    "This card proposes a drop — drop it or keep it (reject) instead of approving it.",
   "이미 폐기된 카드입니다.":
     "This card is already dropped.",
   "승인 완료나 폐기된 카드만 다시 열 수 있습니다(지금 {0}).":
@@ -47,6 +51,8 @@ export const kanban: Msgs = {
   // src/kanban/store.ts
   "워크스페이스 {0} 에 카드 #{1} 가 없습니다.":
     "Workspace {0} has no card #{1}.",
+  "카드 #{0} 가 없습니다.":
+    "There is no card #{0}.",
   "lane 은 {0} 중 하나입니다.":
     "lane is one of {0}.",
   "checklist 나 body 중 하나는 있어야 합니다.":
@@ -59,6 +65,16 @@ export const kanban: Msgs = {
     "A person rejected it in review. The card is back in doing and you still hold it.\nComment: {0}",
   "코멘트대로 고친 뒤 submit_kanban_card 로 다시 내거나, 못 하면 release_kanban_card 로 내려놓기(get_kanban_card 로 기록 보기).":
     "Fix it as the comment says and submit it again with submit_kanban_card, or release it with release_kanban_card if you cannot (get_kanban_card shows the history).",
+  "카드 #{0} 계속하기 — {1}":
+    "Card #{0} kept — {1}",
+  "사람이 폐기 제안을 받아들이지 않았습니다. 카드는 등록/대기로 돌아갔고 맡은 에이전트가 없습니다.\n코멘트: {0}":
+    "A person did not take the drop proposal. The card is back in todo and nobody holds it.\nComment: {0}",
+  "사람이 폐기 제안을 받아들이지 않았습니다. 카드는 다시 실행 중이고 지금도 맡은 에이전트입니다.\n코멘트: {0}":
+    "A person did not take the drop proposal. The card is back in doing and you still hold it.\nComment: {0}",
+  "이 일을 하려면 claim_kanban_card 로 집기(get_kanban_card 로 기록 보기).":
+    "To do this work, claim it with claim_kanban_card (get_kanban_card shows the history).",
+  "코멘트대로 이어서 한 뒤 submit_kanban_card 로 내거나, 못 하면 release_kanban_card 로 내려놓기(get_kanban_card 로 기록 보기).":
+    "Carry on as the comment says and submit it with submit_kanban_card, or release it with release_kanban_card if you cannot (get_kanban_card shows the history).",
   "반려에는 코멘트(note)가 필요합니다 — 맡은 에이전트가 무엇을 고칠지 읽습니다.":
     "A reject needs a comment (note) — the holding agent reads it to know what to fix.",
   "폐기에는 까닭(note)이 필요합니다 — 기록에 남습니다.":
@@ -155,6 +171,8 @@ export const kanban: Msgs = {
     "Holder",
   "기다린 시간":
     "Waiting",
+  "폐기 제안 — {0}":
+    "Drop proposal — {0}",
   "결정 대기 {0}장 중 오래된 {1}장만 적었습니다.":
     "Listed the {1} oldest of the {0} cards in review.",
   "결정을 기다리는 카드가 없습니다.":

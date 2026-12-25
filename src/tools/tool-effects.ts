@@ -107,7 +107,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   claim_kanban_card: 'change', // moves the card todo → doing and sets its holder
   update_kanban_card: 'change',
   release_kanban_card: 'change',
-  submit_kanban_card: 'change', // moves the card doing → review
+  submit_kanban_card: 'change', // moves the card doing → review (a drop proposal: todo → review too)
   list_kanban_boards: 'read',
   create_kanban_board: 'append', // a board row · its participants · its events
   update_kanban_board: 'change', // rename · purpose · participants

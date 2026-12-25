@@ -30,6 +30,7 @@ const rc = (over: Partial<ReportCard>): ReportCard => ({
   laneAt: AT,
   stalled: false,
   silentHours: null,
+  dropFrom: null,
   ...over,
 });
 const facts: BoardFacts = {

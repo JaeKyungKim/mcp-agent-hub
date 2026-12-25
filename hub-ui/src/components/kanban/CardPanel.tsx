@@ -1,22 +1,25 @@
 // Kanban tab — the panel of one card: what the card says, and under it — always in view — what a person can do with it. Approve is
-// one click; reject, drop and reopen open one text box each (what was typed for one is never sent with another). The server
-// decides (src/kanban/rules.ts) and its refusal is shown. There is no undo: a reject has already told the agent, and a closed card is
+// one click; reject, drop and reopen open one text box each (what was typed for one is never sent with another). A card its agent
+// proposes to drop is dropped with one click (the reason is on the card) or kept with a comment. The server decides (src/kanban/rules.ts) and its refusal is shown. There is no undo: a reject has already told the agent, and a closed card is
 // reopened with a reason. CardPanelView is pure (tests draw it).
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import axios from 'axios';
 import { t } from '../../i18n';
 import { fmtDateTime } from '../../i18n/format';
 import { Glyph } from './kanbanIcons';
-import { API, btnDecide, btnLine, btnQuiet, field, personTag, tag } from './kanbanStyle';
+import { API, btnDecide, btnLine, btnQuiet, dropTag, field, personTag, tag } from './kanbanStyle';
 import {
   NO_NOTES,
   actionsFor,
   cardNo,
+  eventKey,
   isPersonTag,
+  isProposal,
   laneName,
   noteOf,
   serverMessage,
   splitTitle,
+  summaryIsDropReason,
   type CardDetail,
   type CardView,
   type NoteAction,
@@ -92,7 +95,8 @@ export function CardPanel({
       setForm(null);
       // the button that was pressed is gone — without this the keyboard would leave the panel
       panel.current?.focus({ preventScroll: true });
-      setMsg({ ok: true, text: L.sent(t().kanban.event[action], cardNo(id), laneName(r.data.card.lane)) });
+      const kept = action === 'reject' && !!detail && isProposal(detail.card);
+      setMsg({ ok: true, text: L.sent(t().kanban.event[kept ? 'keep' : action], cardNo(id), laneName(r.data.card.lane)) });
       onDone();
     } catch (e) {
       setMsg({ ok: false, text: serverMessage(e, L.sendFail) });
@@ -168,6 +172,7 @@ export function CardPanelView(p: PanelProps) {
           <>
             <span className="font-semibold text-frame-secondary tabular-nums">{cardNo(c.id)}</span>
             <span className={c.lane === 'review' ? personTag : tag}>{laneName(c.lane)}</span>
+            {isProposal(c) && <span className={dropTag}>{t().kanban.card.dropProposal}</span>}
             {c.stalled && <span className={personTag}>{t().kanban.card.stalled}</span>}
           </>
         )}
@@ -192,12 +197,18 @@ function CardBody({ detail }: { detail: CardDetail }) {
   const E = t().kanban.event as Record<string, string>;
   const c = detail.card;
   const { tags, text } = splitTitle(c.title);
+  const proposal = isProposal(c);
+  // the reason of a drop proposal reads as one while a person decides and once dropped — a card that was kept has it in its history
+  const dropWhy = summaryIsDropReason(detail.events);
+  const summary: [string, string | null] = [dropWhy ? L.dropWhy : L.summary, dropWhy && !proposal && c.lane !== 'dropped' ? null : c.summary];
+  // a proposal opens with its reason — that is what a person decides on
   const rows: [string, string | null][] = [
+    ...(proposal ? [summary] : []),
     [L.maker, c.origin === 'user' ? L.userMaker : L.agentMaker(c.createdBy)],
-    [L.holder, c.holder ?? L.nobody],
+    [proposal ? L.proposer : L.holder, c.holder ?? L.nobody],
     [L.why, c.why],
     [L.body, c.body],
-    [L.summary, c.summary],
+    ...(proposal ? [] : [summary]),
   ];
   const label = 'text-[13px] text-frame-muted';
   return (
@@ -266,7 +277,7 @@ function CardBody({ detail }: { detail: CardDetail }) {
         <ol className="flex flex-col gap-0.5 text-[13px] text-frame-secondary">
           {detail.events.map((e, i) => (
             <li key={i}>
-              <span className="tabular-nums text-frame-muted">{fmtDateTime(e.at)}</span> {E[e.action] ?? e.action} · {e.actor === 'user' ? L.userMaker : e.actor}
+              <span className="tabular-nums text-frame-muted">{fmtDateTime(e.at)}</span> {E[eventKey(detail.events, i)] ?? e.action} · {e.actor === 'user' ? L.userMaker : e.actor}
               {e.note && <span className="block pl-3 text-frame-muted whitespace-pre-wrap">{e.note}</span>}
             </li>
           ))}
@@ -290,7 +301,7 @@ function Decision({ card: c, notes, onNote, form, onForm, busy, msg, onAct, wait
   );
   if (readOnly) return <p className="flex-none px-5 py-4 bg-frame-base border-t border-frame-line text-sm text-notice-text">{L.readOnly}</p>;
   return (
-    <div className={`flex-none px-5 pt-3.5 pb-4 bg-frame-base border-t ${a.decide || a.unstall ? 'border-notice-line' : 'border-frame-line'}`}>
+    <div className={`flex-none px-5 pt-3.5 pb-4 bg-frame-base border-t ${a.decide || a.proposal || a.unstall ? 'border-notice-line' : 'border-frame-line'}`}>
       {msg && (
         <div role="status" className="mb-3 flex items-center gap-3">
           <p className={`flex-1 text-[15px] font-semibold ${msg.ok ? 'text-frame-strong' : 'text-red-400'}`}>{msg.text}</p>
@@ -302,7 +313,20 @@ function Decision({ card: c, notes, onNote, form, onForm, busy, msg, onAct, wait
         </div>
       )}
       {form ? (
-        <NoteForm key={form} action={form} text={notes[form]} onText={(s) => onNote(form, s)} busy={busy} onSend={() => onAct(form)} onCancel={() => onForm(null)} />
+        <NoteForm key={form} action={form} keepIn={form === 'reject' && c.dropFrom ? laneName(c.dropFrom) : undefined} text={notes[form]} onText={(s) => onNote(form, s)} busy={busy} onSend={() => onAct(form)} onCancel={() => onForm(null)} />
+      ) : a.proposal ? (
+        <>
+          <h3 className="text-[15px] font-semibold text-frame-strong">{L.askDrop}</h3>
+          <div className={buttons}>
+            <button type="button" disabled={busy} onClick={() => onAct('drop')} className={`${btnDecide} flex-1`}>
+              {L.drop}
+            </button>
+            <button type="button" disabled={busy} onClick={() => onForm('reject')} className={`${btnLine} flex-1`}>
+              {L.keep}
+            </button>
+          </div>
+          <p className={`mt-2.5 ${note}`}>{L.dropNote}</p>
+        </>
       ) : a.decide ? (
         <>
           <h3 className="text-[15px] font-semibold text-frame-strong">{L.ask}</h3>
@@ -345,9 +369,26 @@ function Decision({ card: c, notes, onNote, form, onForm, busy, msg, onAct, wait
 }
 
 /** One text box — the button is always on, and says what is missing when nothing was written */
-function NoteForm({ action, text, onText, busy, onSend, onCancel }: { action: NoteAction; text: string; onText: (s: string) => void; busy: boolean; onSend: () => void; onCancel: () => void }) {
+function NoteForm({
+  action,
+  keepIn,
+  text,
+  onText,
+  busy,
+  onSend,
+  onCancel,
+}: {
+  action: NoteAction;
+  /** keeping a card its agent proposed to drop (sent as a reject) — the lane it goes back to */
+  keepIn?: string;
+  text: string;
+  onText: (s: string) => void;
+  busy: boolean;
+  onSend: () => void;
+  onCancel: () => void;
+}) {
   const L = t().kanban.panel;
-  const F = L.form[action];
+  const F = keepIn ? { ...L.form.keep, note: L.form.keep.note(keepIn) } : L.form[action];
   const box = useRef<HTMLTextAreaElement>(null);
   const [missing, setMissing] = useState(false);
   useEffect(() => {

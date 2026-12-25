@@ -6,13 +6,13 @@ import type { MutationBundle } from './types';
 const V = 'hub-ui/src/components/kanban/kanbanView.ts';
 
 export default {
-  about: 'Kanban tab — buttons per card, notes required and kept apart, the first lane, tags, the card address',
+  about: 'Kanban tab — buttons per card, drop proposals, notes required and kept apart, the first lane, tags, card numbers and addresses',
   tests: ['hub-ui/test/kanban-view.test.ts'],
   mutations: [
     {
       id: 'KV1',
       name: 'approve · reject offered in every lane',
-      edits: [{ file: V, from: "    decide: c.lane === 'review',", to: '    decide: true,' }],
+      edits: [{ file: V, from: "    decide: c.lane === 'review' && !c.dropFrom,", to: '    decide: true,' }],
       expect: [/decide \(approve · reject\) only in review/],
     },
     {
@@ -56,6 +56,30 @@ export default {
       name: 'the next card is the one just decided',
       edits: [{ file: V, from: "cards.filter((c) => c.lane === 'review' && c.id !== current);", to: "cards.filter((c) => c.lane === 'review');" }],
       expect: [/the next card/],
+    },
+    {
+      id: 'KV9',
+      name: 'a drop proposal offers approve',
+      edits: [{ file: V, from: "    decide: c.lane === 'review' && !c.dropFrom,", to: "    decide: c.lane === 'review'," }],
+      expect: [/never approve/],
+    },
+    {
+      id: 'KV10',
+      name: 'any text with a number in it is a card number',
+      edits: [{ file: V, from: '/^(?:#|k-?)?(\\d+)$/i.exec', to: '/(\\d+)/i.exec' }],
+      expect: [/the number alone/],
+    },
+    {
+      id: 'KV11',
+      name: 'a card of this board is looked for elsewhere too',
+      edits: [{ file: V, from: 'return no !== null && !cards.some((c) => c.id === no) ? no : null;', to: 'return no;' }],
+      expect: [/looked for elsewhere/],
+    },
+    {
+      id: 'KV12',
+      name: 'a kept card reads as work sent back',
+      edits: [{ file: V, from: "events[i].action === 'reject' && events[i - 1]?.action === 'propose_drop' ? 'keep' : events[i].action;", to: 'events[i].action;' }],
+      expect: [/kept the card/],
     },
   ],
 } satisfies MutationBundle;

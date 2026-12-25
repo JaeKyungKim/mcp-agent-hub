@@ -10,7 +10,10 @@ import {
   decideBoard,
   decideCardOnBoard,
   decideMove,
+  dropFromAfter,
   holderAfter,
+  isDropProposal,
+  needsNote,
   progressOf,
   stallOf,
   planMembers,
@@ -40,8 +43,8 @@ test('person only — an agent can never approve, reject, drop, reopen or unstal
   }
 });
 
-test('agent only — a person does not claim, update, release or submit', () => {
-  for (const action of ['claim', 'update', 'release', 'submit'] as const) {
+test('agent only — a person does not claim, update, release, submit or propose a drop', () => {
+  for (const action of ['claim', 'update', 'release', 'submit', 'propose_drop'] as const) {
     assert.equal(refusal(decideMove(action, PERSON, card('doing', 'user'))), 'agent_only', action);
   }
 });
@@ -89,6 +92,47 @@ test('holder after a move — kept through review and done, freed by release · 
   assert.equal(holderAfter('unstall', PERSON, card('doing', AGENT.id)), null);
   assert.equal(holderAfter('reopen', PERSON, card('dropped', AGENT.id)), null);
   assert.equal(holderAfter('reopen', PERSON, card('done', AGENT.id)), AGENT.id);
+});
+
+const proposal = (dropFrom: 'todo' | 'doing'): CardState => ({ lane: 'review', holder: AGENT.id, dropFrom });
+
+test('propose a drop — the holder of a doing card, or anyone for a card nobody claimed; not a card in review or closed', () => {
+  assert.equal(lane(decideMove('propose_drop', AGENT, card('doing', AGENT.id))), 'review');
+  assert.equal(refusal(decideMove('propose_drop', OTHER, card('doing', AGENT.id))), 'not_card_holder');
+  assert.equal(lane(decideMove('propose_drop', OTHER, card('todo'))), 'review');
+  for (const l of ['review', 'done', 'dropped'] as const) assert.equal(refusal(decideMove('propose_drop', AGENT, card(l, AGENT.id))), 'card_not_in_progress', l);
+  assert.equal(holderAfter('propose_drop', OTHER, card('todo')), OTHER.id);
+});
+
+test('a drop proposal is dropped or kept, never approved — kept, it goes back to the lane it came from', () => {
+  for (const from of ['todo', 'doing'] as const) {
+    assert.equal(refusal(decideMove('approve', PERSON, proposal(from))), 'card_is_drop_proposal', from);
+    assert.equal(lane(decideMove('drop', PERSON, proposal(from))), 'dropped');
+    assert.equal(lane(decideMove('reject', PERSON, proposal(from))), from);
+    for (const a of ['approve', 'reject', 'drop'] as const) assert.equal(refusal(decideMove(a, AGENT, proposal(from))), 'person_only', a);
+  }
+  // nobody worked on a card that was never claimed: the proposer does not stay on it
+  for (const a of ['reject', 'drop'] as const) {
+    assert.equal(holderAfter(a, PERSON, proposal('todo')), null, a);
+    assert.equal(holderAfter(a, PERSON, proposal('doing')), AGENT.id, a);
+  }
+});
+
+test('the proposal mark — set by proposing, taken off by every other move; the lane review only', () => {
+  assert.equal(dropFromAfter('propose_drop', card('todo')), 'todo');
+  assert.equal(dropFromAfter('propose_drop', card('doing', AGENT.id)), 'doing');
+  for (const a of ['claim', 'submit', ...USER_ACTIONS] as const) assert.equal(dropFromAfter(a, proposal('doing')), null, a);
+  assert.equal(isDropProposal(proposal('todo')), true);
+  assert.equal(isDropProposal(card('review', AGENT.id)), false);
+  assert.equal(isDropProposal({ lane: 'dropped', holder: null, dropFrom: 'todo' }), false);
+});
+
+test('note for a proposal — dropping it needs none (the agent gave the reason), keeping it does', () => {
+  assert.equal(needsNote('drop', proposal('doing')), false);
+  assert.equal(needsNote('reject', proposal('doing')), true);
+  assert.equal(needsNote('drop', card('review', AGENT.id)), true, 'work that was submitted as finished');
+  assert.equal(needsNote('drop', card('todo')), true);
+  assert.equal(needsNote('approve', card('review', AGENT.id)), false);
 });
 
 test('outage time does not count toward a stall (hub uptime only)', () => {
@@ -151,13 +195,17 @@ test('board participants — only participants raise and claim; the holder keeps
   assert.equal(err(decideCardOnBoard('claim', AGENT, b)), null);
   // update · release · submit stay with the holder (decideMove), whatever the board's participants
   for (const a of ['update', 'release', 'submit'] as const) assert.equal(err(decideCardOnBoard(a, OTHER, b)), null, a);
+  // proposing a drop: of a card nobody holds, participants only · of a card in doing, its holder (decideMove)
+  assert.equal(err(decideCardOnBoard('propose_drop', OTHER, b, 'todo')), 'not_board_participant');
+  assert.equal(err(decideCardOnBoard('propose_drop', AGENT, b, 'todo')), null);
+  assert.equal(err(decideCardOnBoard('propose_drop', OTHER, b, 'doing')), null);
   // a person is not a participant and does not need to be
   for (const a of ['create', ...USER_ACTIONS] as const) assert.equal(err(decideCardOnBoard(a, PERSON, b)), null, a);
 });
 
 test('archived board — read only: no card is raised or moved, and only a person takes it out', () => {
   const b = board('kb-p-a', ['kb-p-a'], true);
-  for (const a of ['create', 'claim', 'update', 'release', 'submit'] as const) assert.equal(err(decideCardOnBoard(a, AGENT, b)), 'board_archived', a);
+  for (const a of ['create', 'claim', 'update', 'release', 'submit', 'propose_drop'] as const) assert.equal(err(decideCardOnBoard(a, AGENT, b, 'todo')), 'board_archived', a);
   for (const a of USER_ACTIONS) assert.equal(err(decideCardOnBoard(a, PERSON, b)), 'board_archived', a);
   assert.equal(err(decideBoard('manage', AGENT, b)), 'board_archived');
   assert.equal(err(decideBoard('archive', PERSON, b)), 'board_archived');

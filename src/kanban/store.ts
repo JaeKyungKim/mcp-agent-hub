@@ -28,7 +28,6 @@ import {
   BOARD_LIMITS,
   LANES,
   LIMITS,
-  NOTE_REQUIRED,
   boardWip,
   checkChecklist,
   checkList,
@@ -38,8 +37,11 @@ import {
   decideBoard,
   decideCardOnBoard,
   decideMove,
+  dropFromAfter,
   holderAfter,
+  isDropProposal,
   isLane,
+  needsNote,
   planMembers,
   progressOf,
   stallOf,
@@ -107,6 +109,8 @@ export interface CardSummary {
   stalled: boolean;
   /** Hours of hub uptime since the holder last showed up — doing cards only */
   silentHours: number | null;
+  /** A card in review that proposes a drop: the lane it came from (todo · doing); null = it asks to accept its work */
+  dropFrom: Lane | null;
 }
 
 export interface CardView extends CardSummary {
@@ -183,6 +187,7 @@ function summaryOf(r: CardRow, mark: { stalled: boolean; silentMs: number } | un
     updatedAt: r.updatedAt,
     stalled: mark?.stalled ?? false,
     silentHours: mark ? Math.floor((mark.silentMs / HOUR_MS) * 10) / 10 : null,
+    dropFrom: isLane(r.dropFrom) ? r.dropFrom : null,
   };
 }
 
@@ -262,7 +267,11 @@ const stateOfBoard = (r: BoardRow, participants: string[]): BoardState => ({
   archived: r.archivedAt !== null,
   participants: new Set(participants),
 });
-const stateOfCard = (r: CardRow): CardState => ({ lane: r.lane as Lane, holder: r.holder });
+const stateOfCard = (r: CardRow): CardState => ({
+  lane: r.lane as Lane,
+  holder: r.holder,
+  dropFrom: isLane(r.dropFrom) ? r.dropFrom : null,
+});
 
 /** A board id from a tool or route argument: absent → undefined · a positive integer → it · anything else → null. */
 function boardArg(v: unknown): number | null | undefined {
@@ -474,6 +483,26 @@ export function cardDetail(
   };
 }
 
+/** Where a card is — found by its number alone. Card numbers are hub-wide (one table), so a number names one card. */
+export interface CardPlace {
+  workspace: string;
+  card: CardSummary;
+  board: BoardInfo | null;
+}
+
+/** The card with this number, in whichever workspace it is — for a person (dashboard REST) only: agents read their own workspace. */
+export function findCard(id: number, now = Date.now()): ({ ok: true } & CardPlace) | Refusal {
+  const r = db.select().from(kanbanCards).where(eq(kanbanCards.id, id)).get();
+  if (!r) return no(404, 'card_not_found', tr`카드 #${id} 가 없습니다.`, { cardId: id });
+  const brow = r.boardId !== null ? boardRowOf(db, r.workspaceId, r.boardId) : undefined;
+  return {
+    ok: true,
+    workspace: r.workspaceId,
+    card: summaryOf(r, stallMarks(db, [r], now).get(r.id)),
+    board: brow ? infoOf(brow, membersByBoard(db, [brow.id]).get(brow.id) ?? []) : null,
+  };
+}
+
 // ─── Writes ─────────────────────────────
 
 type Via = 'mcp' | 'dashboard';
@@ -566,7 +595,7 @@ export interface MoveInput {
   /** update: replace the checklist and/or body */
   checklist?: unknown;
   body?: unknown;
-  /** submit */
+  /** submit · propose_drop (there: the reason to drop it) */
   summary?: unknown;
   evidence?: unknown;
   links?: unknown;
@@ -574,8 +603,8 @@ export interface MoveInput {
 
 /** Every move goes through here: load → decide (rules) → write the card and one event → notify on reject. */
 export function moveCard(action: MoveAction, input: MoveInput, now = Date.now()): { ok: true; card: CardView } | Refusal {
-  const note = checkText('note', input.note, LIMITS.note, NOTE_REQUIRED.has(action));
-  if (!note.ok) return note.error === 'field_required' ? no(400, 'note_required', noteRequiredText(action)) : note;
+  const note = checkText('note', input.note, LIMITS.note, false);
+  if (!note.ok) return note;
   const patch: Partial<typeof kanbanCards.$inferInsert> = {};
   if (action === 'update') {
     if (input.checklist === undefined && input.body === undefined)
@@ -591,7 +620,7 @@ export function moveCard(action: MoveAction, input: MoveInput, now = Date.now())
       patch.body = b.value;
     }
   }
-  if (action === 'submit') {
+  if (action === 'submit' || action === 'propose_drop') {
     const s = checkText('summary', input.summary, LIMITS.summary, true);
     if (!s.ok) return s;
     const ev = checkList('evidence', input.evidence);
@@ -612,13 +641,14 @@ export function moveCard(action: MoveAction, input: MoveInput, now = Date.now())
         .where(and(eq(kanbanCards.workspaceId, input.ws), eq(kanbanCards.id, input.cardId)))
         .get();
       if (!r) return noCard(input.ws, input.cardId);
+      const state = stateOfCard(r);
+      if (note.value === null && needsNote(action, state)) return no(400, 'note_required', noteRequiredText(action));
       const brow = r.boardId !== null ? boardRowOf(tx, input.ws, r.boardId) : undefined;
       if (brow) {
-        const bv = decideCardOnBoard(action, input.actor, stateOfBoard(brow, membersByBoard(tx, [brow.id]).get(brow.id) ?? []));
+        const bv = decideCardOnBoard(action, input.actor, stateOfBoard(brow, membersByBoard(tx, [brow.id]).get(brow.id) ?? []), state.lane);
         if (!bv.ok)
           return { ...bv, extra: { cardId: r.id, boardId: brow.id, owner: brow.owner, lane: r.lane, holder: r.holder } } satisfies Refusal;
       }
-      const state = { lane: r.lane as Lane, holder: r.holder };
       const mark = action === 'unstall' ? stallMarks(tx, [r], now).get(r.id) : undefined;
       const v = decideMove(action, input.actor, state, mark?.stalled ?? false);
       if (!v.ok) return { ...v, extra: { cardId: r.id, lane: r.lane, holder: r.holder } } satisfies Refusal;
@@ -629,6 +659,7 @@ export function moveCard(action: MoveAction, input: MoveInput, now = Date.now())
           ...patch,
           lane: v.to,
           holder: holderAfter(action, input.actor, state),
+          dropFrom: dropFromAfter(action, state),
           updatedAt: at,
           ...(v.to !== r.lane ? { laneAt: at } : {}),
           ...(agentWork ? { touchedAt: at } : {}),
@@ -646,11 +677,12 @@ export function moveCard(action: MoveAction, input: MoveInput, now = Date.now())
         action,
         from: r.lane as Lane,
         to: v.to,
-        note: note.value,
+        // the reason of a drop proposal is kept in the history too: a later submit writes a new summary
+        note: action === 'propose_drop' ? (patch.summary ?? null) : note.value,
         who: input.who,
       });
       if (action === 'reject' && r.holder) {
-        const n = inHubLang(() => rejectNotice(r, note.value as string));
+        const n = inHubLang(() => (isDropProposal(state) ? keepNotice(r, v.to, note.value as string) : rejectNotice(r, note.value as string)));
         const noticeId = deliverSystem(tx, { sender: KANBAN_SENDER, to: r.holder, title: n.title, body: n.body, todo: n.todo }, at);
         log(EV.kanban.rejectNotice, { ws: input.ws, card: r.id, to: r.holder, sent: noticeId !== null });
       }
@@ -672,13 +704,28 @@ function rejectNotice(r: CardRow, comment: string): { title: string; body: strin
   };
 }
 
+/** The notice the proposer of a drop gets when a person keeps the card: it goes back to the lane it came from. */
+function keepNotice(r: CardRow, to: Lane, comment: string): { title: string; body: string; todo: string } {
+  return {
+    title: tr`카드 #${r.id} 계속하기 — ${r.title}`,
+    body:
+      to === 'todo'
+        ? tr`사람이 폐기 제안을 받아들이지 않았습니다. 카드는 등록/대기로 돌아갔고 맡은 에이전트가 없습니다.\n코멘트: ${comment}`
+        : tr`사람이 폐기 제안을 받아들이지 않았습니다. 카드는 다시 실행 중이고 지금도 맡은 에이전트입니다.\n코멘트: ${comment}`,
+    todo:
+      to === 'todo'
+        ? tr`이 일을 하려면 claim_kanban_card 로 집기(get_kanban_card 로 기록 보기).`
+        : tr`코멘트대로 이어서 한 뒤 submit_kanban_card 로 내거나, 못 하면 release_kanban_card 로 내려놓기(get_kanban_card 로 기록 보기).`,
+  };
+}
+
 function noteRequiredText(action: MoveAction): string {
   if (action === 'reject') return tr`반려에는 코멘트(note)가 필요합니다 — 맡은 에이전트가 무엇을 고칠지 읽습니다.`;
   if (action === 'drop') return tr`폐기에는 까닭(note)이 필요합니다 — 기록에 남습니다.`;
   return tr`다시 열기에는 까닭(note)이 필요합니다 — 기록에 남습니다.`;
 }
 
-/** A person's decision on a card in review (approve · reject) or any open card (drop). */
+/** A person's decision on a card in review (approve · reject — a drop proposal: drop · reject) or any open card (drop). */
 export const decideCard = (
   verdict: Extract<UserAction, 'approve' | 'reject' | 'drop'>,
   input: Omit<MoveInput, 'actor' | 'via'>,

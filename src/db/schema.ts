@@ -799,6 +799,7 @@ export const kanbanCards = sqliteTable('kanban_cards', {
   laneAt: text('lane_at').notNull(),
   touchedAt: text('touched_at').notNull(),
   boardId: integer('board_id').references(() => kanbanBoards.id), // 0051 — every card has one after that file ran
+  dropFrom: text('drop_from'),                        // 0052 — review only: a drop proposal, and the lane it came from (todo | doing)
 }); // indexes kanban_cards_ws_lane · kanban_cards_holder · kanban_cards_board_lane and the write_gen triggers are in SQL only
 
 // kanban_card_events — one row per move. ⚠️ Append-only is enforced by DB triggers

@@ -23,7 +23,7 @@ export interface WaitingReport {
   setBy: string;
   reason: string | null;
 }
-export const WAITING_CARDS_SQL = `SELECT workspace_id AS workspace, id AS cardId, title, holder, lane_at AS laneAt
+export const WAITING_CARDS_SQL = `SELECT workspace_id AS workspace, id AS cardId, title, holder, lane_at AS laneAt, drop_from AS dropFrom
   FROM kanban_cards
   WHERE lane = 'review'
   ORDER BY lane_at, id`;
@@ -35,6 +35,8 @@ export interface WaitingCard {
   holder: string | null;
   /** when it was submitted for review */
   laneAt: string;
+  /** set = the card proposes a drop (the lane it came from) */
+  dropFrom: string | null;
 }
 export interface UserWaiting {
   reports: WaitingReport[];

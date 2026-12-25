@@ -732,7 +732,7 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
     },
   },
   list_kanban_cards: {
-    description: "One kanban board (board_id) or every board of a workspace — cards per lane · progress (done ÷ (all − dropped)) · WIP warnings · the number of stalled cards, and the card list (lane order · oldest first in each lane · each card has its board_id). Lanes = todo · doing · review · done · dropped. lane · holder narrow the list (counts and progress always cover that whole board). The board list is list_kanban_boards. A WIP warning is only a mark; it never blocks — doing over 3 cards per agent (all boards together) · review over 10 cards per board. stalled = a doing card whose holder has been silent for more than 24 hours of hub uptime (a person unstalls it).\nAgents go as far as raising · claiming · updating · releasing a card and submitting it for review. Approve · reject · drop are for a person only, on the dashboard (there is no tool for them). Approving a submitted card means the card is finished, not an approval to deploy or delete anything.",
+    description: "One kanban board (board_id) or every board of a workspace — cards per lane · progress (done ÷ (all − dropped)) · WIP warnings · the number of stalled cards, and the card list (lane order · oldest first in each lane · each card has its board_id). Lanes = todo · doing · review · done · dropped. lane · holder narrow the list (counts and progress always cover that whole board). The board list is list_kanban_boards. A WIP warning is only a mark; it never blocks — doing over 3 cards per agent (all boards together) · review over 10 cards per board. stalled = a doing card whose holder has been silent for more than 24 hours of hub uptime (a person unstalls it). A card in review with drop_from = a drop proposal (the value is the lane it came from).\nAgents go as far as raising · claiming · updating · releasing a card and submitting it for review. Approve · reject · drop are for a person only, on the dashboard (there is no tool for them). Approving a submitted card means the card is finished, not an approval to deploy or delete anything.",
     args: {
       workspace: "Workspace ID",
       board_id: "Only this board (absent = every board of the workspace)",
@@ -829,12 +829,13 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
     },
   },
   submit_kanban_card: {
-    description: "Submits a card you hold (doing) for review — from here a person decides on the dashboard: approve · reject · drop. summary (a summary of what was delivered) is required · evidence = facts (test results · mutations · report numbers and the like — not a self-assigned score) · links = report #numbers · files · commits. On a reject, the same agent gets a hub notice with the comment and the card is back in doing.",
+    description: "Submits a card you hold (doing) for review — from here a person decides on the dashboard: approve · reject · drop. summary (a summary of what was delivered) is required · evidence = facts (test results · mutations · report numbers and the like — not a self-assigned score) · links = report #numbers · files · commits. On a reject, the same agent gets a hub notice with the comment and the card is back in doing.\nA card there is no reason to do any more is submitted with propose_drop=true — it goes to review as a drop proposal (summary = the reason to drop it), and a person drops it or sends it back to the lane it came from (the comment comes as a hub notice). A drop proposal may also be made for a todo card nobody has claimed, without claiming it (by a participant of its board). Dropping itself is for a person only.",
     args: {
       workspace: "Workspace ID",
       from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
       card_id: "Card number (the id from list_kanban_cards · create_kanban_card)",
-      summary: "A summary of what was delivered (required · up to 4000 characters)",
+      summary: "A summary of what was delivered — with propose_drop, the reason to drop the card (required · up to 4000 characters)",
+      propose_drop: "true = proposes dropping the card instead of submitting a result (default false)",
       evidence: "Facts — one per line (up to 20 lines)",
       links: "Report #numbers · files · commits — one per line",
     },

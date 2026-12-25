@@ -148,7 +148,7 @@ export const TOOL_ACCESS: Readonly<Record<string, Access>> = {
   claim_kanban_card: tm,
   update_kanban_card: { ...tm, note: 'only the agent holding the card' },
   release_kanban_card: { ...tm, note: 'only the agent holding the card' },
-  submit_kanban_card: { ...tm, note: 'only the agent holding the card — the decision is a person\'s, on the dashboard' },
+  submit_kanban_card: { ...tm, note: 'only the agent holding the card (a drop proposal of an unclaimed card: a participant of its board) — the decision is a person\'s, on the dashboard' },
   list_kanban_boards: tm,
   create_kanban_board: { ...tm, note: 'the creating agent owns the board and takes part in it' },
   update_kanban_board: { ...tm, note: 'only the owner agent — rename · purpose · participants of the same workspace' },
@@ -226,6 +226,7 @@ export const REST_ACCESS: Readonly<Record<string, Access>> = {
   // Kanban boards (plan v4) — a person may create, change, archive and unarchive any board
   'GET /workspaces/:ws/kanban/boards': ms,
   'GET /workspaces/:ws/kanban/boards/:board/report': { ...ms, note: 'the live report of one board — built on each read, never stored' },
+  'GET /kanban/cards/:id': { ...ms, note: 'one card by its number, whatever its workspace — the card search of the Kanban tab' },
   'GET /kanban/boards': { ...ms, note: 'every workspace — the picker counts and the board list of the Kanban tab' },
   'POST /workspaces/:ws/kanban/boards': { ...ms, note: 'a person\'s board (owner user)' },
   'PATCH /workspaces/:ws/kanban/boards/:board': { ...ms, note: 'rename · purpose · participants (agents of the same workspace)' },

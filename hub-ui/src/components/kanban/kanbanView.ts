@@ -20,6 +20,8 @@ export interface CardSummary {
   updatedAt: string;
   stalled: boolean;
   silentHours: number | null;
+  /** a card in review that proposes a drop: the lane it came from · null = it asks to accept its work */
+  dropFrom: Lane | null;
 }
 
 export interface CardView extends CardSummary {
@@ -119,12 +121,15 @@ export interface Filter {
 
 export const NO_FILTER: Filter = { query: '', who: '' };
 
-/** A card matches the text query by number (`12` · `#12` · `k-12`), title or the agents on it. */
+/** The card number a person typed — `12` · `#12` · `K-12` · `k12` — or null when it is another text. */
+export const cardNoIn = (query: string): number | null => positive(/^(?:#|k-?)?(\d+)$/i.exec(query.trim())?.[1]);
+
+/** A card matches the text query by number (cardNoIn), title or the agents on it. */
 export function matchesQuery(c: CardSummary, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  const num = /^(?:#|k-)?(\d+)$/.exec(q);
-  if (num) return c.id === Number(num[1]);
+  const no = cardNoIn(q);
+  if (no !== null) return c.id === no;
   return [c.title, c.holder ?? '', c.createdBy].some((s) => s.toLowerCase().includes(q));
 }
 
@@ -178,9 +183,22 @@ export function tagsOf(cards: readonly CardSummary[]): string[] {
 
 // ─── What a person can do with a card ─────────────────────────────
 
+/** A card in review whose agent proposes dropping it (src/kanban/rules.ts isDropProposal). */
+export const isProposal = (c: Pick<CardSummary, 'lane' | 'dropFrom'>): boolean => c.lane === 'review' && !!c.dropFrom;
+
+/** Is the card's summary the reason of a drop proposal? The last thing its agent submitted says so. */
+export const summaryIsDropReason = (events: readonly Pick<CardEventView, 'action'>[]): boolean =>
+  events.filter((e) => e.action === 'submit' || e.action === 'propose_drop').at(-1)?.action === 'propose_drop';
+
+/** The name of a history line — a "reject" right after a drop proposal kept the card, it did not send work back. */
+export const eventKey = (events: readonly Pick<CardEventView, 'action'>[], i: number): string =>
+  events[i].action === 'reject' && events[i - 1]?.action === 'propose_drop' ? 'keep' : events[i].action;
+
 export interface CardActions {
   /** approve · reject (review only) */
   decide: boolean;
+  /** the agent proposes a drop: drop it, or keep it (= reject) — never approve */
+  proposal: boolean;
   /** drop with a reason — any lane but dropped */
   drop: boolean;
   /** reopen with a reason — done → review · dropped → todo */
@@ -189,9 +207,10 @@ export interface CardActions {
   unstall: boolean;
 }
 
-export function actionsFor(c: Pick<CardSummary, 'lane' | 'stalled'>): CardActions {
+export function actionsFor(c: Pick<CardSummary, 'lane' | 'stalled' | 'dropFrom'>): CardActions {
   return {
-    decide: c.lane === 'review',
+    decide: c.lane === 'review' && !c.dropFrom,
+    proposal: isProposal(c),
     drop: c.lane !== 'dropped',
     reopen: c.lane === 'done' ? 'review' : c.lane === 'dropped' ? 'todo' : null,
     unstall: c.lane === 'doing' && c.stalled,
@@ -200,7 +219,8 @@ export function actionsFor(c: Pick<CardSummary, 'lane' | 'stalled'>): CardAction
 
 export type PersonAction = 'approve' | 'reject' | 'drop' | 'reopen' | 'unstall';
 
-/** Reject · drop · reopen need a written note (src/kanban/rules.ts NOTE_REQUIRED) — the button stays off until there is one. */
+/** Reject · drop · reopen need a written note (src/kanban/rules.ts NOTE_REQUIRED) — dropping a card its agent proposed to drop
+ *  does not (needsNote there): the panel sends that one without a text box. */
 export const needsNote = (action: PersonAction): boolean =>
   action === 'reject' || action === 'drop' || action === 'reopen';
 
@@ -211,6 +231,27 @@ export const NO_NOTES: Notes = { reject: '', drop: '', reopen: '' };
 
 /** The text sent with a move — approve and unstall send none. */
 export const noteOf = (action: PersonAction, notes: Notes): string => (action === 'approve' || action === 'unstall' ? '' : notes[action].trim());
+
+// ─── A card found by its number ─────────────────────────────
+
+/** GET /kanban/cards/:id — a card number is hub-wide, so the number alone names the card (mirrors src/kanban/store.ts CardPlace) */
+export interface CardPlace {
+  workspace: string;
+  card: CardSummary;
+  board: BoardInfo | null;
+}
+
+/** The search for one number: still asking · found · no such card · could not ask */
+export type CardLookup = { no: number } & ({ state: 'asking' | 'none' | 'failed' } | { state: 'found'; place: CardPlace });
+
+/** Where the found card opens — its board with the card's panel. */
+export const hashForPlace = (p: CardPlace): string | null => (p.board ? hashForBoard(p.workspace, p.board.id, p.card.id) : null);
+
+/** The number a board's own search has to look for elsewhere — null when the number is a card of this board (or no number). */
+export const elsewhere = (cards: readonly Pick<CardSummary, 'id'>[], query: string): number | null => {
+  const no = cardNoIn(query);
+  return no !== null && !cards.some((c) => c.id === no) ? no : null;
+};
 
 // ─── Addresses ─────────────────────────────
 

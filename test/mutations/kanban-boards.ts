@@ -14,13 +14,13 @@ export default {
     {
       id: 'KB1',
       name: 'any agent may raise and claim cards on any board',
-      edits: [{ file: R, from: "if (actor.kind === 'agent' && (action === 'create' || action === 'claim') && !board.participants.has(actor.id))", to: 'if (false)' }],
+      edits: [{ file: R, from: "if (actor.kind === 'agent' && forParticipants && !board.participants.has(actor.id))", to: 'if (false)' }],
       expect: [/board participants/, /removed participant/],
     },
     {
       id: 'KB2',
       name: 'cards move on an archived board',
-      edits: [{ file: R, from: '  if (board.archived) return archivedRefusal();\n  if (actor.kind === \'agent\' && (action', to: "  if (actor.kind === 'agent' && (action" }],
+      edits: [{ file: R, from: '  if (board.archived) return archivedRefusal();\n  const forParticipants', to: '  const forParticipants' }],
       expect: [/archived board/, /archive —/],
     },
     {

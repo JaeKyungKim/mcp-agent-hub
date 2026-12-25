@@ -66,6 +66,8 @@ export interface WaitingCard {
   title: string;
   holder: string | null;
   laneAt: string;
+  /** set = the card proposes a drop */
+  dropFrom?: string | null;
 }
 export interface UserWaiting {
   reports: WaitingReport[];

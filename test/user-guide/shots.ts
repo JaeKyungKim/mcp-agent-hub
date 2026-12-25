@@ -687,6 +687,20 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
   await B.waitText(L('최근 14일', 'Last 14 days'));
   await sleep(900);
   await B.shot('kanban-report', { width: 1440, height: 900 });
+  // A card nobody claimed is proposed for dropping → found by its number on the board list → its panel → dropped by a real
+  // click, so the cards that wait are the same in the pictures after this one
+  const { cards } = await web.call('list_kanban_cards', { workspace: WS, lane: 'todo' });
+  const widget = (cards as { id: number; title: string }[]).find((c) => c.title === S.kanban.widget.title)!.id;
+  await web.call('submit_kanban_card', { workspace: WS, from_agent_id: web.id, card_id: widget, propose_drop: true, summary: S.kanban.widget.drop });
+  await open('kanban', S.kanban.boards.release.name);
+  await B.type('input[type="search"]', `K-${widget}`);
+  await B.waitSel('a[data-found]');
+  await B.shot('kanban-find', { width: 1440, height: 440 });
+  await B.click('a[data-found]');
+  await B.waitText(S.kanban.widget.drop);
+  await B.shot('kanban-drop', { width: 1440, height: 760 });
+  await B.click('aside button', L('폐기', 'Drop'));
+  await B.waitText(L('— 지금 드랍/폐기', '— now Dropped'));
 
   await open('explorer');
   await pick('shop-app-qa-c');

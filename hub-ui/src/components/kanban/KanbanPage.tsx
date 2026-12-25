@@ -7,7 +7,8 @@
 // shows its refusal text. An archived board is read only.
 //
 // Addresses (kanbanView.ts kanbanRoute): `#/kanban` = the board list · `#/kanban/board/<ws>/<board>` = a board ·
-// `…/<card>` = with that card's panel · `#/kanban/<card>` = a card whose board is looked up first (Flow's waiting list).
+// `…/<card>` = with that card's panel · `#/kanban/<card>` = a card whose board is looked up first (Flow's waiting list) —
+// in whichever workspace it is.
 // Data: GET /workspaces/:ws/kanban?board=<id> (no change token — stall marks read the clock) refreshed on the kanban_cards ·
 // kanban_boards change events and the 60 s safety net · the panel reads GET /workspaces/:ws/kanban/cards/:id again whenever
 // the board changes.
@@ -18,6 +19,7 @@ import { LIVE_DEPS } from '../../live/changes';
 import { hashForKanbanReport, hashForTab } from '../../nav/menu';
 import { t } from '../../i18n';
 import { FRAME_FOCUS } from '../../frame/frameStyle';
+import { useHubStore } from '../../store/useHubStore';
 import { loadFlag, saveFlag } from '../../util/rememberedFlag';
 import { ageText } from '../main/mainView';
 import {
@@ -27,9 +29,13 @@ import {
   NO_FILTER,
   agentsOf,
   cardNo,
+  cardNoIn,
+  elsewhere,
   firstTab,
   hashForBoard,
+  hashForPlace,
   isPersonTag,
+  isProposal,
   kanbanRoute,
   laneName,
   serverMessage,
@@ -41,6 +47,7 @@ import {
   wipText,
   type BoardView,
   type CardDetail,
+  type CardLookup,
   type CardSummary,
   type Filter,
   type HubBoardList,
@@ -48,11 +55,13 @@ import {
   type LaneTab,
   type ListView,
 } from './kanbanView';
-import { API, btnLine, btnMain, btnQuiet, choice, field, personTag, searchField, selectField, stickyRow, tag } from './kanbanStyle';
+import { API, btnLine, btnMain, btnQuiet, choice, dropTag, field, personTag, searchField, selectField, stickyRow, tag } from './kanbanStyle';
 import { BoardList } from './BoardList';
 import { ArchiveDialog, BoardFormDialog, BoardHead } from './Boards';
+import { CardHit } from './CardHit';
 import { CardPanel } from './CardPanel';
 import { Glyph } from './kanbanIcons';
+import { openOnEnter, useCardLookup } from './useCardLookup';
 
 /** One line per board instead of cards — remembered by this browser */
 const ROWS_KEY = 'mcphub.dashboard.kanbanRows';
@@ -88,7 +97,7 @@ export default function KanbanPage({
         onBoardsChanged={onBoardsChanged}
       />
     );
-  if (route.kind === 'card') return <CardFinder workspace={workspace} card={route.card} />;
+  if (route.kind === 'card') return <CardFinder card={route.card} />;
   const onView = (v: ListView) => {
     if (v.rows !== list.rows) saveFlag(ROWS_KEY, v.rows);
     setList(v);
@@ -96,32 +105,18 @@ export default function KanbanPage({
   return <BoardList workspace={workspace} all={all} hub={hub} error={hubError} view={list} onView={onView} onBoardsChanged={onBoardsChanged} />;
 }
 
-/** `#/kanban/<card>` — find the card's board (in the selected workspace) and go there, the card's panel open. */
-function CardFinder({ workspace, card }: { workspace: string | null; card: number }) {
-  const [err, setErr] = useState<string | null>(null);
+/** `#/kanban/<card>` — find the card's board, in whichever workspace it is, and go there, the card's panel open. */
+function CardFinder({ card }: { card: number }) {
+  const look = useCardLookup(card, 0);
+  const href = look?.state === 'found' ? hashForPlace(look.place) : null;
   useEffect(() => {
-    if (!workspace) return;
-    let alive = true;
-    axios
-      .get<CardDetail>(`${API}/workspaces/${encodeURIComponent(workspace)}/kanban/cards/${card}`)
-      .then((r) => {
-        if (!alive) return;
-        const b = r.data.board;
-        if (b) window.location.replace(hashForBoard(b.workspace, b.id, card));
-        else setErr(t().kanban.head.notFound);
-      })
-      .catch((e: unknown) => {
-        if (alive) setErr(serverMessage(e, t().kanban.panel.loadFail));
-      });
-    return () => {
-      alive = false;
-    };
-  }, [workspace, card]);
-  if (!workspace) return <div className="p-6 text-[15px] text-frame-muted">{t().kanban.page.noWorkspace}</div>;
+    if (href) window.location.replace(href);
+  }, [href]);
+  if (!look) return null;
   return (
-    <div className="p-6 flex flex-col items-start gap-3 text-sm text-frame-muted">
-      <span>{err ?? t().kanban.head.findingCard}</span>
-      {err && (
+    <div className="p-6 flex flex-col items-start gap-3">
+      <CardHit look={look} />
+      {look.state !== 'asking' && !href && (
         <a href={hashForTab('kanban')} className={btnLine}>
           <Glyph name="back" />
           {t().kanban.head.back}
@@ -148,6 +143,13 @@ function BoardScreen({
     errorMessage: L.loadFail,
     live: { workspace, tables: LIVE_DEPS.kanban },
   });
+  // The top bar names the workspace of the board that is open (a card found by its number may be in another one) — once per board,
+  // so picking a workspace while it is open is not undone. "Every workspace" stays: the workspace picked before is Flow's.
+  const found = data !== null;
+  useEffect(() => {
+    const hub = useHubStore.getState();
+    if (found && !hub.kanbanAll && hub.selectedWorkspace !== workspace) hub.setSelectedWorkspace(workspace);
+  }, [found, workspace]);
   const changed = () => {
     reload();
     onBoardsChanged();
@@ -187,6 +189,8 @@ function LoadedBoard({ view, boardId, card, onChanged }: { view: BoardView; boar
     if (card !== null) document.querySelector<HTMLElement>(`[data-card="${card}"]`)?.focus({ preventScroll: true });
   };
   const waiting = card === null ? [] : waitingAfter(view.cards, card);
+  // a number that is not on this board is looked for on the others
+  const look = useCardLookup(elsewhere(view.cards, filter.query));
   return (
     <div className="relative flex-1 min-h-0 flex">
       <KanbanBoard
@@ -200,6 +204,7 @@ function LoadedBoard({ view, boardId, card, onChanged }: { view: BoardView; boar
         onNewCard={readOnly ? undefined : () => setCreating(true)}
         onEdit={() => setDialog('edit')}
         onArchive={() => setDialog('archive')}
+        look={look}
       />
       {card !== null && (
         <CardPanel
@@ -265,6 +270,7 @@ export function KanbanBoard({
   onNewCard,
   onEdit,
   onArchive,
+  look,
 }: {
   board: BoardView;
   filter: Filter;
@@ -277,6 +283,8 @@ export function KanbanBoard({
   onNewCard?: () => void;
   onEdit: () => void;
   onArchive: () => void;
+  /** the number in the search is no card of this board — the card it names elsewhere */
+  look?: CardLookup | null;
 }) {
   const L = t().kanban.page;
   // ages ("in review 2 days") are measured against the board's own time — the server's clock when it was read
@@ -285,6 +293,8 @@ export function KanbanBoard({
   const wip = wipText(board.wip);
   const total = LANES.reduce((n, l) => n + board.counts[l], 0);
   const finding = filter.query.trim() !== '';
+  // a number is a card of this board, or `look` has it from another one
+  const here = cardNoIn(filter.query);
   // the server counts every card, also those over the loading limit — with a filter only what is here can be counted
   const count = (k: LaneTab) => (filter.who || finding ? cards[k].length : k === 'stalled' ? board.stalledCount : board.counts[k]);
   const lane = (k: LaneTab) => (
@@ -298,7 +308,7 @@ export function KanbanBoard({
         <div className="px-4 md:px-6 pb-3.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
           <span className="relative flex-[1_1_16rem] md:max-w-[340px]">
             <Glyph name="search" className="absolute left-3.5 top-3.5 text-frame-muted" />
-            <input type="search" aria-label={L.search} placeholder={L.searchHint} value={filter.query} onChange={(e) => onFilter({ ...filter, query: e.target.value })} className={searchField} />
+            <input type="search" aria-label={L.search} placeholder={L.searchHint} value={filter.query} onChange={(e) => onFilter({ ...filter, query: e.target.value })} onKeyDown={openOnEnter(look, here === null ? null : () => onOpen(here))} className={searchField} />
           </span>
           <WhoFilter board={board} who={filter.who} onWho={(who) => onFilter({ ...filter, who })} />
           <span className="md:ml-auto flex flex-wrap items-center gap-2">
@@ -346,7 +356,7 @@ export function KanbanBoard({
             </div>
           )}
           <div className="px-4 md:px-6 pt-5 pb-10 flex flex-col gap-7">
-            {finding ? found.length ? found.map(lane) : <p className="text-[15px] text-frame-muted">{L.noMatch}</p> : lane(tab)}
+            {!finding ? lane(tab) : found.length ? found.map(lane) : look ? <CardHit look={look} away={look.state === 'found' && look.place.board?.id !== board.board?.id} /> : <p className="text-[15px] text-frame-muted">{L.noMatch}</p>}
           </div>
         </>
       )}
@@ -460,6 +470,7 @@ function CardTile({ card, selected, onOpen, nowMs, workspace }: { card: CardSumm
       </span>
       <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] leading-[22px] text-frame-muted">
         <span className="tabular-nums">{cardNo(card.id)}</span>
+        {isProposal(card) && <span className={dropTag}>{L.dropProposal}</span>}
         {waits && <span className="font-semibold text-notice-text">{L.waiting(ageText(card.laneAt, nowMs))}</span>}
         {card.stalled && <span className={personTag}>{card.silentHours === null ? L.stalled : L.silent(card.silentHours)}</span>}
         {card.origin === 'user' && <span className={personTag}>{L.human}</span>}
@@ -486,7 +497,7 @@ function CardTile({ card, selected, onOpen, nowMs, workspace }: { card: CardSumm
       </span>
       {card.holder && (
         <span title={card.holder} className="truncate text-[13px] leading-5 text-frame-muted">
-          {L.heldBy(shortAgent(card.holder, workspace))}
+          {(isProposal(card) ? L.proposedBy : L.heldBy)(shortAgent(card.holder, workspace))}
         </span>
       )}
     </button>

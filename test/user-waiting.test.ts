@@ -101,7 +101,7 @@ test('④ kanban — only cards in review, every workspace, oldest first · a ca
   const later = card('wa', 'card later');
   const earlier = card('wb', 'card earlier');
   card('wa', 'still in todo');
-  const cards = async () => ((await get()).json() as { cards: { workspace: string; cardId: number; title: string; holder: string }[] }).cards;
+  const cards = async () => ((await get()).json() as { cards: { workspace: string; cardId: number; title: string; holder: string; dropFrom: string | null }[] }).cards;
   const etag = String((await get()).headers.etag);
   submit('wa', later, Date.parse('2026-02-02T00:00:00.000Z'));
   const changed = await get({ 'if-none-match': etag });
@@ -117,4 +117,8 @@ test('④ kanban — only cards in review, every workspace, oldest first · a ca
   );
   assert.ok(decideCard('approve', { ws: 'wb', cardId: earlier }).ok);
   assert.deepEqual((await cards()).map((c) => c.cardId), [later]);
+  // a drop proposal waits here too, and says so
+  const extra = card('wb', 'not needed');
+  assert.ok(moveCard('propose_drop', { ws: 'wb', cardId: extra, actor: agent('wb'), via: 'mcp', summary: 'why' }, Date.parse('2026-02-03T00:00:00.000Z')).ok);
+  assert.deepEqual((await cards()).map((c) => [c.cardId, c.dropFrom]), [[later, null], [extra, 'todo']]);
 });

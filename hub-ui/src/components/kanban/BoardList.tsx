@@ -1,10 +1,12 @@
 // Kanban tab — the board list, the tab's first screen (kanban plan v4 M5): boards by workspace with their progress and what waits
-// for a person, a search, chips by state, and cards or one line each. A person makes a board here. Filtering, order and counts are
+// for a person, a search (a card number finds that card, in any workspace), chips by state, and cards or one line each. A person
+// makes a board here. Filtering, order and counts are
 // pure (kanbanView.ts boardListing). BoardListView is also the board list of the Reports tab, without the tools (KanbanReportBoards.tsx).
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
 import { FRAME_FOCUS } from '../../frame/frameStyle';
 import { BoardFormDialog } from './Boards';
+import { CardHit } from './CardHit';
 import { Glyph } from './kanbanIcons';
 import { btnLine, choice, personTag, searchField, selectField, stickyRow, tag } from './kanbanStyle';
 import {
@@ -14,6 +16,7 @@ import {
   boardListing,
   boardName,
   boardState,
+  cardNoIn,
   columnsFor,
   hashForBoard,
   ownerName,
@@ -22,10 +25,12 @@ import {
   type BoardListing,
   type BoardSort,
   type BoardSummary,
+  type CardLookup,
   type HubBoardList,
   type ListView,
 } from './kanbanView';
 import { LaneMeter } from './LaneMeter';
+import { openOnEnter, useCardLookup } from './useCardLookup';
 
 /** The boards of the selected workspace, or of every workspace (grouped) — with a person's "new board". */
 export function BoardList({
@@ -48,6 +53,8 @@ export function BoardList({
   const L = t().kanban.boards;
   const [creating, setCreating] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  // a card number finds its card in every workspace, whichever one is picked
+  const look = useCardLookup(cardNoIn(view.query));
   const scope = all ? null : workspace;
   if (!all && !workspace) return <p className="p-6 text-[15px] text-frame-muted">{L.pick}</p>;
   return (
@@ -62,6 +69,7 @@ export function BoardList({
           onNew={scope ? () => setCreating(true) : undefined}
           view={view}
           onView={onView}
+          look={look}
         />
       ) : (
         !error && <p className="p-6 text-sm text-frame-muted">{t().kanban.page.loading}</p>
@@ -118,6 +126,7 @@ export function BoardListView({
   link,
   view = LIST_VIEW,
   onView,
+  look,
 }: {
   hub: Pick<HubBoardList, 'boards' | 'truncated'>;
   workspace: string | null;
@@ -127,6 +136,8 @@ export function BoardListView({
   link?: BoardLink;
   view?: ListView;
   onView?: (v: ListView) => void;
+  /** the card whose number is in the search */
+  look?: CardLookup | null;
 }) {
   const L = t().kanban.boards;
   const [ref, width] = useWidth();
@@ -156,12 +167,17 @@ export function BoardListView({
           {list.shown === list.total ? (workspace === null ? L.sumAll(list.workspaces, list.total) : L.sum(list.total)) : L.sumOf(list.shown, list.total)}
         </p>
       </div>
-      {onView && <ListTools list={list} view={view} onView={onView} onNew={onNew} canRows={width >= ROWS_FROM} />}
+      {onView && <ListTools list={list} view={view} onView={onView} onNew={onNew} canRows={width >= ROWS_FROM} look={look} />}
       <div className="px-4 md:px-6 pt-3 pb-12">
         <div ref={ref} />
+        {look && (
+          <div className="pt-1 pb-6">
+            <CardHit look={look} />
+          </div>
+        )}
         {list.total === 0 ? (
           <p className="py-3 text-[15px] text-frame-muted">{workspace && onNew ? L.empty : L.emptyAll}</p>
-        ) : list.shown === 0 ? (
+        ) : list.shown === 0 && look?.state === 'found' ? null : list.shown === 0 ? (
           <p className="py-3 flex flex-wrap items-center gap-3 text-[15px] text-frame-muted">
             {L.noMatch}
             <button type="button" onClick={() => onView?.({ ...view, query: '', pick: 'all' })} className={btnLine}>
@@ -217,7 +233,7 @@ export function BoardListView({
 }
 
 /** Search, order, cards or lines, a new board — and the chips, which stay on top while the list scrolls. */
-function ListTools({ list, view, onView, onNew, canRows }: { list: BoardListing; view: ListView; onView: (v: ListView) => void; onNew?: () => void; canRows: boolean }) {
+function ListTools({ list, view, onView, onNew, canRows, look }: { list: BoardListing; view: ListView; onView: (v: ListView) => void; onNew?: () => void; canRows: boolean; look?: CardLookup | null }) {
   const L = t().kanban.boards;
   const shape = (rows: boolean) =>
     `inline-flex items-center gap-2 min-h-[42px] px-3.5 text-sm ${view.rows === rows ? 'bg-frame-raised text-frame-strong font-semibold' : 'text-frame-secondary hover:text-frame-strong'} ${FRAME_FOCUS}`;
@@ -226,7 +242,7 @@ function ListTools({ list, view, onView, onNew, canRows }: { list: BoardListing;
       <div className="-mt-px bg-frame-surface px-4 md:px-6 pb-3.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
         <span className="relative flex-[1_1_16rem] md:max-w-[340px]">
           <Glyph name="search" className="absolute left-3.5 top-3.5 text-frame-muted" />
-          <input type="search" aria-label={L.search} placeholder={L.searchHint} value={view.query} onChange={(e) => onView({ ...view, query: e.target.value })} className={searchField} />
+          <input type="search" aria-label={L.search} placeholder={L.searchHint} value={view.query} onChange={(e) => onView({ ...view, query: e.target.value })} onKeyDown={openOnEnter(look)} className={searchField} />
         </span>
         <label className="flex items-center gap-2.5 text-sm text-frame-muted">
           {L.sort}

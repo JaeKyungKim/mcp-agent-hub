@@ -167,6 +167,82 @@ test('reject notice — reject needs a comment, sends the holder a hub notice an
   assert.deepEqual([ev.action, ev.actor, ev.via, ev.from_lane, ev.to_lane, ev.note], ['reject', 'user', 'dashboard', 'review', 'doing', 'use 422 instead of 409']);
 });
 
+const lastNotice = () =>
+  sqlite
+    .prepare("SELECT m.content, t.to_agent_id FROM messages m JOIN message_targets t ON t.message_id = m.id WHERE m.from_system = 'hub:kanban' ORDER BY m.id DESC LIMIT 1")
+    .get() as { content: string; to_agent_id: string };
+
+test('drop proposal — a participant proposes dropping a card nobody claimed; a person drops it without writing a reason', async () => {
+  const id = await newCard('nobody needs this');
+  const noWhy = await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: id, propose_drop: true, summary: ' ' });
+  assert.equal(noWhy.error, 'field_required');
+  // an ordinary submit still needs the card to be claimed
+  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: id, summary: 'x' })).error, 'card_not_in_progress');
+  await call('register_agent', { workspace: WS, project: 'p', laptop: 'outsider' });
+  const outsider = await call('submit_kanban_card', { workspace: WS, from_agent_id: 'kb-p-outsider', card_id: id, propose_drop: true, summary: 'x' });
+  assert.equal(outsider.error, 'not_board_participant');
+
+  const p = await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: id, propose_drop: true, summary: 'solved another way' });
+  assert.deepEqual([p.card.lane, p.card.holder, p.card.drop_from, p.card.summary], ['review', B, 'todo', 'solved another way']);
+  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: id, propose_drop: true, summary: 'again' })).error, 'card_not_in_progress');
+  assert.equal((await call('list_kanban_cards', { workspace: WS, lane: 'review' })).cards.find((c: { id: number }) => c.id === id).drop_from, 'todo');
+
+  const approve = await decide(id, 'approve');
+  assert.deepEqual([approve.statusCode, approve.json().error], [409, 'card_is_drop_proposal']);
+  const total = (await rest('GET', `/workspaces/${WS}/kanban`)).json().progress.total;
+  const dropped = await decide(id, 'drop');
+  assert.equal(dropped.statusCode, 200, dropped.body);
+  assert.deepEqual([dropped.json().card.lane, dropped.json().card.holder, dropped.json().card.dropFrom], ['dropped', null, null]);
+  assert.equal((await rest('GET', `/workspaces/${WS}/kanban`)).json().progress.total, total - 1, 'a dropped card is not counted');
+  assert.deepEqual(events(id).map((e) => [e.action, e.actor, e.from_lane, e.to_lane, e.note]), [
+    ['create', A, null, 'todo', null],
+    ['propose_drop', B, 'todo', 'review', 'solved another way'],
+    ['drop', 'user', 'review', 'dropped', null],
+  ]);
+});
+
+test('drop proposal kept — a comment is needed, the card goes back to the lane it came from and the proposer gets a notice', async () => {
+  const mine = await newCard('half done');
+  await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: mine });
+  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: mine, propose_drop: true, summary: 'x' })).error, 'not_card_holder');
+  await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: mine, propose_drop: true, summary: 'out of scope' });
+  assert.equal((await decide(mine, 'reject')).json().error, 'note_required');
+  const kept = (await decide(mine, 'reject', 'still needed for v2')).json().card;
+  assert.deepEqual([kept.lane, kept.holder, kept.dropFrom], ['doing', A, null]);
+  assert.equal(lastNotice().to_agent_id, A);
+  assert.match(lastNotice().content, /계속하기[\s\S]*still needed for v2/);
+  // submitted as finished later: an ordinary card in review again, and the old reason stays in the history
+  const done = await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: mine, summary: 'finished' });
+  assert.deepEqual([done.card.drop_from, done.card.summary], [null, 'finished']);
+  assert.equal((await decide(mine, 'approve')).json().card.lane, 'done');
+  assert.ok(events(mine).some((e) => e.action === 'propose_drop' && e.note === 'out of scope'));
+
+  const free = await newCard('unclaimed');
+  await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: free, propose_drop: true, summary: 'duplicate' });
+  const back = (await decide(free, 'reject', 'not a duplicate')).json().card;
+  assert.deepEqual([back.lane, back.holder, back.dropFrom], ['todo', null, null]);
+  assert.equal(lastNotice().to_agent_id, B);
+  assert.match(lastNotice().content, /claim_kanban_card/);
+  assert.equal((await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: free })).card.lane, 'doing');
+});
+
+test('a card by its number alone — found in any workspace with its board; an unknown number is a 404', async () => {
+  await call('register_agent', { workspace: 'kb2', project: 'p', laptop: 'a' });
+  const board = await call('create_kanban_board', { workspace: 'kb2', from_agent_id: 'kb2-p-a', name: 'elsewhere' });
+  const made = await call('create_kanban_card', { workspace: 'kb2', from_agent_id: 'kb2-p-a', title: 'far away', why: 'w' });
+  const r = await rest('GET', `/kanban/cards/${made.card.id}`);
+  assert.equal(r.statusCode, 200, r.body);
+  assert.deepEqual([r.json().workspace, r.json().card.title, r.json().card.lane, r.json().board.id, r.json().board.name], ['kb2', 'far away', 'todo', board.board.id, 'elsewhere']);
+  assert.equal(r.json().card.why, undefined, 'a summary, not the whole card');
+  // the same number inside another workspace stays unknown — agents and the workspace route do not reach across
+  assert.equal((await rest('GET', `/workspaces/${WS}/kanban/cards/${made.card.id}`)).statusCode, 404);
+  assert.equal((await call('get_kanban_card', { workspace: WS, card_id: made.card.id })).error, 'card_not_found');
+  for (const bad of ['999999', '0', 'abc', '-1']) {
+    const x = await rest('GET', `/kanban/cards/${bad}`);
+    assert.deepEqual([x.statusCode, x.json().error], [404, 'card_not_found'], bad);
+  }
+});
+
 test("a person's approve, drop and reopen — with the history kept", async () => {
   const id = await newCard('approve me');
   await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: id });

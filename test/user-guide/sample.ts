@@ -84,7 +84,7 @@ const ko = {
     scroll: { title: '주문 목록 무한 스크롤', why: '커서 페이징에 맞춰 화면도 바꾼다', list: ['스크롤 감지', '다음 쪽 불러오기', '빈 목록 문구', '시험'] },
     e2e: { title: '결제 흐름 E2E 시나리오', why: '배포 전에 결제 화면 전체를 한 번에 본다', list: ['시나리오 목록', '브라우저 12개 준비', '결과 정리'] },
     csv: { title: '주문 CSV 내보내기', why: '회계 팀이 월말에 주문을 내려받는다', list: ['열 정하기', '내보내기 API', '권한 확인'] },
-    widget: { title: '옛 장바구니 위젯 걷기', why: '새 장바구니로 바꾼 뒤 남은 코드', list: [] as string[] },
+    widget: { title: '옛 장바구니 위젯 걷기', why: '새 장바구니로 바꾼 뒤 남은 코드', list: [] as string[], drop: '새 장바구니를 넣을 때 옛 위젯도 함께 걷혔습니다 — 남은 코드가 없습니다' },
     boards: {
       release: { name: '결제 v2 출시', purpose: '결제 v2 를 스테이징에서 운영까지' },
       regression: { name: 'E2E 회귀', purpose: '배포 전에 결제 화면 전체를 다시 본다' },
@@ -174,7 +174,7 @@ const en: typeof ko = {
     scroll: { title: 'Infinite scroll on the order list', why: 'The screen follows the cursor paging', list: ['Detect the scroll', 'Load the next page', 'Empty list text', 'Tests'] },
     e2e: { title: 'Checkout E2E scenarios', why: 'See the whole checkout once before a release', list: ['Scenario list', 'Prepare 12 browsers', 'Write up results'] },
     csv: { title: 'Export orders as CSV', why: 'Accounting downloads the orders at month end', list: ['Pick the columns', 'Export API', 'Check permissions'] },
-    widget: { title: 'Remove the old cart widget', why: 'Code left over after the new cart', list: [] as string[] },
+    widget: { title: 'Remove the old cart widget', why: 'Code left over after the new cart', list: [] as string[], drop: 'The new cart already took the old widget out — no code is left' },
     boards: {
       release: { name: 'Checkout v2 release', purpose: 'Checkout v2 from staging to production' },
       regression: { name: 'E2E regression', purpose: 'See the whole checkout again before a release' },

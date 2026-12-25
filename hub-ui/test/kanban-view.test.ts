@@ -13,9 +13,14 @@ import {
   hashForCard,
   boardListing,
   boardState,
+  cardNoIn,
   columnsFor,
+  elsewhere,
+  eventKey,
   firstTab,
+  hashForPlace,
   isPersonTag,
+  isProposal,
   matches,
   needsNote,
   noteOf,
@@ -24,6 +29,7 @@ import {
   shortAgent,
   sortBoards,
   splitTitle,
+  summaryIsDropReason,
   tabsOf,
   tagsOf,
   waitingAfter,
@@ -67,6 +73,7 @@ const card = (over: Partial<CardSummary> = {}): CardSummary => ({
   updatedAt: '2026-12-21T00:00:00.000Z',
   stalled: false,
   silentHours: null,
+  dropFrom: null,
   ...over,
 });
 
@@ -80,6 +87,7 @@ describe('① the server answer has the shape the tab reads', () => {
     ['export interface CardEventView {', 6],
     ['export interface BoardInfo {', 10],
     ['export interface BoardView {', 7],
+    ['export interface CardPlace {', 3],
   ] as const) {
     test(`${start} — same keys`, () => assert.deepEqual(keysOf(ui, start), keysOf(store, start, min)));
   }
@@ -93,18 +101,32 @@ describe('① the server answer has the shape the tab reads', () => {
 
 describe('② which buttons a card gets', () => {
   test('decide (approve · reject) only in review · drop anywhere but dropped', () => {
-    assert.deepEqual(actionsFor({ lane: 'review', stalled: false }), { decide: true, drop: true, reopen: null, unstall: false });
-    assert.deepEqual(actionsFor({ lane: 'todo', stalled: false }), { decide: false, drop: true, reopen: null, unstall: false });
-    assert.deepEqual(actionsFor({ lane: 'doing', stalled: false }), { decide: false, drop: true, reopen: null, unstall: false });
+    assert.deepEqual(actionsFor(card({ lane: 'review', stalled: false })), { decide: true, proposal: false, drop: true, reopen: null, unstall: false });
+    assert.deepEqual(actionsFor(card({ lane: 'todo', stalled: false })), { decide: false, proposal: false, drop: true, reopen: null, unstall: false });
+    assert.deepEqual(actionsFor(card({ lane: 'doing', stalled: false })), { decide: false, proposal: false, drop: true, reopen: null, unstall: false });
   });
   test('reopen — done goes back to review, dropped back to todo', () => {
-    assert.deepEqual(actionsFor({ lane: 'done', stalled: false }), { decide: false, drop: true, reopen: 'review', unstall: false });
-    assert.deepEqual(actionsFor({ lane: 'dropped', stalled: false }), { decide: false, drop: false, reopen: 'todo', unstall: false });
+    assert.deepEqual(actionsFor(card({ lane: 'done', stalled: false })), { decide: false, proposal: false, drop: true, reopen: 'review', unstall: false });
+    assert.deepEqual(actionsFor(card({ lane: 'dropped', stalled: false })), { decide: false, proposal: false, drop: false, reopen: 'todo', unstall: false });
+  });
+  test('a drop proposal — drop it or keep it, never approve; only while it is in review', () => {
+    for (const dropFrom of ['todo', 'doing'] as const)
+      assert.deepEqual(actionsFor(card({ lane: 'review', dropFrom })), { decide: false, proposal: true, drop: true, reopen: null, unstall: false });
+    assert.equal(isProposal(card({ lane: 'dropped', dropFrom: 'todo' })), false);
+  });
+  test('history — a reject after a drop proposal kept the card; the summary is the drop reason until work is submitted', () => {
+    const at = (...actions: string[]) => actions.map((action) => ({ action }));
+    const kept = at('create', 'propose_drop', 'reject', 'claim', 'submit', 'reject');
+    assert.deepEqual(kept.map((_, i) => eventKey(kept, i)), ['create', 'propose_drop', 'keep', 'claim', 'submit', 'reject']);
+    assert.equal(summaryIsDropReason(kept), false);
+    assert.equal(summaryIsDropReason(kept.slice(0, 3)), true);
+    assert.equal(summaryIsDropReason(at('create', 'claim', 'submit', 'propose_drop', 'drop')), true);
+    assert.equal(summaryIsDropReason(at('create')), false);
   });
   test('unstall only for a stalled doing card', () => {
-    assert.equal(actionsFor({ lane: 'doing', stalled: true }).unstall, true);
-    assert.equal(actionsFor({ lane: 'doing', stalled: false }).unstall, false, 'a doing card that is not stalled');
-    assert.equal(actionsFor({ lane: 'review', stalled: true }).unstall, false);
+    assert.equal(actionsFor(card({ lane: 'doing', stalled: true })).unstall, true);
+    assert.equal(actionsFor(card({ lane: 'doing', stalled: false })).unstall, false, 'a doing card that is not stalled');
+    assert.equal(actionsFor(card({ lane: 'review', stalled: true })).unstall, false);
   });
   test('a note is needed for reject · drop · reopen, not for approve · unstall (the server rule NOTE_REQUIRED)', () => {
     assert.deepEqual(
@@ -130,9 +152,17 @@ describe('③ filters and lanes', () => {
     card({ id: 9, title: 'Owner wish', origin: 'user', createdBy: 'user' }),
   ];
   test('the query matches a number (12 · #12 · K-12), a title or an agent', () => {
-    for (const q of ['12', '#12', 'k-12', 'K-12']) assert.deepEqual(cards.filter((c) => matches(c, { ...NO_FILTER, query: q })).map((c) => c.id), [12], q);
+    for (const q of ['12', '#12', 'k-12', 'K-12', 'k12', ' 12 ']) assert.deepEqual(cards.filter((c) => matches(c, { ...NO_FILTER, query: q })).map((c) => c.id), [12], q);
     assert.deepEqual(cards.filter((c) => matches(c, { ...NO_FILTER, query: 'paging' })).map((c) => c.id), [12]);
     assert.deepEqual(cards.filter((c) => matches(c, { ...NO_FILTER, query: 'p-b' })).map((c) => c.id), [12]);
+  });
+  test('a card number in the search — the number alone, not a text with a number in it', () => {
+    for (const [q, no] of [['142', 142], ['#142', 142], ['K-142', 142], [' k142 ', 142], ['', null], ['0', null], ['k-', null], ['2b', null], ['step 142', null], ['1.4', null]] as const) assert.equal(cardNoIn(q), no, q);
+  });
+  test('a number that is no card of this board is looked for elsewhere — a card of this board is not', () => {
+    assert.equal(elsewhere(cards, 'K-142'), 142);
+    assert.equal(elsewhere(cards, 'K-12'), null, 'on this board');
+    assert.equal(elsewhere(cards, 'paging'), null, 'not a number');
   });
   test('who — an agent on the card, or a tag in front of the title (never the same word later in it)', () => {
     assert.deepEqual(cards.filter((c) => matches(c, { ...NO_FILTER, who: 'agent:kb-p-b' })).map((c) => c.id), [12]);
@@ -180,6 +210,11 @@ describe('titles and agent names', () => {
 });
 
 describe('④ the card address', () => {
+  test('a card found by its number opens on its board, whatever the workspace', () => {
+    const found = card({ id: 142 });
+    assert.equal(hashForPlace({ workspace: 'other', card: found, board: b({ id: 7, workspace: 'other' }) }), '#/kanban/board/other/7/142');
+    assert.equal(hashForPlace({ workspace: 'other', card: found, board: null }), null);
+  });
   test('#/kanban/<id> opens a card; anything else does not', () => {
     assert.equal(hashForCard(12), '#/kanban/12');
     assert.equal(cardIdFromHash('#/kanban/12'), 12);

@@ -4,7 +4,8 @@
 //
 // Who may do what:
 //   agent (MCP)      — create a board (and own it), manage or archive a board it owns; raise and claim cards on a board it
-//                      takes part in, update / release / submit a card it holds
+//                      takes part in, update / release / submit a card it holds; propose dropping a card it holds, or one
+//                      nobody claimed on a board it takes part in (a person then drops it or sends it back)
 //   person (REST)    — create and manage any board, archive and unarchive it; create (an instruction card), approve / reject /
 //                      drop, reopen a closed card, unstall a stalled card
 // ⛔ An agent can never approve, reject or drop: there is no MCP tool for it, and these rules refuse it as well.
@@ -16,11 +17,11 @@ export const LANES = ['todo', 'doing', 'review', 'done', 'dropped'] as const;
 export type Lane = (typeof LANES)[number];
 export const isLane = (v: unknown): v is Lane => typeof v === 'string' && (LANES as readonly string[]).includes(v);
 
-export type AgentAction = 'claim' | 'update' | 'release' | 'submit';
+export type AgentAction = 'claim' | 'update' | 'release' | 'submit' | 'propose_drop';
 export type UserAction = 'approve' | 'reject' | 'drop' | 'reopen' | 'unstall';
 export type MoveAction = AgentAction | UserAction;
 export const USER_ACTIONS: readonly UserAction[] = ['approve', 'reject', 'drop', 'reopen', 'unstall'];
-const AGENT_ACTIONS: readonly AgentAction[] = ['claim', 'update', 'release', 'submit'];
+const AGENT_ACTIONS: readonly AgentAction[] = ['claim', 'update', 'release', 'submit', 'propose_drop'];
 
 export type Actor = { kind: 'agent'; id: string } | { kind: 'user'; id: string };
 
@@ -114,7 +115,12 @@ export function checkChecklist(v: unknown): Checked<ChecklistItem[]> {
 export interface CardState {
   lane: Lane;
   holder: string | null;
+  /** set on a card in review that proposes a drop: the lane it came from, where it goes back when a person says no */
+  dropFrom?: Lane | null;
 }
+
+/** A card in review that asks a person to drop it, not to accept its work. */
+export const isDropProposal = (card: CardState): boolean => card.lane === 'review' && !!card.dropFrom;
 
 export type MoveVerdict = { ok: true; to: Lane } | RuleRefusal;
 
@@ -137,9 +143,17 @@ export function decideMove(action: MoveAction, actor: Actor, card: CardState, st
       return no(409, 'card_not_open', tr`등록/대기에 있는 카드만 집을 수 있습니다(지금 ${card.lane}).`);
     case 'update':
     case 'release':
-    case 'submit': {
+    case 'submit':
+    case 'propose_drop': {
+      if (action === 'propose_drop' && card.lane === 'todo') return { ok: true, to: 'review' };
       if (card.lane !== 'doing')
-        return no(409, 'card_not_in_progress', tr`실행 중인 카드만 고치거나 내려놓거나 낼 수 있습니다(지금 ${card.lane}).`);
+        return no(
+          409,
+          'card_not_in_progress',
+          action === 'propose_drop'
+            ? tr`등록/대기나 실행 중인 카드만 폐기를 제안할 수 있습니다(지금 ${card.lane}).`
+            : tr`실행 중인 카드만 고치거나 내려놓거나 낼 수 있습니다(지금 ${card.lane}).`,
+        );
       if (card.holder !== actor.id)
         return no(403, 'not_card_holder', tr`이 카드를 집은 에이전트(${card.holder ?? '-'})만 할 수 있습니다.`);
       return { ok: true, to: action === 'update' ? 'doing' : action === 'release' ? 'todo' : 'review' };
@@ -148,6 +162,12 @@ export function decideMove(action: MoveAction, actor: Actor, card: CardState, st
     case 'reject':
       if (card.lane !== 'review')
         return no(409, 'card_not_in_review', tr`결정 대기에 있는 카드만 승인 · 반려할 수 있습니다(지금 ${card.lane}).`);
+      if (card.dropFrom) {
+        // approving would count a card nobody finished as done
+        if (action === 'approve')
+          return no(409, 'card_is_drop_proposal', tr`폐기를 제안한 카드입니다 — 승인이 아니라 폐기하거나 계속하게(반려) 하세요.`);
+        return { ok: true, to: card.dropFrom };
+      }
       return { ok: true, to: action === 'approve' ? 'done' : 'doing' };
     case 'drop':
       if (card.lane === 'dropped') return no(409, 'card_already_dropped', tr`이미 폐기된 카드입니다.`);
@@ -166,9 +186,18 @@ export function decideMove(action: MoveAction, actor: Actor, card: CardState, st
 /** Actions that need a written note (a reject comment, a drop or reopen reason). */
 export const NOTE_REQUIRED: ReadonlySet<MoveAction> = new Set(['reject', 'drop', 'reopen']);
 
-/** Who holds the card after the move: a release, an unstall and reopening a dropped card free it; others keep it. */
+/** Does this move of this card need a note? Dropping a card its agent proposed to drop does not — the reason is already there. */
+export const needsNote = (action: MoveAction, card: CardState): boolean =>
+  NOTE_REQUIRED.has(action) && !(action === 'drop' && isDropProposal(card));
+
+/** The drop proposal mark after the move (0052): the lane it was proposed from — any other move takes the mark off. */
+export const dropFromAfter = (action: MoveAction, card: CardState): Lane | null => (action === 'propose_drop' ? card.lane : null);
+
+/** Who holds the card after the move: a release, an unstall and reopening a dropped card free it; others keep it. A drop
+ *  proposal of a card nobody had claimed names its proposer only while it waits — it never worked on the card. */
 export function holderAfter(action: MoveAction | 'create', actor: Actor, card: CardState): string | null {
-  if (action === 'claim') return actor.id;
+  if (action === 'claim' || action === 'propose_drop') return actor.id;
+  if (isDropProposal(card) && card.dropFrom === 'todo') return null;
   if (action === 'release' || action === 'unstall') return null;
   if (action === 'reopen' && card.lane === 'dropped') return null;
   return card.holder;
@@ -364,11 +393,13 @@ export function decideBoard(
 
 /**
  * A card move or a new card on a board: nothing moves on an archived board, and only participants raise and claim cards.
- * Updating, releasing and submitting stay with the holder (decideMove) even if it was removed from the board meanwhile.
+ * Updating, releasing and submitting stay with the holder (decideMove) even if it was removed from the board meanwhile. So does
+ * proposing a drop — of a card nobody holds (`lane` todo) only a participant does.
  */
-export function decideCardOnBoard(action: MoveAction | 'create', actor: Actor, board: BoardState): { ok: true } | RuleRefusal {
+export function decideCardOnBoard(action: MoveAction | 'create', actor: Actor, board: BoardState, lane?: Lane): { ok: true } | RuleRefusal {
   if (board.archived) return archivedRefusal();
-  if (actor.kind === 'agent' && (action === 'create' || action === 'claim') && !board.participants.has(actor.id))
+  const forParticipants = action === 'create' || action === 'claim' || (action === 'propose_drop' && lane === 'todo');
+  if (actor.kind === 'agent' && forParticipants && !board.participants.has(actor.id))
     return no(
       403,
       'not_board_participant',

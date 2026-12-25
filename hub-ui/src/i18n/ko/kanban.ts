@@ -1,7 +1,6 @@
 // 한국어 사전 — Kanban 탭(components/kanban/*)
 export const kanban = {
   page: {
-    noWorkspace: '워크스페이스를 고르면 그 보드가 보입니다(위 막대).',
     loadFail: '보드를 불러오지 못했습니다.',
     loading: '불러오는 중',
     search: '카드 찾기',
@@ -32,6 +31,16 @@ export const kanban = {
     clearFind: '찾기 지우기',
     noMatch: '맞는 카드가 없습니다.',
   },
+  /** 카드 번호로 찾기 — 번호는 허브 전체에서 하나(CardHit.tsx) */
+  find: {
+    label: '번호로 찾은 카드',
+    found: '번호로 찾은 카드입니다. 누르거나 Enter 를 치면 열립니다.',
+    away: '이 보드에는 없는 번호입니다. 다른 보드에 있는 카드를 찾았습니다.',
+    asking: (no: string) => `${no} 찾는 중`,
+    none: (no: string) => `${no} 카드는 없습니다.`,
+    failed: '카드를 찾지 못했습니다 — 허브에 닿지 않았습니다. 다시 시도해 주세요.',
+    open: (no: string, title: string, where: string) => `${no} 열기 — ${title} · ${where}`,
+  },
   /** 칸 이름 — 서버 칸(src/kanban/rules.ts LANES)마다 */
   lane: {
     todo: '등록/대기',
@@ -48,6 +57,8 @@ export const kanban = {
     silent: (hours: number) => `멈춤 · ${hours}시간 소식 없음`,
     checklist: '체크리스트',
     decide: '결정',
+    dropProposal: '폐기 제안',
+    proposedBy: (who: string) => `제안한 쪽 ${who}`,
     open: (no: string, title: string) => `${no} 열기 — ${title}`,
   },
   panel: {
@@ -59,6 +70,8 @@ export const kanban = {
     why: '등록 까닭',
     body: '본문',
     summary: '산출물',
+    dropWhy: '폐기 까닭',
+    proposer: '제안한 쪽',
     evidence: '근거',
     links: '링크',
     checklist: (done: number, total: number) => `체크리스트 ${done}/${total}`,
@@ -71,6 +84,9 @@ export const kanban = {
     approve: '승인',
     reject: '반려',
     drop: '폐기',
+    askDrop: '에이전트가 이 카드의 폐기를 제안했습니다. 폐기할까요?',
+    keep: '계속하기',
+    dropNote: '폐기해도 지우지 않고 드랍/폐기 칸과 기록에 남습니다. 까닭은 에이전트가 적은 것을 씁니다.',
     approveNote: '승인은 이 카드를 끝낸다는 뜻입니다 — 배포 · 삭제의 승인이 아닙니다.',
     reopen: (to: string) => `다시 열기 — ${to}`,
     /** 글을 꼭 적는 이동 — 한 번에 칸 하나(CardPanel.tsx NoteForm) */
@@ -81,6 +97,14 @@ export const kanban = {
         send: '반려하기',
         missing: '반려하려면 코멘트를 적어 주세요.',
         note: '맡은 에이전트에게 허브 알림이 가고 카드는 실행 중으로 돌아갑니다.',
+      },
+      /** 폐기 제안을 받아들이지 않을 때 — 서버로는 반려(reject)가 간다 */
+      keep: {
+        label: '계속하는 까닭',
+        hint: '왜 계속해야 하는지, 무엇을 하면 되는지 적어 주세요',
+        send: '계속하게 하기',
+        missing: '계속하게 하려면 까닭을 적어 주세요.',
+        note: (lane: string) => `제안한 에이전트에게 허브 알림이 가고 카드는 원래 있던 칸(${lane})으로 돌아갑니다.`,
       },
       drop: {
         label: '폐기 사유',
@@ -115,6 +139,8 @@ export const kanban = {
     update: '고침',
     release: '내려놓기',
     submit: '제출',
+    propose_drop: '폐기 제안',
+    keep: '계속하기',
     approve: '승인',
     reject: '반려',
     drop: '폐기',
@@ -156,8 +182,8 @@ export const kanban = {
     sum: (boards: number) => `보드 ${boards}개`,
     sumAll: (workspaces: number, boards: number) => `워크스페이스 ${workspaces}곳, 보드 ${boards}개`,
     sumOf: (shown: number, boards: number) => `보드 ${boards}개 가운데 ${shown}개`,
-    search: '보드 찾기',
-    searchHint: '보드 이름 · 목적 · 주인',
+    search: '보드나 카드 번호 찾기',
+    searchHint: '보드 이름 · 목적 · 주인 · 카드 번호',
     sort: '차례',
     sorts: { waiting: '할 일 먼저', progress: '진행률 높은 순', name: '이름순' },
     shape: '보기 방식',
@@ -181,8 +207,6 @@ export const kanban = {
     archive: '보관',
     unarchive: '꺼내기',
     archivedNote: '보관한 보드입니다 — 읽기만 됩니다. 꺼내면 다시 카드를 올리고 움직일 수 있습니다.',
-    notFound: '보드를 찾지 못했습니다 — 보드 목록에서 다시 고르세요.',
-    findingCard: '카드가 올라간 보드를 찾는 중',
   },
   /** 사람이 보드를 만들고 · 고치고 · 보관하는 창 */
   boardForm: {

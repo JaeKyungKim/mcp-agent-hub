@@ -50,7 +50,8 @@ export function registerListKanbanCards(server: McpServer) {
         `칸반 보드 하나(board_id) 또는 워크스페이스의 모든 보드 — 칸마다 카드 수 · 진행률(승인 완료 ÷ (전체 − 폐기)) · WIP 경고 · 멈춘 카드 수와 카드 목록(칸 순서 · 칸마다 오래된 것 먼저 · 카드마다 board_id). ` +
         `칸 = ${LANES.join(' · ')}. lane · holder 로 좁힐 수 있습니다(수 · 진행률은 늘 그 보드 전체). 보드 목록은 list_kanban_boards. ` +
         `WIP 경고는 표시일 뿐 막지 않습니다 — 실행 중은 에이전트마다 ${WIP_DOING_PER_AGENT}장(모든 보드를 합쳐서) · 결정 대기는 보드마다 ${WIP_REVIEW_BOARD}장을 넘을 때. ` +
-        `stalled = 실행 중인데 맡은 에이전트가 허브가 켜져 있던 시간으로 ${STALL_AFTER_HOURS}시간 넘게 소식이 없는 카드(사람이 풉니다).\n` +
+        `stalled = 실행 중인데 맡은 에이전트가 허브가 켜져 있던 시간으로 ${STALL_AFTER_HOURS}시간 넘게 소식이 없는 카드(사람이 풉니다). ` +
+        'drop_from 이 있는 결정 대기 카드 = 폐기 제안(값 = 그 카드가 온 칸).\n' +
         RULES_NOTE,
       inputSchema: {
         workspace: z.string().describe(WS),
@@ -211,20 +212,23 @@ export function registerSubmitKanbanCard(server: McpServer) {
       description:
         '맡은(실행 중) 카드를 결정 대기로 냅니다 — 여기서부터는 사람이 대시보드에서 승인 · 반려 · 폐기를 정합니다. ' +
         'summary(낸 결과 요약)는 필수 · evidence 는 사실 근거(시험 결과 · 돌연변이 · 리포트 번호 같은 것 — 스스로 매긴 점수는 넣지 않습니다) · links 는 리포트 #번호 · 파일 · 커밋. ' +
-        '반려되면 같은 에이전트에게 코멘트가 담긴 허브 알림이 오고 카드는 다시 실행 중이 됩니다.',
+        '반려되면 같은 에이전트에게 코멘트가 담긴 허브 알림이 오고 카드는 다시 실행 중이 됩니다.\n' +
+        '더 할 까닭이 없어진 카드는 propose_drop=true 로 냅니다 — 결정 대기에 폐기 제안으로 올라가고(summary = 폐기하는 까닭), 사람이 폐기하거나 온 칸으로 돌려보냅니다(코멘트가 허브 알림으로 옵니다). ' +
+        '폐기 제안은 아무도 집지 않은 등록/대기 카드도 집지 않고 낼 수 있습니다(그 보드의 참여자). 폐기 자체는 사람만 합니다.',
       inputSchema: {
         workspace: z.string().describe(WS),
         from_agent_id: z.string().describe(FROM_AGENT),
         card_id: z.number().int().positive().describe(CARD_ID),
-        summary: z.string().describe(`낸 결과 요약(필수 · ${LIMITS.summary}자까지)`),
+        summary: z.string().describe(`낸 결과 요약 — propose_drop 이면 폐기하는 까닭(필수 · ${LIMITS.summary}자까지)`),
+        propose_drop: z.boolean().optional().describe('true = 결과가 아니라 폐기를 제안합니다(기본 false)'),
         evidence: z.array(z.string()).optional().describe(`사실 근거 — 한 줄씩(${LIMITS.listItems}줄까지)`),
         links: z.array(z.string()).optional().describe('리포트 #번호 · 파일 · 커밋 — 한 줄씩'),
       },
     },
-    async ({ workspace, from_agent_id, card_id, summary, evidence, links }, extra: Extra) => {
+    async ({ workspace, from_agent_id, card_id, summary, propose_drop, evidence, links }, extra: Extra) => {
       const bad = checkCaller(workspace, from_agent_id, extra, 'submit_kanban_card');
       if (bad) return bad;
-      const r = moveCard('submit', {
+      const r = moveCard(propose_drop ? 'propose_drop' : 'submit', {
         ws: workspace,
         cardId: card_id,
         actor: { kind: 'agent', id: from_agent_id },

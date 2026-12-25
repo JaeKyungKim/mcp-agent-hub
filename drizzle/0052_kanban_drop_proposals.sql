@@ -1,0 +1,18 @@
+-- Kanban drop proposals — an agent may ask a person to drop a card.
+--
+-- ── Why ─────────────────────────────────────────────────────────────────────────
+-- An agent could only submit a card as finished work. When the work was no longer needed it wrote "please drop this" in the
+-- summary, and the card still asked a person to approve a result — approving it counted the card as done.
+--
+-- ── Column ──────────────────────────────────────────────────────────────────────
+-- · kanban_cards.drop_from — set only while a card in review is a drop proposal: the lane the card came from (todo · doing),
+--     where it goes back when a person says no. NULL = not a proposal; every other move clears it. The reason is in summary
+--     and in the note of the 'propose_drop' event (kanban_card_events), which stays. Who may propose what, and which
+--     decisions a proposal takes, is decided in src/kanban/rules.ts only. Dropping itself stays a person's.
+--
+-- ── Deploy ──────────────────────────────────────────────────────────────────────
+-- One nullable column: old code never names it, so applying the DB first is safe, and after a rollback a proposal reads as an
+-- ordinary card in review. New code on a DB without this file fails the kanban tools → DB first
+-- (backup hub.db.pre-<commit> → apply-sql → deploy with --migrated).
+-- ⚠️ ALTER TABLE ADD COLUMN runs once — the migration ledger (_migrations) applies this file once.
+ALTER TABLE `kanban_cards` ADD COLUMN `drop_from` text;

@@ -25,6 +25,8 @@ export function choice(on: boolean, hot: boolean): string {
 
 export const tag = 'px-2 rounded text-[13px] leading-[22px] font-normal whitespace-nowrap bg-frame-raised text-frame-secondary group-hover:bg-frame-line';
 export const personTag = 'px-2 rounded text-[13px] leading-[22px] font-normal whitespace-nowrap bg-notice-bg text-notice-text';
+/** What a card in review asks for when it is not "accept this work" — an outline, so it does not read as one more state */
+export const dropTag = 'px-2 rounded text-[13px] leading-5 font-semibold whitespace-nowrap border border-notice-text text-notice-text';
 
 /** Colours of the progress bar's lanes (kanbanView.ts METER_LANES) */
 export const LANE_BAR: Record<string, string> = {

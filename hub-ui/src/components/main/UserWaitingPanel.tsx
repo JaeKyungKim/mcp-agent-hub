@@ -43,6 +43,7 @@ export default function UserWaitingPanel({ waiting, nowMs }: { waiting: UserWait
                 <a href={hashForCard(x.c.cardId)} onClick={() => pick(x.c.workspace)} title={x.c.title} className="block px-3 py-1.5 hover:bg-gray-800 border-b border-gray-800/60" data-waiting-card={x.c.cardId}>
                   <div className="flex items-baseline gap-2">
                     <span className="text-[9px] px-1 rounded bg-amber-950 text-amber-100 flex-shrink-0">{L.waitingCard}</span>
+                    {x.c.dropFrom && <span className="text-[9px] px-1 rounded border border-amber-200 text-amber-100 flex-shrink-0">{t().kanban.card.dropProposal}</span>}
                     <span className="text-[9px] px-1 rounded bg-gray-800 text-gray-300 flex-shrink-0">{x.c.workspace}</span>
                     <span className="text-xs text-gray-100 truncate">
                       {cardNo(x.c.cardId)} {x.c.title}

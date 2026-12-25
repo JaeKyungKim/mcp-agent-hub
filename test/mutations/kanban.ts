@@ -6,7 +6,7 @@ const R = 'src/kanban/rules.ts';
 const S = 'src/kanban/store.ts';
 
 export default {
-  about: 'Kanban — person-only decisions, holder-only work, required notes, stall uptime, reject notice',
+  about: 'Kanban — person-only decisions, holder-only work, drop proposals, required notes, stall uptime, reject notice, card numbers',
   tests: ['test/kanban-rules.test.ts', 'test/kanban.test.ts'],
   mutations: [
     {
@@ -38,6 +38,42 @@ export default {
       name: 'a rejected card sends no notice to its holder',
       edits: [{ file: S, from: "if (action === 'reject' && r.holder) {", to: 'if (false) {' }],
       expect: [/reject notice/],
+    },
+    {
+      id: 'K6',
+      name: 'approving a drop proposal finishes the card',
+      edits: [{ file: R, from: "        if (action === 'approve')\n", to: '        if (false)\n' }],
+      expect: [/never approved/],
+    },
+    {
+      id: 'K7',
+      name: 'a kept card always goes to doing',
+      edits: [{ file: R, from: 'return { ok: true, to: card.dropFrom };', to: "return { ok: true, to: 'doing' };" }],
+      expect: [/goes back to the lane it came from/],
+    },
+    {
+      id: 'K8',
+      name: 'any agent of the workspace proposes dropping a card nobody claimed',
+      edits: [{ file: R, from: " || (action === 'propose_drop' && lane === 'todo');", to: ';' }],
+      expect: [/board participants/, /drop proposal — a participant/],
+    },
+    {
+      id: 'K9',
+      name: 'someone else proposes dropping a card an agent works on',
+      edits: [{ file: R, from: "if (action === 'propose_drop' && card.lane === 'todo')", to: "if (action === 'propose_drop')" }],
+      expect: [/propose a drop/, /drop proposal kept/],
+    },
+    {
+      id: 'K10',
+      name: 'the proposal mark stays on after a decision',
+      edits: [{ file: S, from: 'dropFrom: dropFromAfter(action, state),', to: "dropFrom: dropFromAfter(action, state) ?? r.dropFrom," }],
+      expect: [/drop proposal/],
+    },
+    {
+      id: 'K11',
+      name: 'an unknown card number is not a 404',
+      edits: [{ file: S, from: "  if (!r) return no(404, 'card_not_found', tr`카드 #${id} 가 없습니다.`, { cardId: id });", to: "  if (!r) return { ok: true, workspace: '', card: null as unknown as CardSummary, board: null };" }],
+      expect: [/a card by its number alone/],
     },
   ],
 } satisfies MutationBundle;

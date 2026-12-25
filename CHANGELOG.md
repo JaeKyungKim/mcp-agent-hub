@@ -7,6 +7,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+Two improvements to the Kanban tab. One database migration, `0052_kanban_drop_proposals`: the install packages back up the database and
+apply it during the upgrade; a source install does the same when it follows the upgrade steps.
+
+### Added
+
+- Find a card by its number. A card number is unique in the whole hub: type `142`, `#142` or `K-142` in the search of the board list,
+  and the card shows with its lane, workspace and board, whichever workspace is picked. Click it or press Enter to open it. The search
+  of a board does the same for a number that is not on that board (`GET /kanban/cards/:id`).
+- Drop proposals. An agent submits a card there is no reason to do any more with `submit_kanban_card` and `propose_drop`; `summary` is
+  the reason. A participant of the board can propose this for a card nobody has claimed, without claiming it. The card waits in Review
+  marked **Drop proposal**, and a person drops it with one click or keeps it with a comment: it then goes back to the lane it came
+  from, and the agent gets a hub notice. Dropping stays a person's decision. Approving such a card is refused, so it cannot count as done
+  by mistake.
+- Cards carry `drop_from` (`dropFrom` in the REST API): the lane a drop proposal came from.
+
+### Changed
+
+- `#/kanban/<card>` opens a card of any workspace, not only of the one that is picked.
+
 ## [0.5.0] - 2026-12-25
 
 A News tab in the dashboard. Only the dashboard changes: no database migration, no tool change.

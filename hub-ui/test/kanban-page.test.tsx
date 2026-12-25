@@ -37,6 +37,7 @@ const card = (over: Partial<CardSummary>): CardSummary => ({
   updatedAt: AT,
   stalled: false,
   silentHours: null,
+  dropFrom: null,
   ...over,
 });
 const board: BoardView = {
@@ -129,6 +130,15 @@ describe('the board', () => {
     assert.ok(h.includes('찾은 카드 5장') && h.includes('찾기 지우기') && !h.includes('data-tab='));
     assert.ok(drawBoard(board, 'done', { ...NO_FILTER, query: 'nothing' }).includes('맞는 카드가 없습니다'));
   });
+  test('a number that is on another board — the card there, instead of "no card matches"', () => {
+    const at = { ...board, board: { id: 1, workspace: 'kb', name: 'release', purpose: null, owner: 'kb-p-a', isDefault: false, archived: false, archivedAt: null, createdAt: AT, updatedAt: AT, participants: [] } };
+    const place = { workspace: 'other', card: card({ id: 142, title: 'macOS build' }), board: { ...at.board, id: 7, workspace: 'other', name: 'ops' } };
+    const h = renderToStaticMarkup(
+      createElement(KanbanBoard, { board: at, filter: { ...NO_FILTER, query: 'K-142' }, onFilter: noop, tab: 'todo', onTab: noop, selected: null, onOpen: noop, onEdit: noop, onArchive: noop, look: { no: 142, state: 'found', place } }),
+    );
+    for (const s of ['이 보드에는 없는 번호입니다', 'href="#/kanban/board/other/7/142"', 'other › ops']) assert.ok(h.includes(s), s);
+    assert.ok(!h.includes('맞는 카드가 없습니다'));
+  });
   test('who — tags of titles and agents to pick from; the tabs count what is left', () => {
     const b = { ...board, cards: [...board.cards, card({ id: 30, title: '[web · 사용자] Refund screen' })], counts: { ...board.counts, todo: 2 } };
     const h = drawBoard(b, 'todo', { ...NO_FILTER, who: 'tag:web' });
@@ -151,6 +161,11 @@ describe('the board', () => {
     assert.ok(review.includes('결정 대기 2일째') && review.includes('>결정<'));
     assert.match(review, /data-card="14" aria-pressed="true"/, 'the open card is marked');
   });
+  test('a drop proposal says so on its tile, with who proposed it', () => {
+    const h = drawBoard({ ...board, cards: [card({ id: 5, title: 'Old idea', lane: 'review', holder: 'kb-p-b', dropFrom: 'todo' })] });
+    assert.ok(h.includes('>폐기 제안<') && h.includes('제안한 쪽 p-b') && !h.includes('맡은 쪽'));
+    assert.ok(!drawBoard().includes('폐기 제안'), 'an ordinary card in review');
+  });
   test('the WIP line', () => {
     assert.ok(drawBoard().includes('WIP — kb-p-a 실행 중 4장(기준 3)'));
   });
@@ -167,6 +182,22 @@ describe('the card panel', () => {
     assert.deepEqual(buttons(h), ['승인', '반려', '폐기']);
     for (const s of ['needed before v2', 'six endpoints', 'tests 48/48', 'report #12', '체크리스트 1/1', '배포 · 삭제의 승인이 아닙니다']) assert.ok(h.includes(s), `없다: ${s}`);
     assert.ok(!h.includes('<textarea'), 'no box until a move that needs one is chosen');
+  });
+  test('a drop proposal — its reason first, drop with one click or keep; no approve', () => {
+    const asked = [{ at: AT, actor: 'kb-p-a', via: 'mcp', action: 'propose_drop', fromLane: 'doing', toLane: 'review', note: 'out of scope' }];
+    const d = detail({ dropFrom: 'doing', summary: 'out of scope' }, asked);
+    const h = drawPanel(d);
+    assert.deepEqual(buttons(h), ['폐기', '계속하기']);
+    assert.ok(h.includes('폐기할까요?') && h.includes('>폐기 제안<') && !h.includes('산출물'));
+    assert.ok(h.indexOf('>폐기 까닭<') < h.indexOf('>제안한 쪽<') && h.indexOf('>폐기 까닭<') > 0, 'the reason comes first');
+    const keep = drawPanel(d, { form: 'reject' });
+    assert.deepEqual(buttons(keep), ['계속하게 하기', '취소']);
+    assert.ok(keep.includes('계속하는 까닭') && keep.includes('원래 있던 칸(실행 중)'));
+    assert.equal(typedInto(d, 'reject'), 'reject');
+    const after = drawPanel(detail({ lane: 'dropped', summary: 'out of scope' }, [...asked, { at: AT, actor: 'user', via: 'dashboard', action: 'drop', fromLane: 'review', toLane: 'dropped', note: null }]));
+    assert.ok(after.includes('>폐기 까닭<') && !after.includes('산출물'), 'once dropped, the reason still reads as a reason');
+    const kept = drawPanel(detail({ lane: 'doing', summary: 'out of scope' }, [...asked, { at: AT, actor: 'user', via: 'dashboard', action: 'reject', fromLane: 'review', toLane: 'doing', note: 'v2 needs it' }]));
+    assert.ok(!kept.includes('>폐기 까닭<') && !kept.includes('산출물') && kept.includes('계속하기 · 사람(대시보드)'), 'a kept card has the old reason in its history only');
   });
   test('done — reopen (to review) and drop; dropped — reopen to todo only', () => {
     assert.deepEqual(buttons(drawPanel(detail({ lane: 'done' }))), ['다시 열기 — 결정 대기', '폐기']);
@@ -197,7 +228,7 @@ describe('the card panel', () => {
     assert.ok(refused.includes('the server said no') && !refused.includes('다음 카드'));
   });
   test('while a move is being sent no button starts another', () => {
-    for (const d of [detail({}), detail({ lane: 'done' }), detail({ lane: 'doing', stalled: true, silentHours: 26.5 })]) {
+    for (const d of [detail({}), detail({ dropFrom: 'todo' }), detail({ lane: 'done' }), detail({ lane: 'doing', stalled: true, silentHours: 26.5 })]) {
       const decision = drawPanel(d, { busy: true }).split('</ol>')[1];
       assert.equal(decision.match(/<button/g)?.length, decision.match(/<button[^>]* disabled=""/g)?.length);
     }
@@ -218,13 +249,14 @@ describe('around the tab', () => {
         nowMs: Date.parse(AT),
         waiting: {
           reports: [{ workspace: 'kb', name: 'r', title: 'a report', reportId: 7, setAt: ago(5), setBy: 'x', reason: null }],
-          cards: [{ workspace: 'other', cardId: 14, title: 'API design', holder: 'other-p-a', laneAt: ago(48) }],
+          cards: [{ workspace: 'other', cardId: 14, title: 'API design', holder: 'other-p-a', laneAt: ago(48), dropFrom: null }, { workspace: 'other', cardId: 15, title: 'Old idea', holder: 'other-p-a', laneAt: ago(1), dropFrom: 'todo' }],
         },
       }),
     );
     assert.ok(h.includes('href="#/kanban/14"') && h.includes('K-14 API design') && h.includes('>칸반<'));
     assert.ok(h.indexOf('#/kanban/14') < h.indexOf('#/reports/7'), 'the older one first');
     assert.ok(h.includes('워크스페이스 2곳'));
+    assert.equal(h.split('폐기 제안').length - 1, 1, 'only the card that proposes a drop says so');
   });
   test('the Kanban menu badge — cards in review, none when zero (the rail reads the count from the store)', () => {
     assert.match(renderToStaticMarkup(createElement(ReviewBadge, { count: 3 })), /결정 대기 <\/span>3<\/span>/);

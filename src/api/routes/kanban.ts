@@ -12,6 +12,7 @@ import {
   createBoard,
   createCard,
   decideCard,
+  findCard,
   kanbanReport,
   moveCard,
   setBoardArchived,
@@ -81,6 +82,22 @@ export function registerKanbanRoutes(app: FastifyInstance) {
       return refusalBody(r);
     }
     return r;
+  });
+
+  // The card with this number, whatever its workspace and board — the dashboard's search by card number
+  app.get<{ Params: { id: string } }>('/kanban/cards/:id', async (req, reply) => {
+    const id = cardIdOf(req.params.id);
+    if (id === null) {
+      reply.status(404);
+      return { error: 'card_not_found', message: `no card ${JSON.stringify(req.params.id)}` };
+    }
+    const r = findCard(id);
+    if (!r.ok) {
+      reply.status(r.status);
+      return refusalBody(r);
+    }
+    const { ok: _ok, ...place } = r;
+    return place;
   });
 
   // A person's instruction card (plan Q1) — lands in todo on the board named (or the only open one · the default one), and a

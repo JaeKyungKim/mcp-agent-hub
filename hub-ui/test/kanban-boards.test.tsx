@@ -16,6 +16,7 @@ import {
   type BoardSummary,
   type BoardView,
   type CardDetail,
+  type CardLookup,
   type HubBoardList,
   type ListView,
 } from '../src/components/kanban/kanbanView';
@@ -91,6 +92,26 @@ describe('the board list', () => {
     assert.ok(none.includes('맞는 보드가 없습니다') && none.includes('조건 모두 지우기'));
     assert.deepEqual(drawn(draw('kb', {}, { rows: true })), [3, 1]);
   });
+  test('a card number — the card it names, in any workspace, with the way to it; nothing says "no board" beside it', () => {
+    const look = (over: Partial<Extract<CardLookup, { state: 'found' }>['place']['card']> = {}): CardLookup => ({
+      no: 142,
+      state: 'found',
+      place: {
+        workspace: 'other',
+        board: b({ id: 7, workspace: 'other', name: 'ops' }),
+        card: { id: 142, boardId: 7, title: 'macOS build', lane: 'todo', origin: 'agent', createdBy: 'other-p-a', holder: null, checklistDone: 0, checklistTotal: 0, laneAt: AT, updatedAt: AT, stalled: false, silentHours: null, dropFrom: null, ...over },
+      },
+    });
+    const h = draw('kb', { look: look() }, { query: 'K-142' });
+    assert.ok(h.includes('href="#/kanban/board/other/7/142"'), 'the workspace that is picked does not matter');
+    for (const s of ['K-142', 'macOS build', 'other › ops', '등록/대기']) assert.ok(h.includes(s), s);
+    assert.ok(!h.includes('맞는 보드가 없습니다') && !h.includes('폐기 제안'));
+    assert.ok(draw('kb', { look: look({ lane: 'review', dropFrom: 'todo' }) }, { query: '142' }).includes('폐기 제안'));
+    const none = draw('kb', { look: { no: 999, state: 'none' } }, { query: '999' });
+    assert.ok(none.includes('K-999 카드는 없습니다') && none.includes('맞는 보드가 없습니다'));
+    assert.ok(draw('kb', { look: { no: 9, state: 'asking' } }, { query: '9' }).includes('K-9 찾는 중'));
+    assert.ok(draw('kb', { look: { no: 9, state: 'failed' } }, { query: '9' }).includes('허브에 닿지 않았습니다'));
+  });
   test('without a view to change (the Reports tab) — the boards only, no tools', () => {
     const h = draw('kb', { onView: undefined });
     assert.ok(!h.includes('type="search"') && !h.includes('data-pick=') && drawn(h).length === 2);
@@ -158,6 +179,7 @@ describe('one board', () => {
         updatedAt: AT,
         stalled: false,
         silentHours: null,
+        dropFrom: null,
         workspace: 'kb',
         why: 'w',
         body: null,
