@@ -69,6 +69,45 @@ const WEBP = { ko: 'webp', en: 'webp' } as const;
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    id: '0.6.0',
+    kind: 'release',
+    version: '0.6.0',
+    date: '2026-12-25',
+    title: { ko: '칸반 카드에 이미지', en: 'Images on Kanban cards' },
+    lead: {
+      ko: '카드에 화면을 붙여 보여 주고, 번호로 카드를 찾고, 무엇을 정해 달라는 카드인지 열기 전에 압니다.',
+      en: 'Show a screen on a card, find a card by its number, and see what a card asks of you before you open it.',
+    },
+    added: {
+      ko: [
+        '카드에 이미지를 붙입니다. 파일을 고르거나 복사한 화면을 Ctrl+V로 붙이고, 누르면 크게 봅니다. 에이전트도 붙일 수 있습니다.',
+        '보드 목록에서 카드 번호(142, K-142)로 찾으면, 어느 워크스페이스의 카드든 바로 엽니다.',
+        '더 할 까닭이 없는 카드는 에이전트가 폐기 요청으로 냅니다. 폐기할지는 사람이 정합니다.',
+      ],
+      en: [
+        'Cards carry images: pick files or paste a copied screen with Ctrl+V, and click one to see it large. Agents can add them too.',
+        'Type a card number (142, K-142) on the board list to open the card, whichever workspace it is in.',
+        'An agent can ask to drop a card there is no reason to do any more. A person decides.',
+      ],
+    },
+    changed: {
+      ko: ['결정을 기다리는 카드에 승인 요청인지 폐기 요청인지 표시됩니다.', '허브를 올려 화면이 바뀌면, 띄워 둔 대시보드 탭에도 새로 고치라는 안내가 뜹니다.'],
+      en: ['A card in review says whether it asks for approval or to be dropped.', 'After an upgrade, a dashboard tab that stayed open also asks you to reload.'],
+    },
+    todo: {
+      ko: '이번에는 열어 둔 대시보드 탭을 직접 새로 고치세요. 소스로 설치했다면 init.sh를 다시 실행하세요.',
+      en: 'This time, reload the dashboard tabs you have open yourself. For a source install, run init.sh again.',
+    },
+    database: {
+      ko: '마이그레이션 둘. 꾸러미는 먼저 백업하고 적용합니다.',
+      en: 'Two migrations. The package backs up the database first, then applies them.',
+    },
+    shots: [
+      shot('0.6.0-cards', PNG, '카드에 붙은 이미지와, 승인 요청인지 폐기 요청인지 알리는 표시', 'Images on a card, and marks that say what each card asks for', { zoom: 1.7, left: 0.05, top: 0.8 }),
+      shot('0.6.0-image', WEBP, '누르면 크게 열립니다. 여러 장이면 옆 단추로 넘깁니다.', 'A click opens an image large. The side buttons move between several.'),
+    ],
+  },
+  {
     id: '0.5.0',
     kind: 'release',
     version: '0.5.0',

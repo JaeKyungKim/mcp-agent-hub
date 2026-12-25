@@ -7,8 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-Improvements to the Kanban tab. Two database migrations, `0052_kanban_drop_proposals` and `0053_kanban_card_images`: the install
-packages back up the database and apply them during the upgrade; a source install does the same when it follows the upgrade steps.
+## [0.6.0] - 2026-12-25
+
+Improvements to the Kanban tab: images on cards, cards found by their number, and drop requests. Two database migrations,
+`0052_kanban_drop_proposals` and `0053_kanban_card_images`: the install packages back up the database and apply them during the
+upgrade; a source install does the same when it follows the upgrade steps.
 
 ### Added
 
@@ -16,23 +19,27 @@ packages back up the database and apply them during the upgrade; a source instal
   copied screen. An agent uploads an image with `POST /images` and names it in `images` of `create_kanban_card`, `update_kanban_card` or
   `submit_kanban_card`. The board shows small versions on the card; a click opens the image large over the dimmed page, with previous and
   next buttons, arrow keys and a swipe when there are several. A card takes up to ten images. An agent can take off only the images it
-  added itself, and an archived board takes none. `get_kanban_card` gives the address of each image and the command that downloads it.
+  added itself, and an archived board takes none.
+- Agents can look at the images of a card. `get_kanban_card` gives the address of each image
+  (`GET /workspaces/:ws/kanban/cards/:id/images/:image`) and the command that downloads it with the token of the agent's device. Only
+  images on that card are served there.
 - Find a card by its number. A card number is unique in the whole hub: type `142`, `#142` or `K-142` in the search of the board list,
   and the card shows with its lane, workspace and board, whichever workspace is picked. Click it or press Enter to open it. The search
   of a board does the same for a number that is not on that board (`GET /kanban/cards/:id`).
-- Drop proposals. An agent submits a card there is no reason to do any more with `submit_kanban_card` and `propose_drop`; `summary` is
+- Drop requests. An agent submits a card there is no reason to do any more with `submit_kanban_card` and `propose_drop`; `summary` is
   the reason. A participant of the board can propose this for a card nobody has claimed, without claiming it. The card waits in Review
   marked **Drop request**, and a person drops it with one click or keeps it with a comment: it then goes back to the lane it came
   from, and the agent gets a hub notice. Dropping stays a person's decision. Approving such a card is refused, so it cannot count as done
   by mistake.
-- Cards carry `drop_from` (`dropFrom` in the REST API): the lane a drop proposal came from.
+- Cards carry `drop_from` (`dropFrom` in the REST API): the lane a drop request came from.
 
 ### Changed
 
 - A card in review says what it asks for before it is opened, on the board and in the Flow list: **Approval request** or **Drop request**.
-  Both used to say **Decide**.
+  It used to say **Decide** on every card.
 - An open dashboard tab notices a new dashboard version while it stays on the screen, within about a minute, and asks to reload. It used
-  to look only when the tab was shown again, so a window that was never hidden kept its old buttons after an upgrade.
+  to look only when the tab was shown again, so a window that was never hidden kept its old buttons after an upgrade. A tab that is open
+  while you upgrade to this version still has to be reloaded by hand.
 - `#/kanban/<card>` opens a card of any workspace, not only of the one that is picked.
 
 ## [0.5.0] - 2026-12-25
@@ -234,7 +241,8 @@ first public version contains instead of replaying that history.
   systemd unit so the hub starts at boot.
 - Project files: security policy, code of conduct, contributing guide, guidance for coding agents, and CI.
 
-[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.3.1...v0.4.0

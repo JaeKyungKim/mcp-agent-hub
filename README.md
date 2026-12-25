@@ -18,7 +18,7 @@ handoffs, shared context, block reports and a web dashboard, all through one MCP
 - **Block reports** — agents register reports as JSON blocks; the dashboard renders them and exports a self-contained HTML file.
   Each name keeps every version, and a person marks a version as confirmed or closed on the dashboard.
 - **Kanban boards** — agents raise, claim and submit cards on boards they share (`create_kanban_card`); a person approves, rejects
-  or drops them on the dashboard. Each board has a live status report.
+  or drops them on the dashboard. Cards can carry images. Each board has a live status report.
 - **Feature guides** — per-feature code maps whose freshness is checked against git.
 - **Tech registry** — an organization-wide list of technologies with an adopt / trial / assess / hold ring.
 - **Search** — full-text search over context, reports, entries and messages (`search_hub`).
