@@ -303,9 +303,9 @@ describe('② today 는 핸들러 소스와 양방향으로 맞는다', () => {
     assert.deepEqual(bare, [], '기록만 하고 막지 않는 셸 경로 — gateShellWrite 로');
   });
 
-  test('REST — 읽기 셋 문(read_token · 3단계 ②)은 세 경로 · 핸들러가 옛 기록만 함수(noteReadAuth)를 직접 부르지 않는다', () => {
+  test('REST — 읽기 셋 문(read_token · 3단계 ②)은 네 경로 · 핸들러가 옛 기록만 함수(noteReadAuth)를 직접 부르지 않는다', () => {
     const claimed = Object.entries(REST_ACCESS).filter(([, a]) => a.today.includes('read_token')).map(([k]) => k).sort();
-    assert.deepEqual(claimed, ['GET /agents/:id/inbox', 'GET /machines', 'GET /machines/:name'], '문을 거는 경로 = 1단계 때 검사 없이 열어 둔 읽기 셋');
+    assert.deepEqual(claimed, ['GET /agents/:id/inbox', 'GET /machines', 'GET /machines/:name', 'GET /workspaces/:ws/kanban/cards/:id/images/:image'], '문을 거는 경로 = 1단계 때 검사 없이 열어 둔 읽기 셋 + 칸반 카드의 이미지(에이전트가 본다)');
     const bare = routes.filter(({ route }) => /\bnoteReadAuth\b/.test(String(route.handler))).map(({ key }) => key);
     assert.deepEqual(bare, [], '세기만 하고 막지 않는 읽기 경로 — gateRead 로');
   });
@@ -475,7 +475,7 @@ describe('③ read_token — 로그인 모드 허브의 읽기 셋은 토큰 없
     await sess.ready();
     try {
       const claimed = Object.entries(REST_ACCESS).filter(([, a]) => a.today.includes('read_token'));
-      assert.equal(claimed.length, 3, `read_token 을 거는 경로가 ${claimed.length}개`);
+      assert.equal(claimed.length, 4, `read_token 을 거는 경로가 ${claimed.length}개`);
       for (const [key] of claimed) {
         const [method, pattern] = key.split(' ') as [string, string];
         const url = urlOf(pattern);

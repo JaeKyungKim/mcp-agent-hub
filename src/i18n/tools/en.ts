@@ -742,7 +742,7 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
     },
   },
   get_kanban_card: {
-    description: "One kanban card — the reason it was raised · body · checklist · what was delivered (summary · evidence · links) · the holding agent · stall mark · its board (owner · participants), and its history (who moved it from which lane to which, when · reject comments · drop reasons · the last 100). The comment of a rejected card is in this history.",
+    description: "One kanban card — the reason it was raised · body · checklist · what was delivered (summary · evidence · links) · the holding agent · stall mark · its board (owner · participants), and its history (who moved it from which lane to which, when · reject comments · drop reasons · the last 100). The comment of a rejected card is in this history. Images on the card (a screen a person added · evidence an agent added) are in images, each with its caption and address (path) — the picture itself is not sent; when there are images, image_download in the answer is the shell command that saves one.",
     args: {
       workspace: "Workspace ID",
       card_id: "Card number (the id from list_kanban_cards · create_kanban_card)",
@@ -758,6 +758,9 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
       why: "The reason it was raised — why this work is needed (required · up to 2000 characters)",
       body: "Detail (optional)",
       checklist: "To-do lines (optional · all start open)",
+      images: "Images to add (optional) — {image_id, caption} each. Upload them first with REST POST /images to get the image_id (how to upload = imageUpload of list_report_templates) · caption = what the picture shows (up to 200 characters) · up to 10 per card",
+      "images[].image_id": "The id POST /images gave (starts with img_)",
+      "images[].caption": "What the picture shows (optional)",
     },
   },
   claim_kanban_card: {
@@ -769,7 +772,7 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
     },
   },
   update_kanban_card: {
-    description: "Updates the progress of a card you hold (doing) — replaces the whole checklist (each line {text, done}) or the body. One of the two is required. Only the holding agent can do this, and every update restarts the stall clock.",
+    description: "Updates the progress of a card you hold (doing) — replaces the whole checklist (each line {text, done}) or the body, or adds images (images) and takes them off (remove_images). At least one of them is required. Only the holding agent can do this, and every update restarts the stall clock.",
     args: {
       workspace: "Workspace ID",
       from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
@@ -778,6 +781,10 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
       "checklist[].text": "One to-do line",
       "checklist[].done": "true when it is finished",
       body: "Body (replaced as a whole)",
+      images: "Images to add (optional) — {image_id, caption} each. Upload them first with REST POST /images to get the image_id (how to upload = imageUpload of list_report_templates) · caption = what the picture shows (up to 200 characters) · up to 10 per card",
+      "images[].image_id": "The id POST /images gave (starts with img_)",
+      "images[].caption": "What the picture shows (optional)",
+      remove_images: "Ids of images to take off — only the ones you added (an image a person or another agent added gives not_image_owner)",
     },
   },
   release_kanban_card: {
@@ -838,6 +845,9 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
       propose_drop: "true = proposes dropping the card instead of submitting a result (default false)",
       evidence: "Facts — one per line (up to 20 lines)",
       links: "Report #numbers · files · commits — one per line",
+      images: "Images to add (optional) — {image_id, caption} each. Upload them first with REST POST /images to get the image_id (how to upload = imageUpload of list_report_templates) · caption = what the picture shows (up to 200 characters) · up to 10 per card",
+      "images[].image_id": "The id POST /images gave (starts with img_)",
+      "images[].caption": "What the picture shows (optional)",
     },
   },
 };

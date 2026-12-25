@@ -164,6 +164,17 @@ describe('B. 통계 — 고아 · 옛 판만 · 깨진 ref', () => {
     assert.ok(s.orphans.includes(ids.orphan));
     assert.ok(s.orphans.includes(ids.mention), '글에만 적힌 것은 ref 가 아니다(고아 · mentionedIn 으로 따로)');
     for (const k of ['latest', 'nested', 'unnamed']) assert.ok(!s.orphans.includes(ids[k]), k);
+    // 칸반 카드에 붙은 그림은 어느 판도 안 가리켜도 고아가 아니다(0053)
+    sqlite.prepare("INSERT INTO workspaces (id, name) VALUES ('img-kb', 'img-kb') ON CONFLICT DO NOTHING").run();
+    const at = '2026-12-25T00:00:00.000Z';
+    const card = Number(
+      sqlite
+        .prepare("INSERT INTO kanban_cards (workspace_id, title, why, lane, origin, created_by, created_at, updated_at, lane_at, touched_at, images) VALUES ('img-kb', 't', 'w', 'todo', 'user', 'user', ?, ?, ?, ?, ?)")
+        .run(at, at, at, at, JSON.stringify([{ id: ids.orphan }])).lastInsertRowid,
+    );
+    const withCard = imageStats(sqlite);
+    assert.deepEqual(withCard.rows.find((r) => r.id === ids.orphan)?.cards, [card]);
+    assert.ok(!withCard.orphans.includes(ids.orphan), '카드에 붙은 그림');
     assert.deepEqual(s.brokenRefs.find((b) => b.ref === 'img_000000000000000000000000')?.versions, [t]);
 
     assert.equal(s.images, count());

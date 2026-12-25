@@ -290,7 +290,7 @@ function waitingSection(f: BoardFacts, now: number): Block {
       columns: [tr`카드`, tr`제목`, tr`맡은 에이전트`, tr`기다린 시간`],
       rows: shown.map((c) => [
         { code: cardNo(c.id) },
-        c.dropFrom ? tr`폐기 제안 — ${c.title}` : c.title,
+        c.dropFrom ? tr`폐기 요청 — ${c.title}` : c.title,
         c.holder ?? '—',
         ageText(now - Date.parse(c.laneAt)),
       ]),

@@ -24,6 +24,16 @@ export const kanban: Msgs = {
     "One checklist line takes up to {0} characters.",
   "checklist 는 {0}줄까지입니다({1}줄).":
     "checklist takes up to {0} lines ({1} given).",
+  "images 는 배열이어야 합니다.":
+    "images must be an array.",
+  "images 의 한 줄은 {image_id, caption} 이어야 합니다.":
+    "Each line of images must be {image_id, caption}.",
+  "이 카드에 없는 이미지입니다: {0}":
+    "This image is not on the card: {0}",
+  "{0} 이(가) 붙인 이미지입니다 — 에이전트는 자기가 붙인 이미지만 뗄 수 있습니다.":
+    "This image was added by {0} — an agent can take off only the images it added itself.",
+  "한 카드에 이미지는 {0}장까지입니다({1}장이 됩니다).":
+    "A card takes up to {0} images (this would make {1}).",
   "승인 · 반려 · 폐기 · 다시 열기 · 풀기는 사람만 대시보드에서 합니다 — 에이전트는 결정 대기로 내는 데까지입니다.":
     "Approve · reject · drop · reopen · unstall are for a person, on the dashboard — an agent goes as far as submitting a card for review.",
   "카드를 집고 · 고치고 · 내려놓고 · 내는 것은 에이전트가 합니다.":
@@ -40,7 +50,7 @@ export const kanban: Msgs = {
     "Only a card in review can be approved or rejected (now {0}).",
   "등록/대기나 실행 중인 카드만 폐기를 제안할 수 있습니다(지금 {0}).":
     "Only a card in todo or doing can be proposed for dropping (now {0}).",
-  "폐기를 제안한 카드입니다 — 승인이 아니라 폐기하거나 계속하게(반려) 하세요.":
+  "폐기를 요청한 카드입니다 — 승인이 아니라 폐기하거나 계속하게(반려) 하세요.":
     "This card proposes a drop — drop it or keep it (reject) instead of approving it.",
   "이미 폐기된 카드입니다.":
     "This card is already dropped.",
@@ -55,8 +65,12 @@ export const kanban: Msgs = {
     "There is no card #{0}.",
   "lane 은 {0} 중 하나입니다.":
     "lane is one of {0}.",
-  "checklist 나 body 중 하나는 있어야 합니다.":
-    "Give checklist or body (at least one).",
+  "checklist · body · images · remove_images 중 하나는 있어야 합니다.":
+    "Give at least one of checklist · body · images · remove_images.",
+  "허브에 없는 이미지입니다: {0} — 먼저 REST POST /images 로 올리고 받은 image_id 를 적으세요.":
+    "The hub has no such image: {0} — upload it first with REST POST /images and give the image_id you get.",
+  "이미지마다 path 만 바꿉니다 · 토큰 파일이 없는 기기는 issue_script_token 이 만듭니다":
+    "change only the path for each image · on a device without the token file, issue_script_token makes it",
   "카드 #{0} 가 방금 바뀌었습니다 — 다시 읽고 하세요.":
     "Card #{0} just changed — read it again and retry.",
   "카드 #{0} 반려 — {1}":
@@ -171,8 +185,8 @@ export const kanban: Msgs = {
     "Holder",
   "기다린 시간":
     "Waiting",
-  "폐기 제안 — {0}":
-    "Drop proposal — {0}",
+  "폐기 요청 — {0}":
+    "Drop request — {0}",
   "결정 대기 {0}장 중 오래된 {1}장만 적었습니다.":
     "Listed the {1} oldest of the {0} cards in review.",
   "결정을 기다리는 카드가 없습니다.":

@@ -16,6 +16,7 @@ import {
   kanbanBoards,
   kanbanCardEvents,
   kanbanCards,
+  reportImages,
   workspaces,
 } from '../db/schema';
 import { inHubLang, tr } from '../i18n';
@@ -30,6 +31,7 @@ import {
   LIMITS,
   boardWip,
   checkChecklist,
+  checkImages,
   checkList,
   checkText,
   countLanes,
@@ -42,12 +44,15 @@ import {
   isDropProposal,
   isLane,
   needsNote,
+  planImages,
   planMembers,
   progressOf,
   stallOf,
   type WipWarnings,
   type Actor,
   type BoardState,
+  type CardImage,
+  type CardImageRef,
   type CardState,
   type ChecklistItem,
   type FlowEvent,
@@ -111,7 +116,12 @@ export interface CardSummary {
   silentHours: number | null;
   /** A card in review that proposes a drop: the lane it came from (todo · doing); null = it asks to accept its work */
   dropFrom: Lane | null;
+  /** In the order they were added */
+  images: CardImageRef[];
 }
+
+/** An image as the card itself lists it — `path` is where the hub's REST serves it */
+export type CardImageView = CardImage & { path: string };
 
 export interface CardView extends CardSummary {
   workspace: string;
@@ -121,6 +131,7 @@ export interface CardView extends CardSummary {
   summary: string | null;
   evidence: string[];
   links: string[];
+  images: CardImageView[];
   createdAt: string;
   touchedAt: string;
 }
@@ -188,8 +199,14 @@ function summaryOf(r: CardRow, mark: { stalled: boolean; silentMs: number } | un
     stalled: mark?.stalled ?? false,
     silentHours: mark ? Math.floor((mark.silentMs / HOUR_MS) * 10) / 10 : null,
     dropFrom: isLane(r.dropFrom) ? r.dropFrom : null,
+    images: imagesOf(r).map(({ id, caption, width, height }) => ({ id, caption, width, height })),
   };
 }
+
+const imagesOf = (r: Pick<CardRow, 'images'>): CardImage[] => parseJson<CardImage[]>(r.images, []);
+/** Where the hub's REST (port 4001) serves an image of a card — a signed-in device's token or a dashboard session reads it */
+const imagePath = (r: Pick<CardRow, 'id' | 'workspaceId'>, id: string) =>
+  `/workspaces/${encodeURIComponent(r.workspaceId)}/kanban/cards/${r.id}/images/${id}`;
 
 function viewOf(r: CardRow, mark: { stalled: boolean; silentMs: number } | undefined): CardView {
   return {
@@ -201,6 +218,7 @@ function viewOf(r: CardRow, mark: { stalled: boolean; silentMs: number } | undef
     summary: r.summary,
     evidence: parseJson<string[]>(r.evidence, []),
     links: parseJson<string[]>(r.links, []),
+    images: imagesOf(r).map((i) => ({ ...i, path: imagePath(r, i.id) })),
     createdAt: r.createdAt,
     touchedAt: r.touchedAt,
   };
@@ -404,6 +422,7 @@ function flowEventsOf(cardIds: number[]): FlowEvent[] {
       .select({ cardId: kanbanCardEvents.cardId, at: kanbanCardEvents.at, from: kanbanCardEvents.fromLane, to: kanbanCardEvents.toLane })
       .from(kanbanCardEvents)
       .where(inArray(kanbanCardEvents.cardId, part))
+      .orderBy(asc(kanbanCardEvents.id)) // one call may leave two rows with the same time (images, then the move)
       .all())
       out.push({ cardId: e.cardId, at: Date.parse(e.at), from: isLane(e.from) ? e.from : null, to: isLane(e.to) ? e.to : null });
   }
@@ -527,6 +546,42 @@ function addEvent(
     .run();
 }
 
+/**
+ * What a call changes on a card's images: the rules (planImages), then every added image must be in the hub's image store.
+ * `json` is absent when nothing changes. The caller writes the card and the event rows (imageEvents) in the same transaction.
+ */
+function changeImages(
+  tx: Tx | typeof db,
+  current: CardImage[],
+  input: { add?: unknown; remove?: unknown; actor: Actor; at: string },
+): { ok: true; json?: string; added: CardImage[]; removed: CardImage[] } | Refusal {
+  const add = checkImages(input.add);
+  if (!add.ok) return add;
+  const remove = checkList('remove_images', input.remove);
+  if (!remove.ok) return remove;
+  const plan = planImages(current, add.value, remove.value, input.actor);
+  if (!plan.ok) return plan;
+  const added: CardImage[] = [];
+  for (const a of plan.add) {
+    const row = tx
+      .select({ width: reportImages.width, height: reportImages.height, mime: reportImages.mime })
+      .from(reportImages)
+      .where(eq(reportImages.id, a.id))
+      .get();
+    if (!row) return no(404, 'image_not_found', tr`허브에 없는 이미지입니다: ${a.id} — 먼저 REST POST /images 로 올리고 받은 image_id 를 적으세요.`, { imageId: a.id });
+    added.push({ id: a.id, caption: a.caption, by: input.actor.id, at: input.at, ...row });
+  }
+  if (!added.length && !plan.removed.length) return { ok: true, added, removed: [] };
+  return { ok: true, json: JSON.stringify([...plan.keep, ...added]), added, removed: plan.removed };
+}
+
+/** One event row for the images added and one for those taken off — the note lists their captions. */
+function imageEvents(tx: Tx, e: Omit<Parameters<typeof addEvent>[1], 'action' | 'note'>, c: { added: CardImage[]; removed: CardImage[] }): void {
+  const captions = (l: CardImage[]) => l.map((i) => i.caption).filter(Boolean).join(' · ') || null;
+  if (c.removed.length) addEvent(tx, { ...e, action: 'image_remove', note: captions(c.removed) });
+  if (c.added.length) addEvent(tx, { ...e, action: 'image_add', note: captions(c.added) });
+}
+
 export interface CreateInput {
   ws: string;
   /** the board's id; absent = the only open board (see boardForNewCard) */
@@ -537,6 +592,8 @@ export interface CreateInput {
   why: unknown;
   body?: unknown;
   checklist?: unknown;
+  /** `{ image_id, caption? }` each — already in the hub's image store */
+  images?: unknown;
   who?: string;
 }
 
@@ -558,6 +615,8 @@ export function createCard(input: CreateInput, now = Date.now()): { ok: true; ca
       if ('ok' in board) return board;
       const bv = decideCardOnBoard('create', input.actor, stateOfBoard(board, membersByBoard(tx, [board.id]).get(board.id) ?? []));
       if (!bv.ok) return { ...bv, extra: { boardId: board.id, owner: board.owner } } satisfies Refusal;
+      const images = changeImages(tx, [], { add: input.images, actor: input.actor, at });
+      if (!images.ok) return images;
       const row = tx
         .insert(kanbanCards)
         .values({
@@ -571,6 +630,7 @@ export function createCard(input: CreateInput, now = Date.now()): { ok: true; ca
           createdBy: input.actor.id,
           holder: null,
           checklist: JSON.stringify(checklist.value),
+          ...(images.json ? { images: images.json } : {}),
           createdAt: at,
           updatedAt: at,
           laneAt: at,
@@ -599,6 +659,10 @@ export interface MoveInput {
   summary?: unknown;
   evidence?: unknown;
   links?: unknown;
+  /** update · submit · propose_drop: images to add — `{ image_id, caption? }` each */
+  images?: unknown;
+  /** update: ids of images to take off */
+  removeImages?: unknown;
 }
 
 /** Every move goes through here: load → decide (rules) → write the card and one event → notify on reject. */
@@ -607,8 +671,8 @@ export function moveCard(action: MoveAction, input: MoveInput, now = Date.now())
   if (!note.ok) return note;
   const patch: Partial<typeof kanbanCards.$inferInsert> = {};
   if (action === 'update') {
-    if (input.checklist === undefined && input.body === undefined)
-      return no(400, 'nothing_to_update', tr`checklist 나 body 중 하나는 있어야 합니다.`);
+    if (input.checklist === undefined && input.body === undefined && input.images === undefined && input.removeImages === undefined)
+      return no(400, 'nothing_to_update', tr`checklist · body · images · remove_images 중 하나는 있어야 합니다.`);
     if (input.checklist !== undefined) {
       const c = checkChecklist(input.checklist);
       if (!c.ok) return c;
@@ -653,10 +717,13 @@ export function moveCard(action: MoveAction, input: MoveInput, now = Date.now())
       const v = decideMove(action, input.actor, state, mark?.stalled ?? false);
       if (!v.ok) return { ...v, extra: { cardId: r.id, lane: r.lane, holder: r.holder } } satisfies Refusal;
       const agentWork = input.actor.kind === 'agent';
+      const images = changeImages(tx, imagesOf(r), { add: input.images, remove: input.removeImages, actor: input.actor, at });
+      if (!images.ok) return images;
       const row = tx
         .update(kanbanCards)
         .set({
           ...patch,
+          ...(images.json ? { images: images.json } : {}),
           lane: v.to,
           holder: holderAfter(action, input.actor, state),
           dropFrom: dropFromAfter(action, state),
@@ -668,6 +735,7 @@ export function moveCard(action: MoveAction, input: MoveInput, now = Date.now())
         .returning()
         .get();
       if (!row) return no(409, 'card_changed', tr`카드 #${r.id} 가 방금 바뀌었습니다 — 다시 읽고 하세요.`, { cardId: r.id });
+      imageEvents(tx, { cardId: r.id, ws: input.ws, at, actor: input.actor, via: input.via, from: r.lane as Lane, to: r.lane as Lane, who: input.who }, images);
       addEvent(tx, {
         cardId: r.id,
         ws: input.ws,
@@ -693,6 +761,54 @@ export function moveCard(action: MoveAction, input: MoveInput, now = Date.now())
   if (out.ok && input.actor.kind === 'user')
     log(EV.kanban.decided, { ws: input.ws, card: input.cardId, action, to: out.card.lane, who: input.who ?? '-' });
   return out;
+}
+
+/**
+ * A person adds an image to a card, or takes one off, on the dashboard — in any lane, not on an archived board. An agent does it
+ * with its own moves (create · update · submit). `dry` only says whether one more image could be added, before the upload is processed.
+ */
+export function changeCardImages(
+  input: { ws: string; cardId: number; who?: string; add?: unknown; remove?: unknown; dry?: boolean },
+  now = Date.now(),
+): { ok: true; card: CardView } | Refusal {
+  const actor: Actor = { kind: 'user', id: 'user' };
+  const at = iso(now);
+  return db.transaction(
+    (tx) => {
+      if (!workspaceExists(tx, input.ws)) return noWorkspace(input.ws);
+      const r = tx.select().from(kanbanCards).where(and(eq(kanbanCards.workspaceId, input.ws), eq(kanbanCards.id, input.cardId))).get();
+      if (!r) return noCard(input.ws, input.cardId);
+      const brow = r.boardId !== null ? boardRowOf(tx, input.ws, r.boardId) : undefined;
+      if (brow) {
+        const bv = decideCardOnBoard('images', actor, stateOfBoard(brow, []));
+        if (!bv.ok) return { ...bv, extra: { cardId: r.id, boardId: brow.id } } satisfies Refusal;
+      }
+      const current = imagesOf(r);
+      if (input.dry) {
+        const room = planImages(current, [{ id: '' }], [], actor);
+        return room.ok ? { ok: true as const, card: viewOf(r, undefined) } : room;
+      }
+      const c = changeImages(tx, current, { add: input.add, remove: input.remove, actor, at });
+      if (!c.ok) return c;
+      if (!c.json) return { ok: true as const, card: viewOf(r, undefined) };
+      const row = tx.update(kanbanCards).set({ images: c.json, updatedAt: at }).where(eq(kanbanCards.id, r.id)).returning().get();
+      imageEvents(tx, { cardId: r.id, ws: input.ws, at, actor, via: 'dashboard', from: r.lane as Lane, to: r.lane as Lane, who: input.who }, c);
+      return { ok: true as const, card: viewOf(row, undefined) };
+    },
+    { behavior: 'immediate' },
+  );
+}
+
+/** The bytes of an image that is on this card — null when the card is not in the workspace or the image is not on it. */
+export function cardImageBytes(ws: string, cardId: number, imageId: string): { id: string; mime: string; bytes: Buffer } | null {
+  const r = db
+    .select({ images: kanbanCards.images })
+    .from(kanbanCards)
+    .where(and(eq(kanbanCards.workspaceId, ws), eq(kanbanCards.id, cardId)))
+    .get();
+  if (!r || !imagesOf(r).some((i) => i.id === imageId)) return null;
+  const img = db.select().from(reportImages).where(eq(reportImages.id, imageId)).get();
+  return img ? { id: img.id, mime: img.mime, bytes: img.bytes as Buffer } : null;
 }
 
 /** The notice the holder gets when a person rejects its card (plan Q2: back to doing, to the same agent). */

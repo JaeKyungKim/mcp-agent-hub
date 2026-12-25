@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   boardWip,
   checkChecklist,
+  checkImages,
   checkList,
   checkText,
   countLanes,
@@ -14,6 +15,8 @@ import {
   holderAfter,
   isDropProposal,
   needsNote,
+  planImages,
+  IMAGE_LIMITS,
   progressOf,
   stallOf,
   planMembers,
@@ -24,6 +27,7 @@ import {
   USER_ACTIONS,
   type Actor,
   type BoardState,
+  type CardImage,
   type CardState,
 } from '../src/kanban/rules';
 import { HOUR_MS } from '../src/util/time-units';
@@ -180,6 +184,39 @@ test('field checks — required text, limits, checklist shapes', () => {
   });
   assert.equal((checkChecklist([1]) as { error: string }).error, 'invalid_field');
   assert.equal((checkList('links', Array.from({ length: 21 }, (_, i) => `#${i}`)) as { error: string }).error, 'field_too_long');
+});
+
+// ─── Images (0053) ─────────────────────────────
+
+const img = (id: string, by: string = AGENT.id): CardImage => ({ id, caption: null, by, at: '2026-12-25T00:00:00.000Z', width: 1, height: 1, mime: 'image/png' });
+
+test('images — added once each, in order; a card takes only so many', () => {
+  const v = planImages([img('a')], [{ id: 'b' }, { id: 'a' }, { id: 'b' }], [], AGENT);
+  assert.ok(v.ok);
+  assert.deepEqual([v.keep.map((i) => i.id), v.add.map((i) => i.id)], [['a'], ['b']]);
+  const many = Array.from({ length: IMAGE_LIMITS.perCard }, (_, i) => img(`i${i}`));
+  const over = planImages(many, [{ id: 'one-more' }], [], PERSON);
+  assert.equal(over.ok ? null : over.error, 'too_many_images');
+  assert.equal(planImages(many, [{ id: 'one-more' }], ['i0'], PERSON).ok, true, 'taking one off makes room');
+});
+
+test('images — an agent takes off only what it added itself; a person takes off any', () => {
+  const card = [img('mine'), img('theirs', OTHER.id), img('shot', 'user')];
+  const err = (remove: string[], who: Actor) => {
+    const v = planImages(card, [], remove, who);
+    return v.ok ? null : v.error;
+  };
+  assert.equal(err(['mine'], AGENT), null);
+  assert.equal(err(['theirs'], AGENT), 'not_image_owner');
+  assert.equal(err(['shot'], AGENT), 'not_image_owner');
+  assert.equal(err(['mine', 'theirs', 'shot'], PERSON), null);
+  assert.equal(err(['gone'], PERSON), 'image_not_on_card');
+});
+
+test('images — the shape of what a caller sends', () => {
+  assert.deepEqual(checkImages([{ image_id: ' img_a ', caption: ' before ' }, { image_id: 'img_b' }]), { ok: true, value: [{ id: 'img_a', caption: 'before' }, { id: 'img_b', caption: null }] });
+  for (const bad of ['img_a', ['img_a'], [{ caption: 'x' }], [{ image_id: '' }]]) assert.equal((checkImages(bad) as { error: string }).error, 'invalid_field', JSON.stringify(bad));
+  assert.equal((checkImages([{ image_id: 'a', caption: 'x'.repeat(IMAGE_LIMITS.caption + 1) }]) as { error: string }).error, 'field_too_long');
 });
 
 // ─── Boards (plan v4) ─────────────────────────────

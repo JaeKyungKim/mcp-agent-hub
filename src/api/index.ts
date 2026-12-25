@@ -227,7 +227,7 @@ export async function buildApiApp(
   registerFileAdminRoutes(app);
   // 머신 잠금(목록·상세·대기 주소·잡기/연장/풀기·강제 해제) — MCP 툴과 같은 서비스(src/machines/store.ts).
   registerMachineRoutes(app, mode);
-  registerKanbanRoutes(app);
+  registerKanbanRoutes(app, mode);
   // 접속 기기(허브 메모리의 MCP 세션 · 보기 전용 — src/mcp/live-devices.ts)
   registerDeviceRoutes(app);
   // 사람 로그인(첫 등록 · 로그인 · 세션 — src/auth/ · docs/DESIGN-hub-auth.md 0-3)

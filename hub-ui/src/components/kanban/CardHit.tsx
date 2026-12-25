@@ -2,8 +2,9 @@
 // the link to the card on its board. Pure (tests draw it); the asking is useCardLookup.ts.
 import { t } from '../../i18n';
 import { FRAME_FOCUS } from '../../frame/frameStyle';
-import { dropTag, personTag, tag } from './kanbanStyle';
-import { boardName, cardNo, hashForPlace, isProposal, laneName, type CardLookup } from './kanbanView';
+import { AskTag } from './AskTag';
+import { personTag, tag } from './kanbanStyle';
+import { boardName, cardNo, hashForPlace, laneName, type CardLookup } from './kanbanView';
 
 export function CardHit({ look, away }: { look: CardLookup; /** the search was on a board the card is not on */ away?: boolean }) {
   const L = t().kanban.find;
@@ -29,7 +30,7 @@ export function CardHit({ look, away }: { look: CardLookup; /** the search was o
         </span>
       </span>
       <span className={card.lane === 'review' ? personTag : tag}>{laneName(card.lane)}</span>
-      {isProposal(card) && <span className={dropTag}>{t().kanban.card.dropProposal}</span>}
+      <AskTag card={card} />
       {card.stalled && <span className={personTag}>{t().kanban.card.stalled}</span>}
     </>
   );

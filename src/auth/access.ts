@@ -221,6 +221,9 @@ export const REST_ACCESS: Readonly<Record<string, Access>> = {
   'GET /workspaces/:ws/kanban/cards/:id': ms,
   'POST /workspaces/:ws/kanban/cards': { ...ms, note: 'a person\'s instruction card (origin user)' },
   'POST /workspaces/:ws/kanban/cards/:id/decide': { ...ms, note: 'approve · reject · drop — a person only; ip · ua go to the card events' },
+  'POST /workspaces/:ws/kanban/cards/:id/images': { ...ms, note: 'a person adds an image to a card — re-encoded, kept in the image store' },
+  'DELETE /workspaces/:ws/kanban/cards/:id/images/:image': { ...ms, note: 'a person takes an image off a card' },
+  'GET /workspaces/:ws/kanban/cards/:id/images/:image': { ...m, today: ['read_token'], note: 'an image on this card — agents see what a person put there; other images stay behind the dashboard session' },
   'POST /workspaces/:ws/kanban/cards/:id/reopen': { ...ms, note: 'done → review · dropped → todo, with a reason' },
   'POST /workspaces/:ws/kanban/cards/:id/unstall': { ...ms, note: 'a stalled doing card → todo' },
   // Kanban boards (plan v4) — a person may create, change, archive and unarchive any board
@@ -283,6 +286,7 @@ export const REST_ACCESS: Readonly<Record<string, Access>> = {
     note: '에이전트가 리포트 image 블록을 올리는 길 — 셸 쓰기 문(스크립트 · 기기 · 운영 토큰 · 2a-3) · 옛 HUB_TOKEN 키 문은 3단계 ② B 에서 걷음',
   },
   'GET /images/:id': { ...ms, note: 'content-addressed(sha256) — 주소를 알아야 읽는다' },
+  'GET /images/:id/thumb': { ...ms, note: '작은 그림(대시보드 썸네일) — 위와 같다' },
   'GET /tech': { ...ms, note: '조직 전역' },
   'GET /tech/search': { ...ms, note: '조직 전역' },
   'GET /tech/categories': { ...ms, note: '조직 전역' },

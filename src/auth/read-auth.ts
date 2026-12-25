@@ -77,6 +77,7 @@ export const READ_ACCEPTS: Readonly<Record<ReadRoute, readonly ReadAuthKind[]>> 
   inbox: LOGGED_IN,
   machines: [...LOGGED_IN, 'hub_pc'],
   machine: [...LOGGED_IN, 'hub_pc'],
+  card_image: LOGGED_IN,
 };
 
 const unavailable = () => ({ status: 503 as const, body: { error: 'auth_unavailable', message: tr`허브가 인증을 잠시 확인하지 못했습니다 — 곧 다시 시도하세요` } });

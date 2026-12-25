@@ -165,7 +165,7 @@ describe('where it opens', () => {
     };
     const noop = () => {};
     const html = renderToStaticMarkup(
-      createElement(KanbanBoard, { board, filter: NO_FILTER, onFilter: noop, tab: 'todo', onTab: noop, selected: null, onOpen: noop, onNewCard: noop, onEdit: noop, onArchive: noop }),
+      createElement(KanbanBoard, { board, filter: NO_FILTER, onFilter: noop, tab: 'todo', onTab: noop, selected: null, onOpen: noop, onNewCard: noop, onEdit: noop, onArchive: noop, onImages: noop }),
     );
     assert.ok(html.includes(`href="${hashForKanbanReport('kb', 7)}"`));
   });

@@ -2,7 +2,7 @@
 // 사용: npx tsx scripts/report-images-stats.ts [DB 경로] [--json]   (DB = 인자 또는 DB_PATH 또는 ./hub.db)
 //   라이브: DB_PATH=<개발 폴더>/hub.db npx tsx scripts/report-images-stats.ts
 // 고아 = 어느 리포트 **판**도 image 블록 ref 로 가리키지 않는 그림 — 리포트는 append-only 라 옛 판이 한 번이라도 가리켰으면
-//   고아가 아니다(그 판이 /reports/:id 로 영영 열린다). 판정 · 상한 기본값의 정본 = src/reports/image-stats.ts.
+//   고아가 아니다(그 판이 /reports/:id 로 영영 열린다). 칸반 카드에 붙은 그림도 고아가 아니다. 판정 · 상한 기본값의 정본 = src/reports/image-stats.ts.
 // ⛔ 지우지 않는다 — 이 스크립트는 SELECT 만 한다(readonly 로 연다). 정리는 소유자 몫.
 // 읽은 판이 0 이면 종료 1(엉뚱한 DB 를 열었을 가능성 — 검증기는 돌았음부터).
 import Database from 'better-sqlite3';
@@ -30,9 +30,9 @@ try {
     for (const r of s.rows) {
       const where = r.refVersions.length
         ? `판 ${r.refVersions.length}개가 가리킴(최신본 ${r.latestRefVersions.length}개)${r.latestRefVersions.length ? '' : ' — 옛 판만'}: #${r.refVersions.join(' #')}`
-        : '고아(가리키는 판 없음)';
+        : r.cards.length ? '가리키는 판 없음' : '고아(가리키는 판 · 카드 없음)';
       const mention = r.mentionedIn.length ? ` · 글에만 적힌 판 #${r.mentionedIn.join(' #')}` : '';
-      console.log(`  ${r.id} ${r.byteSize}B ${r.mime} ${r.width}x${r.height} ws=${r.workspaceId ?? '-'} ${r.createdAt ?? '-'} — ${where}${mention}`);
+      console.log(`  ${r.id} ${r.byteSize}B ${r.mime} ${r.width}x${r.height} ws=${r.workspaceId ?? '-'} ${r.createdAt ?? '-'} — ${where}${r.cards.length ? ` · 칸반 카드 ${r.cards.map((c) => `K-${c}`).join(' ')}` : ''}${mention}`);
     }
     console.log('');
     console.log(`고아 ${s.orphans.length}장${s.orphans.length ? ': ' + s.orphans.join(' ') : ''}`);

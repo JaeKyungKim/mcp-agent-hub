@@ -80,6 +80,10 @@ const ko = {
       list: ['코드 목록', '화면 문구 초안', '화면 팀 확인'],
       summary: '오류 코드 12개와 화면 문구 — 카드 거절과 한도 초과를 나눴습니다',
       evidence: ['시험 31/31 통과', '화면 팀 확인 받음'],
+      screens: [
+        { caption: '고치기 전 — 까닭 없이 실패라고만 나온다', head: '결제', line: '결제에 실패했습니다', hint: '', button: '다시 결제' },
+        { caption: '고친 뒤 — 까닭과 할 일을 알려 준다', head: '결제', line: '카드 한도를 넘었습니다', hint: '다른 카드로 결제하거나 카드사에 한도를 물어보세요', button: '다른 카드 고르기' },
+      ],
     },
     scroll: { title: '주문 목록 무한 스크롤', why: '커서 페이징에 맞춰 화면도 바꾼다', list: ['스크롤 감지', '다음 쪽 불러오기', '빈 목록 문구', '시험'] },
     e2e: { title: '결제 흐름 E2E 시나리오', why: '배포 전에 결제 화면 전체를 한 번에 본다', list: ['시나리오 목록', '브라우저 12개 준비', '결과 정리'] },
@@ -170,6 +174,10 @@ const en: typeof ko = {
       list: ['Code list', 'Screen wording', 'Check with the screen team'],
       summary: '12 error codes with screen wording — card declined and over the limit are now separate',
       evidence: ['tests 31/31 pass', 'checked with the screen team'],
+      screens: [
+        { caption: 'Before — it only says that the payment failed', head: 'Checkout', line: 'Payment failed', hint: '', button: 'Try again' },
+        { caption: 'After — it says why, and what to do', head: 'Checkout', line: 'This card is over its limit', hint: 'Pay with another card, or ask your bank about the limit', button: 'Pick another card' },
+      ],
     },
     scroll: { title: 'Infinite scroll on the order list', why: 'The screen follows the cursor paging', list: ['Detect the scroll', 'Load the next page', 'Empty list text', 'Tests'] },
     e2e: { title: 'Checkout E2E scenarios', why: 'See the whole checkout once before a release', list: ['Scenario list', 'Prepare 12 browsers', 'Write up results'] },

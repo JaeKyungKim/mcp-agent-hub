@@ -27,7 +27,9 @@ import { buildApiApp } from '../src/api/index';
 import { createDeviceToken } from '../src/auth/oauth/devices';
 import { createScriptToken } from '../src/auth/oauth/script-tokens';
 import { newSecret, PREFIX } from '../src/auth/oauth/secret';
-import { saveClient, startFamily } from '../src/auth/oauth/store';
+import { saveClient, startFamily, type ReadRoute } from '../src/auth/oauth/store';
+import { processImage, storeImage } from '../src/api/routes/images';
+import { createBoard, createCard } from '../src/kanban/store';
 import { OPS_HEADER, OPS_TOKEN_FILE, rotateOpsToken } from '../src/auth/ops-token';
 import { flushReadAuth, READ_ACCEPTS, resetReadAuthForTest } from '../src/auth/read-auth';
 import { resetBlockedForTest } from '../src/auth/blocked-notice';
@@ -42,11 +44,12 @@ const LAN = '192.168.0.71';
 const DEVICE_IP = '192.168.0.72';
 const HANGUL = /[ㄱ-ㆎ가-힣]/;
 const A = 's3g-p-a';
-/** 세 경로 — 있는 대상(문을 지나면 200) */
-const ROUTES: Array<{ route: 'inbox' | 'machines' | 'machine'; url: string }> = [
+/** 있는 대상(문을 지나면 200) · card_image 의 주소는 before 가 카드를 만들고 채운다 */
+const ROUTES: Array<{ route: ReadRoute; url: string }> = [
   { route: 'inbox', url: `/agents/${A}/inbox` },
   { route: 'machines', url: '/machines' },
   { route: 'machine', url: '/machines/gatebox' },
+  { route: 'card_image', url: '' },
 ];
 
 let sess: FastifyInstance;
@@ -72,6 +75,15 @@ before(async () => {
   const { call } = makeToolHarness([registerRegisterAgent]);
   await call('register_agent', { workspace: 's3g', project: 'p', laptop: 'a' });
   assert.ok(joinMachine({ agentId: A, fingerprint: 'f'.repeat(64), name: 'gatebox' }).ok, '셋업: 머신 등록');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  const p = await processImage(png);
+  assert.ok(p.ok, '셋업: 이미지');
+  storeImage(p.img, {});
+  const board = createBoard({ ws: 's3g', actor: { kind: 'user', id: 'user' }, via: 'dashboard', name: 'gate' });
+  assert.ok(board.ok, '셋업: 보드');
+  const made = createCard({ ws: 's3g', board: board.board.id, actor: { kind: 'user', id: 'user' }, via: 'dashboard', title: 't', why: 'w', images: [{ image_id: p.img.id }] });
+  assert.ok(made.ok, '셋업: 카드');
+  ROUTES[3].url = made.card.images[0].path;
   sess = await buildApiApp({ loginMode: 'session', hostPolicy: null });
   off = await buildApiApp({ loginMode: 'off', hostPolicy: null });
   await sess.ready();
@@ -91,21 +103,27 @@ after(async () => {
   }
 });
 
+/** 첫 계정과 로그인한 갈래들 — 한 번만. 시험 하나만 골라 돌려도(돌연변이 실행기) 계정이 있는 허브를 본다 */
+function signIn(): void {
+  if (ownerId) return;
+  ownerId = newUserId();
+  createOrResetOwner({ id: ownerId, login: 'owner', passwordHash: 'h', totpBox: 'b', totpStep: 0 });
+  const c = saveClient({ clientId: 'cl_s3_gate', clientName: 'claude-code', redirectUris: ['http://localhost:5/cb'], ip: LAN }, new Date());
+  assert.ok(c);
+  const s = createScriptToken({ familyId: startFamily({ userId: ownerId, clientId: c.clientId, ip: LAN }, new Date()).family.id, ip: LAN });
+  assert.ok(s.ok);
+  script = s.token;
+  device = createDeviceToken({ userId: ownerId, name: 'srv', boundIp: DEVICE_IP }).token;
+  cookieToken = createSession(ownerId, LAN, 'ua').token;
+}
+
 describe('⭐ 3단계 ② 읽기 셋 문', () => {
   test('⭐ 계정 0개 허브는 지금과 같다(D3 — 세기만)', async () => {
     for (const r of ROUTES) assert.equal((await hit(sess, r)).statusCode, 200, r.route);
   });
 
-  test('⭐ 계정이 생기면 머리 없음 = 401 login_required · 본문 = 할 일 · 머리 Bearer · no-store — 세 경로 · 거절도 센다', async () => {
-    ownerId = newUserId();
-    createOrResetOwner({ id: ownerId, login: 'owner', passwordHash: 'h', totpBox: 'b', totpStep: 0 });
-    const c = saveClient({ clientId: 'cl_s3_gate', clientName: 'claude-code', redirectUris: ['http://localhost:5/cb'], ip: LAN }, new Date());
-    assert.ok(c);
-    const s = createScriptToken({ familyId: startFamily({ userId: ownerId, clientId: c.clientId, ip: LAN }, new Date()).family.id, ip: LAN });
-    assert.ok(s.ok);
-    script = s.token;
-    device = createDeviceToken({ userId: ownerId, name: 'srv', boundIp: DEVICE_IP }).token;
-    cookieToken = createSession(ownerId, LAN, 'ua').token;
+  test('⭐ 계정이 생기면 머리 없음 = 401 login_required · 본문 = 할 일 · 머리 Bearer · no-store — 모든 경로 · 거절도 센다', async () => {
+    signIn();
     for (const r of ROUTES) {
       const before = countOf(r.route, 'none');
       const res = await hit(sess, r);
@@ -122,6 +140,7 @@ describe('⭐ 3단계 ② 읽기 셋 문', () => {
   });
 
   test('⭐ 받는 것 — 스크립트 토큰 · 기기 토큰(묶인 주소) · 운영 토큰(허브 PC 직접 · 머리 둘 다) · 대시보드 세션', async () => {
+    signIn();
     for (const r of ROUTES) {
       assert.equal((await hit(sess, r, bearer(script))).statusCode, 200, `${r.route}: 스크립트 토큰`);
       assert.equal((await hit(sess, r, bearer(device), DEVICE_IP)).statusCode, 200, `${r.route}: 기기 토큰`);
@@ -136,7 +155,8 @@ describe('⭐ 3단계 ② 읽기 셋 문', () => {
   test('⭐ 허브 PC 직접(머리 없음) = 머신 읽기 둘만 운영 예외 · inbox 는 401 · 프록시 표시가 있으면 허브 PC 가 아니다', async () => {
     assert.deepEqual([...READ_ACCEPTS.inbox].sort(), ['device', 'ops', 'script', 'session'], 'inbox 가 받는 갈래');
     assert.equal((await hit(sess, ROUTES[0], {}, '127.0.0.1')).statusCode, 401, 'inbox: 허브 PC 직접도 토큰이 있어야');
-    for (const r of ROUTES.slice(1)) {
+    assert.equal((await hit(sess, ROUTES[3], {}, '127.0.0.1')).statusCode, 401, '카드 이미지: 허브 PC 직접도 토큰이 있어야');
+    for (const r of ROUTES.filter((x) => x.route === 'machines' || x.route === 'machine')) {
       assert.equal((await hit(sess, r, {}, '127.0.0.1')).statusCode, 200, `${r.route}: 허브 PC 직접 = 잠금 확인 · 배포의 운영 예외`);
       assert.equal((await hit(sess, r, { 'x-forwarded-for': LAN }, '127.0.0.1')).statusCode, 401, `${r.route}: 프록시 경유(대시보드 5173 · 터널)는 허브 PC 직접이 아니다`);
     }
@@ -217,6 +237,7 @@ describe('⭐ 3단계 ② 읽기 셋 문', () => {
   });
 
   test('로그인 모드 off 엔 문이 없다(세기만 — 루프백 · 시험 허브)', async () => {
+    signIn();
     for (const r of ROUTES) assert.equal((await hit(off, r)).statusCode, 200, r.route);
   });
 });

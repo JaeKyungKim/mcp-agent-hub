@@ -78,8 +78,26 @@ export default {
     {
       id: 'KV12',
       name: 'a kept card reads as work sent back',
-      edits: [{ file: V, from: "events[i].action === 'reject' && events[i - 1]?.action === 'propose_drop' ? 'keep' : events[i].action;", to: 'events[i].action;' }],
+      edits: [{ file: V, from: "events[i].action === 'reject' && before?.action === 'propose_drop' ? 'keep' : events[i].action;", to: 'events[i].action;' }],
       expect: [/kept the card/],
+    },
+    {
+      id: 'KV15',
+      name: 'a card that asks to be dropped is marked as an approval request',
+      edits: [{ file: V, from: "c.dropFrom ? 'drop' : 'approve');", to: "'approve');" }],
+      expect: [/a drop proposal/],
+    },
+    {
+      id: 'KV13',
+      name: 'the next image stops at the end instead of going around',
+      edits: [{ file: V, from: '(count > 0 ? (i + d + count) % count : 0)', to: '(i + d)' }],
+      expect: [/go around the ends/],
+    },
+    {
+      id: 'KV14',
+      name: 'text pasted from an office program uploads its picture instead',
+      edits: [{ file: 'hub-ui/src/components/kanban/cardUpload.ts', from: "if ((box === 'TEXTAREA' || box === 'INPUT') && data.getData('text/plain')) return [];", to: '' }],
+      expect: [/stays text in a text box/],
     },
   ],
 } satisfies MutationBundle;

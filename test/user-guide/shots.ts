@@ -197,6 +197,23 @@ function makeRepo(): { anchor: string } {
   return { anchor };
 }
 
+/** A made-up checkout screen for the images of a card: what the buyer sees when a payment fails, before and after. */
+function checkoutScreen(s: { head: string; line: string; hint: string; button: string }, after: boolean): Promise<Buffer> {
+  const text = (x: number, y: number, size: number, fill: string, value: string, more = '') => `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" ${more}>${value}</text>`;
+  const row = (y: number, w: number) => `<rect x="60" y="${y}" width="${w}" height="16" rx="4" fill="#d8dee8"/><rect x="780" y="${y}" width="80" height="16" rx="4" fill="#d8dee8"/>`;
+  return sharp(
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="920" height="560" font-family="Malgun Gothic, Segoe UI, sans-serif"><rect width="920" height="560" fill="#f5f7fa"/>` +
+        `<rect width="920" height="72" fill="#1f2a44"/>${text(60, 46, 26, '#ffffff', s.head, 'font-weight="700"')}${row(116, 300)}${row(156, 220)}${row(196, 260)}` +
+        `<rect x="60" y="252" width="800" height="${after ? 136 : 96}" rx="10" fill="${after ? '#fff4e0' : '#fdecec'}" stroke="${after ? '#e0a030' : '#d9534f'}" stroke-width="2"/>` +
+        `${text(92, 310, 28, '#22283a', s.line, 'font-weight="700"')}${after ? text(92, 354, 20, '#4a5268', s.hint) : ''}` +
+        `<rect x="60" y="440" width="280" height="64" rx="10" fill="#2456d6"/>${text(200, 480, 22, '#ffffff', s.button, 'text-anchor="middle" font-weight="700"')}</svg>`,
+    ),
+  )
+    .png()
+    .toBuffer();
+}
+
 /** The sample team at work: messages, a handoff, context, reports, files, guides and the tech list. Returns the design report's id. */
 async function seed(lang: Lang, bearer: string): Promise<number> {
   const S = SAMPLE[lang];
@@ -260,10 +277,21 @@ async function seed(lang: Lang, bearer: string): Promise<number> {
     await a.call('claim_kanban_card', { workspace: WS, from_agent_id: a.id, card_id: id });
     await a.call('update_kanban_card', { workspace: WS, from_agent_id: a.id, card_id: id, checklist: list.map((text, i) => ({ text, done: i < done })) });
   };
+  // two screens on one card — uploaded the way an agent does it: with a script token, picked up once with the ticket of the tool
+  const { pickup } = await api.call('issue_script_token', {});
+  const got = await fetch(`${API}/script-token`, { method: 'POST', headers: { authorization: `Bearer ${/Bearer %s\\n' '([^']+)'/.exec(pickup.command)?.[1]}`, 'x-forwarded-for': IP.hub } });
+  if (!got.ok) throw new Error(`script token: HTTP ${got.status}`);
+  const scriptToken = (await got.text()).trim();
+  const screens: { image_id: string; caption: string }[] = [];
+  for (const [i, s] of K.codes.screens.entries()) {
+    const r = await fetch(`${API}/images`, { method: 'POST', headers: { authorization: `Bearer ${scriptToken}`, 'content-type': 'image/png', 'x-forwarded-for': IP.hub }, body: new Uint8Array(await checkoutScreen(s, i > 0)) });
+    if (!r.ok) throw new Error(`image: HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
+    screens.push({ image_id: ((await r.json()) as { image_id: string }).image_id, caption: s.caption });
+  }
   for (const c of [K.paging, K.codes]) {
     const id = await card(api, c);
     await work(api, id, c.list, c.list.length);
-    await api.call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: c.summary, evidence: c.evidence, links: ['checkout-v2-design'] });
+    await api.call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: c.summary, evidence: c.evidence, links: ['checkout-v2-design'], ...(c === K.codes ? { images: screens } : {}) });
   }
   await work(web, await card(web, K.scroll), K.scroll.list, 2);
   await work(qa, await card(qa, K.e2e, regression), K.e2e.list, 1);
@@ -680,7 +708,14 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
   await B.waitText(L('— 지금 승인 완료', '— now Done'));
   await B.click('button[data-card]', S.kanban.codes.title);
   await B.waitText(S.kanban.codes.summary);
+  await B.waitSel('aside [data-thumb] img');
   await B.shot('kanban', { width: 1440, height: 860 });
+  // One of its images, large
+  await B.click(`aside button[data-thumb][aria-label*="${S.kanban.codes.screens[1].caption}"]`);
+  await B.waitText('2 / 2');
+  await sleep(500);
+  await B.shot('kanban-image', { width: 1440, height: 760 });
+  await B.click(`[aria-modal="true"] button[aria-label="${L('닫기', 'Close')}"]`);
   // The live report of this board (never stored · read only), opened from the Kanban tab
   await B.click('a', L('리포트로 보기', 'View as report'));
   await B.waitText(L(`칸반 현황 — ${S.kanban.boards.release.name}`, `Kanban status — ${S.kanban.boards.release.name}`));

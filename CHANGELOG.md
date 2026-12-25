@@ -7,23 +7,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-Two improvements to the Kanban tab. One database migration, `0052_kanban_drop_proposals`: the install packages back up the database and
-apply it during the upgrade; a source install does the same when it follows the upgrade steps.
+Improvements to the Kanban tab. Two database migrations, `0052_kanban_drop_proposals` and `0053_kanban_card_images`: the install
+packages back up the database and apply them during the upgrade; a source install does the same when it follows the upgrade steps.
 
 ### Added
 
+- Images on Kanban cards. A person adds screenshots in the card panel or while writing a new card, with **Add images** or by pasting a
+  copied screen. An agent uploads an image with `POST /images` and names it in `images` of `create_kanban_card`, `update_kanban_card` or
+  `submit_kanban_card`. The board shows small versions on the card; a click opens the image large over the dimmed page, with previous and
+  next buttons, arrow keys and a swipe when there are several. A card takes up to ten images. An agent can take off only the images it
+  added itself, and an archived board takes none. `get_kanban_card` gives the address of each image and the command that downloads it.
 - Find a card by its number. A card number is unique in the whole hub: type `142`, `#142` or `K-142` in the search of the board list,
   and the card shows with its lane, workspace and board, whichever workspace is picked. Click it or press Enter to open it. The search
   of a board does the same for a number that is not on that board (`GET /kanban/cards/:id`).
 - Drop proposals. An agent submits a card there is no reason to do any more with `submit_kanban_card` and `propose_drop`; `summary` is
   the reason. A participant of the board can propose this for a card nobody has claimed, without claiming it. The card waits in Review
-  marked **Drop proposal**, and a person drops it with one click or keeps it with a comment: it then goes back to the lane it came
+  marked **Drop request**, and a person drops it with one click or keeps it with a comment: it then goes back to the lane it came
   from, and the agent gets a hub notice. Dropping stays a person's decision. Approving such a card is refused, so it cannot count as done
   by mistake.
 - Cards carry `drop_from` (`dropFrom` in the REST API): the lane a drop proposal came from.
 
 ### Changed
 
+- A card in review says what it asks for before it is opened, on the board and in the Flow list: **Approval request** or **Drop request**.
+  Both used to say **Decide**.
+- An open dashboard tab notices a new dashboard version while it stays on the screen, within about a minute, and asks to reload. It used
+  to look only when the tab was shown again, so a window that was never hidden kept its old buttons after an upgrade.
 - `#/kanban/<card>` opens a card of any workspace, not only of the one that is picked.
 
 ## [0.5.0] - 2026-12-25

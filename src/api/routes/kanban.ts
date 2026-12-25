@@ -9,6 +9,8 @@ import {
   boardOf,
   boardsOf,
   cardDetail,
+  cardImageBytes,
+  changeCardImages,
   createBoard,
   createCard,
   decideCard,
@@ -20,7 +22,11 @@ import {
   updateBoard,
   type Refusal,
 } from '../../kanban/store';
+import { gateRead } from '../../auth/read-auth';
+import type { LoginMode } from '../../auth/mode';
 import { clientIpOf } from '../../util/client-ip';
+import { tr } from '../../i18n';
+import { MAX_RAW_BYTES, processImage, sendImage, storeImage } from './images';
 
 const uaOf = (req: FastifyRequest) => {
   const ua = req.headers['user-agent'];
@@ -41,7 +47,8 @@ const badId = (ws: string, s: string) => ({
 const VERDICTS = ['approve', 'reject', 'drop'] as const;
 type Verdict = (typeof VERDICTS)[number];
 
-export function registerKanbanRoutes(app: FastifyInstance) {
+/** `mode` = how people sign in (src/auth/mode.ts) — the gate of the one route agents read with a token */
+export function registerKanbanRoutes(app: FastifyInstance, mode: LoginMode) {
   // One board (?board=<id>) or every board of the workspace: counts, progress, WIP, stall marks and cards (lane order ·
   // oldest first in each lane · each card names its board)
   app.get<{ Params: { ws: string }; Querystring: { board?: string; lane?: string; holder?: string; limit?: string } }>(
@@ -148,6 +155,76 @@ export function registerKanbanRoutes(app: FastifyInstance) {
       return r;
     },
   );
+
+  // A person adds an image to a card: the raw bytes are the body (PNG · JPEG · WebP), re-encoded and kept in the hub's one image
+  // store like POST /images. What the card says (unknown · archived board · full) comes before the image is processed.
+  app.post<{ Params: { ws: string; id: string } }>(
+    '/workspaces/:ws/kanban/cards/:id/images',
+    { bodyLimit: MAX_RAW_BYTES },
+    async (req, reply) => {
+      const id = cardIdOf(req.params.id);
+      if (id === null) {
+        reply.status(404);
+        return badId(req.params.ws, req.params.id);
+      }
+      const at = { ws: req.params.ws, cardId: id, who: whoOf(req) };
+      const room = changeCardImages({ ...at, dry: true });
+      if (!room.ok) {
+        reply.status(room.status);
+        return refusalBody(room);
+      }
+      if (!Buffer.isBuffer(req.body)) {
+        reply.status(400);
+        return { error: 'image_missing', message: tr`본문에 이미지 바이트가 없습니다. Content-Type: image/png|jpeg|webp 로 원시 바이트를 전송하세요.` };
+      }
+      const p = await processImage(req.body);
+      if (!p.ok) {
+        reply.status(p.status);
+        return { error: 'image_refused', message: p.reason };
+      }
+      const kept = storeImage(p.img, { ws: req.params.ws });
+      if (kept.full) {
+        reply.status(507);
+        return { error: kept.full.code, message: kept.full.error };
+      }
+      const r = changeCardImages({ ...at, add: [{ image_id: p.img.id }] });
+      if (!r.ok) {
+        reply.status(r.status);
+        return refusalBody(r);
+      }
+      reply.status(201);
+      return r;
+    },
+  );
+
+  // A person takes an image off a card (it stays in the image store — a report may show the same one)
+  app.delete<{ Params: { ws: string; id: string; image: string } }>('/workspaces/:ws/kanban/cards/:id/images/:image', async (req, reply) => {
+    const id = cardIdOf(req.params.id);
+    if (id === null) {
+      reply.status(404);
+      return badId(req.params.ws, req.params.id);
+    }
+    const r = changeCardImages({ ws: req.params.ws, cardId: id, who: whoOf(req), remove: [req.params.image] });
+    if (!r.ok) {
+      reply.status(r.status);
+      return refusalBody(r);
+    }
+    return r;
+  });
+
+  // The bytes of an image on a card — agents read what a person put there with the token of their device (get_kanban_card gives
+  // the path). Only images on that card: the rest of the image store stays behind the dashboard session (GET /images/:id).
+  app.get<{ Params: { ws: string; id: string; image: string } }>('/workspaces/:ws/kanban/cards/:id/images/:image', async (req, reply) => {
+    const refused = gateRead(req, reply, 'card_image', mode);
+    if (refused) return refused;
+    const id = cardIdOf(req.params.id);
+    const img = id === null ? null : cardImageBytes(req.params.ws, id, req.params.image);
+    if (!img) {
+      reply.status(404);
+      return { error: 'image_not_on_card', message: tr`이 카드에 없는 이미지입니다: ${req.params.image}` };
+    }
+    return sendImage(reply, img.mime, img.bytes);
+  });
 
   // Reopen a closed card (plan Q7): done → review · dropped → todo, with a reason
   app.post<{ Params: { ws: string; id: string }; Body: { note?: unknown } }>(

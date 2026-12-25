@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { createHash } from 'node:crypto';
 import type sharp from 'sharp';
 import { db } from '../../db';
@@ -28,7 +28,7 @@ import { tr } from '../../i18n';
 
 // 상한(튜너블). raw는 라우트 bodyLimit가 디코드 전 413으로 막고, 픽셀은 폭탄 가드,
 // 출력은 클램프+재인코딩, 저장 바이트도 상한.
-const MAX_RAW_BYTES = 8 * 1024 * 1024; // 8MB 원본 업로드 (라우트 bodyLimit)
+export const MAX_RAW_BYTES = 8 * 1024 * 1024; // 8MB 원본 업로드 (라우트 bodyLimit)
 const MAX_INPUT_PIXELS = 24_000_000; // 24MP 디코드 상한 (디컴프레션 폭탄 가드)
 const MAX_DIM = 4096; // 클램프 후 최장변(px)
 const MAX_STORED_BYTES = 3 * 1024 * 1024; // 3MB 재인코딩 결과 상한
@@ -171,6 +171,90 @@ export async function processImage(raw: Buffer): Promise<ProcessResult> {
   };
 }
 
+/**
+ * 재인코딩한 그림을 저장한다 — POST /images 와 칸반 카드의 사람 올리기(routes/kanban.ts)가 같이 쓴다.
+ * 전역 content-addressed dedup: 동일 바이트 → 동일 id → 멱등(이미 있으면 재삽입 안 함). 이미 있는 그림은 총량 상한과 상관없이
+ * 통과한다(자리를 새로 차지하지 않는다). 새 그림만 총량을 잰다 — 확인과 넣기를 한 immediate 트랜잭션으로(다른 연결이 사이에
+ * 끼어 둘이 함께 상한을 넘지 않게). full = 넘쳐서 안 넣었다(507 본문까지).
+ */
+export function storeImage(
+  img: ProcessedImage,
+  from: { ws?: string; agent?: string },
+): { existing: boolean; full?: { error: string; code: 'storage_full'; used_bytes: number; image_bytes: number; limit_bytes: number } } {
+  const cfg = reportImagesConfig();
+  const stored = db.transaction((): { existing: boolean; usedBytes?: number } => {
+    const existing = db.select({ id: reportImages.id }).from(reportImages).where(eq(reportImages.id, img.id)).get();
+    if (existing) return { existing: true };
+    const used = db.select({ total: sql<number>`COALESCE(SUM(${reportImages.byteSize}), 0)` }).from(reportImages).get()?.total ?? 0;
+    if (used + img.byteSize > cfg.maxTotalBytes) return { existing: false, usedBytes: used };
+    // provenance FK는 존재할 때만 기록(없는 ws/agent로 FK 위반 방지).
+    const wsId = from.ws && db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, from.ws)).get() ? from.ws : null;
+    const agentId = from.agent && db.select({ id: agents.id }).from(agents).where(eq(agents.id, from.agent)).get() ? from.agent : null;
+    db.insert(reportImages)
+      .values({
+        id: img.id,
+        sha256: img.sha256,
+        workspaceId: wsId,
+        agentId,
+        mime: img.mime,
+        width: img.width,
+        height: img.height,
+        byteSize: img.byteSize,
+        bytes: img.bytes,
+        createdAt: new Date().toISOString(),
+      })
+      .run();
+    return { existing: false };
+  }, { behavior: 'immediate' });
+  if (stored.usedBytes === undefined) return { existing: stored.existing };
+  log(EV.images.storageFull, { used: stored.usedBytes, image: img.byteSize, limit: cfg.maxTotalBytes });
+  return {
+    existing: false,
+    full: {
+      error: storageFullMessage(stored.usedBytes, img.byteSize, cfg.maxTotalBytes),
+      code: 'storage_full',
+      used_bytes: stored.usedBytes,
+      image_bytes: img.byteSize,
+      limit_bytes: cfg.maxTotalBytes,
+    },
+  };
+}
+
+// ─── 작은 그림(카드의 썸네일) ─────────────────────────────
+// 보드 한 화면에 그림이 수십 장일 수 있다 — 원본(최대 3MB) 대신 작은 WebP 를 준다. 저장하지 않고 그때 만들어 최근 것만 메모리에
+// 둔다(한 장 10 ~ 30KB). 그림은 바뀌지 않으니 브라우저도 영구 캐시한다. sharp 는 여기서도 처음 부를 때 싣는다.
+const THUMB = { width: 480, height: 360 };
+const THUMBS_KEPT = 200;
+const thumbs = new Map<string, Buffer>();
+export async function thumbOf(id: string, bytes: Buffer): Promise<Buffer | null> {
+  const kept = thumbs.get(id);
+  if (kept) return kept;
+  let out: Buffer;
+  try {
+    out = await (await loadSharp())(bytes, { limitInputPixels: MAX_INPUT_PIXELS, animated: false })
+      .resize({ ...THUMB, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 78 })
+      .toBuffer();
+  } catch (e) {
+    log(EV.images.sharpFailed, { message: errorMessage(e) }, { err: e });
+    return null; // 부르는 쪽이 원본을 준다
+  }
+  thumbs.set(id, out);
+  if (thumbs.size > THUMBS_KEPT) thumbs.delete(thumbs.keys().next().value as string);
+  return out;
+}
+
+/** 그림 바이트 응답 — 신뢰 mime(DB) + nosniff + CSP(직접 열어도 무실행) + 영구 캐시(content-addressed 라 안 바뀐다) */
+export function sendImage(reply: FastifyReply, mime: string, bytes: Buffer): FastifyReply {
+  return reply
+    .header('Content-Type', mime)
+    .header('X-Content-Type-Options', 'nosniff')
+    .header('Content-Security-Policy', "default-src 'none'; sandbox")
+    .header('Content-Disposition', 'inline')
+    .header('Cache-Control', 'public, max-age=31536000, immutable')
+    .send(bytes);
+}
+
 /** mode = 사람 로그인 모드(셸 쓰기 문 — src/auth/shell-auth.ts gateShellWrite · 2a-3) */
 export function registerImageRoutes(app: FastifyInstance, mode: LoginMode) {
   // ─── POST /images → 원시 바이트 업로드 → 재인코딩 → 저장 → image_id 반환 ──
@@ -199,60 +283,10 @@ export function registerImageRoutes(app: FastifyInstance, mode: LoginMode) {
       }
       const { img } = res;
 
-      // 전역 content-addressed dedup: 동일 바이트 → 동일 id → 멱등(이미 있으면 재삽입 안 함).
-      // 이미 있는 그림은 총량 상한과 상관없이 통과한다(자리를 새로 차지하지 않는다). 새 그림만 총량을 잰다 —
-      // 확인과 넣기를 한 immediate 트랜잭션으로(다른 연결이 사이에 끼어 둘이 함께 상한을 넘지 않게).
-      const cfg = reportImagesConfig();
-      const stored = db.transaction((): { existing: boolean; usedBytes?: number } => {
-        const existing = db
-          .select({ id: reportImages.id })
-          .from(reportImages)
-          .where(eq(reportImages.id, img.id))
-          .get();
-
-        if (!existing) {
-          const used =
-            db.select({ total: sql<number>`COALESCE(SUM(${reportImages.byteSize}), 0)` }).from(reportImages).get()?.total ?? 0;
-          if (used + img.byteSize > cfg.maxTotalBytes) return { existing: false, usedBytes: used };
-          // provenance FK는 존재할 때만 기록(없는 ws/agent로 FK 위반 방지).
-          const wsId =
-            req.query.ws &&
-            db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, req.query.ws)).get()
-              ? req.query.ws
-              : null;
-          const agentId =
-            req.query.agent &&
-            db.select({ id: agents.id }).from(agents).where(eq(agents.id, req.query.agent)).get()
-              ? req.query.agent
-              : null;
-          db.insert(reportImages)
-            .values({
-              id: img.id,
-              sha256: img.sha256,
-              workspaceId: wsId,
-              agentId,
-              mime: img.mime,
-              width: img.width,
-              height: img.height,
-              byteSize: img.byteSize,
-              bytes: img.bytes,
-              createdAt: new Date().toISOString(),
-            })
-            .run();
-        }
-        return { existing: !!existing };
-      }, { behavior: 'immediate' });
-
-      if (stored.usedBytes !== undefined) {
-        log(EV.images.storageFull, { used: stored.usedBytes, image: img.byteSize, limit: cfg.maxTotalBytes });
+      const stored = storeImage(img, { ws: req.query.ws, agent: req.query.agent });
+      if (stored.full) {
         reply.status(507); // 장당 상한(413)과 가른다 — 이 그림이 아니라 저장소가 찼다(파일 보관소 storage_full 과 같은 결)
-        return {
-          error: storageFullMessage(stored.usedBytes, img.byteSize, cfg.maxTotalBytes),
-          code: 'storage_full',
-          used_bytes: stored.usedBytes,
-          image_bytes: img.byteSize,
-          limit_bytes: cfg.maxTotalBytes,
-        };
+        return stored.full;
       }
 
       return {
@@ -277,12 +311,17 @@ export function registerImageRoutes(app: FastifyInstance, mode: LoginMode) {
       reply.status(404);
       return { error: `image ${req.params.id} not found` };
     }
-    reply
-      .header('Content-Type', row.mime)
-      .header('X-Content-Type-Options', 'nosniff')
-      .header('Content-Security-Policy', "default-src 'none'; sandbox")
-      .header('Content-Disposition', 'inline')
-      .header('Cache-Control', 'public, max-age=31536000, immutable');
-    return reply.send(row.bytes as Buffer);
+    return sendImage(reply, row.mime, row.bytes as Buffer);
+  });
+
+  // 작은 그림 — 대시보드의 썸네일(칸반 카드) · 못 만들면 원본
+  app.get<{ Params: { id: string } }>('/images/:id/thumb', async (req, reply) => {
+    const row = db.select().from(reportImages).where(eq(reportImages.id, req.params.id)).get();
+    if (!row) {
+      reply.status(404);
+      return { error: `image ${req.params.id} not found` };
+    }
+    const small = await thumbOf(row.id, row.bytes as Buffer);
+    return small ? sendImage(reply, 'image/webp', small) : sendImage(reply, row.mime, row.bytes as Buffer);
   });
 }

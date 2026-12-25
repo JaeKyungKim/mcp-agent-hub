@@ -12,7 +12,7 @@
 // Data: GET /workspaces/:ws/kanban?board=<id> (no change token — stall marks read the clock) refreshed on the kanban_cards ·
 // kanban_boards change events and the 60 s safety net · the panel reads GET /workspaces/:ws/kanban/cards/:id again whenever
 // the board changes.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import axios from 'axios';
 import { usePolledResource } from '../../hooks/usePolledResource';
 import { LIVE_DEPS } from '../../live/changes';
@@ -23,11 +23,13 @@ import { useHubStore } from '../../store/useHubStore';
 import { loadFlag, saveFlag } from '../../util/rememberedFlag';
 import { ageText } from '../main/mainView';
 import {
+  IMAGE_TYPES,
   LANES,
   LANE_TABS,
   LIST_VIEW,
   NO_FILTER,
   agentsOf,
+  askOf,
   cardNo,
   cardNoIn,
   elsewhere,
@@ -38,6 +40,7 @@ import {
   isProposal,
   kanbanRoute,
   laneName,
+  pickImages,
   serverMessage,
   shortAgent,
   splitTitle,
@@ -47,6 +50,7 @@ import {
   wipText,
   type BoardView,
   type CardDetail,
+  type CardImageRef,
   type CardLookup,
   type CardSummary,
   type Filter,
@@ -55,11 +59,14 @@ import {
   type LaneTab,
   type ListView,
 } from './kanbanView';
-import { API, btnLine, btnMain, btnQuiet, choice, dropTag, field, personTag, searchField, selectField, stickyRow, tag } from './kanbanStyle';
+import { API, btnLine, btnMain, btnQuiet, choice, field, personTag, searchField, selectField, stickyRow, tag } from './kanbanStyle';
 import { BoardList } from './BoardList';
 import { ArchiveDialog, BoardFormDialog, BoardHead } from './Boards';
 import { CardHit } from './CardHit';
+import { AskTag } from './AskTag';
+import { Lightbox, TileThumbs, type OpenImages } from './CardImages';
 import { CardPanel } from './CardPanel';
+import { filesIn, uploadImages } from './cardUpload';
 import { Glyph } from './kanbanIcons';
 import { openOnEnter, useCardLookup } from './useCardLookup';
 
@@ -178,6 +185,10 @@ function LoadedBoard({ view, boardId, card, onChanged }: { view: BoardView; boar
   const [filter, setFilter] = useState<Filter>(NO_FILTER);
   const [creating, setCreating] = useState(false);
   const [dialog, setDialog] = useState<'edit' | 'archive' | null>(null);
+  // the images shown large, over the board and the panel
+  const [large, setLarge] = useState<{ no: string; images: readonly CardImageRef[]; at: number } | null>(null);
+  const openImages: OpenImages = (c, at) => setLarge({ no: cardNo(c.id), images: c.images, at });
+  const [notice, setNotice] = useState<{ card: number; text: string } | null>(null);
   const board = view.board;
   const readOnly = !!board?.archived;
   const open = (id: number) => {
@@ -205,6 +216,7 @@ function LoadedBoard({ view, boardId, card, onChanged }: { view: BoardView; boar
         onEdit={() => setDialog('edit')}
         onArchive={() => setDialog('archive')}
         look={look}
+        onImages={openImages}
       />
       {card !== null && (
         <CardPanel
@@ -217,6 +229,8 @@ function LoadedBoard({ view, boardId, card, onChanged }: { view: BoardView; boar
           onNext={() => open(waiting[0].id)}
           onClose={close}
           onDone={onChanged}
+          onImages={openImages}
+          notice={notice?.card === card ? notice.text : null}
         />
       )}
       {creating && (
@@ -224,14 +238,16 @@ function LoadedBoard({ view, boardId, card, onChanged }: { view: BoardView; boar
           workspace={workspace}
           board={boardId}
           onClose={() => setCreating(false)}
-          onCreated={(id) => {
+          onCreated={(id, failed) => {
             setCreating(false);
+            setNotice(failed ? { card: id, text: failed } : null);
             setTab('todo');
             onChanged();
             open(id);
           }}
         />
       )}
+      {large && <Lightbox no={large.no} images={large.images} start={large.at} onClose={() => setLarge(null)} />}
       {dialog === 'edit' && board && (
         <BoardFormDialog
           workspace={workspace}
@@ -271,6 +287,7 @@ export function KanbanBoard({
   onEdit,
   onArchive,
   look,
+  onImages,
 }: {
   board: BoardView;
   filter: Filter;
@@ -285,6 +302,7 @@ export function KanbanBoard({
   onArchive: () => void;
   /** the number in the search is no card of this board — the card it names elsewhere */
   look?: CardLookup | null;
+  onImages: OpenImages;
 }) {
   const L = t().kanban.page;
   // ages ("in review 2 days") are measured against the board's own time — the server's clock when it was read
@@ -298,7 +316,7 @@ export function KanbanBoard({
   // the server counts every card, also those over the loading limit — with a filter only what is here can be counted
   const count = (k: LaneTab) => (filter.who || finding ? cards[k].length : k === 'stalled' ? board.stalledCount : board.counts[k]);
   const lane = (k: LaneTab) => (
-    <LaneCards key={k} lane={k} count={count(k)} cards={cards[k]} filtered={filter.who !== ''} selected={selected} onOpen={onOpen} nowMs={nowMs} workspace={board.workspace} />
+    <LaneCards key={k} lane={k} count={count(k)} cards={cards[k]} filtered={filter.who !== ''} selected={selected} onOpen={onOpen} onImages={onImages} nowMs={nowMs} workspace={board.workspace} />
   );
   const found = LANES.filter((l) => cards[l].length > 0);
   return (
@@ -408,6 +426,7 @@ function LaneCards({
   filtered,
   selected,
   onOpen,
+  onImages,
   nowMs,
   workspace,
 }: {
@@ -417,6 +436,7 @@ function LaneCards({
   filtered: boolean;
   selected: number | null;
   onOpen: (id: number) => void;
+  onImages: OpenImages;
   nowMs: number;
   workspace: string;
 }) {
@@ -436,7 +456,7 @@ function LaneCards({
         <ul className="mt-3 grid gap-2.5 items-start grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
           {cards.map((c) => (
             <li key={c.id}>
-              <CardTile card={c} selected={c.id === selected} onOpen={onOpen} nowMs={nowMs} workspace={workspace} />
+              <CardTile card={c} selected={c.id === selected} onOpen={onOpen} onImages={onImages} nowMs={nowMs} workspace={workspace} />
             </li>
           ))}
         </ul>
@@ -448,59 +468,65 @@ function LaneCards({
 /** Checklist marks — one per line, or a bar when there are many lines */
 const PIPS = 12;
 
-function CardTile({ card, selected, onOpen, nowMs, workspace }: { card: CardSummary; selected: boolean; onOpen: (id: number) => void; nowMs: number; workspace: string }) {
+/** One card: the button that opens it, and under it — not inside, a button holds no buttons — its images */
+function CardTile({ card, selected, onOpen, onImages, nowMs, workspace }: { card: CardSummary; selected: boolean; onOpen: (id: number) => void; onImages: OpenImages; nowMs: number; workspace: string }) {
   const L = t().kanban.card;
   const { tags, text } = splitTitle(card.title);
   const waits = card.lane === 'review';
+  const ask = askOf(card);
   const [done, lines] = [card.checklistDone, card.checklistTotal];
   return (
-    <button
-      type="button"
-      data-card={card.id}
-      onClick={() => onOpen(card.id)}
-      aria-pressed={selected}
-      aria-label={L.open(cardNo(card.id), card.title)}
-      className={`group w-full text-left rounded-md border bg-frame-surface px-4 py-3 flex flex-col gap-1.5 hover:bg-frame-raised ${
+    <div
+      className={`group rounded-md border bg-frame-surface flex flex-col hover:bg-frame-raised ${
         selected ? 'border-accent' : waits || card.stalled ? 'border-notice-line' : 'border-frame-raised hover:border-control-line'
-      } ${FRAME_FOCUS}`}
+      }`}
     >
-      <span className="flex items-start gap-3">
-        <span className={`flex-1 min-w-0 text-[15px] leading-[22px] font-semibold break-keep wrap-anywhere ${card.lane === 'dropped' ? 'text-frame-muted' : 'text-frame-strong'}`}>{text}</span>
-        {waits && <span className="flex-none px-2.5 rounded border border-control-line bg-frame-raised text-[13px] leading-6 font-semibold text-frame-primary">{L.decide}</span>}
-      </span>
-      <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] leading-[22px] text-frame-muted">
-        <span className="tabular-nums">{cardNo(card.id)}</span>
-        {isProposal(card) && <span className={dropTag}>{L.dropProposal}</span>}
-        {waits && <span className="font-semibold text-notice-text">{L.waiting(ageText(card.laneAt, nowMs))}</span>}
-        {card.stalled && <span className={personTag}>{card.silentHours === null ? L.stalled : L.silent(card.silentHours)}</span>}
-        {card.origin === 'user' && <span className={personTag}>{L.human}</span>}
-        {tags.map((x) => (
-          <span key={x} className={isPersonTag(x) ? personTag : tag}>
-            {x}
-          </span>
-        ))}
-        {(card.lane === 'todo' || card.lane === 'doing') && lines > 0 && (
-          <span className="ml-auto inline-flex items-center gap-2 tabular-nums">
-            <span aria-hidden="true" className="flex gap-[3px]">
-              {lines <= PIPS ? (
-                Array.from({ length: lines }, (_, i) => <span key={i} className={`w-2.5 h-1.5 rounded-xs ${i < done ? 'bg-frame-primary' : 'bg-frame-line'}`} />)
-              ) : (
-                <span className="w-24 h-1.5 rounded-xs bg-frame-line">
-                  <span className="block h-1.5 rounded-xs bg-frame-primary" style={{ width: `${(done / lines) * 100}%` }} />
-                </span>
-              )}
+      <button
+        type="button"
+        data-card={card.id}
+        onClick={() => onOpen(card.id)}
+        aria-pressed={selected}
+        aria-label={`${ask ? `${L.ask[ask]} · ` : ''}${L.open(cardNo(card.id), card.title)}`}
+        className={`w-full text-left rounded-md px-4 py-3 flex flex-col gap-1.5 ${FRAME_FOCUS}`}
+      >
+        <span className="flex items-start gap-3">
+          <span className={`flex-1 min-w-0 text-[15px] leading-[22px] font-semibold break-keep wrap-anywhere ${card.lane === 'dropped' ? 'text-frame-muted' : 'text-frame-strong'}`}>{text}</span>
+          <AskTag card={card} />
+        </span>
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] leading-[22px] text-frame-muted">
+          <span className="tabular-nums">{cardNo(card.id)}</span>
+          {waits && <span className="font-semibold text-notice-text">{L.waiting(ageText(card.laneAt, nowMs))}</span>}
+          {card.stalled && <span className={personTag}>{card.silentHours === null ? L.stalled : L.silent(card.silentHours)}</span>}
+          {card.origin === 'user' && <span className={personTag}>{L.human}</span>}
+          {tags.map((x) => (
+            <span key={x} className={isPersonTag(x) ? personTag : tag}>
+              {x}
             </span>
-            <span className="sr-only">{L.checklist}</span>
-            {done}/{lines}
+          ))}
+          {(card.lane === 'todo' || card.lane === 'doing') && lines > 0 && (
+            <span className="ml-auto inline-flex items-center gap-2 tabular-nums">
+              <span aria-hidden="true" className="flex gap-[3px]">
+                {lines <= PIPS ? (
+                  Array.from({ length: lines }, (_, i) => <span key={i} className={`w-2.5 h-1.5 rounded-xs ${i < done ? 'bg-frame-primary' : 'bg-frame-line'}`} />)
+                ) : (
+                  <span className="w-24 h-1.5 rounded-xs bg-frame-line">
+                    <span className="block h-1.5 rounded-xs bg-frame-primary" style={{ width: `${(done / lines) * 100}%` }} />
+                  </span>
+                )}
+              </span>
+              <span className="sr-only">{L.checklist}</span>
+              {done}/{lines}
+            </span>
+          )}
+        </span>
+        {card.holder && (
+          <span title={card.holder} className="truncate text-[13px] leading-5 text-frame-muted">
+            {(isProposal(card) ? L.proposedBy : L.heldBy)(shortAgent(card.holder, workspace))}
           </span>
         )}
-      </span>
-      {card.holder && (
-        <span title={card.holder} className="truncate text-[13px] leading-5 text-frame-muted">
-          {(isProposal(card) ? L.proposedBy : L.heldBy)(shortAgent(card.holder, workspace))}
-        </span>
-      )}
-    </button>
+      </button>
+      {card.images.length > 0 && <TileThumbs id={card.id} no={cardNo(card.id)} images={card.images} onOpen={onImages} />}
+    </div>
   );
 }
 
@@ -514,27 +540,52 @@ function NewCardDialog({
   workspace: string;
   board: number;
   onClose: () => void;
-  onCreated: (id: number) => void;
+  /** `failed` = the images that could not be added — the card is there */
+  onCreated: (id: number, failed: string | null) => void;
 }) {
   const L = t().kanban.create;
+  const Im = t().kanban.images;
   const w = encodeURIComponent(workspace);
   const [title, setTitle] = useState('');
   const [why, setWhy] = useState('');
   const [lines, setLines] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const [files, setFiles] = useState<{ file: File; url: string }[]>([]);
+  const [sending, setSending] = useState<string | null>(null);
+  const urls = useRef<string[]>([]);
+  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  const add = (chosen: File[]) => {
+    if (!chosen.length || busy) return;
+    const { take, refused } = pickImages(chosen, files.length);
+    const more = take.map((file) => ({ file, url: URL.createObjectURL(file) }));
+    urls.current.push(...more.map((m) => m.url));
+    setFiles((l) => [...l, ...more]);
+    setErr(refused.length ? refused.join('\n') : null);
+  };
   const send = async () => {
     setBusy(true);
     setErr(null);
     try {
       const checklist = lines.split('\n').map((s) => s.trim()).filter(Boolean);
       const r = await axios.post<CardDetail>(`${API}/workspaces/${w}/kanban/cards`, { board, title, why, checklist });
-      onCreated(r.data.card.id);
+      // the card first, then its images — an image that fails is told on the card's panel, and can be added again there
+      const id = r.data.card.id;
+      const up = await uploadImages(workspace, id, files.map((f) => f.file), (n) => setSending(Im.uploading(n, files.length)));
+      onCreated(id, up.failed.length ? up.failed.join('\n') : null);
     } catch (e) {
       setErr(serverMessage(e, L.fail));
     } finally {
+      setSending(null);
       setBusy(false);
     }
+  };
+  const onPaste = (e: ClipboardEvent) => {
+    const pasted = filesIn(e.clipboardData, e.target);
+    if (!pasted.length) return;
+    e.preventDefault();
+    add(pasted);
   };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
@@ -542,8 +593,9 @@ function NewCardDialog({
         role="dialog"
         aria-modal="true"
         aria-label={L.title}
-        className="w-full max-w-lg rounded-lg border border-frame-line bg-frame-surface p-5 flex flex-col gap-4"
+        className="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-lg border border-frame-line bg-frame-surface p-5 flex flex-col gap-4"
         onClick={(e) => e.stopPropagation()}
+        onPaste={onPaste}
       >
         <h2 className="text-lg font-bold text-frame-strong">{L.title}</h2>
         <p className="text-sm text-frame-muted">{L.hint}</p>
@@ -559,13 +611,47 @@ function NewCardDialog({
           {L.checklist}
           <textarea rows={3} value={lines} onChange={(e) => setLines(e.target.value)} className={field} />
         </label>
-        {err && <div className="text-sm text-red-400">{err}</div>}
+        <div className="flex flex-col gap-2 text-sm text-frame-secondary">
+          {Im.title}
+          {files.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {files.map((f, i) => (
+                <li key={f.url} className="relative">
+                  <img src={f.url} alt={f.file.name} className="w-24 h-[4.5rem] object-cover rounded border border-control-line bg-frame-base" />
+                  <button type="button" disabled={busy} aria-label={Im.remove(i + 1)} title={Im.remove(i + 1)} onClick={() => setFiles((l) => l.filter((x) => x !== f))} className={`absolute top-1 right-1 grid place-items-center w-7 h-7 rounded bg-black/70 text-white hover:bg-black ${FRAME_FOCUS}`}>
+                    <Glyph name="close" className="w-3.5 h-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <button type="button" disabled={busy} onClick={() => picker.current?.click()} className={btnLine}>
+              <Glyph name="plus" />
+              {Im.add}
+            </button>
+            <span className="flex-1 min-w-[12rem] text-[13px] leading-5 text-frame-muted">{Im.addHint}</span>
+          </span>
+          <input
+            ref={picker}
+            type="file"
+            accept={IMAGE_TYPES.join(',')}
+            multiple
+            hidden
+            onChange={(e) => {
+              const chosen = [...(e.target.files ?? [])];
+              e.target.value = '';
+              add(chosen);
+            }}
+          />
+        </div>
+        {err && <div className="text-sm text-red-400 whitespace-pre-line wrap-anywhere">{err}</div>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className={btnLine}>
             {L.cancel}
           </button>
           <button type="button" disabled={busy || !title.trim() || !why.trim()} onClick={() => void send()} className={btnMain}>
-            {L.submit}
+            {sending ?? L.submit}
           </button>
         </div>
       </div>

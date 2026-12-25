@@ -228,7 +228,7 @@ export const devices: Dict['devices'] = {
     rowSession: 'Dashboard session',
     rowHubPc: 'Hub PC direct (ops exception)',
     readSources: 'Sources of reads without a token',
-    readRoute: { inbox: 'Message wait', machines: 'Machine list', machine: 'Machine detail' } as Record<string, string>,
+    readRoute: { inbox: 'Message wait', machines: 'Machine list', machine: 'Machine detail', card_image: 'Kanban card images' } as Record<string, string>,
     zero3: '0 for 3 days',
     notZero3: 'Not 0 for 3 days',
     today: 'Today',

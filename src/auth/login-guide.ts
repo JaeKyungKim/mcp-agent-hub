@@ -31,7 +31,7 @@ export function shellLoginRequiredBody(): { error: 'login_required'; message: st
 export function readLoginRequiredBody(): { error: 'login_required'; message: string; helpUrl: string } {
   return {
     error: 'login_required',
-    message: tr`메시지 확인(inbox) · 머신 상태 읽기는 로그인한 기기의 토큰이 있어야 합니다(사람 로그인 3단계). 로그인한 이 기기의 에이전트가 issue_script_token 으로 받은 ~/.claude/hub-script-token 을 머리 Authorization: Bearer 로 싣는다(허브 여럿에 붙은 기기에 나중에 더한 허브 = ~/.claude/mcphub-ca.d/<이름표>.script-token · 짝지은 기기 = ~/.claude/mcphub-device-token). 허브가 권하는 wait-inbox.sh 는 GET /scripts 에서 다시 받으면 그 파일을 스스로 싣는다. 이 기기가 아직 로그인 전이면 사람이 설정 스크립트 --oauth 뒤 /mcp 로 로그인한다. 안내 ${HELP_LOGIN_PATH}`,
+    message: tr`메시지 확인(inbox) · 머신 상태 · 칸반 카드 이미지 읽기는 로그인한 기기의 토큰이 있어야 합니다(사람 로그인 3단계). 로그인한 이 기기의 에이전트가 issue_script_token 으로 받은 ~/.claude/hub-script-token 을 머리 Authorization: Bearer 로 싣는다(허브 여럿에 붙은 기기에 나중에 더한 허브 = ~/.claude/mcphub-ca.d/<이름표>.script-token · 짝지은 기기 = ~/.claude/mcphub-device-token). 허브가 권하는 wait-inbox.sh 는 GET /scripts 에서 다시 받으면 그 파일을 스스로 싣는다. 이 기기가 아직 로그인 전이면 사람이 설정 스크립트 --oauth 뒤 /mcp 로 로그인한다. 안내 ${HELP_LOGIN_PATH}`,
     helpUrl: HELP_LOGIN_PATH,
   };
 }

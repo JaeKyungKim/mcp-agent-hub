@@ -33,6 +33,12 @@ export default {
       expect: [/받는 것/],
     },
     {
+      id: 'G14',
+      name: '카드 이미지가 허브 PC 직접(머리 없음)에 열린다',
+      edits: [{ file: READ, from: '  card_image: LOGGED_IN,', to: "  card_image: [...LOGGED_IN, 'hub_pc']," }],
+      expect: [/허브 PC 직접/],
+    },
+    {
       id: 'G4',
       name: '계정 0개 허브도 막는다(D3 어김)',
       edits: [{ file: READ, from: '    if (accountCount() === 0) return null;\n', to: '' }],
@@ -89,7 +95,7 @@ export default {
     {
       id: 'G13',
       name: '본문 글이 영어 사전과 갈라진다(en 요청에 한글)',
-      edits: [{ file: GUIDE, from: 'tr`메시지 확인(inbox) · 머신 상태 읽기는 로그인한', to: 'tr`메시지 확인(inbox) · 머신 상태 읽기도 로그인한' }],
+      edits: [{ file: GUIDE, from: 'tr`메시지 확인(inbox) · 머신 상태 · 칸반 카드 이미지 읽기는 로그인한', to: 'tr`메시지 확인(inbox) · 머신 상태 · 칸반 카드 이미지 읽기도 로그인한' }],
       expect: [/Accept-Language en/],
     },
   ],

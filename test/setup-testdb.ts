@@ -67,6 +67,7 @@ export const MIGRATIONS = [
   '0050_kanban',
   '0051_kanban_boards',
   '0052_kanban_drop_proposals',
+  '0053_kanban_card_images',
 ];
 
 const mig = new Database(dbPath);

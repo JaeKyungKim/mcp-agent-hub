@@ -3,12 +3,14 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { filesIn } from '../src/components/kanban/cardUpload';
 import {
   LANES,
   WIP_DOING_PER_AGENT,
   WIP_REVIEW_BOARD,
   actionsFor,
   agentsOf,
+  askOf,
   cardIdFromHash,
   hashForCard,
   boardListing,
@@ -24,6 +26,12 @@ import {
   matches,
   needsNote,
   noteOf,
+  pickImages,
+  stepImage,
+  thumbsOf,
+  IMAGE_MAX_BYTES,
+  IMAGE_TYPES,
+  IMAGES_PER_CARD,
   progressText,
   serverMessage,
   shortAgent,
@@ -74,6 +82,7 @@ const card = (over: Partial<CardSummary> = {}): CardSummary => ({
   stalled: false,
   silentHours: null,
   dropFrom: null,
+  images: [],
   ...over,
 });
 
@@ -92,6 +101,14 @@ describe('① the server answer has the shape the tab reads', () => {
     test(`${start} — same keys`, () => assert.deepEqual(keysOf(ui, start), keysOf(store, start, min)));
   }
   test('WipWarnings — same keys', () => assert.deepEqual(keysOf(ui, 'export interface WipWarnings {'), keysOf(rules, 'export interface WipWarnings {')));
+  test('images — same keys, and the server numbers', () => {
+    assert.deepEqual(keysOf(ui, 'export interface CardImageRef {'), keysOf(rules, 'export interface CardImageRef {'));
+    assert.deepEqual(keysOf(ui, 'export interface CardImage extends CardImageRef {'), keysOf(rules, 'export interface CardImage extends CardImageRef {'));
+    assert.match(rules, new RegExp(`export const IMAGE_LIMITS = \\{ perCard: ${IMAGES_PER_CARD}, `));
+    const route = read('../../src/api/routes/images.ts');
+    assert.match(route, new RegExp(`export const MAX_RAW_BYTES = ${IMAGE_MAX_BYTES / 1024 / 1024} \\* 1024 \\* 1024;`));
+    for (const type of IMAGE_TYPES) assert.ok(route.includes(`'${type}'`), type);
+  });
   test('lanes and WIP limits are the server numbers', () => {
     assert.match(rules, new RegExp(`export const LANES = \\[${LANES.map((l) => `'${l}'`).join(', ')}\\] as const;`));
     assert.match(rules, new RegExp(`export const WIP_DOING_PER_AGENT = ${WIP_DOING_PER_AGENT};`));
@@ -113,6 +130,8 @@ describe('② which buttons a card gets', () => {
     for (const dropFrom of ['todo', 'doing'] as const)
       assert.deepEqual(actionsFor(card({ lane: 'review', dropFrom })), { decide: false, proposal: true, drop: true, reopen: null, unstall: false });
     assert.equal(isProposal(card({ lane: 'dropped', dropFrom: 'todo' })), false);
+    const asks = (over: Partial<CardSummary>) => askOf(card(over));
+    assert.deepEqual([asks({ lane: 'review' }), asks({ lane: 'review', dropFrom: 'doing' }), asks({ lane: 'dropped', dropFrom: 'todo' }), asks({ lane: 'doing' })], ['approve', 'drop', null, null], 'what it asks for, before it is opened');
   });
   test('history — a reject after a drop proposal kept the card; the summary is the drop reason until work is submitted', () => {
     const at = (...actions: string[]) => actions.map((action) => ({ action }));
@@ -122,6 +141,9 @@ describe('② which buttons a card gets', () => {
     assert.equal(summaryIsDropReason(kept.slice(0, 3)), true);
     assert.equal(summaryIsDropReason(at('create', 'claim', 'submit', 'propose_drop', 'drop')), true);
     assert.equal(summaryIsDropReason(at('create')), false);
+    const looked = at('create', 'propose_drop', 'image_add', 'reject');
+    assert.equal(eventKey(looked, 3), 'keep', 'an image added in between changes nothing');
+    assert.equal(summaryIsDropReason(looked), true);
   });
   test('unstall only for a stalled doing card', () => {
     assert.equal(actionsFor(card({ lane: 'doing', stalled: true })).unstall, true);
@@ -345,5 +367,33 @@ describe('board list and participants', () => {
     assert.deepEqual(memberDiff(['a', 'b'], ['b', 'c'], 'user'), { add: ['c'], remove: ['a'] });
     assert.deepEqual(memberDiff(['o', 'b'], [], 'o'), { add: [], remove: ['b'] });
     assert.deepEqual(memberDiff(['b'], ['b'], 'o'), { add: ['o'], remove: [] }, 'an owner missing from the list is put back');
+  });
+});
+
+describe('images on a card', () => {
+  const file = (name: string, type = 'image/png', size = 1000) => ({ name, type, size });
+  test('the next and the previous one go around the ends', () => {
+    assert.deepEqual([stepImage(0, 3, 1), stepImage(2, 3, 1), stepImage(0, 3, -1), stepImage(0, 1, 1), stepImage(0, 0, 1)], [1, 0, 2, 0, 0]);
+  });
+  test('a tile draws the first three and says how many more', () => {
+    assert.deepEqual(thumbsOf([1, 2]), { shown: [1, 2], more: 0 });
+    assert.deepEqual(thumbsOf([1, 2, 3, 4, 5]), { shown: [1, 2, 3], more: 2 });
+  });
+  test('chosen files — other types and too large ones are named, the rest go in until the card is full', () => {
+    const r = pickImages([file('a.png'), file('b.gif', 'image/gif'), file('c.jpg', 'image/jpeg', IMAGE_MAX_BYTES + 1), file('d.webp', 'image/webp', IMAGE_MAX_BYTES)], 0);
+    assert.deepEqual(r.take.map((f) => f.name), ['a.png', 'd.webp']);
+    assert.deepEqual(r.refused.map((x) => x.split(' ')[0]), ['b.gif', 'c.jpg']);
+    const full = pickImages([file('a.png'), file('b.png'), file('c.png')], IMAGES_PER_CARD - 1);
+    assert.deepEqual(full.take.map((f) => f.name), ['a.png']);
+    assert.equal(full.refused.length, 1, 'said once, not once per file');
+  });
+  test('a paste — a copied screen anywhere; text that brings a picture along stays text in a text box', () => {
+    const data = (text: string, ...files: { type: string }[]) => ({ files, getData: () => text }) as unknown as DataTransfer;
+    const into = (tagName: string) => ({ tagName }) as unknown as EventTarget;
+    const shot = { type: 'image/png' };
+    assert.equal(filesIn(data('', shot, { type: 'text/html' }), into('TEXTAREA')).length, 1);
+    assert.equal(filesIn(data('a table', shot), into('TEXTAREA')).length, 0);
+    assert.equal(filesIn(data('a table', shot), into('ASIDE')).length, 1);
+    assert.equal(filesIn(null, into('ASIDE')).length, 0);
   });
 });

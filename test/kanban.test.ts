@@ -6,6 +6,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
+import sharp from 'sharp';
 import { sqlite } from '../src/db';
 import { registerRegisterAgent } from '../src/tools/register-agent';
 import { TOOL_REGISTRARS } from '../src/tools/registry';
@@ -224,6 +225,96 @@ test('drop proposal kept — a comment is needed, the card goes back to the lane
   assert.equal(lastNotice().to_agent_id, B);
   assert.match(lastNotice().content, /claim_kanban_card/);
   assert.equal((await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: free })).card.lane, 'doing');
+});
+
+/** A PNG the hub accepts — `n` makes each one different */
+const png = (n: number) => sharp({ create: { width: 40 + n, height: 30, channels: 3, background: { r: n * 20, g: 80, b: 120 } } }).png().toBuffer();
+const send = (url: string, body: Buffer, type = 'image/png') => app.inject({ method: 'POST', url, payload: body, headers: { 'content-type': type }, remoteAddress: '192.168.1.7' });
+const upload = async (n: number) => (await send('/images', await png(n))).json().image_id as string;
+
+test('images by an agent — added on create, update and submit; read back with a path; the history says so', async () => {
+  const [one, two, three] = [await upload(1), await upload(2), await upload(3)];
+  const missing = await call('create_kanban_card', { workspace: WS, from_agent_id: A, title: 'x', why: 'w', images: [{ image_id: 'img_none' }] });
+  assert.equal(missing.error, 'image_not_found');
+  const made = await call('create_kanban_card', { workspace: WS, from_agent_id: A, title: 'with a screen', why: 'w', images: [{ image_id: one, caption: 'before' }] });
+  const id = made.card.id as number;
+  assert.deepEqual([made.card.images[0].id, made.card.images[0].caption, made.card.images[0].by, made.card.images[0].width], [one, 'before', A, 41]);
+  await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: id });
+  await call('update_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, images: [{ image_id: two }] });
+  const sent = await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: 'done', images: [{ image_id: three, caption: 'after' }, { image_id: one }] });
+  assert.deepEqual(sent.card.images.map((i: { id: string }) => i.id), [one, two, three], 'in order, the one that was there is not added twice');
+  assert.deepEqual(events(id).map((e) => [e.action, e.note]), [
+    ['create', null], ['claim', null], ['image_add', null], ['update', null], ['image_add', 'after'], ['submit', null],
+  ]);
+  const got = await call('get_kanban_card', { workspace: WS, card_id: id });
+  assert.equal(got.card.images[0].path, `/workspaces/${WS}/kanban/cards/${id}/images/${one}`);
+  assert.ok(got.image_download.includes(got.card.images[0].path) && got.image_download.includes('hub-script-token'));
+  assert.equal(JSON.stringify(got).includes('base64'), false, 'the picture itself is not in the answer');
+  const list = (await call('list_kanban_cards', { workspace: WS, lane: 'review' })).cards.find((c: { id: number }) => c.id === id);
+  assert.deepEqual(Object.keys(list.images[0]).sort(), ['caption', 'height', 'id', 'width'], 'a list carries what a tile draws');
+  // the bytes, by the card's own path — not through another card or workspace
+  const bytes = await rest('GET', got.card.images[0].path);
+  assert.deepEqual([bytes.statusCode, bytes.headers['content-type'], bytes.headers['x-content-type-options']], [200, 'image/png', 'nosniff']);
+  const other = await newCard('no images');
+  assert.equal((await rest('GET', `/workspaces/${WS}/kanban/cards/${other}/images/${one}`)).statusCode, 404);
+  assert.equal((await rest('GET', `/workspaces/nope/kanban/cards/${id}/images/${one}`)).statusCode, 404);
+  assert.equal((await call('get_kanban_card', { workspace: WS, card_id: other })).image_download, undefined);
+});
+
+test('images by a person — uploaded to a card in any lane, taken off again; an agent cannot take them off', async () => {
+  const id = await newCard('needs a look');
+  const url = `/workspaces/${WS}/kanban/cards/${id}/images`;
+  const added = await send(url, await png(5));
+  assert.equal(added.statusCode, 201, added.body);
+  const shot = added.json().card.images[0];
+  assert.equal(shot.by, 'user');
+  assert.equal((await send(url, await png(5))).json().card.images.length, 1, 'the same picture is not added twice');
+  assert.equal((await send(url, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).statusCode, 415);
+  assert.equal((await send(`/workspaces/${WS}/kanban/cards/999999/images`, await png(5))).statusCode, 404);
+  assert.equal((await rest('POST', url, { not: 'an image' })).json().error, 'image_missing');
+
+  await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: id });
+  const mine = await upload(6);
+  await call('update_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, images: [{ image_id: mine }] });
+  assert.equal((await call('update_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, remove_images: [shot.id] })).error, 'not_image_owner');
+  const left = await call('update_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, remove_images: [mine] });
+  assert.deepEqual(left.card.images.map((i: { id: string }) => i.id), [shot.id]);
+
+  const off = await app.inject({ method: 'DELETE', url: `${url}/${shot.id}`, remoteAddress: '192.168.1.7' });
+  assert.deepEqual([off.statusCode, off.json().card.images], [200, []]);
+  assert.equal((await app.inject({ method: 'DELETE', url: `${url}/${shot.id}`, remoteAddress: '192.168.1.7' })).statusCode, 404);
+  assert.deepEqual(events(id).filter((e) => e.action.startsWith('image_')).map((e) => [e.action, e.actor, e.via]), [
+    ['image_add', 'user', 'dashboard'], ['image_add', A, 'mcp'], ['image_remove', A, 'mcp'], ['image_remove', 'user', 'dashboard'],
+  ]);
+});
+
+test('images — a full card and an archived board refuse one more before anything is stored', async () => {
+  const id = await newCard('full');
+  const ids = await Promise.all(Array.from({ length: 10 }, (_, i) => upload(20 + i)));
+  await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: id });
+  await call('update_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, images: ids.map((image_id) => ({ image_id })) });
+  const stored = () => (sqlite.prepare('SELECT COUNT(*) AS n FROM report_images').get() as { n: number }).n;
+  const before = stored();
+  const full = await send(`/workspaces/${WS}/kanban/cards/${id}/images`, await png(40));
+  assert.deepEqual([full.statusCode, full.json().error], [409, 'too_many_images']);
+  const board = await call('create_kanban_board', { workspace: WS, from_agent_id: A, name: 'to archive' });
+  const old = await call('create_kanban_card', { workspace: WS, from_agent_id: A, board_id: board.board.id, title: 'old', why: 'w' });
+  await call('archive_kanban_board', { workspace: WS, from_agent_id: A, board_id: board.board.id });
+  const archived = await send(`/workspaces/${WS}/kanban/cards/${old.card.id}/images`, await png(41));
+  assert.deepEqual([archived.statusCode, archived.json().error], [409, 'board_archived']);
+  assert.equal(stored(), before);
+});
+
+test('the small version of an image — a WebP no larger than a tile needs; unknown ids are a 404', async () => {
+  const big = await sharp({ create: { width: 1600, height: 900, channels: 3, background: '#336699' } }).png().toBuffer();
+  const id = (await send('/images', big)).json().image_id;
+  for (let i = 0; i < 2; i += 1) {
+    const r = await rest('GET', `/images/${id}/thumb`);
+    assert.deepEqual([r.statusCode, r.headers['content-type']], [200, 'image/webp']);
+    const m = await sharp(r.rawPayload).metadata();
+    assert.deepEqual([m.width, m.height], [480, 270]);
+  }
+  assert.equal((await rest('GET', '/images/img_none/thumb')).statusCode, 404);
 });
 
 test('a card by its number alone — found in any workspace with its board; an unknown number is a 404', async () => {

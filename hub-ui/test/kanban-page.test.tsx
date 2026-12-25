@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { KanbanBoard } from '../src/components/kanban/KanbanPage';
 import { CardPanelView } from '../src/components/kanban/CardPanel';
+import { Lightbox } from '../src/components/kanban/CardImages';
 import UserWaitingPanel from '../src/components/main/UserWaitingPanel';
 import { ReviewBadge } from '../src/nav/NavRail';
 import {
@@ -14,6 +15,7 @@ import {
   NO_NOTES,
   type BoardView,
   type CardDetail,
+  type CardImage,
   type CardSummary,
   type Filter,
   type LaneTab,
@@ -38,6 +40,7 @@ const card = (over: Partial<CardSummary>): CardSummary => ({
   stalled: false,
   silentHours: null,
   dropFrom: null,
+  images: [],
   ...over,
 });
 const board: BoardView = {
@@ -61,7 +64,7 @@ const board: BoardView = {
 const noop = () => undefined;
 const drawBoard = (b = board, tab: LaneTab = 'review', filter: Filter = NO_FILTER) =>
   renderToStaticMarkup(
-    createElement(KanbanBoard, { board: b, filter, onFilter: noop, tab, onTab: noop, selected: 14, onOpen: noop, onNewCard: noop, onEdit: noop, onArchive: noop }),
+    createElement(KanbanBoard, { board: b, filter, onFilter: noop, tab, onTab: noop, selected: 14, onOpen: noop, onNewCard: noop, onEdit: noop, onArchive: noop, onImages: noop }),
   );
 /** The numbers of the cards drawn */
 const drawn = (html: string) => [...html.matchAll(/data-card="(\d+)"/g)].map((m) => Number(m[1]));
@@ -76,6 +79,7 @@ const detail = (over: Partial<CardDetail['card']>, events: CardDetail['events'] 
     summary: 'six endpoints',
     evidence: ['tests 48/48'],
     links: ['report #12'],
+    images: [],
     createdAt: AT,
     touchedAt: AT,
     checklistDone: 1,
@@ -86,7 +90,7 @@ const detail = (over: Partial<CardDetail['card']>, events: CardDetail['events'] 
   board: null,
   eventsTruncated: false,
 });
-const PANEL = { error: null, notes: NO_NOTES, onNote: noop, form: null, onForm: noop, busy: false, msg: null, onAct: noop, onClose: noop, waiting: 0, onNext: noop };
+const PANEL = { error: null, notes: NO_NOTES, onNote: noop, form: null, onForm: noop, busy: false, msg: null, onAct: noop, onClose: noop, waiting: 0, onNext: noop, onImages: noop };
 type PanelProps = Parameters<typeof CardPanelView>[0];
 const drawPanel = (d: CardDetail, over: Partial<PanelProps> = {}) => renderToStaticMarkup(createElement(CardPanelView, { ...PANEL, detail: d, ...over }));
 /** The labels of the panel's buttons, in order */
@@ -134,7 +138,7 @@ describe('the board', () => {
     const at = { ...board, board: { id: 1, workspace: 'kb', name: 'release', purpose: null, owner: 'kb-p-a', isDefault: false, archived: false, archivedAt: null, createdAt: AT, updatedAt: AT, participants: [] } };
     const place = { workspace: 'other', card: card({ id: 142, title: 'macOS build' }), board: { ...at.board, id: 7, workspace: 'other', name: 'ops' } };
     const h = renderToStaticMarkup(
-      createElement(KanbanBoard, { board: at, filter: { ...NO_FILTER, query: 'K-142' }, onFilter: noop, tab: 'todo', onTab: noop, selected: null, onOpen: noop, onEdit: noop, onArchive: noop, look: { no: 142, state: 'found', place } }),
+      createElement(KanbanBoard, { board: at, filter: { ...NO_FILTER, query: 'K-142' }, onFilter: noop, tab: 'todo', onTab: noop, selected: null, onOpen: noop, onEdit: noop, onArchive: noop, onImages: noop, look: { no: 142, state: 'found', place } }),
     );
     for (const s of ['이 보드에는 없는 번호입니다', 'href="#/kanban/board/other/7/142"', 'other › ops']) assert.ok(h.includes(s), s);
     assert.ok(!h.includes('맞는 카드가 없습니다'));
@@ -158,13 +162,17 @@ describe('the board', () => {
     const doing = drawBoard(board, 'doing');
     for (const s of ['멈춤 · 26.5시간 소식 없음', '3/5', '맡은 쪽 p-a']) assert.ok(doing.includes(s), `없다: ${s}`);
     const review = drawBoard();
-    assert.ok(review.includes('결정 대기 2일째') && review.includes('>결정<'));
+    assert.ok(review.includes('결정 대기 2일째') && review.includes('>승인 요청<'));
     assert.match(review, /data-card="14" aria-pressed="true"/, 'the open card is marked');
   });
-  test('a drop proposal says so on its tile, with who proposed it', () => {
+  test('a tile in review says what it asks for before it is opened — approve or drop; no other lane asks', () => {
     const h = drawBoard({ ...board, cards: [card({ id: 5, title: 'Old idea', lane: 'review', holder: 'kb-p-b', dropFrom: 'todo' })] });
-    assert.ok(h.includes('>폐기 제안<') && h.includes('제안한 쪽 p-b') && !h.includes('맡은 쪽'));
-    assert.ok(!drawBoard().includes('폐기 제안'), 'an ordinary card in review');
+    assert.ok(h.includes('>폐기 요청<') && h.includes('요청한 쪽 p-b') && !h.includes('맡은 쪽'));
+    assert.ok(!h.includes('승인 요청'), 'never both');
+    assert.ok(h.includes('aria-label="폐기 요청 · K-5 열기'), 'a screen reader hears it too');
+    const review = drawBoard();
+    assert.ok(review.includes('>승인 요청<') && !review.includes('폐기 요청'), 'an ordinary card in review');
+    for (const lane of ['todo', 'doing'] as const) assert.ok(!drawBoard(board, lane).includes('요청<'), lane);
   });
   test('the WIP line', () => {
     assert.ok(drawBoard().includes('WIP — kb-p-a 실행 중 4장(기준 3)'));
@@ -188,8 +196,8 @@ describe('the card panel', () => {
     const d = detail({ dropFrom: 'doing', summary: 'out of scope' }, asked);
     const h = drawPanel(d);
     assert.deepEqual(buttons(h), ['폐기', '계속하기']);
-    assert.ok(h.includes('폐기할까요?') && h.includes('>폐기 제안<') && !h.includes('산출물'));
-    assert.ok(h.indexOf('>폐기 까닭<') < h.indexOf('>제안한 쪽<') && h.indexOf('>폐기 까닭<') > 0, 'the reason comes first');
+    assert.ok(h.includes('폐기할까요?') && h.includes('>폐기 요청<') && !h.includes('산출물'));
+    assert.ok(h.indexOf('>폐기 까닭<') < h.indexOf('>요청한 쪽<') && h.indexOf('>폐기 까닭<') > 0, 'the reason comes first');
     const keep = drawPanel(d, { form: 'reject' });
     assert.deepEqual(buttons(keep), ['계속하게 하기', '취소']);
     assert.ok(keep.includes('계속하는 까닭') && keep.includes('원래 있던 칸(실행 중)'));
@@ -242,6 +250,42 @@ describe('the card panel', () => {
   });
 });
 
+describe('images', () => {
+  const image = (id: string, caption: string | null = null, by = 'kb-p-a'): CardImage & { path: string } => ({ id, caption, by, at: AT, width: 800, height: 600, mime: 'image/png', path: `/x/${id}` });
+  const three = [image('img_a', 'before'), image('img_b'), image('img_c', null, 'user')];
+  const thumbs = (html: string) => [...html.matchAll(/data-thumb="(\w+)"/g)].map((m) => m[1]);
+  const large = (images: CardImage[], start = 0) => renderToStaticMarkup(createElement(Lightbox, { no: 'K-14', images, start, onClose: noop }));
+
+  test('a tile shows small versions beside the button that opens the card — not inside it', () => {
+    const h = drawBoard({ ...board, cards: [card({ id: 14, title: 'API design', lane: 'review', images: [...three, image('img_d')] }), card({ id: 15, title: 'none', lane: 'review' })] });
+    assert.deepEqual(thumbs(h), ['img_a', 'img_b', 'img_c'], 'a card without images draws none');
+    assert.ok(h.includes('src="/api/images/img_a/thumb"') && !h.includes('src="/api/images/img_a"'), 'the small version, not the original');
+    assert.ok(h.includes('>+1<'), 'one more behind the last');
+    assert.ok(h.includes('K-14 이미지 1 크게 보기 — before'));
+    assert.doesNotMatch(h, /<button[^>]*data-card="14"(?:(?!<\/button>).)*data-thumb/s, 'a button holds no buttons');
+  });
+  test('the panel — every image with its caption; adding and taking off only where the card can change', () => {
+    const d = detail({ images: three });
+    const edit = { busy: null, removing: null, onPick: noop, onRemoving: noop, onRemove: noop };
+    const h = drawPanel(d, { imageEdit: edit });
+    assert.deepEqual(thumbs(h), ['img_a', 'img_b', 'img_c']);
+    for (const s of ['이미지 3', '>before<', '이미지 추가', 'aria-label="이미지 2 떼기"', 'Ctrl+V']) assert.ok(h.includes(s), s);
+    const asking = drawPanel(d, { imageEdit: { ...edit, removing: 'img_b' } });
+    assert.ok(asking.includes('이 이미지를 뗄까요?') && !h.includes('이 이미지를 뗄까요?'), 'asks before it takes one off');
+    const ro = drawPanel(d);
+    assert.deepEqual(thumbs(ro), ['img_a', 'img_b', 'img_c']);
+    assert.ok(!ro.includes('이미지 추가') && !ro.includes('떼기'));
+    assert.ok(!drawPanel(detail({})).includes('이미지'), 'nothing to say when there are none and none can be added');
+  });
+  test('the large view — see-through cover, the picked image, who added it; previous and next only when there are several', () => {
+    const h = large(three, 2);
+    for (const s of ['role="dialog"', 'aria-modal="true"', 'bg-black/75', 'src="/api/images/img_c"', '>3 / 3<', '앞 이미지', '다음 이미지', '원본 열기', '사람(대시보드)']) assert.ok(h.includes(s), s);
+    const one = large([three[0]]);
+    assert.ok(one.includes('>before') && one.includes('alt="before"'));
+    for (const s of ['앞 이미지', '다음 이미지', ' / ']) assert.ok(!one.includes(s), s);
+  });
+});
+
 describe('around the tab', () => {
   test('Flow "waiting for you" — kanban cards join the reports, oldest first, opening the Kanban tab', () => {
     const h = renderToStaticMarkup(
@@ -256,7 +300,7 @@ describe('around the tab', () => {
     assert.ok(h.includes('href="#/kanban/14"') && h.includes('K-14 API design') && h.includes('>칸반<'));
     assert.ok(h.indexOf('#/kanban/14') < h.indexOf('#/reports/7'), 'the older one first');
     assert.ok(h.includes('워크스페이스 2곳'));
-    assert.equal(h.split('폐기 제안').length - 1, 1, 'only the card that proposes a drop says so');
+    assert.deepEqual([h.split('>폐기 요청<').length - 1, h.split('>승인 요청<').length - 1], [1, 1], 'each card says what it asks for');
   });
   test('the Kanban menu badge — cards in review, none when zero (the rail reads the count from the store)', () => {
     assert.match(renderToStaticMarkup(createElement(ReviewBadge, { count: 3 })), /결정 대기 <\/span>3<\/span>/);

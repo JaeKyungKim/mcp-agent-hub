@@ -99,14 +99,14 @@ describe('the board list', () => {
       place: {
         workspace: 'other',
         board: b({ id: 7, workspace: 'other', name: 'ops' }),
-        card: { id: 142, boardId: 7, title: 'macOS build', lane: 'todo', origin: 'agent', createdBy: 'other-p-a', holder: null, checklistDone: 0, checklistTotal: 0, laneAt: AT, updatedAt: AT, stalled: false, silentHours: null, dropFrom: null, ...over },
+        card: { id: 142, boardId: 7, title: 'macOS build', lane: 'todo', origin: 'agent', createdBy: 'other-p-a', holder: null, checklistDone: 0, checklistTotal: 0, laneAt: AT, updatedAt: AT, stalled: false, silentHours: null, dropFrom: null, images: [], ...over },
       },
     });
     const h = draw('kb', { look: look() }, { query: 'K-142' });
     assert.ok(h.includes('href="#/kanban/board/other/7/142"'), 'the workspace that is picked does not matter');
     for (const s of ['K-142', 'macOS build', 'other › ops', '등록/대기']) assert.ok(h.includes(s), s);
-    assert.ok(!h.includes('맞는 보드가 없습니다') && !h.includes('폐기 제안'));
-    assert.ok(draw('kb', { look: look({ lane: 'review', dropFrom: 'todo' }) }, { query: '142' }).includes('폐기 제안'));
+    assert.ok(!h.includes('맞는 보드가 없습니다') && !h.includes('승인 요청') && !h.includes('폐기 요청'));
+    assert.ok(draw('kb', { look: look({ lane: 'review', dropFrom: 'todo' }) }, { query: '142' }).includes('>폐기 요청<'));
     const none = draw('kb', { look: { no: 999, state: 'none' } }, { query: '999' });
     assert.ok(none.includes('K-999 카드는 없습니다') && none.includes('맞는 보드가 없습니다'));
     assert.ok(draw('kb', { look: { no: 9, state: 'asking' } }, { query: '9' }).includes('K-9 찾는 중'));
@@ -157,7 +157,7 @@ describe('one board', () => {
       truncated: false,
       cards: [],
     };
-    const props = { board: view, filter: NO_FILTER, onFilter: noop, tab: 'todo' as const, onTab: noop, selected: null, onOpen: noop, onEdit: noop, onArchive: noop };
+    const props = { board: view, filter: NO_FILTER, onFilter: noop, tab: 'todo' as const, onTab: noop, selected: null, onOpen: noop, onEdit: noop, onArchive: noop, onImages: noop };
     assert.ok(!renderToStaticMarkup(createElement(KanbanBoard, props)).includes('사람 지시 카드</button>'));
     assert.ok(renderToStaticMarkup(createElement(KanbanBoard, { ...props, onNewCard: noop })).includes('사람 지시 카드</button>'));
     const detail: CardDetail = {
@@ -187,12 +187,13 @@ describe('one board', () => {
         summary: 'done',
         evidence: [],
         links: [],
+        images: [{ id: 'img_a', caption: 'before', by: 'user', at: AT, width: 800, height: 600, mime: 'image/png', path: '/x' }],
         createdAt: AT,
         touchedAt: AT,
       },
     };
     const panel = (readOnly: boolean) =>
-      renderToStaticMarkup(createElement(CardPanelView, { detail, error: null, notes: NO_NOTES, onNote: noop, form: null, onForm: noop, busy: false, msg: null, onAct: noop, onClose: noop, waiting: 0, onNext: noop, readOnly }));
+      renderToStaticMarkup(createElement(CardPanelView, { detail, error: null, notes: NO_NOTES, onNote: noop, form: null, onForm: noop, busy: false, msg: null, onAct: noop, onClose: noop, waiting: 0, onNext: noop, readOnly, onImages: noop, imageEdit: readOnly ? undefined : { busy: null, removing: null, onPick: noop, onRemoving: noop, onRemove: noop } }));
     assert.ok(panel(false).includes('>승인<'));
     const ro = panel(true);
     assert.ok(!ro.includes('>승인<') && !ro.includes('>반려<') && ro.includes('보관한 보드의 카드'));

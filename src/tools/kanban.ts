@@ -9,7 +9,9 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { touchAgent } from '../agents/liveness';
 import { boardOf, boardsOf, cardDetail, createBoard, createCard, moveCard, setBoardArchived, updateBoard, type Refusal } from '../kanban/store';
-import { BOARD_LIMITS, LANES, LIMITS, STALL_AFTER_HOURS, WIP_DOING_PER_AGENT, WIP_REVIEW_BOARD } from '../kanban/rules';
+import { BOARD_LIMITS, IMAGE_LIMITS, LANES, LIMITS, STALL_AFTER_HOURS, WIP_DOING_PER_AGENT, WIP_REVIEW_BOARD } from '../kanban/rules';
+import { filesConfig, restBase } from '../files/store';
+import { tr } from '../i18n';
 import { snakeKeys } from '../util/snake-keys';
 import { ok, err } from './_response';
 import { callerRefusal } from './caller-check';
@@ -21,6 +23,14 @@ const WS = '워크스페이스 ID';
 const FROM_AGENT = '**자기** 에이전트 ID(register_agent 가 준 것). 다른 에이전트의 ID 를 적으면 거부되고 기록됩니다';
 const CARD_ID = '카드 번호(list_kanban_cards · create_kanban_card 가 준 id)';
 const BOARD_ID = '보드 번호(list_kanban_boards · create_kanban_board 가 준 id)';
+const IMAGES_ADD =
+  '붙일 이미지(선택) — 줄마다 {image_id, caption}. 먼저 REST POST /images 로 올려 image_id 를 받습니다(올리는 법 = list_report_templates 의 imageUpload) · caption = 무엇을 보이는 그림인지(' +
+  `${IMAGE_LIMITS.caption}자까지) · 한 카드에 ${IMAGE_LIMITS.perCard}장까지`;
+const imagesArg = () =>
+  z
+    .array(z.object({ image_id: z.string().describe('POST /images 가 준 id(img_ 로 시작)'), caption: z.string().optional().describe('무엇을 보이는 그림인지(선택)') }))
+    .optional()
+    .describe(IMAGES_ADD);
 const BOARD_NOTE =
   '보드의 참여자만 그 보드에 카드를 올리고 집습니다 — 나머지 에이전트는 읽기만 합니다. 참여자는 보드 주인(또는 사람)이 넣고 뺍니다. 승인 · 반려 · 폐기는 보드와 상관없이 사람만 대시보드에서 합니다.';
 const RULES_NOTE =
@@ -39,6 +49,18 @@ function body(r: object): Record<string, unknown> {
   const out = snakeKeys<Record<string, unknown>>(r);
   delete out.ok;
   return out;
+}
+
+/** The shell line that saves a card's image to a file — the image itself never goes through the tool's answer. */
+function downloadHint(img: { path: string; mime: string }, base: string): string {
+  const ca = base.startsWith('https') ? '--cacert "$NODE_EXTRA_CA_CERTS" ' : '';
+  const file = `card-image.${img.mime.split('/')[1] ?? 'png'}`;
+  return (
+    // the token goes in on stdin, not on the command line (other processes can read that)
+    `printf 'Authorization: Bearer %s' "$(cat ~/.claude/hub-script-token)" | curl -fsS ${ca}-H @- -o ${file} "${base}${img.path}"` +
+    ' — ' +
+    tr`이미지마다 path 만 바꿉니다 · 토큰 파일이 없는 기기는 issue_script_token 이 만듭니다`
+  );
 }
 
 export function registerListKanbanCards(server: McpServer) {
@@ -75,16 +97,18 @@ export function registerGetKanbanCard(server: McpServer) {
     {
       title: 'Get Kanban Card',
       description:
-        '칸반 카드 한 장 — 등록 까닭 · 본문 · 체크리스트 · 낸 결과(summary · evidence · links) · 맡은 에이전트 · 멈춤 표시 · 올라간 보드(주인 · 참여자)와 기록(누가 언제 어느 칸에서 어느 칸으로 · 반려 코멘트 · 폐기 까닭 · 최근 100건). 반려된 카드의 코멘트는 여기 기록에 있습니다.',
+        '칸반 카드 한 장 — 등록 까닭 · 본문 · 체크리스트 · 낸 결과(summary · evidence · links) · 맡은 에이전트 · 멈춤 표시 · 올라간 보드(주인 · 참여자)와 기록(누가 언제 어느 칸에서 어느 칸으로 · 반려 코멘트 · 폐기 까닭 · 최근 100건). 반려된 카드의 코멘트는 여기 기록에 있습니다. ' +
+        '카드에 붙은 이미지(사람이 붙인 화면 · 에이전트가 붙인 근거)는 images 에 설명과 받는 주소(path)로 실립니다 — 그림 자체는 싣지 않고, 이미지가 있으면 응답의 image_download 가 셸로 받는 명령입니다.',
       inputSchema: {
         workspace: z.string().describe(WS),
         card_id: z.number().int().positive().describe(CARD_ID),
       },
     },
-    async ({ workspace, card_id }) => {
+    async ({ workspace, card_id }, extra: Extra) => {
       const r = cardDetail(workspace, card_id);
       if (!r.ok) return refused(r);
-      return ok(body(r));
+      if (!r.card.images.length) return ok(body(r));
+      return ok({ ...body(r), image_download: downloadHint(r.card.images[0], restBase(filesConfig(), extra?.requestInfo?.url)) });
     },
   );
 }
@@ -108,12 +132,13 @@ export function registerCreateKanbanCard(server: McpServer) {
         why: z.string().describe(`등록 까닭 — 왜 이 일이 필요한가(필수 · ${LIMITS.why}자까지)`),
         body: z.string().optional().describe('자세한 내용(선택)'),
         checklist: z.array(z.string()).optional().describe('할 일 줄(선택 · 모두 안 한 상태로 시작)'),
+        images: imagesArg(),
       },
     },
-    async ({ workspace, from_agent_id, board_id, title, why, body: text, checklist }, extra: Extra) => {
+    async ({ workspace, from_agent_id, board_id, title, why, body: text, checklist, images }, extra: Extra) => {
       const bad = checkCaller(workspace, from_agent_id, extra, 'create_kanban_card');
       if (bad) return bad;
-      const r = createCard({ ws: workspace, board: board_id, actor: { kind: 'agent', id: from_agent_id }, via: 'mcp', title, why, body: text, checklist });
+      const r = createCard({ ws: workspace, board: board_id, actor: { kind: 'agent', id: from_agent_id }, via: 'mcp', title, why, body: text, checklist, images });
       if (!r.ok) return refused(r);
       return ok(body(r));
     },
@@ -151,7 +176,7 @@ export function registerUpdateKanbanCard(server: McpServer) {
     {
       title: 'Update Kanban Card',
       description:
-        '맡은(실행 중) 카드의 진행을 고칩니다 — checklist 를 통째로 바꾸거나(줄마다 {text, done}) body 를 고칩니다. 둘 중 하나는 있어야 합니다. 맡은 에이전트만 할 수 있고, 고칠 때마다 멈춤 판정의 시계가 다시 시작됩니다.',
+        '맡은(실행 중) 카드의 진행을 고칩니다 — checklist 를 통째로 바꾸거나(줄마다 {text, done}) body 를 고치거나, 이미지를 더하고(images) 뗍니다(remove_images). 그중 하나는 있어야 합니다. 맡은 에이전트만 할 수 있고, 고칠 때마다 멈춤 판정의 시계가 다시 시작됩니다.',
       inputSchema: {
         workspace: z.string().describe(WS),
         from_agent_id: z.string().describe(FROM_AGENT),
@@ -161,9 +186,11 @@ export function registerUpdateKanbanCard(server: McpServer) {
           .optional()
           .describe('체크리스트 전체(통째로 바뀝니다)'),
         body: z.string().optional().describe('본문(통째로 바뀝니다)'),
+        images: imagesArg(),
+        remove_images: z.array(z.string()).optional().describe('뗄 이미지의 id — 자기가 붙인 것만(사람이나 다른 에이전트가 붙인 것은 not_image_owner)'),
       },
     },
-    async ({ workspace, from_agent_id, card_id, checklist, body: text }, extra: Extra) => {
+    async ({ workspace, from_agent_id, card_id, checklist, body: text, images, remove_images }, extra: Extra) => {
       const bad = checkCaller(workspace, from_agent_id, extra, 'update_kanban_card');
       if (bad) return bad;
       const r = moveCard('update', {
@@ -173,6 +200,8 @@ export function registerUpdateKanbanCard(server: McpServer) {
         via: 'mcp',
         checklist,
         body: text,
+        images,
+        removeImages: remove_images,
       });
       if (!r.ok) return refused(r);
       return ok(body(r));
@@ -223,9 +252,10 @@ export function registerSubmitKanbanCard(server: McpServer) {
         propose_drop: z.boolean().optional().describe('true = 결과가 아니라 폐기를 제안합니다(기본 false)'),
         evidence: z.array(z.string()).optional().describe(`사실 근거 — 한 줄씩(${LIMITS.listItems}줄까지)`),
         links: z.array(z.string()).optional().describe('리포트 #번호 · 파일 · 커밋 — 한 줄씩'),
+        images: imagesArg(),
       },
     },
-    async ({ workspace, from_agent_id, card_id, summary, propose_drop, evidence, links }, extra: Extra) => {
+    async ({ workspace, from_agent_id, card_id, summary, propose_drop, evidence, links, images }, extra: Extra) => {
       const bad = checkCaller(workspace, from_agent_id, extra, 'submit_kanban_card');
       if (bad) return bad;
       const r = moveCard(propose_drop ? 'propose_drop' : 'submit', {
@@ -236,6 +266,7 @@ export function registerSubmitKanbanCard(server: McpServer) {
         summary,
         evidence,
         links,
+        images,
       });
       if (!r.ok) return refused(r);
       return ok(body(r));

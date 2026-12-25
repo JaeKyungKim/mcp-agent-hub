@@ -6,6 +6,20 @@ import { t } from '../../i18n';
 export const LANES = ['todo', 'doing', 'review', 'done', 'dropped'] as const;
 export type Lane = (typeof LANES)[number];
 
+/** An image on a card — what a list draws */
+export interface CardImageRef {
+  /** the hub's image store id */
+  id: string;
+  caption: string | null;
+  width: number;
+  height: number;
+}
+export interface CardImage extends CardImageRef {
+  by: string;
+  at: string;
+  mime: string;
+}
+
 export interface CardSummary {
   id: number;
   boardId: number | null;
@@ -22,6 +36,8 @@ export interface CardSummary {
   silentHours: number | null;
   /** a card in review that proposes a drop: the lane it came from · null = it asks to accept its work */
   dropFrom: Lane | null;
+  /** in the order they were added */
+  images: CardImageRef[];
 }
 
 export interface CardView extends CardSummary {
@@ -32,6 +48,7 @@ export interface CardView extends CardSummary {
   summary: string | null;
   evidence: string[];
   links: string[];
+  images: (CardImage & { path: string })[];
   createdAt: string;
   touchedAt: string;
 }
@@ -186,13 +203,20 @@ export function tagsOf(cards: readonly CardSummary[]): string[] {
 /** A card in review whose agent proposes dropping it (src/kanban/rules.ts isDropProposal). */
 export const isProposal = (c: Pick<CardSummary, 'lane' | 'dropFrom'>): boolean => c.lane === 'review' && !!c.dropFrom;
 
+/** What a card in review asks a person for — to accept its result, or to drop it. null = it asks for nothing. */
+export type Ask = 'approve' | 'drop';
+export const askOf = (c: Pick<CardSummary, 'lane' | 'dropFrom'>): Ask | null => (c.lane !== 'review' ? null : c.dropFrom ? 'drop' : 'approve');
+
 /** Is the card's summary the reason of a drop proposal? The last thing its agent submitted says so. */
 export const summaryIsDropReason = (events: readonly Pick<CardEventView, 'action'>[]): boolean =>
   events.filter((e) => e.action === 'submit' || e.action === 'propose_drop').at(-1)?.action === 'propose_drop';
 
 /** The name of a history line — a "reject" right after a drop proposal kept the card, it did not send work back. */
-export const eventKey = (events: readonly Pick<CardEventView, 'action'>[], i: number): string =>
-  events[i].action === 'reject' && events[i - 1]?.action === 'propose_drop' ? 'keep' : events[i].action;
+export const eventKey = (events: readonly Pick<CardEventView, 'action'>[], i: number): string => {
+  // an image added while the card waits does not come between the proposal and its answer
+  const before = events.slice(0, i).filter((e) => !e.action.startsWith('image_')).at(-1);
+  return events[i].action === 'reject' && before?.action === 'propose_drop' ? 'keep' : events[i].action;
+};
 
 export interface CardActions {
   /** approve · reject (review only) */
@@ -231,6 +255,40 @@ export const NO_NOTES: Notes = { reject: '', drop: '', reopen: '' };
 
 /** The text sent with a move — approve and unstall send none. */
 export const noteOf = (action: PersonAction, notes: Notes): string => (action === 'approve' || action === 'unstall' ? '' : notes[action].trim());
+
+// ─── Images on a card ─────────────────────────────
+
+/** The same numbers as the server: src/kanban/rules.ts IMAGE_LIMITS.perCard · src/api/routes/images.ts MAX_RAW_BYTES */
+export const IMAGES_PER_CARD = 10;
+export const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+
+export const imageUrl = (id: string): string => `/api/images/${encodeURIComponent(id)}`;
+/** A small version for tiles and lists — a board may show dozens */
+export const thumbUrl = (id: string): string => `${imageUrl(id)}/thumb`;
+
+/** The image after (d = 1) or before (d = -1) the one shown — around the ends. */
+export const stepImage = (i: number, count: number, d: 1 | -1): number => (count > 0 ? (i + d + count) % count : 0);
+
+/** Thumbnails a tile has room for; when there are more, the last one says how many are behind it. */
+export const TILE_THUMBS = 3;
+export const thumbsOf = <A>(images: readonly A[]): { shown: A[]; more: number } => ({ shown: images.slice(0, TILE_THUMBS), more: Math.max(0, images.length - TILE_THUMBS) });
+
+/** Which of the chosen files can go on a card with `have` images — and why the others cannot (the server checks again). */
+export function pickImages<F extends { name: string; type: string; size: number }>(files: readonly F[], have: number): { take: F[]; refused: string[] } {
+  const L = t().kanban.images;
+  const take: F[] = [];
+  const refused: string[] = [];
+  let over = false;
+  for (const f of files) {
+    if (!(IMAGE_TYPES as readonly string[]).includes(f.type)) refused.push(L.badType(f.name));
+    else if (f.size > IMAGE_MAX_BYTES) refused.push(L.tooBig(f.name));
+    else if (have + take.length >= IMAGES_PER_CARD) over = true;
+    else take.push(f);
+  }
+  if (over) refused.push(L.full(IMAGES_PER_CARD));
+  return { take, refused };
+}
 
 // ─── A card found by its number ─────────────────────────────
 

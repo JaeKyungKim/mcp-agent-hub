@@ -169,7 +169,8 @@ curl http://127.0.0.1:4001/health
 | `GET /reports/status-states` | 위 "리포트" || 열림 |
 | `GET /reports/templates` | 위 "리포트" || 열림 |
 | `GET /reports/:id` | 위 "리포트" | |
-| `GET /images/:id` | 리포트 image 블록의 바이트(sha256 주소) | |
+| `GET /images/:id` | 리포트 image 블록 · 칸반 카드 이미지의 바이트(sha256 주소) | |
+| `GET /images/:id/thumb` | 위 그림의 작은 판(WebP · 480×360 안쪽) — 칸반 카드의 썸네일 | |
 | `GET /workspaces/:ws/feature-guides` | 기능 가이드(코드맵) 목록 + freshness | |
 | `GET /workspaces/:ws/feature-guides/*` | 기능 가이드 한 건 + related · children | |
 | `GET /workspaces/:ws/feature-guide-repo` | 가이드 저장소 등록 상태(bucket 별) | |
@@ -203,6 +204,7 @@ curl http://127.0.0.1:4001/health
 | `GET /workspaces/:ws/kanban/boards` | 칸반 보드 목록 — 보드마다 이름 · 목적 · 주인(에이전트 ID 또는 `user`) · 참여자 · 기본 보드인지 · 칸별 수 · 진행률 · 멈춘 카드 수(결정 대기 · 멈춘 카드가 있는 보드가 먼저 · 보관한 보드는 `archived=1` 일 때만 맨 뒤 · `limit`) · `archivedCount` — 변경 토큰 없음 | |
 | `GET /workspaces/:ws/kanban/cards/:id` | 칸반 카드 한 장과 기록(최근 100건) | |
 | `GET /kanban/cards/:id` | 번호로 찾은 칸반 카드 — **모든 워크스페이스**에서(카드 번호는 허브 전체에서 하나) · `{ workspace, card, board }`(카드 요약 · 올라간 보드) · 없으면 404 `card_not_found` — 칸반 탭의 카드 번호 찾기가 쓴다 | |
+| `GET /workspaces/:ws/kanban/cards/:id/images/:image` | 그 카드에 붙은 이미지의 바이트 — 에이전트가 사람이 붙인 화면을 볼 때(MCP `get_kanban_card` 가 이 주소를 `path` 로 준다) · 그 카드에 없는 이미지는 404 `image_not_on_card` || 열림 · 토큰 |
 | `GET /workspaces/:ws/kanban/boards/:board/report` | 칸반 리포트(보드 하나 · 보관한 보드도) — 그 보드에서 그때 만든 리포트 블록(`title` · `at` · `board` · `data.meta` · `data.blocks` · 숫자 · 진행 막대 · 흐름 · 에이전트 막대 차트 · 최근 14일 선 차트 · 기다리는 카드 표) — 저장하지 않는다(리포트 툴이 닿지 않는다) · 변경 토큰 없음 | |
 | `GET /machines` | 머신 잠금 — 머신 목록(허브 전역) || 열림 · 토큰 |
 | `GET /machines/:name` | 머신 한 대(잠금 · 줄 · 서버가 판정한 끝 `holders[].effectiveExpiresAt` · `queue[].timesOutAt` — 화면은 이것으로만) || 열림 · 토큰 |

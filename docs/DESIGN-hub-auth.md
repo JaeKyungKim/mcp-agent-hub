@@ -130,7 +130,7 @@
 | LAN + HTTPS | 0개 | 지금과 같다 + 등록 안내 |
 | LAN + HTTPS | 1개 이상 | **세션 필수**(열린 목록 밖 = 401 JSON → 대시보드는 로그인 화면) |
 
-- **열린 목록(1단계 · 세션 없이)** = public 9(`/` · `/health` · `/tools` · `/scripts` · `/scripts/:file` · `/tls/ca.pem` · `/tls/ca.crl` · `/sse/monitor/status` · `/reports/status-states`) · 1회용 주소 2 · inbox(`GET /agents/:id/inbox`) · 머신 셸 4(`wait` · claims · extend · release) · `GET /machines` · `GET /machines/:name` · `POST /images` · showcase 조회 2(3단계에서 문지기) · 로그인 경로 다섯(`GET /setup` · `POST /setup` · `POST /setup/finish` · `GET /auth/me` · `POST /auth/login` — 로그아웃 · TOTP 다시 · 세션 목록 · 회수는 세션 줄 · 집합 정본 = `test/auth-gate.test.ts`). 4000 은 1단계에서 그대로(2a).
+- **열린 목록(1단계 · 세션 없이)** = public 9(`/` · `/health` · `/tools` · `/scripts` · `/scripts/:file` · `/tls/ca.pem` · `/tls/ca.crl` · `/sse/monitor/status` · `/reports/status-states`) · 1회용 주소 2 · inbox(`GET /agents/:id/inbox`) · 머신 셸 4(`wait` · claims · extend · release) · `GET /machines` · `GET /machines/:name` · 칸반 카드의 이미지(`GET /workspaces/:ws/kanban/cards/:id/images/:image` · 12-25 — 토큰 필수 · 그 카드의 것만) · `POST /images` · showcase 조회 2(3단계에서 문지기) · 로그인 경로 다섯(`GET /setup` · `POST /setup` · `POST /setup/finish` · `GET /auth/me` · `POST /auth/login` — 로그아웃 · TOTP 다시 · 세션 목록 · 회수는 세션 줄 · 집합 정본 = `test/auth-gate.test.ts`). 4000 은 1단계에서 그대로(2a).
 - 판정 정본 = `src/auth/access.ts` 의 표(`today` 에 `session`) — `test/access-gate.test.ts` 가 핸들러 · 실제 요청과 대조한다.
 
 ## 0-4. 11-02 ~ 03 — 1단계 구현 · 라이브 (리포트 #1912 실행 시험 · #1938 §13)

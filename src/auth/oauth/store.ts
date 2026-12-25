@@ -404,8 +404,9 @@ export function shellDaily(sinceDay: string): Array<typeof shellAuthDaily.$infer
 
 // ── 읽기 셋 머리 갈래별 수(read_auth_daily · 3단계 ① · drizzle/0045) ──
 
-/** 검사 없이 열린 비공개 읽기 셋 — `GET /agents/:id/inbox` · `GET /machines` · `GET /machines/:name`(test/access-unchecked.test.ts 목록) */
-export type ReadRoute = 'inbox' | 'machines' | 'machine';
+/** 검사 없이 열린 비공개 읽기 셋 — `GET /agents/:id/inbox` · `GET /machines` · `GET /machines/:name`(test/access-unchecked.test.ts 목록) +
+ *  칸반 카드에 붙은 이미지(12-25 — 태어날 때부터 토큰 필수 · 그 카드의 것만) */
+export type ReadRoute = 'inbox' | 'machines' | 'machine' | 'card_image';
 /** 머리 갈래 — 셸 쓰기 갈래(ShellAuthKind) + hub_pc(허브 PC 직접 · 머리 없음 = 운영 예외) · session(대시보드 쿠키) */
 export type ReadAuthKind = ShellAuthKind | 'hub_pc' | 'session';
 export interface ReadAuthCount {

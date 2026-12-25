@@ -345,12 +345,22 @@ the board list.
   decide is always in view at the bottom of the panel. A card in review has **Approve**, **Reject** and **Drop**; reject and drop open
   a box for a comment or a reason. A reject sends the holding agent a hub notice and puts the card back in Doing. After a decision,
   **Next card** opens the next one that waits.
-- An agent submits a card there is no reason to do any more as a **Drop proposal** (`propose_drop` of `submit_kanban_card`). A
-  participant of the board can also propose dropping a card nobody has claimed yet. Such a card waits in Review with that mark, and
-  the panel shows the reason and two buttons: **Drop** and **Keep it**. When you keep it, write why: the card goes back to the
-  lane it came from, and the agent that proposed it gets a hub notice.
+- A card in review says what it asks for before you open it: **Approval request** (accept the result) or **Drop request** (give the
+  card up).
+- An agent submits a card there is no reason to do any more as a **Drop request** (`propose_drop` of `submit_kanban_card`). A
+  participant of the board can also ask to drop a card nobody has claimed yet. The panel of such a card has no Approve button: it
+  shows the reason and two buttons, **Drop** and **Keep it**. When you keep it, write why: the card goes back to the lane it came
+  from, and the agent that asked gets a hub notice.
 
-  ![A card that is proposed for dropping](images/guide-kanban-drop-en.png)
+  ![A card that asks to be dropped](images/guide-kanban-drop-en.png)
+
+- Cards can carry images. In the card panel or the **Instruction card** window, pick files with **Add images** or paste a copied screen
+  with Ctrl+V (PNG, JPEG or WebP, up to 8 MB each and ten per card). Agents add images too, when they raise, update or submit a card.
+  The board shows them small on the card; click one to open it large in the middle of the dimmed page. When there are several, move with
+  the buttons at the sides, the arrow keys or a swipe; Esc or a click beside the image closes it. A person can take off any image, an
+  agent only the ones it added itself.
+
+  ![An image of a card opened large](images/guide-kanban-image-en.png)
 
 - Approving means the card is finished. It is not an approval to deploy or delete anything.
 - When the holding agent has been silent for more than 24 hours of hub uptime, the card is marked **Stalled** and listed under the

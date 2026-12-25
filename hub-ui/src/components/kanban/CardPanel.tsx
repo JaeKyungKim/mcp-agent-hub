@@ -2,13 +2,17 @@
 // one click; reject, drop and reopen open one text box each (what was typed for one is never sent with another). A card its agent
 // proposes to drop is dropped with one click (the reason is on the card) or kept with a comment. The server decides (src/kanban/rules.ts) and its refusal is shown. There is no undo: a reject has already told the agent, and a closed card is
 // reopened with a reason. CardPanelView is pure (tests draw it).
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import axios from 'axios';
 import { t } from '../../i18n';
 import { fmtDateTime } from '../../i18n/format';
+import { AskTag } from './AskTag';
+import { PanelImages, type OpenImages } from './CardImages';
+import { filesIn, uploadImages } from './cardUpload';
 import { Glyph } from './kanbanIcons';
-import { API, btnDecide, btnLine, btnQuiet, dropTag, field, personTag, tag } from './kanbanStyle';
+import { API, btnDecide, btnLine, btnQuiet, field, personTag, tag } from './kanbanStyle';
 import {
+  IMAGE_TYPES,
   NO_NOTES,
   actionsFor,
   cardNo,
@@ -17,6 +21,7 @@ import {
   isProposal,
   laneName,
   noteOf,
+  pickImages,
   serverMessage,
   splitTitle,
   summaryIsDropReason,
@@ -37,6 +42,8 @@ export function CardPanel({
   onNext,
   onClose,
   onDone,
+  onImages,
+  notice = null,
 }: {
   workspace: string;
   id: number;
@@ -47,6 +54,9 @@ export function CardPanel({
   onNext: () => void;
   onClose: () => void;
   onDone: () => void;
+  onImages: OpenImages;
+  /** what went wrong before the panel opened (an image of a new card that could not be added) */
+  notice?: string | null;
 }) {
   const L = t().kanban.panel;
   const base = `${API}/workspaces/${encodeURIComponent(workspace)}/kanban/cards/${id}`;
@@ -56,7 +66,10 @@ export function CardPanel({
   const [notes, setNotes] = useState<Notes>(NO_NOTES);
   const [form, setForm] = useState<NoteAction | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(notice ? { ok: false, text: notice } : null);
+  const picker = useRef<HTMLInputElement>(null);
+  const [sending, setSending] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
 
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
@@ -109,6 +122,45 @@ export function CardPanel({
     setForm(f);
     if (f === null) panel.current?.focus({ preventScroll: true });
   };
+  const addImages = async (files: File[]) => {
+    if (!files.length || sending || !detail) return;
+    const { take, refused } = pickImages(files, detail.card.images.length);
+    setMsg(null);
+    let failed: string[] = [];
+    if (take.length) {
+      setSending(t().kanban.images.uploading(1, take.length));
+      const r = await uploadImages(workspace, id, take, (n) => setSending(t().kanban.images.uploading(n, take.length)));
+      setSending(null);
+      failed = r.failed;
+      const card = r.card;
+      if (card) {
+        setDetail((d) => (d ? { ...d, card } : d));
+        onDone();
+      }
+    }
+    if (refused.length || failed.length) setMsg({ ok: false, text: [...refused, ...failed].join('\n') });
+  };
+  const removeImage = async (image: string) => {
+    setMsg(null);
+    setSending(t().kanban.panel.busy);
+    try {
+      const r = await axios.delete<{ card: CardView }>(`${base}/images/${encodeURIComponent(image)}`);
+      setDetail((d) => (d ? { ...d, card: r.data.card } : d));
+      onDone();
+    } catch (e) {
+      setMsg({ ok: false, text: serverMessage(e, L.sendFail) });
+    } finally {
+      setSending(null);
+      setRemoving(null);
+    }
+  };
+  // a copied screen pasted anywhere on the panel (text pasted in a box is left alone)
+  const onPaste = (e: ClipboardEvent) => {
+    const files = readOnly ? [] : filesIn(e.clipboardData, e.target);
+    if (!files.length) return;
+    e.preventDefault();
+    void addImages(files);
+  };
   // Escape closes the text box first, then the panel (not while a Korean syllable is being put together)
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.nativeEvent.isComposing) return;
@@ -122,6 +174,7 @@ export function CardPanel({
       tabIndex={-1}
       aria-label={L.label}
       onKeyDown={onKey}
+      onPaste={onPaste}
       className="fixed inset-0 z-40 flex flex-col bg-frame-surface outline-none md:absolute md:left-auto md:w-[30rem] md:border-l md:border-frame-line md:shadow-[-24px_0_48px_rgb(0_0_0/0.45)] min-[85rem]:static min-[85rem]:flex-none min-[85rem]:shadow-none"
     >
       <CardPanelView
@@ -138,6 +191,20 @@ export function CardPanel({
         waiting={waiting}
         onNext={onNext}
         readOnly={readOnly}
+        onImages={onImages}
+        imageEdit={readOnly ? undefined : { busy: sending, removing, onPick: () => picker.current?.click(), onRemoving: setRemoving, onRemove: (image) => void removeImage(image) }}
+      />
+      <input
+        ref={picker}
+        type="file"
+        accept={IMAGE_TYPES.join(',')}
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = ''; // the same file can be picked again
+          void addImages(files);
+        }}
       />
     </aside>
   );
@@ -159,6 +226,8 @@ interface PanelProps {
   onNext: () => void;
   /** a card of an archived board — no buttons */
   readOnly?: boolean;
+  onImages: OpenImages;
+  imageEdit?: Parameters<typeof PanelImages>[0]['edit'];
 }
 
 /** The panel body — pure but for the "write something first" mark (tests render it with a card the server would send). */
@@ -172,7 +241,7 @@ export function CardPanelView(p: PanelProps) {
           <>
             <span className="font-semibold text-frame-secondary tabular-nums">{cardNo(c.id)}</span>
             <span className={c.lane === 'review' ? personTag : tag}>{laneName(c.lane)}</span>
-            {isProposal(c) && <span className={dropTag}>{t().kanban.card.dropProposal}</span>}
+            <AskTag card={c} />
             {c.stalled && <span className={personTag}>{t().kanban.card.stalled}</span>}
           </>
         )}
@@ -184,7 +253,7 @@ export function CardPanelView(p: PanelProps) {
         <p className="px-5 py-2 text-sm text-frame-muted">{p.error ?? t().kanban.page.loading}</p>
       ) : (
         <>
-          <CardBody detail={p.detail} />
+          <CardBody detail={p.detail} onImages={p.onImages} imageEdit={p.imageEdit} />
           <Decision {...p} card={p.detail.card} />
         </>
       )}
@@ -192,7 +261,7 @@ export function CardPanelView(p: PanelProps) {
   );
 }
 
-function CardBody({ detail }: { detail: CardDetail }) {
+function CardBody({ detail, onImages, imageEdit }: { detail: CardDetail } & Pick<PanelProps, 'onImages' | 'imageEdit'>) {
   const L = t().kanban.panel;
   const E = t().kanban.event as Record<string, string>;
   const c = detail.card;
@@ -236,6 +305,7 @@ function CardBody({ detail }: { detail: CardDetail }) {
             ),
         )}
       </dl>
+      <PanelImages id={c.id} no={cardNo(c.id)} images={c.images} onOpen={onImages} edit={imageEdit} />
       {c.evidence.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <span className={label}>{L.evidence}</span>
@@ -304,7 +374,7 @@ function Decision({ card: c, notes, onNote, form, onForm, busy, msg, onAct, wait
     <div className={`flex-none px-5 pt-3.5 pb-4 bg-frame-base border-t ${a.decide || a.proposal || a.unstall ? 'border-notice-line' : 'border-frame-line'}`}>
       {msg && (
         <div role="status" className="mb-3 flex items-center gap-3">
-          <p className={`flex-1 text-[15px] font-semibold ${msg.ok ? 'text-frame-strong' : 'text-red-400'}`}>{msg.text}</p>
+          <p className={`flex-1 text-[15px] font-semibold whitespace-pre-line wrap-anywhere ${msg.ok ? 'text-frame-strong' : 'text-red-400'}`}>{msg.text}</p>
           {msg.ok && waiting > 0 && c.lane !== 'review' && (
             <button type="button" onClick={onNext} className={btnDecide}>
               {L.next(waiting)}

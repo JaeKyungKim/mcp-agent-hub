@@ -1,0 +1,15 @@
+-- Kanban card images — screenshots on a card, added by a person on the dashboard or by an agent.
+--
+-- ── Column ──────────────────────────────────────────────────────────────────────
+-- · kanban_cards.images — JSON [{ id, caption, by, at, width, height, mime }] in the order they were added; '[]' = none.
+--     id = report_images.id: the bytes stay in the hub's one image store (content-addressed, re-encoded on upload), a card
+--     only points at them. by = agent ID, or 'user'. How many a card takes and who may remove which is decided in
+--     src/kanban/rules.ts only (planImages); the writer is src/kanban/store.ts. Adding and removing leave a row in
+--     kanban_card_events (image_add · image_remove). Taking an image off a card does not delete it from the store.
+--
+-- ── Deploy ──────────────────────────────────────────────────────────────────────
+-- One column with a default: old code never names it, so applying the DB first is safe, and after a rollback the cards simply
+-- show no images. New code on a DB without this file fails the kanban tools → DB first
+-- (backup hub.db.pre-<commit> → apply-sql → deploy with --migrated).
+-- ⚠️ ALTER TABLE ADD COLUMN runs once — the migration ledger (_migrations) applies this file once.
+ALTER TABLE `kanban_cards` ADD COLUMN `images` text NOT NULL DEFAULT '[]';

@@ -110,6 +110,63 @@ export function checkChecklist(v: unknown): Checked<ChecklistItem[]> {
   return { ok: true, value: out };
 }
 
+// ─── Images on a card (0053) ─────────────────────────────
+
+export const IMAGE_LIMITS = { perCard: 10, caption: 200 } as const;
+
+/** What a list draws: which image, what it shows, and its size (so the page keeps room for it) */
+export interface CardImageRef {
+  /** report_images.id */
+  id: string;
+  caption: string | null;
+  width: number;
+  height: number;
+}
+export interface CardImage extends CardImageRef {
+  /** agent ID, or 'user' */
+  by: string;
+  at: string;
+  mime: string;
+}
+
+/** The images a caller wants on a card — `{ image_id, caption? }` each. Whether they are in the hub is checked by the store. */
+export function checkImages(v: unknown): Checked<{ id: string; caption: string | null }[]> {
+  if (v === undefined || v === null) return { ok: true, value: [] };
+  if (!Array.isArray(v)) return no(400, 'invalid_field', tr`images 는 배열이어야 합니다.`);
+  const out: { id: string; caption: string | null }[] = [];
+  for (const x of v as unknown[]) {
+    const id = x && typeof x === 'object' ? (x as { image_id?: unknown }).image_id : undefined;
+    if (typeof id !== 'string' || !id.trim()) return no(400, 'invalid_field', tr`images 의 한 줄은 {image_id, caption} 이어야 합니다.`);
+    const caption = checkText('caption', (x as { caption?: unknown }).caption, IMAGE_LIMITS.caption, false);
+    if (!caption.ok) return caption;
+    out.push({ id: id.trim(), caption: caption.value });
+  }
+  return { ok: true, value: out };
+}
+
+/**
+ * Adding to and removing from a card's images. An image already on the card is not added again. An agent removes only the
+ * images it added itself — a person's screenshot and another agent's evidence stay; a person removes any.
+ */
+export function planImages<A extends { id: string }>(
+  current: readonly CardImage[],
+  add: readonly A[],
+  remove: readonly string[],
+  actor: Actor,
+): { ok: true; keep: CardImage[]; add: A[]; removed: CardImage[] } | RuleRefusal {
+  for (const id of remove) {
+    const img = current.find((c) => c.id === id);
+    if (!img) return no(404, 'image_not_on_card', tr`이 카드에 없는 이미지입니다: ${id}`);
+    if (actor.kind === 'agent' && img.by !== actor.id)
+      return no(403, 'not_image_owner', tr`${img.by === 'user' ? tr`사람` : img.by} 이(가) 붙인 이미지입니다 — 에이전트는 자기가 붙인 이미지만 뗄 수 있습니다.`);
+  }
+  const keep = current.filter((c) => !remove.includes(c.id));
+  const fresh = add.filter((a, i) => !keep.some((c) => c.id === a.id) && add.findIndex((b) => b.id === a.id) === i);
+  if (keep.length + fresh.length > IMAGE_LIMITS.perCard)
+    return no(409, 'too_many_images', tr`한 카드에 이미지는 ${IMAGE_LIMITS.perCard}장까지입니다(${keep.length + fresh.length}장이 됩니다).`);
+  return { ok: true, keep, add: fresh, removed: current.filter((c) => remove.includes(c.id)) };
+}
+
 // ─── Moves ─────────────────────────────
 
 export interface CardState {
@@ -165,7 +222,7 @@ export function decideMove(action: MoveAction, actor: Actor, card: CardState, st
       if (card.dropFrom) {
         // approving would count a card nobody finished as done
         if (action === 'approve')
-          return no(409, 'card_is_drop_proposal', tr`폐기를 제안한 카드입니다 — 승인이 아니라 폐기하거나 계속하게(반려) 하세요.`);
+          return no(409, 'card_is_drop_proposal', tr`폐기를 요청한 카드입니다 — 승인이 아니라 폐기하거나 계속하게(반려) 하세요.`);
         return { ok: true, to: card.dropFrom };
       }
       return { ok: true, to: action === 'approve' ? 'done' : 'doing' };
@@ -396,7 +453,7 @@ export function decideBoard(
  * Updating, releasing and submitting stay with the holder (decideMove) even if it was removed from the board meanwhile. So does
  * proposing a drop — of a card nobody holds (`lane` todo) only a participant does.
  */
-export function decideCardOnBoard(action: MoveAction | 'create', actor: Actor, board: BoardState, lane?: Lane): { ok: true } | RuleRefusal {
+export function decideCardOnBoard(action: MoveAction | 'create' | 'images', actor: Actor, board: BoardState, lane?: Lane): { ok: true } | RuleRefusal {
   if (board.archived) return archivedRefusal();
   const forParticipants = action === 'create' || action === 'claim' || (action === 'propose_drop' && lane === 'todo');
   if (actor.kind === 'agent' && forParticipants && !board.participants.has(actor.id))

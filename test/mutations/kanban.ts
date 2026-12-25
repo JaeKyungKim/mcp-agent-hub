@@ -6,8 +6,8 @@ const R = 'src/kanban/rules.ts';
 const S = 'src/kanban/store.ts';
 
 export default {
-  about: 'Kanban — person-only decisions, holder-only work, drop proposals, required notes, stall uptime, reject notice, card numbers',
-  tests: ['test/kanban-rules.test.ts', 'test/kanban.test.ts'],
+  about: 'Kanban — person-only decisions, holder-only work, drop proposals, required notes, stall uptime, reject notice, card numbers, images',
+  tests: ['test/kanban-rules.test.ts', 'test/kanban.test.ts', 'test/report-images-cap.test.ts'],
   mutations: [
     {
       id: 'K1',
@@ -74,6 +74,30 @@ export default {
       name: 'an unknown card number is not a 404',
       edits: [{ file: S, from: "  if (!r) return no(404, 'card_not_found', tr`카드 #${id} 가 없습니다.`, { cardId: id });", to: "  if (!r) return { ok: true, workspace: '', card: null as unknown as CardSummary, board: null };" }],
       expect: [/a card by its number alone/],
+    },
+    {
+      id: 'K12',
+      name: 'an agent takes off an image a person added',
+      edits: [{ file: R, from: "if (actor.kind === 'agent' && img.by !== actor.id)", to: 'if (false)' }],
+      expect: [/takes off only what it added itself/],
+    },
+    {
+      id: 'K13',
+      name: 'a card takes any number of images',
+      edits: [{ file: R, from: 'if (keep.length + fresh.length > IMAGE_LIMITS.perCard)', to: 'if (false)' }],
+      expect: [/a card takes only so many/],
+    },
+    {
+      id: 'K14',
+      name: "a device's token reads any image of the hub through any card",
+      edits: [{ file: S, from: 'if (!r || !imagesOf(r).some((i) => i.id === imageId)) return null;', to: 'if (!r) return null;' }],
+      expect: [/images by an agent/],
+    },
+    {
+      id: 'K15',
+      name: 'an image that is only on a card counts as unused',
+      edits: [{ file: 'src/reports/image-stats.ts', from: 'r.refVersions.length === 0 && r.cards.length === 0', to: 'r.refVersions.length === 0' }],
+      expect: [/고아가 아니다/],
     },
   ],
 } satisfies MutationBundle;

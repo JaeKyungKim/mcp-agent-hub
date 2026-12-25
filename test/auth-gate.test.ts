@@ -49,6 +49,9 @@ const OPEN = new Set([
   'GET /agents/:id/inbox',
   'GET /machines',
   'GET /machines/:name',
+  // the image of a kanban card (12-25) — agents read it with their device's token: gateRead answers 401 without one, and only for
+  //   an image that is on that card
+  'GET /workspaces/:ws/kanban/cards/:id/images/:image',
   'GET /machines/:name/wait',
   'POST /machines/:name/claims',
   'POST /machines/:name/claims/:id/extend',

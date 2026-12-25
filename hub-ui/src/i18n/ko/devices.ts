@@ -279,7 +279,7 @@ export const devices = {
     rowSession: '대시보드 세션',
     rowHubPc: '허브 PC 직접(운영 예외)',
     readSources: '토큰 없는 읽기의 출처',
-    readRoute: { inbox: '메시지 기다리기', machines: '머신 목록', machine: '머신 상세' } as Record<string, string>,
+    readRoute: { inbox: '메시지 기다리기', machines: '머신 목록', machine: '머신 상세', card_image: '칸반 카드 이미지' } as Record<string, string>,
     /** 사흘 0 배지 */
     zero3: '사흘 0',
     notZero3: '사흘 0 아님',
