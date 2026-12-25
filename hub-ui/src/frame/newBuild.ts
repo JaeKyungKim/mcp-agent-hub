@@ -11,8 +11,9 @@
 // · 알리기 = markNewBuild → 띠(NewBuildBand.tsx "대시보드 새 판이 나왔습니다" + [새로 고침]) · ⛔ 자동으로 새로 고치지 않는다(읽거나 쓰는 중일 수 있다).
 // · 잡는 곳 = window 의 `vite:preloadError`(vite 가 감싼 동적 import 전부 · payload = 그 오류 · 막지 않아 부른 쪽 catch 도 돈다) +
 //   우리 catch 셋(머메이드 · highlighter = components/reports/blocks.tsx · 사전 조각 = i18n/index.ts apply).
-// · 미리 알기 = 탭이 다시 보일 때(ENTRY_CHECK_MS 에 한 번까지) 지금 index.html 의 진입 스크립트 이름을 이 탭의 것과 견준다
-//   (요청 하나 · 개발 서버는 진입이 /src/main.tsx 라 늘 같아 안 뜬다 · 못 받으면 아무것도 안 한다).
+// · 미리 알기 = 탭이 다시 보일 때 + 보이는 동안 ENTRY_CHECK_MS 마다, 지금 index.html 의 진입 스크립트 이름을 이 탭의 것과 견준다.
+//   창을 계속 띄워 두면 "다시 보임"이 없어 배포 뒤에도 옛 단추가 남았다(12-25 — 폐기 요청 카드에 승인 단추) · 허브에 다시 붙는 순간은
+//   쓰지 않는다 — 배포는 허브를 먼저 띄우고 화면을 나중에 바꾼다(요청 하나 약 0.5KB · 개발 서버는 진입이 /src/main.tsx 라 늘 같아 안 뜬다 · 못 받으면 아무것도 안 한다).
 // ⛔ 이 파일은 아무것도 import 하지 않는다 — i18n 이 이것을 부른다(돌림 import 없게).
 
 /** 조각 불러오기 실패의 글 — Chrome · Edge / Firefox / Safari / 모듈 MIME 검사 / vite 미리 싣기(CSS) */
@@ -89,8 +90,10 @@ export function entryOf(html: string): string | null {
   return null;
 }
 
-/** 탭이 다시 보일 때 — 이만큼 지나야 다시 묻는다 */
+/** 보이는 동안 이만큼마다 묻는다 · 탭이 다시 보일 때도 이만큼 지나야 다시 묻는다 */
 export const ENTRY_CHECK_MS = 60_000;
+/** 때가 됐는지 재 보는 간격 — ENTRY_CHECK_MS 와 같으면 방금 물은 것보다 조금 이르게 울려 한 번을 건너뛴다(늦으면 2분) */
+export const ENTRY_TICK_MS = 15_000;
 
 /** 진입 스크립트 견주기 — current 가 없으면(개발 서버) 안 묻는다 · 못 받거나 꼴을 모르면 아무것도 안 한다 · 다르면 새 판 */
 export function makeEntryCheck(o: { current: string | null; fetchIndex: () => Promise<string>; now?: () => number }): () => Promise<void> {
@@ -117,7 +120,7 @@ export function onPreloadError(ev: Event): void {
   noteChunkError((ev as Event & { payload?: unknown }).payload, 'preload');
 }
 
-/** main.tsx 가 그리기 전에 한 번 — 미리 싣기 실패 듣기 + 탭이 다시 보이면 진입 견주기 · 풀기 함수(시험) */
+/** main.tsx 가 그리기 전에 한 번 — 미리 싣기 실패 듣기 + 탭이 다시 보이면 · 보이는 동안 때마다 진입 견주기 · 풀기 함수(시험) */
 export function installNewBuildWatch(env: { win?: Window; doc?: Document } = {}): () => void {
   const win = env.win ?? window;
   const doc = env.doc ?? document;
@@ -132,8 +135,10 @@ export function installNewBuildWatch(env: { win?: Window; doc?: Document } = {})
   };
   win.addEventListener('vite:preloadError', onPreloadError);
   doc.addEventListener('visibilitychange', onVisible);
+  const timer = win.setInterval(onVisible, ENTRY_TICK_MS);
   return () => {
     win.removeEventListener('vite:preloadError', onPreloadError);
     doc.removeEventListener('visibilitychange', onVisible);
+    win.clearInterval(timer);
   };
 }

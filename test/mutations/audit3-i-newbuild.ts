@@ -62,6 +62,12 @@ export default {
       expect: [/탭이 다시 보일 때 견주기/],
     },
     {
+      id: 'K18',
+      name: '계속 띄워 둔 탭은 새 판을 모른다(다시 보일 때만 견준다)',
+      edits: [{ file: NB, from: 'const timer = win.setInterval(onVisible, ENTRY_TICK_MS);', to: 'const timer = 0;' }],
+      expect: [/계속 보이는 동안 때마다/],
+    },
+    {
       id: 'K9',
       name: 'index.html 을 못 받으면(허브 PC 대시보드 서버 부재) 새 판이라 한다',
       edits: [{ file: NB, from: '    } catch {\n      return;\n    }', to: "    } catch {\n      markNewBuild('entry');\n      return;\n    }" }],

@@ -615,16 +615,21 @@ describe('⑥ 대시보드 새 판 — 조각 불러오기 실패 · 띠 · 진�
     assert.equal(devCalls, 0, '진입이 없으면(개발 서버) 묻지 않는다');
     assert.equal(newBuildSeen(), null);
   });
-  test('installNewBuildWatch — 미리 싣기 실패를 듣고 · 보이면 지금 index.html 의 진입을 견주고 · 풀면 멈춘다', async () => {
+  for (const by of ['visible', 'tick'] as const) test(`installNewBuildWatch — 미리 싣기 실패를 듣고 · ${by === 'tick' ? '계속 보이는 동안 때마다' : '보이면'} 지금 index.html 의 진입을 견주고 · 풀면 멈춘다`, async () => {
     resetNewBuildForTest();
     const on = new Map<string, EventListener>();
     const target = () => ({
       addEventListener: (t: string, f: EventListener) => void on.set(t, f),
       removeEventListener: (t: string) => void on.delete(t),
     });
-    const win = target() as unknown as Window;
+    let tick: (() => void) | null = null;
+    let every = 0;
+    const win = Object.assign(target(), {
+      setInterval: (f: () => void, ms: number) => ((tick = f), (every = ms), 7),
+      clearInterval: (id: number) => void (id === 7 && (tick = null)),
+    }) as unknown as Window;
     const doc = Object.assign(target(), {
-      visibilityState: 'visible',
+      visibilityState: 'hidden',
       querySelector: () => ({ outerHTML: `<script type="module" crossorigin="" src="${OLD}"></script>` }),
     }) as unknown as Document;
     const asked: string[] = [];
@@ -636,12 +641,18 @@ describe('⑥ 대시보드 새 판 — 조각 불러오기 실패 · 띠 · 진�
     try {
       const stop = installNewBuildWatch({ win, doc });
       assert.ok(on.has('vite:preloadError') && on.has('visibilitychange'));
-      on.get('visibilitychange')!(new Event('visibilitychange'));
+      tick!();
+      assert.deepEqual(asked, [], '안 보이는 탭은 묻지 않는다');
+      (doc as { visibilityState: string }).visibilityState = 'visible';
+      if (by === 'tick') tick!(); // 창을 계속 띄워 둔 탭 — "다시 보임"이 없다
+      else on.get('visibilitychange')!(new Event('visibilitychange'));
       await new Promise((r) => setImmediate(r));
       assert.deepEqual(asked, ['/'], '지금 index.html 하나');
       assert.equal(newBuildSeen(), 'entry');
       stop();
       assert.equal(on.size, 0, '풀면 듣기를 뗀다');
+      assert.equal(tick, null, '풀면 때마다 묻기도 멈춘다');
+      assert.ok(every > 0 && every <= ENTRY_CHECK_MS / 2, '같은 간격이면 방금 물은 뒤의 울림이 60초에 조금 모자라 건너뛴다');
     } finally {
       globalThis.fetch = prevFetch;
       resetNewBuildForTest();

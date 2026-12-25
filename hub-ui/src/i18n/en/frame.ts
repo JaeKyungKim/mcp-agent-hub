@@ -17,7 +17,7 @@ export const frame: Dict['frame'] = {
   },
   newBuild: {
     title: 'A new dashboard version is out — please reload',
-    sub: 'This tab is on the old version, so some parts (diagrams, code colors, the English screens) cannot load. Copy anything you are typing first.',
+    sub: 'This tab is on the old version: new buttons and marks are missing, and some parts may not load. Copy anything you are typing first.',
     reload: 'Reload',
   },
 };
