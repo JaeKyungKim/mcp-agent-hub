@@ -62,13 +62,13 @@ const newBoard = async (ws: string, by: string, name: string, participants: stri
 };
 const reportUrl = (ws: string, board: number | string) => `/workspaces/${ws}/kanban/boards/${board}/report`;
 const newCard = async (ws: string, board: number, by: string, title: string, checklist = ['one', 'two']) => {
-  const r = await call('create_kanban_card', { workspace: ws, from_agent_id: by, board_id: board, title, why: 'needed for the report test', checklist });
+  const r = await call('create_kanban_card', { workspace: ws, from_agent_id: by, board_id: board, title, why: 'needed for the report test', checklist, images: 'none' });
   assert.equal(r.error, undefined, JSON.stringify(r));
   return r.card.id as number;
 };
 const claim = (ws: string, by: string, id: number) => call('claim_kanban_card', { workspace: ws, from_agent_id: by, card_id: id });
 const submit = (ws: string, by: string, id: number) =>
-  call('submit_kanban_card', { workspace: ws, from_agent_id: by, card_id: id, summary: 'done and tested', evidence: ['test 3/3'] });
+  call('submit_kanban_card', { workspace: ws, from_agent_id: by, card_id: id, summary: 'done and tested', evidence: ['test 3/3'], images: 'none' });
 
 // ─── the 14-day flow (pure) ─────────────────────────────
 

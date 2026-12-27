@@ -9,7 +9,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { touchAgent } from '../agents/liveness';
 import { boardOf, boardsOf, cardDetail, createBoard, createCard, moveCard, setBoardArchived, updateBoard, type Refusal } from '../kanban/store';
-import { BOARD_LIMITS, IMAGE_LIMITS, LANES, LIMITS, STALL_AFTER_HOURS, WIP_DOING_PER_AGENT, WIP_REVIEW_BOARD } from '../kanban/rules';
+import { BOARD_LIMITS, IMAGE_LIMITS, LANES, LIMITS, NO_IMAGES, STALL_AFTER_HOURS, WIP_DOING_PER_AGENT, WIP_REVIEW_BOARD } from '../kanban/rules';
 import { filesConfig, restBase } from '../files/store';
 import { tr } from '../i18n';
 import { snakeKeys } from '../util/snake-keys';
@@ -23,14 +23,19 @@ const WS = '워크스페이스 ID';
 const FROM_AGENT = '**자기** 에이전트 ID(register_agent 가 준 것). 다른 에이전트의 ID 를 적으면 거부되고 기록됩니다';
 const CARD_ID = '카드 번호(list_kanban_cards · create_kanban_card 가 준 id)';
 const BOARD_ID = '보드 번호(list_kanban_boards · create_kanban_board 가 준 id)';
-const IMAGES_ADD =
-  '붙일 이미지(선택) — 줄마다 {image_id, caption}. 먼저 REST POST /images 로 올려 image_id 를 받습니다(올리는 법 = list_report_templates 의 imageUpload) · caption = 무엇을 보이는 그림인지(' +
-  `${IMAGE_LIMITS.caption}자까지) · 한 카드에 ${IMAGE_LIMITS.perCard}장까지`;
-const imagesArg = () =>
-  z
-    .array(z.object({ image_id: z.string().describe('POST /images 가 준 id(img_ 로 시작)'), caption: z.string().optional().describe('무엇을 보이는 그림인지(선택)') }))
-    .optional()
-    .describe(IMAGES_ADD);
+const IMAGES_HOW =
+  `줄마다 {image_id, caption} · image_id = REST POST /images 가 준 id(img_ 로 시작 · 올리는 명령 = claim_kanban_card 응답의 image_upload) · caption = 무엇을 보이는 그림인지(선택 · ${IMAGE_LIMITS.caption}자까지) · ` +
+  `한 카드에 ${IMAGE_LIMITS.perCard}장까지`;
+const IMAGES_ADD = `붙일 이미지(선택) — ${IMAGES_HOW}`;
+const IMAGES_PICK =
+  `필수 — 둘 중 하나: "${NO_IMAGES}" = 보여 줄 그림이 없음 · 배열 = 올린 이미지를 붙임(화면 · 그림 · 그래프처럼 눈으로 볼 결과가 있는 카드). 비워 두면 images_required 로 거절하고, 그 응답에도 올리는 명령이 실립니다. ` +
+  `${IMAGES_HOW} · 카드에 이미 붙은 이미지는 그대로입니다`;
+const imageList = z.union([z.literal(NO_IMAGES), z.array(z.object({ image_id: z.string(), caption: z.string().optional() }))], {
+  error: () => tr`images 는 "none" 이거나 [{image_id, caption}] 배열이어야 합니다.`,
+});
+const imagesArg = () => imageList.optional().describe(IMAGES_ADD);
+/** Required in the schema, but a blank one goes on to the rule (checkImageChoice): its refusal can carry the upload command. */
+const imagesPick = () => z.preprocess((v) => v ?? [], imageList).describe(IMAGES_PICK);
 const BOARD_NOTE =
   '보드의 참여자만 그 보드에 카드를 올리고 집습니다 — 나머지 에이전트는 읽기만 합니다. 참여자는 보드 주인(또는 사람)이 넣고 뺍니다. 승인 · 반려 · 폐기는 보드와 상관없이 사람만 대시보드에서 합니다.';
 const RULES_NOTE =
@@ -43,7 +48,8 @@ function checkCaller(ws: string, agentId: string | undefined, extra: Extra, tool
   return null;
 }
 
-const refused = (r: Refusal) => err(r.error, r.message, r.extra ? snakeKeys<Record<string, unknown>>(r.extra) : undefined);
+const refused = (r: Refusal, more?: Record<string, unknown>) =>
+  err(r.error, r.message, r.extra || more ? { ...(r.extra ? snakeKeys<Record<string, unknown>>(r.extra) : {}), ...more } : undefined);
 
 function body(r: object): Record<string, unknown> {
   const out = snakeKeys<Record<string, unknown>>(r);
@@ -51,17 +57,35 @@ function body(r: object): Record<string, unknown> {
   return out;
 }
 
+/** `curl` with the device's token, as a shell line. The token goes in on stdin, not on the command line (other processes can read that). */
+function curlLine(flags: string, args: string, base: string): string {
+  const ca = base.startsWith('https') ? '--cacert "$NODE_EXTRA_CA_CERTS" ' : '';
+  return `printf 'Authorization: Bearer %s' "$(cat ~/.claude/hub-script-token)" | curl ${flags} ${ca}-H @- ${args}`;
+}
+
+const baseOf = (extra: Extra) => restBase(filesConfig(), extra?.requestInfo?.url);
+
 /** The shell line that saves a card's image to a file — the image itself never goes through the tool's answer. */
 function downloadHint(img: { path: string; mime: string }, base: string): string {
-  const ca = base.startsWith('https') ? '--cacert "$NODE_EXTRA_CA_CERTS" ' : '';
   const file = `card-image.${img.mime.split('/')[1] ?? 'png'}`;
   return (
-    // the token goes in on stdin, not on the command line (other processes can read that)
-    `printf 'Authorization: Bearer %s' "$(cat ~/.claude/hub-script-token)" | curl -fsS ${ca}-H @- -o ${file} "${base}${img.path}"` +
+    curlLine('-fsS', `-o ${file} "${base}${img.path}"`, base) +
     ' — ' +
     tr`이미지마다 path 만 바꿉니다 · 토큰 파일이 없는 기기는 issue_script_token 이 만듭니다`
   );
 }
+
+/** The shell line that puts a picture in the hub and answers its image_id. No -f: when the hub refuses, its reason is in the body. */
+function uploadHint(base: string): string {
+  return (
+    curlLine('-sS', `-H 'Content-Type: image/png' --data-binary @shot.png "${base}/images"`, base) +
+    ' — ' +
+    tr`응답의 image_id 를 images 에 적습니다 · PNG · JPEG · WebP(Content-Type 도 맞게) · 8MB 까지 · 토큰 파일이 없는 기기는 issue_script_token 이 만듭니다`
+  );
+}
+
+/** A refusal of a move that takes images — a blank `images` comes back with the way to upload one. */
+const refusedWithUpload = (r: Refusal, extra: Extra) => refused(r, r.error === 'images_required' ? { image_upload: uploadHint(baseOf(extra)) } : undefined);
 
 export function registerListKanbanCards(server: McpServer) {
   server.registerTool(
@@ -108,7 +132,7 @@ export function registerGetKanbanCard(server: McpServer) {
       const r = cardDetail(workspace, card_id);
       if (!r.ok) return refused(r);
       if (!r.card.images.length) return ok(body(r));
-      return ok({ ...body(r), image_download: downloadHint(r.card.images[0], restBase(filesConfig(), extra?.requestInfo?.url)) });
+      return ok({ ...body(r), image_download: downloadHint(r.card.images[0], baseOf(extra)) });
     },
   );
 }
@@ -132,14 +156,14 @@ export function registerCreateKanbanCard(server: McpServer) {
         why: z.string().describe(`등록 까닭 — 왜 이 일이 필요한가(필수 · ${LIMITS.why}자까지)`),
         body: z.string().optional().describe('자세한 내용(선택)'),
         checklist: z.array(z.string()).optional().describe('할 일 줄(선택 · 모두 안 한 상태로 시작)'),
-        images: imagesArg(),
+        images: imagesPick(),
       },
     },
     async ({ workspace, from_agent_id, board_id, title, why, body: text, checklist, images }, extra: Extra) => {
       const bad = checkCaller(workspace, from_agent_id, extra, 'create_kanban_card');
       if (bad) return bad;
       const r = createCard({ ws: workspace, board: board_id, actor: { kind: 'agent', id: from_agent_id }, via: 'mcp', title, why, body: text, checklist, images });
-      if (!r.ok) return refused(r);
+      if (!r.ok) return refusedWithUpload(r, extra);
       return ok(body(r));
     },
   );
@@ -153,7 +177,8 @@ export function registerClaimKanbanCard(server: McpServer) {
       description:
         '등록/대기 칸의 카드를 집어 실행 중으로 옮깁니다 — 집은 에이전트가 맡은 쪽이 됩니다. 이미 누가 집었으면 card_already_claimed 로 거절합니다(한 번에 한 에이전트). ' +
         '카드가 올라간 보드의 참여자만 집습니다(아니면 not_board_participant — 보드 주인에게 참여자로 넣어 달라고 하세요). ' +
-        `맡은 동안 허브에 ${STALL_AFTER_HOURS}시간 넘게 소식이 없으면 카드에 멈춤 표시가 붙고, 사람이 풀면 등록/대기로 돌아갑니다.`,
+        `맡은 동안 허브에 ${STALL_AFTER_HOURS}시간 넘게 소식이 없으면 카드에 멈춤 표시가 붙고, 사람이 풀면 등록/대기로 돌아갑니다. ` +
+        '응답의 image_upload = 결과를 보일 이미지를 허브에 올리는 셸 명령(받은 image_id 는 submit_kanban_card 의 images 에).',
       inputSchema: {
         workspace: z.string().describe(WS),
         from_agent_id: z.string().describe(FROM_AGENT),
@@ -165,7 +190,7 @@ export function registerClaimKanbanCard(server: McpServer) {
       if (bad) return bad;
       const r = moveCard('claim', { ws: workspace, cardId: card_id, actor: { kind: 'agent', id: from_agent_id }, via: 'mcp' });
       if (!r.ok) return refused(r);
-      return ok(body(r));
+      return ok({ ...body(r), image_upload: uploadHint(baseOf(extra)) });
     },
   );
 }
@@ -252,7 +277,7 @@ export function registerSubmitKanbanCard(server: McpServer) {
         propose_drop: z.boolean().optional().describe('true = 결과가 아니라 폐기를 제안합니다(기본 false)'),
         evidence: z.array(z.string()).optional().describe(`사실 근거 — 한 줄씩(${LIMITS.listItems}줄까지)`),
         links: z.array(z.string()).optional().describe('리포트 #번호 · 파일 · 커밋 — 한 줄씩'),
-        images: imagesArg(),
+        images: imagesPick(),
       },
     },
     async ({ workspace, from_agent_id, card_id, summary, propose_drop, evidence, links, images }, extra: Extra) => {
@@ -268,7 +293,7 @@ export function registerSubmitKanbanCard(server: McpServer) {
         links,
         images,
       });
-      if (!r.ok) return refused(r);
+      if (!r.ok) return refusedWithUpload(r, extra);
       return ok(body(r));
     },
   );

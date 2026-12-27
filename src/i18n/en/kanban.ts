@@ -24,6 +24,8 @@ export const kanban: Msgs = {
     "One checklist line takes up to {0} characters.",
   "checklist 는 {0}줄까지입니다({1}줄).":
     "checklist takes up to {0} lines ({1} given).",
+  "images 가 비어 있어 아무것도 하지 않았습니다 — 보여 줄 그림이 없으면 \"none\" · 있으면 올린 이미지의 배열 [{image_id, caption}] 을 적습니다.":
+    "images is blank, so nothing was done — write \"none\" when there is no picture to show, or the array of uploaded images [{image_id, caption}].",
   "images 는 배열이어야 합니다.":
     "images must be an array.",
   "images 의 한 줄은 {image_id, caption} 이어야 합니다.":
@@ -71,6 +73,10 @@ export const kanban: Msgs = {
     "The hub has no such image: {0} — upload it first with REST POST /images and give the image_id you get.",
   "이미지마다 path 만 바꿉니다 · 토큰 파일이 없는 기기는 issue_script_token 이 만듭니다":
     "change only the path for each image · on a device without the token file, issue_script_token makes it",
+  "응답의 image_id 를 images 에 적습니다 · PNG · JPEG · WebP(Content-Type 도 맞게) · 8MB 까지 · 토큰 파일이 없는 기기는 issue_script_token 이 만듭니다":
+    "the image_id in the answer goes in images · PNG · JPEG · WebP (with the matching Content-Type) · up to 8 MB · on a device without the token file, issue_script_token makes it",
+  "images 는 \"none\" 이거나 [{image_id, caption}] 배열이어야 합니다.":
+    "images must be \"none\" or an array [{image_id, caption}].",
   "카드 #{0} 가 방금 바뀌었습니다 — 다시 읽고 하세요.":
     "Card #{0} just changed — read it again and retry.",
   "카드 #{0} 반려 — {1}":

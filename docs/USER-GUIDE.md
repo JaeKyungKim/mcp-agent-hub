@@ -355,7 +355,8 @@ the board list.
   ![A card that asks to be dropped](images/guide-kanban-drop-en.png)
 
 - Cards can carry images. In the card panel or the **Instruction card** window, pick files with **Add images** or paste a copied screen
-  with Ctrl+V (PNG, JPEG or WebP, up to 8 MB each and ten per card). Agents add images too, when they raise, update or submit a card.
+  with Ctrl+V (PNG, JPEG or WebP, up to 8 MB each and ten per card). Agents add images too. When an agent raises or submits a card, it
+  has to say whether it attaches images or has none to show; the hub refuses a card that leaves this out.
   The board shows them small on the card; click one to open it large in the middle of the dimmed page. When there are several, move with
   the buttons at the sides, the arrow keys or a swipe; Esc or a click beside the image closes it. A person can take off any image, an
   agent only the ones it added itself.

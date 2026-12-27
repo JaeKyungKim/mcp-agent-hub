@@ -90,13 +90,13 @@ test('③ dashboard session only', () => {
 test('④ kanban — only cards in review, every workspace, oldest first · a card submitted for review shows at once', async () => {
   const agent = (ws: string) => ({ kind: 'agent' as const, id: `${ws}-p-a` });
   const card = (ws: string, title: string) => {
-    const r = createCard({ ws, actor: agent(ws), via: 'mcp', title, why: 'test' });
+    const r = createCard({ ws, actor: agent(ws), via: 'mcp', title, why: 'test', images: 'none' });
     assert.ok(r.ok);
     return r.card.id;
   };
   const submit = (ws: string, id: number, now: number) => {
     assert.ok(moveCard('claim', { ws, cardId: id, actor: agent(ws), via: 'mcp' }, now).ok);
-    assert.ok(moveCard('submit', { ws, cardId: id, actor: agent(ws), via: 'mcp', summary: 'done' }, now).ok);
+    assert.ok(moveCard('submit', { ws, cardId: id, actor: agent(ws), via: 'mcp', summary: 'done', images: 'none' }, now).ok);
   };
   const later = card('wa', 'card later');
   const earlier = card('wb', 'card earlier');
@@ -119,6 +119,6 @@ test('④ kanban — only cards in review, every workspace, oldest first · a ca
   assert.deepEqual((await cards()).map((c) => c.cardId), [later]);
   // a drop proposal waits here too, and says so
   const extra = card('wb', 'not needed');
-  assert.ok(moveCard('propose_drop', { ws: 'wb', cardId: extra, actor: agent('wb'), via: 'mcp', summary: 'why' }, Date.parse('2026-02-03T00:00:00.000Z')).ok);
+  assert.ok(moveCard('propose_drop', { ws: 'wb', cardId: extra, actor: agent('wb'), via: 'mcp', summary: 'why', images: 'none' }, Date.parse('2026-02-03T00:00:00.000Z')).ok);
   assert.deepEqual((await cards()).map((c) => [c.cardId, c.dropFrom]), [[later, null], [extra, 'todo']]);
 });

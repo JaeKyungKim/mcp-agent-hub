@@ -32,6 +32,16 @@ describe('tool registry / manifest single source', () => {
     assert.ok(names.length >= 32, 'tool-count floor — catches accidental mass-deletion; bump when the set intentionally shrinks');
   });
 
+  test('every field has a type a person can read — a choice names its options', () => {
+    assert.deepEqual(TOOL_MANIFEST.flatMap((t) => t.params.filter((p) => p.type.includes('unknown')).map((p) => `${t.name}.${p.name}`)), []);
+    const images = (tool: string) => {
+      const p = TOOL_MANIFEST.find((t) => t.name === tool)?.params.find((x) => x.name === 'images');
+      return [p?.type, p?.required];
+    };
+    assert.deepEqual(images('submit_kanban_card'), ['"none"|array', true]);
+    assert.deepEqual(images('update_kanban_card'), ['"none"|array', false]);
+  });
+
   // 도구 설명은 MCP 전송을 거치며 **NFKC 정규화**된다. 2026-08-12 라이브에서 실측: 설명에 쓴
   // 원문자 ①②③가 클라이언트에는 1/2/3으로 도착해 "①②를 쓰는 편이 낫습니다"가
   // "12를 쓰는 편이 낫습니다"라는 뜻 없는 문장이 됐다. 값 손실이 아니라 **안내문이 뜻을 잃는** 실패다.

@@ -39,6 +39,8 @@ interface JsonSchemaProp {
   default?: unknown;
   enum?: unknown[];
   items?: { type?: string };
+  /** a field that takes one of several shapes (z.union) */
+  anyOf?: { type?: string; const?: unknown }[];
 }
 
 function serializeInputSchema(schemaObj: Record<string, z.ZodTypeAny> | undefined): ToolParam[] {
@@ -57,6 +59,7 @@ function serializeInputSchema(schemaObj: Record<string, z.ZodTypeAny> | undefine
     if (Array.isArray(rawType)) type = rawType.join('|');
     else if (typeof rawType === 'string') type = rawType;
     else if (prop.items?.type) type = `${prop.items.type}[]`;
+    else if (prop.anyOf) type = prop.anyOf.map((o) => (o.const === undefined ? (o.type ?? 'unknown') : JSON.stringify(o.const))).join('|');
     else type = 'unknown';
     return {
       name: key,

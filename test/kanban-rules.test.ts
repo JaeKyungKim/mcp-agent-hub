@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {
   boardWip,
   checkChecklist,
+  NO_IMAGES,
+  checkImageChoice,
   checkImages,
   checkList,
   checkText,
@@ -217,6 +219,20 @@ test('images — the shape of what a caller sends', () => {
   assert.deepEqual(checkImages([{ image_id: ' img_a ', caption: ' before ' }, { image_id: 'img_b' }]), { ok: true, value: [{ id: 'img_a', caption: 'before' }, { id: 'img_b', caption: null }] });
   for (const bad of ['img_a', ['img_a'], [{ caption: 'x' }], [{ image_id: '' }]]) assert.equal((checkImages(bad) as { error: string }).error, 'invalid_field', JSON.stringify(bad));
   assert.equal((checkImages([{ image_id: 'a', caption: 'x'.repeat(IMAGE_LIMITS.caption + 1) }]) as { error: string }).error, 'field_too_long');
+});
+
+test('images — an agent chooses when it raises or hands in a card; a person is not asked', () => {
+  const ask = (action: Parameters<typeof checkImageChoice>[0], who: Actor, images?: unknown) => {
+    const v = checkImageChoice(action, who, images);
+    return v.ok ? null : v.error;
+  };
+  for (const action of ['create', 'submit', 'propose_drop'] as const) {
+    assert.deepEqual([ask(action, AGENT), ask(action, AGENT, null), ask(action, AGENT, [])], ['images_required', 'images_required', 'images_required'], action);
+    assert.deepEqual([ask(action, AGENT, NO_IMAGES), ask(action, AGENT, [{ image_id: 'a' }])], [null, null], action);
+  }
+  assert.equal(ask('update', AGENT), null);
+  assert.equal(ask('create', PERSON), null);
+  assert.deepEqual(checkImages(NO_IMAGES), { ok: true, value: [] });
 });
 
 // ─── Boards (plan v4) ─────────────────────────────

@@ -48,7 +48,7 @@ after(async () => {
 const rest = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: unknown) =>
   app.inject({ method, url, payload: payload as never, remoteAddress: '192.168.1.7' });
 const newCard = async (by: string, board: number | undefined, title: string) => {
-  const r = await call('create_kanban_card', { workspace: WS, from_agent_id: by, ...(board ? { board_id: board } : {}), title, why: 'needed for the test' });
+  const r = await call('create_kanban_card', { workspace: WS, from_agent_id: by, ...(board ? { board_id: board } : {}), title, why: 'needed for the test', images: 'none' });
   assert.equal(r.error, undefined, JSON.stringify(r));
   return r.card.id as number;
 };
@@ -62,7 +62,7 @@ const boardEvents = (id: number) =>
   }[];
 
 test('no board yet — a card needs one; the creator owns the new board and takes part in it', async () => {
-  assert.equal((await call('create_kanban_card', { workspace: WS, from_agent_id: A, title: 't', why: 'w' })).error, 'no_board');
+  assert.equal((await call('create_kanban_card', { workspace: WS, from_agent_id: A, title: 't', why: 'w', images: 'none' })).error, 'no_board');
   const r = await call('create_kanban_board', { workspace: WS, from_agent_id: A, name: 'release', purpose: 'the next release', participants: [B] });
   assert.equal(r.error, undefined, JSON.stringify(r));
   release = r.board.id;
@@ -84,10 +84,10 @@ test('board participants — only participants raise and claim cards on a board;
   const r = await call('create_kanban_board', { workspace: WS, from_agent_id: C, name: 'tests' });
   tests = r.board.id;
   assert.deepEqual(r.board.participants, [C]);
-  const pick = await call('create_kanban_card', { workspace: WS, from_agent_id: A, title: 't', why: 'w' });
+  const pick = await call('create_kanban_card', { workspace: WS, from_agent_id: A, title: 't', why: 'w', images: 'none' });
   assert.equal(pick.error, 'board_required');
   assert.deepEqual(pick.boards.map((b: { id: number }) => b.id).sort(), [release, tests].sort());
-  const notIn = await call('create_kanban_card', { workspace: WS, from_agent_id: A, board_id: tests, title: 't', why: 'w' });
+  const notIn = await call('create_kanban_card', { workspace: WS, from_agent_id: A, board_id: tests, title: 't', why: 'w', images: 'none' });
   assert.equal(notIn.error, 'not_board_participant');
   assert.equal(notIn.owner, C);
   const id = await newCard(C, tests, 'regression run');
@@ -98,7 +98,7 @@ test('board participants — only participants raise and claim cards on a board;
   const list = await call('list_kanban_cards', { workspace: WS, board_id: tests });
   assert.equal(list.board.id, tests);
   assert.ok(list.cards.every((c: { board_id: number }) => c.board_id === tests));
-  assert.equal((await call('create_kanban_card', { workspace: WS, from_agent_id: C, board_id: 999999, title: 't', why: 'w' })).error, 'board_not_found');
+  assert.equal((await call('create_kanban_card', { workspace: WS, from_agent_id: C, board_id: 999999, title: 't', why: 'w', images: 'none' })).error, 'board_not_found');
 });
 
 test('board owner — only the owner agent manages its board; a person manages any board', async () => {
@@ -132,7 +132,7 @@ test('a removed participant keeps working the card it holds, but claims nothing 
   const out = await call('update_kanban_board', { workspace: WS, from_agent_id: A, board_id: release, remove: [B] });
   assert.deepEqual(out.changed.removed, [B]);
   assert.equal((await call('update_kanban_card', { workspace: WS, from_agent_id: B, card_id: held, body: 'still mine' })).error, undefined);
-  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: held, summary: 'done' })).card.lane, 'review');
+  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: held, summary: 'done', images: 'none' })).card.lane, 'review');
   assert.equal((await call('claim_kanban_card', { workspace: WS, from_agent_id: B, card_id: other })).error, 'not_board_participant');
 });
 
@@ -144,7 +144,7 @@ test('archive — owner only, waits for doing and review, read only afterwards; 
   const done = await call('archive_kanban_board', { workspace: WS, from_agent_id: A, board_id: release, note: 'released' });
   assert.equal(done.board.archived, true);
   assert.equal((await call('archive_kanban_board', { workspace: WS, from_agent_id: A, board_id: release })).error, 'board_archived');
-  assert.equal((await call('create_kanban_card', { workspace: WS, from_agent_id: A, board_id: release, title: 't', why: 'w' })).error, 'board_archived');
+  assert.equal((await call('create_kanban_card', { workspace: WS, from_agent_id: A, board_id: release, title: 't', why: 'w', images: 'none' })).error, 'board_archived');
   const todo = (await call('list_kanban_cards', { workspace: WS, board_id: release, lane: 'todo' })).cards as { id: number }[];
   assert.ok(todo.length > 0);
   assert.equal((await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: todo[0].id })).error, 'board_archived');
@@ -171,7 +171,7 @@ test('archive — owner only, waits for doing and review, read only afterwards; 
 test('board list — boards with cards waiting come first; per-board numbers; the tool and REST agree', async () => {
   const id = await newCard(C, tests, 'waits for a person');
   await call('claim_kanban_card', { workspace: WS, from_agent_id: C, card_id: id });
-  await call('submit_kanban_card', { workspace: WS, from_agent_id: C, card_id: id, summary: 'ok' });
+  await call('submit_kanban_card', { workspace: WS, from_agent_id: C, card_id: id, summary: 'ok', images: 'none' });
   const viaTool = await call('list_kanban_boards', { workspace: WS });
   const viaRest = (await rest('GET', `/workspaces/${WS}/kanban/boards`)).json();
   assert.equal(viaTool.boards[0].id, tests);
@@ -210,7 +210,7 @@ test("a person's board and cards — owner user; a card without a board goes to 
   const r = await rest('POST', `/workspaces/${WS}/kanban/cards`, { title: 'from the owner', why: 'w' });
   assert.equal(r.statusCode, 201, r.body);
   assert.equal(r.json().card.boardId, def);
-  assert.equal((await call('create_kanban_card', { workspace: WS, from_agent_id: A, title: 't', why: 'w' })).error, 'board_required');
+  assert.equal((await call('create_kanban_card', { workspace: WS, from_agent_id: A, title: 't', why: 'w', images: 'none' })).error, 'board_required');
   const named = await rest('POST', `/workspaces/${WS}/kanban/cards`, { board: tests, title: 'for the tests board', why: 'w' });
   assert.equal(named.json().card.boardId, tests);
 });

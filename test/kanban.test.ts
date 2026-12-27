@@ -14,6 +14,10 @@ import { pinSessionAgent } from '../src/mcp/session-identity';
 import { buildApiApp } from '../src/api/index';
 import { STALL_AFTER_MS } from '../src/kanban/rules';
 import { makeToolHarness, type ToolResult } from './helpers';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { registerAllTools } from '../src/tools/registry';
 
 const { handlers } = makeToolHarness([registerRegisterAgent, ...TOOL_REGISTRARS]);
 const callIn = async (sid: string | undefined, name: string, args: Record<string, unknown>) =>
@@ -58,7 +62,7 @@ const events = (id: number) =>
     note: string | null;
   }[]);
 const newCard = async (title: string, by = A) => {
-  const r = await call('create_kanban_card', { workspace: WS, from_agent_id: by, title, why: 'needed for the test', checklist: ['one', 'two'] });
+  const r = await call('create_kanban_card', { workspace: WS, from_agent_id: by, title, why: 'needed for the test', checklist: ['one', 'two'], images: 'none' });
   assert.equal(r.error, undefined, JSON.stringify(r));
   return r.card.id as number;
 };
@@ -83,7 +87,7 @@ test('no tool lets an agent approve, reject or drop — the kanban tools are exa
 });
 
 test('create needs why; a new card is in todo with nobody holding it', async () => {
-  const bad = await call('create_kanban_card', { workspace: WS, from_agent_id: A, title: 'x', why: '  ' });
+  const bad = await call('create_kanban_card', { workspace: WS, from_agent_id: A, title: 'x', why: '  ', images: 'none' });
   assert.equal(bad.error, 'field_required');
   const id = await newCard('first card');
   const got = await call('get_kanban_card', { workspace: WS, card_id: id });
@@ -112,8 +116,9 @@ test('claim, then only the holder updates and submits; a second claim is refused
     ],
   });
   assert.equal(u.card.checklist_done, 1);
-  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id })).error, 'field_required');
+  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, images: 'none' })).error, 'field_required');
   const s = await call('submit_kanban_card', {
+    images: 'none',
     workspace: WS,
     from_agent_id: A,
     card_id: id,
@@ -123,7 +128,7 @@ test('claim, then only the holder updates and submits; a second claim is refused
   });
   assert.equal(s.card.lane, 'review');
   assert.deepEqual(s.card.evidence, ['tests 12/12']);
-  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: 'again' })).error, 'card_not_in_progress');
+  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: 'again', images: 'none' })).error, 'card_not_in_progress');
 });
 
 test('release frees the card for anyone', async () => {
@@ -146,7 +151,7 @@ test('identity_mismatch — a session working as one agent cannot act as another
 test('reject notice — reject needs a comment, sends the holder a hub notice and puts the card back in doing', async () => {
   const id = await newCard('reject me');
   await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: id });
-  await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: 'first try' });
+  await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: 'first try', images: 'none' });
   const noNote = await decide(id, 'reject');
   assert.equal(noNote.statusCode, 400);
   assert.equal(noNote.json().error, 'note_required');
@@ -175,17 +180,17 @@ const lastNotice = () =>
 
 test('drop proposal — a participant proposes dropping a card nobody claimed; a person drops it without writing a reason', async () => {
   const id = await newCard('nobody needs this');
-  const noWhy = await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: id, propose_drop: true, summary: ' ' });
+  const noWhy = await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: id, propose_drop: true, summary: ' ', images: 'none' });
   assert.equal(noWhy.error, 'field_required');
   // an ordinary submit still needs the card to be claimed
-  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: id, summary: 'x' })).error, 'card_not_in_progress');
+  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: id, summary: 'x', images: 'none' })).error, 'card_not_in_progress');
   await call('register_agent', { workspace: WS, project: 'p', laptop: 'outsider' });
-  const outsider = await call('submit_kanban_card', { workspace: WS, from_agent_id: 'kb-p-outsider', card_id: id, propose_drop: true, summary: 'x' });
+  const outsider = await call('submit_kanban_card', { workspace: WS, from_agent_id: 'kb-p-outsider', card_id: id, propose_drop: true, summary: 'x', images: 'none' });
   assert.equal(outsider.error, 'not_board_participant');
 
-  const p = await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: id, propose_drop: true, summary: 'solved another way' });
+  const p = await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: id, propose_drop: true, summary: 'solved another way', images: 'none' });
   assert.deepEqual([p.card.lane, p.card.holder, p.card.drop_from, p.card.summary], ['review', B, 'todo', 'solved another way']);
-  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: id, propose_drop: true, summary: 'again' })).error, 'card_not_in_progress');
+  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: id, propose_drop: true, summary: 'again', images: 'none' })).error, 'card_not_in_progress');
   assert.equal((await call('list_kanban_cards', { workspace: WS, lane: 'review' })).cards.find((c: { id: number }) => c.id === id).drop_from, 'todo');
 
   const approve = await decide(id, 'approve');
@@ -205,21 +210,21 @@ test('drop proposal — a participant proposes dropping a card nobody claimed; a
 test('drop proposal kept — a comment is needed, the card goes back to the lane it came from and the proposer gets a notice', async () => {
   const mine = await newCard('half done');
   await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: mine });
-  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: mine, propose_drop: true, summary: 'x' })).error, 'not_card_holder');
-  await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: mine, propose_drop: true, summary: 'out of scope' });
+  assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: mine, propose_drop: true, summary: 'x', images: 'none' })).error, 'not_card_holder');
+  await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: mine, propose_drop: true, summary: 'out of scope', images: 'none' });
   assert.equal((await decide(mine, 'reject')).json().error, 'note_required');
   const kept = (await decide(mine, 'reject', 'still needed for v2')).json().card;
   assert.deepEqual([kept.lane, kept.holder, kept.dropFrom], ['doing', A, null]);
   assert.equal(lastNotice().to_agent_id, A);
   assert.match(lastNotice().content, /계속하기[\s\S]*still needed for v2/);
   // submitted as finished later: an ordinary card in review again, and the old reason stays in the history
-  const done = await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: mine, summary: 'finished' });
+  const done = await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: mine, summary: 'finished', images: 'none' });
   assert.deepEqual([done.card.drop_from, done.card.summary], [null, 'finished']);
   assert.equal((await decide(mine, 'approve')).json().card.lane, 'done');
   assert.ok(events(mine).some((e) => e.action === 'propose_drop' && e.note === 'out of scope'));
 
   const free = await newCard('unclaimed');
-  await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: free, propose_drop: true, summary: 'duplicate' });
+  await call('submit_kanban_card', { workspace: WS, from_agent_id: B, card_id: free, propose_drop: true, summary: 'duplicate', images: 'none' });
   const back = (await decide(free, 'reject', 'not a duplicate')).json().card;
   assert.deepEqual([back.lane, back.holder, back.dropFrom], ['todo', null, null]);
   assert.equal(lastNotice().to_agent_id, B);
@@ -261,6 +266,55 @@ test('images by an agent — added on create, update and submit; read back with 
   assert.equal((await call('get_kanban_card', { workspace: WS, card_id: other })).image_download, undefined);
 });
 
+test('the image choice — an agent that raises or hands in a card says none or gives images; blank changes nothing', async () => {
+  const count = () => (sqlite.prepare('SELECT count(*) n FROM kanban_cards').get() as { n: number }).n;
+  const before = count();
+  for (const blank of [{}, { images: [] }, { images: null }]) {
+    const r = await call('create_kanban_card', { workspace: WS, from_agent_id: A, title: 'x', why: 'w', ...blank });
+    assert.equal(r.error, 'images_required', JSON.stringify(blank));
+    assert.ok(r.message.includes('"none"') && r.message.includes('image_id'), 'both choices are named');
+    assert.match(r.image_upload, /--data-binary @\S+ "[^"]+\/images"/, 'and how to upload one');
+  }
+  assert.equal(count(), before);
+  const id = await newCard('nothing to show');
+  const claimed = await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: id });
+  assert.match(claimed.image_upload, /hub-script-token.*\/images"/, 'the holder gets the command with the card');
+  for (const more of [{}, { propose_drop: true }])
+    assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: 's', ...more })).error, 'images_required', JSON.stringify(more));
+  assert.equal((await call('get_kanban_card', { workspace: WS, card_id: id })).card.lane, 'doing');
+  // progress is not asked about; none there adds nothing, and by itself is no change
+  assert.equal((await call('update_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, body: 'half way' })).error, undefined);
+  assert.equal((await call('update_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, images: 'none' })).error, 'nothing_to_update');
+  const mine = await upload(12);
+  await call('update_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, images: [{ image_id: mine }] });
+  const sent = await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: 's', images: 'none' });
+  assert.deepEqual([sent.card.lane, sent.card.images.map((i: { id: string }) => i.id)], ['review', [mine]], 'none leaves what is on the card');
+});
+
+test('the image choice in the tool schema — required, one of two; a call without it still gets the refusal with the command', async () => {
+  const server = new McpServer({ name: 't', version: '1' });
+  registerAllTools(server);
+  const client = new Client({ name: 'c', version: '1' });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(a), client.connect(b)]);
+  try {
+    const { tools } = await client.listTools();
+    const schema = (name: string) => tools.find((t) => t.name === name)?.inputSchema as { required: string[]; properties: Record<string, { anyOf: { const?: string; type: string }[] }> };
+    for (const name of ['create_kanban_card', 'submit_kanban_card']) {
+      assert.ok(schema(name).required.includes('images'), name);
+      assert.deepEqual(schema(name).properties.images.anyOf.map((o) => o.const ?? o.type), ['none', 'array'], name);
+    }
+    assert.equal(schema('update_kanban_card').required.includes('images'), false);
+    const ask = async (args: Record<string, unknown>) =>
+      ((await client.callTool({ name: 'create_kanban_card', arguments: { workspace: WS, from_agent_id: A, title: 'x', why: 'w', ...args } })).content as { text: string }[])[0].text;
+    const blank = JSON.parse(await ask({}));
+    assert.deepEqual([blank.error, typeof blank.image_upload], ['images_required', 'string']);
+    assert.match(await ask({ images: 'later' }), /"none"/, 'anything else is told the two choices');
+  } finally {
+    await client.close();
+  }
+});
+
 test('images by a person — uploaded to a card in any lane, taken off again; an agent cannot take them off', async () => {
   const id = await newCard('needs a look');
   const url = `/workspaces/${WS}/kanban/cards/${id}/images`;
@@ -298,7 +352,7 @@ test('images — a full card and an archived board refuse one more before anythi
   const full = await send(`/workspaces/${WS}/kanban/cards/${id}/images`, await png(40));
   assert.deepEqual([full.statusCode, full.json().error], [409, 'too_many_images']);
   const board = await call('create_kanban_board', { workspace: WS, from_agent_id: A, name: 'to archive' });
-  const old = await call('create_kanban_card', { workspace: WS, from_agent_id: A, board_id: board.board.id, title: 'old', why: 'w' });
+  const old = await call('create_kanban_card', { workspace: WS, from_agent_id: A, board_id: board.board.id, title: 'old', why: 'w', images: 'none' });
   await call('archive_kanban_board', { workspace: WS, from_agent_id: A, board_id: board.board.id });
   const archived = await send(`/workspaces/${WS}/kanban/cards/${old.card.id}/images`, await png(41));
   assert.deepEqual([archived.statusCode, archived.json().error], [409, 'board_archived']);
@@ -320,7 +374,7 @@ test('the small version of an image — a WebP no larger than a tile needs; unkn
 test('a card by its number alone — found in any workspace with its board; an unknown number is a 404', async () => {
   await call('register_agent', { workspace: 'kb2', project: 'p', laptop: 'a' });
   const board = await call('create_kanban_board', { workspace: 'kb2', from_agent_id: 'kb2-p-a', name: 'elsewhere' });
-  const made = await call('create_kanban_card', { workspace: 'kb2', from_agent_id: 'kb2-p-a', title: 'far away', why: 'w' });
+  const made = await call('create_kanban_card', { workspace: 'kb2', from_agent_id: 'kb2-p-a', title: 'far away', why: 'w', images: 'none' });
   const r = await rest('GET', `/kanban/cards/${made.card.id}`);
   assert.equal(r.statusCode, 200, r.body);
   assert.deepEqual([r.json().workspace, r.json().card.title, r.json().card.lane, r.json().board.id, r.json().board.name], ['kb2', 'far away', 'todo', board.board.id, 'elsewhere']);
@@ -337,7 +391,7 @@ test('a card by its number alone — found in any workspace with its board; an u
 test("a person's approve, drop and reopen — with the history kept", async () => {
   const id = await newCard('approve me');
   await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: id });
-  await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: 'ok' });
+  await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: 'ok', images: 'none' });
   assert.equal((await decide(id, 'approve')).json().card.lane, 'done');
   assert.equal((await decide(id, 'approve')).json().error, 'card_not_in_review');
   const reopenNoNote = await rest('POST', `/workspaces/${WS}/kanban/cards/${id}/reopen`, {});

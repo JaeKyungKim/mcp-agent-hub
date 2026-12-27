@@ -31,6 +31,8 @@ import {
   LIMITS,
   boardWip,
   checkChecklist,
+  NO_IMAGES,
+  checkImageChoice,
   checkImages,
   checkList,
   checkText,
@@ -592,7 +594,7 @@ export interface CreateInput {
   why: unknown;
   body?: unknown;
   checklist?: unknown;
-  /** `{ image_id, caption? }` each — already in the hub's image store */
+  /** `{ image_id, caption? }` each — already in the hub's image store. An agent writes 'none' when it has none (checkImageChoice). */
   images?: unknown;
   who?: string;
 }
@@ -607,6 +609,8 @@ export function createCard(input: CreateInput, now = Date.now()): { ok: true; ca
   if (!body.ok) return body;
   const checklist = checkChecklist(input.checklist);
   if (!checklist.ok) return checklist;
+  const choice = checkImageChoice('create', input.actor, input.images);
+  if (!choice.ok) return choice;
   const at = iso(now);
   return db.transaction(
     (tx) => {
@@ -659,7 +663,7 @@ export interface MoveInput {
   summary?: unknown;
   evidence?: unknown;
   links?: unknown;
-  /** update · submit · propose_drop: images to add — `{ image_id, caption? }` each */
+  /** update · submit · propose_drop: images to add — `{ image_id, caption? }` each, or 'none' (a must in the last two, checkImageChoice) */
   images?: unknown;
   /** update: ids of images to take off */
   removeImages?: unknown;
@@ -671,7 +675,8 @@ export function moveCard(action: MoveAction, input: MoveInput, now = Date.now())
   if (!note.ok) return note;
   const patch: Partial<typeof kanbanCards.$inferInsert> = {};
   if (action === 'update') {
-    if (input.checklist === undefined && input.body === undefined && input.images === undefined && input.removeImages === undefined)
+    const noImages = input.images === undefined || input.images === NO_IMAGES;
+    if (input.checklist === undefined && input.body === undefined && noImages && input.removeImages === undefined)
       return no(400, 'nothing_to_update', tr`checklist · body · images · remove_images 중 하나는 있어야 합니다.`);
     if (input.checklist !== undefined) {
       const c = checkChecklist(input.checklist);
@@ -695,6 +700,8 @@ export function moveCard(action: MoveAction, input: MoveInput, now = Date.now())
     patch.evidence = JSON.stringify(ev.value);
     patch.links = JSON.stringify(ln.value);
   }
+  const choice = checkImageChoice(action, input.actor, input.images);
+  if (!choice.ok) return choice;
   const at = iso(now);
   const out = db.transaction(
     (tx) => {

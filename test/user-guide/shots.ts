@@ -272,7 +272,7 @@ async function seed(lang: Lang, bearer: string): Promise<number> {
   const release = (await api.call('create_kanban_board', { workspace: WS, from_agent_id: A, ...K.boards.release, participants: [web.id] })).board.id as number;
   const regression = (await qa.call('create_kanban_board', { workspace: WS, from_agent_id: C, ...K.boards.regression })).board.id as number;
   const card = async (a: Agent, c: { title: string; why: string; list: string[] }, board = release): Promise<number> =>
-    (await a.call('create_kanban_card', { workspace: WS, from_agent_id: a.id, board_id: board, title: c.title, why: c.why, checklist: c.list })).card.id;
+    (await a.call('create_kanban_card', { workspace: WS, from_agent_id: a.id, board_id: board, title: c.title, why: c.why, checklist: c.list, images: 'none' })).card.id;
   const work = async (a: Agent, id: number, list: string[], done: number): Promise<void> => {
     await a.call('claim_kanban_card', { workspace: WS, from_agent_id: a.id, card_id: id });
     await a.call('update_kanban_card', { workspace: WS, from_agent_id: a.id, card_id: id, checklist: list.map((text, i) => ({ text, done: i < done })) });
@@ -291,7 +291,7 @@ async function seed(lang: Lang, bearer: string): Promise<number> {
   for (const c of [K.paging, K.codes]) {
     const id = await card(api, c);
     await work(api, id, c.list, c.list.length);
-    await api.call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: c.summary, evidence: c.evidence, links: ['checkout-v2-design'], ...(c === K.codes ? { images: screens } : {}) });
+    await api.call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: c.summary, evidence: c.evidence, links: ['checkout-v2-design'], images: c === K.codes ? screens : 'none' });
   }
   await work(web, await card(web, K.scroll), K.scroll.list, 2);
   await work(qa, await card(qa, K.e2e, regression), K.e2e.list, 1);
@@ -726,7 +726,7 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
   // click, so the cards that wait are the same in the pictures after this one
   const { cards } = await web.call('list_kanban_cards', { workspace: WS, lane: 'todo' });
   const widget = (cards as { id: number; title: string }[]).find((c) => c.title === S.kanban.widget.title)!.id;
-  await web.call('submit_kanban_card', { workspace: WS, from_agent_id: web.id, card_id: widget, propose_drop: true, summary: S.kanban.widget.drop });
+  await web.call('submit_kanban_card', { workspace: WS, from_agent_id: web.id, card_id: widget, propose_drop: true, summary: S.kanban.widget.drop, images: 'none' });
   await open('kanban', S.kanban.boards.release.name);
   await B.type('input[type="search"]', `K-${widget}`);
   await B.waitSel('a[data-found]');
