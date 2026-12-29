@@ -5,17 +5,71 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { LONG_TITLE_CHARS, MAX_WARNINGS, lintReport } from '../src/reports/lint';
+import { BRIEF_LIMITS, LONG_TITLE_CHARS, MAX_WARNINGS, lintReport, type LintInput } from '../src/reports/lint';
 import { REPORT_CATALOG } from '../src/reports/catalog';
 
 const LIMIT = 40_000;
-const lint = (blocks: unknown[], extra: { title?: string; only?: Set<number> } = {}) => lintReport({ blocks, readLimit: LIMIT, ...extra });
+const lint = (blocks: unknown[], extra: Partial<LintInput> = {}) => lintReport({ blocks, readLimit: LIMIT, ...extra });
 const codes = (r: ReturnType<typeof lintReport>) => r.warnings.map((w) => w.code);
 
 test('① 카탈로그 샘플 전부 경고 0 — 권하는 꼴을 경고하지 않는다', () => {
-  const r = lint(REPORT_CATALOG.samples as unknown[], { title: '보통 제목' });
-  assert.deepEqual(r.warnings, []);
-  assert.equal(r.total, 0);
+  for (const theme of [undefined, 'brief'] as const) {
+    const r = lint(REPORT_CATALOG.samples as unknown[], { title: '보통 제목', theme });
+    assert.deepEqual(r.warnings, []);
+    assert.equal(r.total, 0);
+  }
+});
+
+// ─── The "brief" look: lengths, and a tally against its table ───────────
+
+const ko = (n: number) => '가'.repeat(n);
+const long = (n: number) => [
+  { type: 'hero', title: 'h', subtitle: ko(BRIEF_LIMITS.subtitle + n), stats: [{ value: '1', label: ko(BRIEF_LIMITS.stat + n) }, { value: '2', label: 'short' }] },
+  {
+    type: 'section',
+    title: ko(BRIEF_LIMITS.section + n),
+    blocks: [
+      { type: 'table', columns: ['a', 'b'], rows: [[ko(BRIEF_LIMITS.cell + n), 'x'], { cells: [{ text: ko(BRIEF_LIMITS.cell + n + 5) }, { code: ko(400) }] }] },
+      { type: 'bullets', items: [{ text: ko(400) }] },
+    ],
+  },
+];
+
+test('brief — a text over its length is told once for each kind, with the longest place; at the limit nothing is said', () => {
+  assert.deepEqual(lint(long(0).slice(0, 1), { theme: 'brief', title: ko(BRIEF_LIMITS.title) }).warnings, []);
+  const r = lint(long(1), { theme: 'brief', title: ko(BRIEF_LIMITS.title + 1) });
+  assert.deepEqual(r.warnings.map((w) => [w.code, w.path, w.count, w.i]), [
+    ['long_text', 'title', 1, undefined],
+    ['long_text', 'blocks[0].subtitle', 1, 0],
+    ['long_text', 'blocks[0].stats[0].label', 1, 0],
+    ['long_text', 'blocks[1].title', 1, 1],
+    ['long_text', 'blocks[1].blocks[0].rows[1] · 0', 2, 1],
+  ]);
+  assert.match(r.warnings[4].message, new RegExp(`2칸.*${BRIEF_LIMITS.cell + 6}자.*${BRIEF_LIMITS.cell}자`));
+});
+
+test('brief — only in that look, only the changed blocks, and what the reader sees is counted', () => {
+  for (const theme of [undefined, 'dark', 'paper'] as const) assert.deepEqual(lint(long(9), { theme, title: ko(60) }).warnings, [], theme);
+  assert.deepEqual(lint(long(9), { theme: 'brief', only: new Set([0]) }).warnings.map((w) => w.path), ['blocks[0].subtitle', 'blocks[0].stats[0].label']);
+  const cell = (text: string) => lint([{ type: 'table', columns: ['a'], rows: [[text]] }], { theme: 'brief' }).total;
+  assert.equal(cell(`**${ko(99)}** \`${ko(5)}\` [${ko(4)}](https://example.com/${'x'.repeat(80)})`), 0, 'marks and addresses are not read');
+  assert.equal(cell('w'.repeat(BRIEF_LIMITS.cell * 2)), 0, 'letters of an alphabet are narrower');
+  assert.equal(cell('w'.repeat(BRIEF_LIMITS.cell * 2 + 1)), 1);
+});
+
+test('a tally that counts other than the rows of the table under it is told, in any look', () => {
+  const tally = (n: number) => ({ type: 'tally', title: 't', items: [{ label: 'ok', count: n - 1, kind: 'pass' }, { label: 'no', count: 1, kind: 'unseen' }] });
+  const table = (n: number) => ({ type: 'table', columns: ['a'], rows: Array.from({ length: n }, () => ['x']) });
+  const text = { type: 'callout', kind: 'info', text: 'x' };
+  assert.deepEqual(lint([tally(5), text, table(5)]).warnings, []);
+  assert.deepEqual(lint([tally(5)]).warnings, [], 'no table to compare');
+  assert.deepEqual(lint([table(3), tally(5)]).warnings, [], 'a table above it is another one');
+  const nested = lint([text, { type: 'section', title: 's', blocks: [tally(5), table(6)] }]);
+  assert.deepEqual(nested.warnings.map((w) => [w.code, w.i, w.path]), [['tally_differs', 1, 'blocks[1].blocks[0]']]);
+  assert.match(nested.warnings[0].message, /5건.*6줄.*blocks\[1\]\.blocks\[1\]/);
+  // update_report_blocks: told when either of the two was changed, not again for blocks that were only moved
+  const pair = [tally(5), table(6), text];
+  assert.deepEqual([0, 1, 2].map((k) => lint(pair, { only: new Set([k]) }).total), [1, 1, 0]);
 });
 
 test('① code · mermaid 본문 · 인라인 코드 안의 표 · 제목 · 태그는 보지 않는다 · #번호는 제목 줄이 아니다', () => {

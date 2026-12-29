@@ -23,6 +23,16 @@ import { needsVersionsFetch, versionsValidFor, type VersionsResponse } from './v
 import { escapeHtml } from '../../util/escapeHtml';
 import { t } from '../../i18n';
 
+/** Looks of a report (mirrors THEMES in src/reports/schema.ts) */
+export type ReportTheme = 'dark' | 'paper' | 'brief';
+/** The brief look has two grounds — it opens dark */
+export type ReportScheme = 'dark' | 'light';
+/** What lies behind the report in a downloaded file */
+const PAGE_BG: Record<ReportTheme, string> = { dark: '#0b0f1a', paper: '#e7e9ee', brief: '#121827' };
+
+const themeClass = (theme: ReportTheme | undefined, scheme: ReportScheme): string =>
+  theme === 'paper' ? ' paper' : theme === 'brief' ? ` brief brief-${scheme}` : '';
+
 export interface ReportData {
   id: number;
   workspaceId: string;
@@ -35,7 +45,7 @@ export interface ReportData {
     date?: string;
     footer?: string;
     layout?: 'full' | 'plain';
-    theme?: 'dark' | 'paper';
+    theme?: ReportTheme;
   } | null;
   blocks: Block[];
   createdAt: string | null;
@@ -70,11 +80,11 @@ const STANDALONE_CSS =
 export function buildStandaloneHtml(
   title: string,
   reportRootHtml: string,
-  theme: 'dark' | 'paper' = 'dark',
+  theme: ReportTheme = 'dark',
 ): string {
   // The outer page bg sits behind .report-root (which paints its own themed surface);
   // match it to the theme so there's no dark flash around a paper report.
-  const pageBg = theme === 'paper' ? '#e7e9ee' : '#0b0f1a';
+  const pageBg = PAGE_BG[theme] ?? PAGE_BG.dark;
   return (
     '<!DOCTYPE html>\n<html lang="ko">\n<head>\n<meta charset="UTF-8">\n' +
     '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
@@ -143,6 +153,7 @@ export function ReportBody({
   rootRef,
   images,
   navFolded = false,
+  scheme = 'dark',
 }: {
   report: ReportData;
   activeId?: string;
@@ -150,6 +161,8 @@ export function ReportBody({
   images?: Map<string, string>;
   /** The section menu is folded away (dashboard only) */
   navFolded?: boolean;
+  /** Dark or light — the brief look only */
+  scheme?: ReportScheme;
 }) {
   const resolveImage = useMemo<ImageResolver>(
     () => (ref: string) => images?.get(ref) ?? null,
@@ -167,7 +180,7 @@ export function ReportBody({
   }, [report]);
 
   const footer = report.meta?.footer ?? report.meta?.date ?? '';
-  const themeCls = report.meta?.theme === 'paper' ? ' paper' : '';
+  const themeCls = themeClass(report.meta?.theme, scheme);
 
   // plain layout (meta.layout:'plain') — no sidebar, centered single-column
   // "document" style for short / reading-focused reports. Title + footer render

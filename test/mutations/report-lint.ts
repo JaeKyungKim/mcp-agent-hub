@@ -142,5 +142,35 @@ export default {
         },
       ],
     },
+    {
+      id: 'L15',
+      name: 'the lengths are looked at in every look',
+      edits: [{ file: 'src/reports/lint.ts', from: "if (input.theme === 'brief') longTexts", to: 'if (true as boolean) longTexts' }],
+      expect: [/only in that look/],
+    },
+    {
+      id: 'L16',
+      name: 'the marks of bold, code and links count as text',
+      edits: [{ file: 'src/reports/lint.ts', from: ".replace(/\\*\\*|`/g, '').trim()].length;", to: '.trim()].length;' }],
+      expect: [/what the reader sees is counted/],
+    },
+    {
+      id: 'L17',
+      name: 'the first long place is named instead of the longest',
+      edits: [{ file: 'src/reports/lint.ts', from: 'o && o.size >= size ?', to: 'o ?' }],
+      expect: [/with the longest place/],
+    },
+    {
+      id: 'L18',
+      name: 'an update repeats the long texts of blocks it did not touch',
+      edits: [{ file: 'src/reports/lint.ts', from: '(!input.only || input.only.has(i)) && walk(b', to: 'walk(b' }],
+      expect: [/only the changed blocks/],
+    },
+    {
+      id: 'L19',
+      name: 'a tally may differ from its table',
+      edits: [{ file: 'src/reports/lint.ts', from: 'if (total === rows) return;', to: 'if (total) return;' }],
+      expect: [/a tally that counts other than the rows/],
+    },
   ],
 } satisfies MutationBundle;

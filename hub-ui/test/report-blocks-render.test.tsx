@@ -1,4 +1,4 @@
-// 리포트 블록 렌더 스모크 — **19종이 전부 실제 내용을 그리는가.**
+// 리포트 블록 렌더 스모크 — **모든 종류가 실제 내용을 그리는가.**
 //
 // 왜 이 테스트인가: FE 렌더러는 블록을 **검증하지 않고 신뢰한다.** 모양이 틀린 블록이 와도
 // 예외를 던지지 않고 조용히 빈 껍데기를 그린다(이 파일을 만들 때 items 를 string[] 로 잘못 넣었더니
@@ -7,7 +7,7 @@
 //
 // 픽스처를 새로 짓지 않는다 — 백엔드 카탈로그의 `samples`(= list_report_templates 가 에이전트에게
 // 주는 예제)를 그대로 쓴다. 그 예제가 스키마를 통과한다는 것은 루트 스위트가 이미 단언하고 있고
-// (test/report-block-parity.test.ts §2), 19종을 전량 덮는 것도 측정했다. 즉 **에이전트가 보고 따라
+// (test/report-block-parity.test.ts §2), 모든 종류를 덮는지는 아래 §0b 가 본다. 즉 **에이전트가 보고 따라
 // 쓰는 바로 그 값**으로 화면을 그려 본다 — 픽스처가 낡으면 양쪽이 같이 빨개진다.
 //
 // ⚠️ react/react-dom 은 hub-ui/node_modules 에만 있어 이 스위트는 hub-ui 에서 돈다.
@@ -107,7 +107,7 @@ describe('§0 스위트 자체가 도는가 (조용히 0개 실행되는 것을 
 });
 
 describe('§0b 픽스처가 실재한다 (빈손으로 초록이 되는 것을 금지)', () => {
-  test('카탈로그 samples 가 블록 19종을 전량 덮는다', () => {
+  test('카탈로그 samples 가 블록을 종류마다 덮는다', () => {
     const declared = new Set((REPORT_CATALOG.blocks as ReadonlyArray<{ type: string }>).map((b) => b.type));
     // Set<string> 으로 못박는다 — 추론에 맡기면 Set<Block['type']> 이라 string 으로 has() 를 못 부른다.
     const sampled = new Set<string>(SAMPLES.map((b) => b.type));
@@ -117,7 +117,7 @@ describe('§0b 픽스처가 실재한다 (빈손으로 초록이 되는 것을 �
   });
 });
 
-describe('§1 19종 전부 렌더된다 (예외 없음 + 빈 껍데기 아님)', () => {
+describe('§1 모든 종류가 렌더된다 (예외 없음 + 빈 껍데기 아님)', () => {
   for (const block of SAMPLES) {
     test(`${block.type} — 예외 없이 그려진다`, () => {
       const html = renderBlock(block);

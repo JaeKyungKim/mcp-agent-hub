@@ -92,11 +92,11 @@ export const reportCatalog: Msgs = {
   "title?, tone?: {0}, body: 문자열|문자열[], path?: 문자열[]":
     "title?, tone?: {0}, body: string|string[], path?: string[]",
   // src/reports/catalog.ts:55
-  "설명·본문 필드(subtitle/desc/sub/text/cell/callout/conclusion/summary/detail)는 **굵게**·`코드`·[링크](url)(http/https/mailto)를 지원합니다. 같은 워크스페이스의 다른 리포트는 \"리포트 #<번호>\" 로 적으면 대시보드가 저절로 링크로 바꿉니다(글을 따로 달려면 [글](#/reports/<번호>) · 내려받은 파일에서는 평문). 짧은 라벨(title/subTitle/name/label/eyebrow/badge/표 columns 등)은 **굵게**·`코드` 두 가지만 — 링크·목록·제목 기호는 글자 그대로(줄 앞 \"1.\" 이 번호 목록으로 먹히지 않게). 차트 글(series name·xLabels·축)은 표시자를 뺀 평문. 그 외 마크업·위험 스킴은 보안상 무력화. 여러 줄 코드/명령은 code 블록을 쓰세요(content는 그대로 출력).":
-    "Description · body fields (subtitle/desc/sub/text/cell/callout/conclusion/summary/detail) support **bold**·`code`·[link](url) (http/https/mailto). Another report of the same workspace becomes a link on the dashboard when you write \"report #<number>\" (for your own link text use [text](#/reports/<number>) · plain text in the downloaded file). Short labels (title/subTitle/name/label/eyebrow/badge/table columns, etc.) support only two, **bold**·`code` — link · list · heading markers stay as literal text (so a \"1.\" at the start of a line is not swallowed into a numbered list). Chart text (series name · xLabels · axes) is plain text with the markers removed. Any other markup · dangerous schemes are neutralized for security. For multi-line code/commands, use the code block (content is output as is).",
+  "설명·본문 필드(subtitle/desc/sub/text/cell/callout/conclusion/summary/detail/question/reason/note)는 **굵게**·`코드`·[링크](url)(http/https/mailto)를 지원합니다. 같은 워크스페이스의 다른 리포트는 \"리포트 #<번호>\" 로 적으면 대시보드가 저절로 링크로 바꿉니다(글을 따로 달려면 [글](#/reports/<번호>) · 내려받은 파일에서는 평문). 짧은 라벨(title/subTitle/name/label/eyebrow/badge/표 columns 등)은 **굵게**·`코드` 두 가지만 — 링크·목록·제목 기호는 글자 그대로(줄 앞 \"1.\" 이 번호 목록으로 먹히지 않게). 차트 글(series name·xLabels·축)은 표시자를 뺀 평문. 그 외 마크업·위험 스킴은 보안상 무력화. 여러 줄 코드/명령은 code 블록을 쓰세요(content는 그대로 출력).":
+    "Description · body fields (subtitle/desc/sub/text/cell/callout/conclusion/summary/detail/question/reason/note) support **bold**·`code`·[link](url) (http/https/mailto). Another report of the same workspace becomes a link on the dashboard when you write \"report #<number>\" (for your own link text use [text](#/reports/<number>) · plain text in the downloaded file). Short labels (title/subTitle/name/label/eyebrow/badge/table columns, etc.) support only two, **bold**·`code` — link · list · heading markers stay as literal text (so a \"1.\" at the start of a line is not swallowed into a numbered list). Chart text (series name · xLabels · axes) is plain text with the markers removed. Any other markup · dangerous schemes are neutralized for security. For multi-line code/commands, use the code block (content is output as is).",
   // src/reports/catalog.ts:56
-  "meta(선택): { tag?, date?, footer?, layout?, theme? }. layout=\"full\"(기본, 좌측 nav 사이드바) | \"plain\"(사이드바 없는 중앙정렬 문서형 — 짧거나 읽기 중심 리포트). theme=\"dark\"(기본, 다크 대시보드) | \"paper\"(라이트 에디토리얼 — 모눈 배경·세리프 제목·네이비 악센트). layout×theme은 직교라 자유 조합(예: plain+paper=문서형 라이트). plain은 제목·푸터가 상/하단 인라인으로 표시됩니다.":
-    "meta(optional): { tag?, date?, footer?, layout?, theme? }. layout=\"full\"(default, left nav sidebar) | \"plain\"(centered document style without a sidebar — for short or reading-focused reports). theme=\"dark\"(default, dark dashboard) | \"paper\"(light editorial — grid-paper background · serif headings · navy accent). layout×theme are orthogonal, so they combine freely (e.g. plain+paper = light document style). In plain, the title · footer are shown inline at the top/bottom.",
+  "meta(선택): { tag?, date?, footer?, layout?, theme? }. layout=\"full\"(기본, 좌측 nav 사이드바) | \"plain\"(사이드바 없는 중앙정렬 문서형 — 짧거나 읽기 중심 리포트). theme=\"dark\"(기본, 다크 대시보드) | \"paper\"(라이트 에디토리얼 — 모눈 배경·세리프 제목·네이비 악센트) | \"brief\"(결론과 확인할 일이 먼저 보이는 모양 — 어둡게 시작하고 읽는 사람이 밝기를 바꿈). layout×theme은 직교라 자유 조합(예: plain+paper=문서형 라이트). plain은 제목·푸터가 상/하단 인라인으로 표시됩니다.":
+    "meta(optional): { tag?, date?, footer?, layout?, theme? }. layout=\"full\"(default, left nav sidebar) | \"plain\"(centered document style without a sidebar — for short or reading-focused reports). theme=\"dark\"(default, dark dashboard) | \"paper\"(light editorial — grid-paper background · serif headings · navy accent) | \"brief\"(the conclusion and the open questions first — starts dark, and the reader can switch to light). layout×theme are orthogonal, so they combine freely (e.g. plain+paper = light document style). In plain, the title · footer are shown inline at the top/bottom.",
   // src/reports/catalog.ts:58
   "image 블록은 2단계입니다(블록 JSON에 바이트 금지). ":
     "The image block takes 2 steps (no bytes in the block JSON). ",
@@ -325,24 +325,8 @@ export const reportCatalog: Msgs = {
     "hero block — a one-line summary with stats",
   "데일리 리포트":
     "Daily report",
-  "하루를 마치며 쓰는 보고 — 한 일 · 정한 것 · 사용자 결정 · 새로 안 것 · 남은 것 · 다음(저녁 · 스크럼 문서와 짝).":
-    "The report written at the end of the day — done · decided · user decisions · learned · remaining · next (evening · the pair of the scrum doc).",
   "오늘 한 일":
     "Done today",
-  "정한 것":
-    "Decided",
-  "맡은 범위 안에서 정한 것":
-    "What was decided within your own scope",
-  "사용자 결정":
-    "User decisions",
-  "사용자가 정한 것 · 말 그대로":
-    "What the user decided · in their own words",
-  "새로 안 것":
-    "Learned",
-  "남은 것":
-    "Remaining",
-  "팀 고유 절(트랙 · 값 · 대조에서 잡은 것 · 다시 재는 법 · 배포 대기열 등)":
-    "Team-specific sections (tracks · values · caught in cross-checks · how to re-measure · deploy queue, etc.)",
   "스크럼 문서":
     "Scrum doc",
   "아침 데일리 스크럼 — 지난 작업일 결과 → 오늘 할 일 → 기다리는 것 · 막힌 것 → 사용자가 정할 것(데일리 리포트와 짝).":
@@ -449,12 +433,130 @@ export const reportCatalog: Msgs = {
     "Recommended sections, in this order — a section counts as present when a word of its name appears in a section block's title (or a block's subTitle · a conclusion's title), or when a block from counts_as is present. ",
   "빠지면 등록 응답 warnings 의 missing_sections 로 알릴 뿐 판은 그대로 들어갑니다(막지 않음) · 순서는 경고하지 않습니다. ":
     "If one is missing, the registration response only flags it as missing_sections in warnings and the version still goes in (not blocked) · the order is not warned about. ",
-  "자유 절은 권장 절 사이 어디든 · 블록을 더 넣는 것도 자유 · 겉모양(meta.theme · layout)은 기본값이 화면 기본과 같아 비워 두면 됩니다.":
-    "Free sections can go anywhere between the recommended ones · adding more blocks is also free · the look (meta.theme · layout) defaults match the screen defaults, so you can leave them empty.",
   "템플릿을 고르면 대분류(category)가 따라옵니다 — register_report(template=<id>). 뼈대(권장 절 · 순서 · 주로 쓰는 블록) = list_report_templates(template=<id>). ":
     "Picking a template brings its category with it — register_report(template=<id>). The skeleton (recommended sections · order · common blocks) = list_report_templates(template=<id>). ",
   "template 을 빼면 같은 name 의 직전 판 템플릿을 이어받고(처음이면 {0} = 일반) · 목록 밖 값은 그대로 받고 경고(unknown_template) + 일반.":
     "If template is omitted, the previous version of the same name passes its template on (the first time, {0} = General) · a value not in the list is accepted as is, with a warning (unknown_template) + General.",
   "(전문 템플릿) 권장 절(순서)이 있는 템플릿 = {0} — 빠지면 등록 응답 warnings 로 알릴 뿐 막지 않고, 자유 절 · 블록 더 넣기는 그대로 자유입니다(뼈대 = list_report_templates(template=<id>)). ":
     "(Specialized templates) Templates with recommended sections (in order) = {0} — a missing one is only flagged in the registration response's warnings, not blocked, and free sections · extra blocks stay free (skeleton = list_report_templates(template=<id>)). ",
+  // src/reports/schema.ts · catalog.ts — asks · track · dayline · tally
+  "지금 하는 단계(kind=now)는 하나만 둡니다.":
+    "Only one step can be the current one (kind=now).",
+  "시각은 하루 안의 HH:MM 입니다(00:00 ~ 24:00).":
+    "A time is HH:MM within one day (00:00 to 24:00).",
+  "줄마다 points 나 spans 가 하나는 있어야 합니다 — 시각을 모르는 일은 그리지 않습니다.":
+    "Every lane needs at least one of points or spans — work whose time is not known is not drawn.",
+  "to 는 from 보다 뒤여야 합니다.":
+    "to must be later than from.",
+  "count 가 모두 0 이면 그릴 것이 없습니다.":
+    "There is nothing to draw when every count is 0.",
+  "확인할 일 — 사람이 정하거나 할 일의 목록(누가 · 언제까지). 하나라도 있으면 리포트 맨 앞(hero 다음)에 둡니다":
+    "What needs an answer — the list of things a person decides or does (who · by when). With at least one of them, it goes at the very front of the report (after the hero)",
+  "subTitle?, items[{question, reason?, who, when?, kind?: {0}}] — kind: decide = 정할 것(기본) · do = 할 것 · when 을 모르면 뺍니다":
+    "subTitle?, items[{question, reason?, who, when?, kind?: {0}}] — kind: decide = something to decide (default) · do = something to do · leave when out if it is not known",
+  "단계 줄 — 전체 단계 중 지금 어디인지. 단계가 넷에서 일곱일 때 머리(hero 다음)에 하나 · 단계마다 설명이 길면 railPipeline":
+    "Step line — where the work is among all its steps. One at the top (after the hero) when there are four to seven steps · with long text per step, railPipeline",
+  "title(그림이 말하는 결론 한 문장), steps[{name, desc?, kind?: {0}}]({1}~{2}개 · 기본 next · now 는 하나까지), note?":
+    "title(the one sentence the picture says), steps[{name, desc?, kind?: {0}}]({1}~{2} of them · default next · at most one now), note?",
+  "하루 흐름 — 하루의 일을 시각 위에 줄로 놓습니다. 시각이 적힌 일이 여섯 건 이상일 때 · 시각을 모르는 일은 넣지 않습니다(지어내지 않음)":
+    "The day on a clock — one day's events in lanes over the hours. For six or more events with a time · an event whose time is not known stays out (times are not made up)",
+  "title(결론 한 문장), lanes[{name, kind?: {0}, points?[{at: \"HH:MM\", text, label?, kind?: {1}}], spans?[{from, to, label}]}]({2}줄까지 · 줄마다 points 나 spans), note? — label = 그림에 보이는 짧은 글 · tick = 답을 받은 때처럼 짧은 일 · key = 하루를 가른 일":
+    "title(the one sentence it says), lanes[{name, kind?: {0}, points?[{at: \"HH:MM\", text, label?, kind?: {1}}], spans?[{from, to, label}]}](up to {2} lanes · points or spans in each), note? — label = the short text shown in the picture · tick = a short event such as an answer · key = the event that turned the day",
+  "판정 묶음 — 확인한 것이 판정마다 몇 건인지. 검증 표의 줄이 다섯 이상일 때 그 표 바로 위에, 표와 같은 수로":
+    "Verdict counts — how many checks ended in each verdict. Right above a verification table of five or more rows, with the same numbers as the table",
+  "title(결론 한 문장), items[{label, count, kind: {0}}], note? — unseen = 아직 안 봄 · na = 해당 없음":
+    "title(the one sentence it says), items[{label, count, kind: {0}}], note? — unseen = not looked at yet · na = does not apply",
+  "새 결제 화면을 언제 배포할까요?":
+    "When should the new checkout screen go live?",
+  "시험이 통과하면 언제든 됩니다.":
+    "Any time once the tests pass.",
+  "사용자":
+    "User",
+  "이번 주 안":
+    "This week",
+  "시험용 카드 받기":
+    "Get a test card",
+  "네 단계 중 둘을 마쳤고, 지금은 스테이징 시험입니다.":
+    "Two of the four steps are done; the staging test is running now.",
+  "구현":
+    "Build",
+  "오늘 11:40":
+    "Today 11:40",
+  "스테이징 시험":
+    "Staging test",
+  "내일":
+    "Tomorrow",
+  "배포":
+    "Release",
+  "날짜 미정":
+    "No date yet",
+  "11:40 에 문구를 정한 뒤, 고침 둘이 오후에 들어갔습니다.":
+    "After the wording was settled at 11:40, two fixes went in during the afternoon.",
+  "사용자 답":
+    "User answers",
+  "범위 확인":
+    "Scope confirmed",
+  "오류 문구 정함":
+    "Error wording settled",
+  "문구 정함":
+    "Wording",
+  "들어간 변경":
+    "Merged changes",
+  "오류 문구 12개":
+    "12 error messages",
+  "목록 빨라짐":
+    "Faster list",
+  "환불 화면":
+    "Refund screen",
+  "만드는 중":
+    "In progress",
+  "다섯 가지 중 둘은 아직 아무도 보지 않았습니다.":
+    "Nobody has looked at two of the five yet.",
+  "일부":
+    "partial",
+  "안 봄":
+    "not seen",
+  // src/reports/templates.ts · catalog.ts — the daily report in the "brief" look
+  "확인할 일":
+    "Needs an answer",
+  "문제와 조치":
+    "Problems and fixes",
+  "검증":
+    "Verification",
+  "결정 기록":
+    "Decision log",
+  "다음 할 일":
+    "Next",
+  "부록":
+    "Appendix",
+  "하루를 마치며 쓰는 보고 — 결론 → 확인할 일 → 한 일 · 문제 · 검증 · 결정 · 다음(저녁 · 스크럼 문서와 짝).":
+    "The report written at the end of the day — conclusion → what needs an answer → done · problems · verification · decisions · next (evening · paired with the scrum document).",
+  "hero 블록 — subtitle 의 첫 문장이 오늘의 결론(**굵게**) · stats 는 넷까지 · 단계가 넷에서 일곱인 일이면 바로 뒤에 track":
+    "hero block — the first sentence of subtitle is the conclusion of the day (**bold**) · up to four stats · for work of four to seven steps, a track right after it",
+  "asks 블록 — 사람이 정하거나 할 일 · 누가 · 언제까지(모르면 뺌) · 답이 없으면 무엇이 멈추는지":
+    "asks block — what a person decides or does · who · by when (left out if not known) · what stops without an answer",
+  "table — 한 일 · 무엇이 달라졌나 · 번호 · 상태, 중요한 차례로 · 시각이 적힌 일이 여섯 건 이상이면 위에 dayline":
+    "table — what was done · what is different now · number · state, most important first · with six or more events that have a time, a dayline above it",
+  "무엇이 잘못됐고 · 어떻게 했고 · 무엇이 남았나":
+    "what went wrong · what was done about it · what is left",
+  "table — 본 것 · 결과 · 판정(안 본 것도 적는다) · 줄이 다섯 이상이면 위에 tally, 표와 같은 수로":
+    "table — what was checked · result · verdict (what was not checked is listed too) · with five or more rows, a tally above it with the same numbers",
+  "무엇을 · 누가 · 까닭 · 사용자가 정한 것은 말 그대로":
+    "what · who · why · what the user decided is quoted as said",
+  "무엇을 · 누가 · 언제":
+    "what · who · when",
+  "disclosure — 커밋 · 명령 · 긴 목록처럼 찾아볼 것":
+    "disclosure — things to look up, such as commits · commands · long lists",
+  "팀 고유 절(트랙 · 값 · 새로 안 것 · 다시 재는 법 · 배포 대기열 등)":
+    "Sections of your team (tracks · values · what was learned · how to measure again · deploy queue, etc.)",
+  "읽는 사람은 앞 문서를 보지 않았다 — 결론과 확인할 일은 줄임말 · 번호 없이도 뜻이 통하는 문장으로.":
+    "The reader has not seen earlier documents — the conclusion and what needs an answer are sentences that make sense without abbreviations · numbers.",
+  "그래픽(track · dayline · tally · chart · progress)은 한 리포트에 넷까지, 실제 값이 있을 때만 — 모르는 시각 · 수는 지어내지 않고 그 그림을 뺀다.":
+    "Up to four pictures (track · dayline · tally · chart · progress) in one report, and only from real values — a time · a number that is not known is not made up; that picture stays out.",
+  "그래픽의 title 은 이름표가 아니라 그림이 말하는 한 문장(\"검증 결과\"가 아니라 \"다섯 중 둘은 아직 안 봤습니다\").":
+    "The title of a picture is the one sentence it says, not a label (not \"Verification results\" but \"Two of the five have not been looked at yet\").",
+  "자유 절은 권장 절 사이 어디든 · 블록을 더 넣는 것도 자유 · 겉모양(meta.theme · layout)은 비워 두면 look 의 값으로 등록됩니다":
+    "Free sections go anywhere between the recommended ones · extra blocks are fine too · the look (meta.theme · layout) takes the values of look when left out",
+  " · optional 인 절은 그날 있을 때만 쓰고, 빠져도 알리지 않습니다.":
+    " · a section marked optional is for days that have it, and leaving it out is not reported.",
 };

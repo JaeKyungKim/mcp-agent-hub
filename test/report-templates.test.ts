@@ -125,6 +125,17 @@ const SAMPLES: Record<string, unknown[]> = {
     conclusion,
   ],
 };
+// 새 데일리(brief 겉모양)의 절 이름 — 위 'daily-report' 는 일부러 옛 이름 그대로 둔다(옛 이름으로 써도 경고가 없어야 한다)
+const DAILY = [
+  hero,
+  sec('확인할 일', { type: 'asks', items: [{ question: 'q', who: 'u' }] }),
+  sec('오늘 한 일'),
+  sec('문제와 조치'),
+  sec('검증'),
+  sec('결정 기록'),
+  sec('다음 할 일'),
+  sec('부록'),
+];
 const SPECIAL = ['daily-report', 'daily-scrum', 'dev-plan', 'architecture', 'change-preview'] as const;
 
 describe('① 절 맞추기 규칙', () => {
@@ -144,7 +155,7 @@ describe('① 절 맞추기 규칙', () => {
   test('⭐ 영어는 낱말 머리에서 — 복수 · 꼬리는 되고 낱말 안쪽은 안 된다', () => {
     const daily = templateRuleOf('daily-report')!;
     const done = daily.sections.find((s) => s.key === 'done')!;
-    const ud = daily.sections.find((s) => s.key === 'user_decisions')!;
+    const ud = daily.sections.find((s) => s.key === 'decided')!;
     assert.ok(sectionPresent(ud, headingsOf([sec('User decisions (verbatim)')])), '복수 꼬리');
     assert.ok(sectionPresent(done, headingsOf([sec('What we did')])));
     assert.ok(!sectionPresent(done, headingsOf([sec('Undone work')])), 'undone 안의 done 은 아니다');
@@ -168,7 +179,13 @@ describe('① 절 맞추기 규칙', () => {
   test('일반 · 목록 밖 템플릿 = 빠짐 없음(권장 절이 없다)', () => {
     assert.deepEqual(keys('design-report', []), []);
     assert.deepEqual(keys('execution-plan', []), []);
-    assert.deepEqual(keys('daily-report', []), templateRuleOf('daily-report')!.sections.map((s) => s.key), '빈 리포트 = 모두 빠짐(순서대로)');
+    assert.deepEqual(keys('dev-plan', []), templateRuleOf('dev-plan')!.sections.map((s) => s.key), '빈 리포트 = 모두 빠짐(순서대로)');
+  });
+
+  test('daily — a section for days that have it is never missing; the old section names still count', () => {
+    assert.deepEqual(keys('daily-report', []), ['overview', 'done', 'decided', 'next']);
+    assert.deepEqual(keys('daily-report', DAILY), []);
+    for (const old of ['정한 것', '사용자 결정 — 말 그대로', 'User decisions']) assert.deepEqual(keys('daily-report', [hero, sec('오늘 한 일'), sec(old), sec('다음')]), [], old);
   });
 });
 
@@ -200,9 +217,18 @@ describe('③ 카탈로그', () => {
       r.template.sections.map((s: { title: string }) => s.title),
       ['한눈에', '배경과 목표 / 비목표', '범위', '정할 것', '단계', '위험', '영향', '맺음'],
     );
-    assert.deepEqual(r.template.look, { theme: 'dark', layout: 'full', themes: ['dark', 'paper'] });
+    assert.deepEqual(r.template.look, { theme: 'dark', layout: 'full', themes: ['dark', 'paper', 'brief'] });
     assert.equal(r.samples, undefined, '뼈대 응답에 블록 카탈로그를 싣지 않는다');
     assert.equal(r.templates, undefined);
+    const daily = (await call('list_report_templates', { template: 'daily-report' })).template;
+    assert.deepEqual(
+      daily.sections.map((s: { title: string; optional?: boolean }) => (s.optional ? `(${s.title})` : s.title)),
+      ['한눈에', '(확인할 일)', '오늘 한 일', '(문제와 조치)', '(검증)', '결정 기록', '다음 할 일', '(부록)'],
+    );
+    assert.deepEqual(daily.look, { theme: 'brief', layout: 'full', themes: ['brief', 'dark'] });
+    assert.ok(daily.sections.every((s: { hint?: string }) => s.hint) && daily.guide.length >= 3, 'what goes where, and how to write it');
+    assert.ok(daily.rules.includes('optional') && !r.template.rules.includes('optional'));
+    assert.equal(r.template.guide, undefined);
     const scrum = await call('list_report_templates', { template: 'daily-scrum' });
     assert.deepEqual(
       scrum.template.sections.map((s: { title: string }) => s.title),
@@ -284,11 +310,30 @@ describe('④ register_report — 템플릿 경고 · 이어받기', () => {
     const r = await reg('d1', [hero, sec('오늘 한 일'), sec('다음')], 'daily-report');
     assert.ok(r.id, JSON.stringify(r));
     const w = r.warnings.find((x: { code: string }) => x.code === 'missing_sections');
-    assert.deepEqual(w.missing, ['decided', 'user_decisions', 'learned', 'remaining']);
+    assert.deepEqual(w.missing, ['decided']);
     assert.equal(w.path, 'blocks');
-    assert.match(w.message, /정한 것 · 사용자 결정 · 새로 안 것 · 남은 것/);
+    assert.match(w.message, /결정 기록/);
     assert.match(w.message, /list_report_templates\(template="daily-report"\)/);
     assert.equal(tplOf(r.id), 'daily-report');
+  });
+
+  test('look — a daily report takes the brief theme unless one is named; every other template stores what it was given', async () => {
+    const metaOf = (id: number) => JSON.parse((sqlite.prepare('SELECT data FROM reports WHERE id = ?').get(id) as { data: string }).data).meta;
+    const daily = (meta?: unknown) => call('register_report', { workspace: WS, title: 'd', blocks: DAILY, template: 'daily-report', name: 'look', ...(meta ? { meta } : {}) });
+    const first = await daily();
+    assert.deepEqual(metaOf(first.id), { theme: 'brief' });
+    assert.deepEqual(metaOf((await daily({ tag: 't', layout: 'plain' })).id), { tag: 't', layout: 'plain', theme: 'brief' });
+    assert.deepEqual(metaOf((await daily({ theme: 'dark' })).id), { theme: 'dark' }, 'a named theme stays');
+    const inherited = await call('register_report', { workspace: WS, title: 'd', blocks: DAILY, name: 'look' });
+    assert.deepEqual(metaOf(inherited.id), { theme: 'brief' }, 'the template of the version before counts');
+    assert.equal(metaOf((await reg('look-plan', SAMPLES['dev-plan'], 'dev-plan')).id), null);
+    assert.deepEqual(first.warnings, undefined);
+    // the lengths of the look are told in the answer: of a new report, and of an update for what it changed
+    const wordy = await call('register_report', { workspace: WS, title: '가'.repeat(41), blocks: DAILY, name: 'look' });
+    assert.deepEqual(wordy.warnings.map((w: { code: string; path: string }) => [w.code, w.path]), [['long_text', 'title']]);
+    const upd = (block: unknown, base_id: number) => call('update_report_blocks', { workspace: WS, from_agent_id: A, name: 'look', base_id, ops: [{ op: 'replace', i: 2, block }] });
+    const longer = await upd(sec(`오늘 한 일 ${'가'.repeat(20)}`), wordy.id);
+    assert.deepEqual(longer.warnings.map((w: { code: string; path: string }) => [w.code, w.path]), [['long_text', 'blocks[2].title']]);
   });
 
   test('견본처럼 다 있으면 경고 칸 자체가 없다(예전 응답 그대로)', async () => {
@@ -334,17 +379,17 @@ describe('⑤ update_report_blocks — 이번 고침으로 빠진 권장 절만'
   const upd = (name: string, base_id: number, ops: unknown[]) => call('update_report_blocks', { workspace: WS, from_agent_id: A, name, base_id, ops });
 
   test('⭐ 있던 권장 절을 빼면 missing_sections(그 절만) · 옛 빠짐은 되풀이하지 않는다', async () => {
-    const blocks = SAMPLES['daily-report'].filter((b) => (b as { title?: string }).title !== '새로 안 것'); // 처음부터 learned 가 빠진 판
+    const blocks = SAMPLES['daily-report'].filter((b) => (b as { title?: string }).title !== '다음'); // 처음부터 next 가 빠진 판
     const base = await call('register_report', { workspace: WS, from_agent_id: A, name: 'u1', title: 'u', template: 'daily-report', blocks });
-    assert.deepEqual(base.warnings.find((w: { code: string }) => w.code === 'missing_sections').missing, ['learned']);
-    // 다른 블록만 고침 — 옛 빠짐(learned)은 다시 알리지 않는다
+    assert.deepEqual(base.warnings.find((w: { code: string }) => w.code === 'missing_sections').missing, ['next']);
+    // 다른 블록만 고침 — 옛 빠짐(next)은 다시 알리지 않는다
     const edit = await upd('u1', base.id, [{ op: 'replace', i: 1, block: sec('오늘 한 일', { type: 'bullets', items: [{ text: '고침' }] }) }]);
     assert.ok(edit.id, JSON.stringify(edit));
     assert.equal(edit.warnings, undefined, JSON.stringify(edit.warnings));
-    // 남은 것(5번 블록)을 빼면 그것만
-    const idx = blocks.findIndex((b) => (b as { title?: string }).title === '남은 것');
+    // 오늘 한 일을 빼면 그것만
+    const idx = blocks.findIndex((b) => (b as { title?: string }).title === '오늘 한 일');
     const cut = await upd('u1', edit.id, [{ op: 'remove', i: idx }]);
-    assert.deepEqual(cut.warnings?.find((w: { code: string }) => w.code === 'missing_sections')?.missing, ['remaining'], JSON.stringify(cut));
+    assert.deepEqual(cut.warnings?.find((w: { code: string }) => w.code === 'missing_sections')?.missing, ['done'], JSON.stringify(cut));
     assert.match(cut.warnings[0].message, /이번 고침으로/);
   });
 });

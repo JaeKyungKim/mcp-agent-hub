@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import { touchAgent } from '../agents/liveness';
 import { reportDataSchema } from '../reports/schema';
 import { reportCatalog, templateSkeleton } from '../reports/catalog';
-import { DEFAULT_TEMPLATE, REPORT_CATEGORIES, TEMPLATE_IDS } from '../reports/templates';
+import { DEFAULT_TEMPLATE, REPORT_CATEGORIES, TEMPLATE_IDS, metaWithLook } from '../reports/templates';
 import { latestTemplateOf } from '../reports/category-store';
 import {
   REPORT_COLS,
@@ -151,14 +151,15 @@ export function registerRegisterReport(server: McpServer) {
       // 목록 밖 값도 그대로 저장한다(지금처럼 · 거절하면 다른 팀 등록이 깨진다) — 경고 + 대분류 일반.
       const given = template?.trim() || null;
       const tpl = given ?? (reportName ? latestTemplateOf(workspace, reportName) : null) ?? DEFAULT_TEMPLATE;
-      const data = JSON.stringify({ meta: parsed.data.meta ?? null, blocks: parsed.data.blocks });
+      const stored = metaWithLook(tpl, parsed.data.meta);
+      const data = JSON.stringify({ meta: stored ?? null, blocks: parsed.data.blocks });
 
       // 등록 + 검색 색인 + 상태를 **한 트랜잭션**으로(src/reports/register.ts).
       // 원래는 트랜잭션 없는 단일 insert 였는데, 색인이 붙으면서 둘이 갈라질 수 있게 됐다 —
       // "리포트는 저장됐는데 검색에는 영영 안 나오는" 상태다.
       const { row, version, st } = insertReportVersion({ workspace, agentId, template: tpl, name: reportName ?? null, title, data, declared });
       // 검증은 지나가지만 화면에서 깨지는 것 — 막지 않고 알린다(src/reports/lint.ts · 없으면 칸도 없다)
-      const lint = lintReport({ title, blocks: parsed.data.blocks, readLimit: REPORT_SAFE_CHARS, template: { id: tpl, given: given !== null } });
+      const lint = lintReport({ title, blocks: parsed.data.blocks, readLimit: REPORT_SAFE_CHARS, template: { id: tpl, given: given !== null }, theme: stored?.theme });
       // 키 모양 글 — 막지 않고 알린다(src/util/secret-shapes.ts) · lint 경고와 한 칸에 앞에 싣는다
       const secrets = checkSecrets('register_report', reportScanFields(title, parsed.data.blocks, parsed.data.meta), SECRET_REMEDY.report, `report#${row.id}`, agentId ?? from_agent_id);
 

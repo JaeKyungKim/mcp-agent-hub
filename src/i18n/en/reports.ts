@@ -439,4 +439,16 @@ export const reports: Msgs = {
     "Block formats · enums · examples = list_report_templates() (no arguments) · register = register_report(template=\"{0}\", title, blocks) — new versions also via update_report_blocks (it only warns about recommended sections removed by that edit).",
   "모르는 대분류: {0} — {1} 중에서.":
     "Unknown category: {0} — choose from {1}.",
+  "제목이 {0}자입니다(권장 {1}자) — 날짜 · 상태 · 요약은 hero 와 status 로 옮기면 한 줄에 들어갑니다.":
+    "The title has {0} characters (recommended {1}, twice that without Hangul) — with the date · state · summary moved to hero and status it fits on one line.",
+  "머리의 부제목이 {0}자입니다(권장 {1}자) — 첫 문장에 결론만 두고 나머지는 아래 절로 내립니다.":
+    "The subtitle of the hero has {0} characters (recommended {1}, twice that without Hangul) — only the conclusion stays in the first sentence; the rest goes down to the sections.",
+  "절 제목 {0}곳이 깁니다(가장 긴 것 {1}자 · 권장 {2}자) — 덧붙인 말은 desc 로.":
+    "{0} section titles are long (the longest has {1} characters · recommended {2}, twice that without Hangul) — what is added goes in desc.",
+  "숫자의 이름표 {0}곳이 깁니다(가장 긴 것 {1}자 · 권장 {2}자).":
+    "{0} labels of the numbers are long (the longest has {1} characters · recommended {2}, twice that without Hangul).",
+  "표의 {0}칸이 깁니다(가장 긴 것 {1}자 · 권장 {2}자) — 한 칸에 한 가지만, 자세한 것은 disclosure 로.":
+    "{0} table cells are long (the longest has {1} characters · recommended {2}, twice that without Hangul) — one thing in a cell; details go in disclosure.",
+  "판정 묶음의 수는 모두 {0}건인데 아래 표는 {1}줄입니다({2}) — 한쪽이 틀렸습니다. 표와 같은 수로 맞추세요.":
+    "The tally counts {0} in all, but the table below has {1} rows ({2}) — one of them is wrong. Give the tally the same numbers as the table.",
 };

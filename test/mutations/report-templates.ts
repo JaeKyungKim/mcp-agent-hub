@@ -69,7 +69,7 @@ export default {
     {
       id: 'RT7',
       name: '⭐ 빠진 권장 절을 늘 빈 배열로(경고가 사라진다)',
-      edits: [{ file: T, from: '  return rule.sections.filter((s) => !sectionPresent(s, h));', to: '  return rule.sections.filter((s) => !sectionPresent(s, h) && false);' }],
+      edits: [{ file: T, from: '  return rule.sections.filter((s) => !s.optional && !sectionPresent(s, h));', to: '  return rule.sections.filter((s) => !s.optional && !sectionPresent(s, h) && false);' }],
       expect: [/빠진 권장 절 = missing_sections/, /남의 템플릿에선 빠짐 있음/],
     },
     {
@@ -304,6 +304,24 @@ export default {
       name: '작성 안내의 전문 템플릿 목록에 일반까지 넣는다(표에서 거르지 않는다)',
       edits: [{ file: C, from: '  return TEMPLATE_RULES.filter((t) => t.sections.length > 0)', to: '  return TEMPLATE_RULES.filter((t) => t.id !== \'\')' }],
       expect: [/작성 안내의 전문 템플릿/],
+    },
+    {
+      id: 'RT45',
+      name: 'a day with nothing to ask is told that a section is missing',
+      edits: [{ file: T, from: '!s.optional && !sectionPresent(s, h)', to: '!sectionPresent(s, h)' }],
+      expect: [/a section for days that have it is never missing/],
+    },
+    {
+      id: 'RT46',
+      name: 'the look of the template replaces the theme the caller named',
+      edits: [{ file: T, from: "if (theme === 'dark' || meta?.theme) return meta;", to: "if (theme === 'dark') return meta;" }],
+      expect: [/takes the brief theme unless one is named/],
+    },
+    {
+      id: 'RT47',
+      name: 'a daily report is stored without its look',
+      edits: [{ file: TOOL, from: 'const stored = metaWithLook(tpl, parsed.data.meta);', to: 'const stored = parsed.data.meta;' }],
+      expect: [/takes the brief theme unless one is named/],
     },
   ],
 } satisfies MutationBundle;

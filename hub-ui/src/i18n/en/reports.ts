@@ -119,5 +119,13 @@ export const reports: Dict['reports'] = {
     reload: 'Reload',
     mermaidSource: 'Show diagram source',
     mermaidParseError: 'Diagram source error',
+    askDecide: 'Decides',
+    askDo: 'Does it',
+    askWhen: 'When',
+    stepDone: 'Done',
+    stepNow: 'Now',
+    stepNext: 'Next',
+    dayHour: (hour: number) => `${hour}:00`,
+    dayRange: (from: string, to: string) => `${from} – ${to}`,
   },
 };

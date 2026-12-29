@@ -146,5 +146,16 @@ export const reports = {
     mermaidSource: '그림 글 보기',
     /** mermaid 블록 — 그림 글(DSL)을 읽지 · 그리지 못함 · 원문을 그대로 보인다 */
     mermaidParseError: '그림 글 오류',
+    /** asks 블록 — 뒤에 이름 · 때가 온다: 정할 것이면 askDecide, 할 것이면 askDo */
+    askDecide: '정하는 쪽',
+    askDo: '맡은 쪽',
+    askWhen: '언제',
+    /** track 블록 — 화면 읽기 프로그램이 단계 이름 앞에 읽는 말 */
+    stepDone: '끝남',
+    stepNow: '지금',
+    stepNext: '다음',
+    /** dayline 블록 — 시각 눈금 · 이어진 일의 시작과 끝 */
+    dayHour: (hour: number) => `${hour}시`,
+    dayRange: (from: string, to: string) => `${from} ~ ${to}`,
   },
 };

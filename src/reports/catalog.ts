@@ -1,7 +1,21 @@
 // Human-readable catalog returned by list_report_templates — how an agent
 // learns what to send (block types, fields, enums, per-block samples) without
 // parsing a raw JSON schema.
-import { BADGE_KINDS, TONES, CALLOUT_KINDS, CHART_TONES, SEMANTIC_TONES, PROGRESS_TONES } from './schema';
+import {
+  ASK_KINDS,
+  BADGE_KINDS,
+  CALLOUT_KINDS,
+  CHART_TONES,
+  DAYLINE_LANE_KINDS,
+  DAYLINE_LANES_MAX,
+  DAYLINE_POINT_KINDS,
+  PROGRESS_TONES,
+  SEMANTIC_TONES,
+  TALLY_KINDS,
+  TONES,
+  TRACK_KINDS,
+  TRACK_STEPS,
+} from './schema';
 import { DEFAULT_TEMPLATE, REPORT_CATEGORIES, TEMPLATE_RULES, categoryLabel, templateRuleOf, templateText } from './templates';
 import { inKo, tr } from '../i18n';
 
@@ -44,16 +58,19 @@ export function templateSkeleton(id: string) {
       title: text.sections[s.key]?.title ?? s.key,
       ...(text.sections[s.key]?.hint ? { hint: text.sections[s.key].hint } : {}),
       ...(s.blocks ? { counts_as: s.blocks } : {}),
+      ...(s.optional ? { optional: true } : {}),
     })),
     free_sections: text.free,
+    ...(text.guide ? { guide: text.guide } : {}),
     blocks: rule.blocks,
-    look: { ...rule.look, ...(rule.themes ? { themes: rule.themes } : {}) },
+    look: { ...rule.look, themes: rule.themes },
     rules:
       rule.sections.length === 0
         ? tr`권장 절 없음 — 블록 자유 조합(경고도 없음).`
         : tr`권장 절은 이 순서로 — section 블록의 title(또는 블록의 subTitle · conclusion 의 title)에 절 이름의 낱말이 들어 있으면 있다고 봅니다(counts_as 의 블록이 있어도). ` +
           tr`빠지면 등록 응답 warnings 의 missing_sections 로 알릴 뿐 판은 그대로 들어갑니다(막지 않음) · 순서는 경고하지 않습니다. ` +
-          tr`자유 절은 권장 절 사이 어디든 · 블록을 더 넣는 것도 자유 · 겉모양(meta.theme · layout)은 기본값이 화면 기본과 같아 비워 두면 됩니다.`,
+          tr`자유 절은 권장 절 사이 어디든 · 블록을 더 넣는 것도 자유 · 겉모양(meta.theme · layout)은 비워 두면 look 의 값으로 등록됩니다` +
+          (rule.sections.some((s) => s.optional) ? tr` · optional 인 절은 그날 있을 때만 쓰고, 빠져도 알리지 않습니다.` : '.'),
   };
 }
 
@@ -94,6 +111,26 @@ export function reportCatalog() {
       { type: 'branchCompare', desc: tr`2~N열 타입 비교(A vs B). 각 열 = 톤 헤더 + 옵션 mono 태그칩(파일/함수명) + 문단 본문. cards가 균질 그리드라면 이건 대비형 나란한 열`, fields: tr`subTitle?, columns[{header, tone?, tag?, body: 문자열|문자열[]}]` },
       { type: 'defGrid', desc: tr`정의/요약 그리드 — term→value(+옵션 sub). 반응형으로 감기는 "한눈에" 스트립. hero.stats와 달리 term 주도·다중행`, fields: 'subTitle?, items[{term, value, sub?}]' },
       { type: 'spotlight', desc: tr`강조 인사이트/함정 박스 — 톤 악센트 + 리드 문단(들) + 옵션 모노 인과체인(path, →로 연결). 시각적 무게가 필요한 단 하나의 핵심 발견용. 주석은 뒤에 callout 블록을 조합(중첩 없음)`, fields: tr`title?, tone?: ${SEMANTIC_TONES.join('|')}, body: 문자열|문자열[], path?: 문자열[]` },
+      {
+        type: 'asks',
+        desc: tr`확인할 일 — 사람이 정하거나 할 일의 목록(누가 · 언제까지). 하나라도 있으면 리포트 맨 앞(hero 다음)에 둡니다`,
+        fields: tr`subTitle?, items[{question, reason?, who, when?, kind?: ${ASK_KINDS.join('|')}}] — kind: decide = 정할 것(기본) · do = 할 것 · when 을 모르면 뺍니다`,
+      },
+      {
+        type: 'track',
+        desc: tr`단계 줄 — 전체 단계 중 지금 어디인지. 단계가 넷에서 일곱일 때 머리(hero 다음)에 하나 · 단계마다 설명이 길면 railPipeline`,
+        fields: tr`title(그림이 말하는 결론 한 문장), steps[{name, desc?, kind?: ${TRACK_KINDS.join('|')}}](${TRACK_STEPS.min}~${TRACK_STEPS.max}개 · 기본 next · now 는 하나까지), note?`,
+      },
+      {
+        type: 'dayline',
+        desc: tr`하루 흐름 — 하루의 일을 시각 위에 줄로 놓습니다. 시각이 적힌 일이 여섯 건 이상일 때 · 시각을 모르는 일은 넣지 않습니다(지어내지 않음)`,
+        fields: tr`title(결론 한 문장), lanes[{name, kind?: ${DAYLINE_LANE_KINDS.join('|')}, points?[{at: "HH:MM", text, label?, kind?: ${DAYLINE_POINT_KINDS.join('|')}}], spans?[{from, to, label}]}](${DAYLINE_LANES_MAX}줄까지 · 줄마다 points 나 spans), note? — label = 그림에 보이는 짧은 글 · tick = 답을 받은 때처럼 짧은 일 · key = 하루를 가른 일`,
+      },
+      {
+        type: 'tally',
+        desc: tr`판정 묶음 — 확인한 것이 판정마다 몇 건인지. 검증 표의 줄이 다섯 이상일 때 그 표 바로 위에, 표와 같은 수로`,
+        fields: tr`title(결론 한 문장), items[{label, count, kind: ${TALLY_KINDS.join('|')}}], note? — unseen = 아직 안 봄 · na = 해당 없음`,
+      },
     ],
     enums: {
       badgeKind: BADGE_KINDS,
@@ -102,8 +139,8 @@ export function reportCatalog() {
       chartTone: CHART_TONES,
       semanticTone: SEMANTIC_TONES,
     },
-    richText: tr`설명·본문 필드(subtitle/desc/sub/text/cell/callout/conclusion/summary/detail)는 **굵게**·\`코드\`·[링크](url)(http/https/mailto)를 지원합니다. 같은 워크스페이스의 다른 리포트는 "리포트 #<번호>" 로 적으면 대시보드가 저절로 링크로 바꿉니다(글을 따로 달려면 [글](#/reports/<번호>) · 내려받은 파일에서는 평문). 짧은 라벨(title/subTitle/name/label/eyebrow/badge/표 columns 등)은 **굵게**·\`코드\` 두 가지만 — 링크·목록·제목 기호는 글자 그대로(줄 앞 "1." 이 번호 목록으로 먹히지 않게). 차트 글(series name·xLabels·축)은 표시자를 뺀 평문. 그 외 마크업·위험 스킴은 보안상 무력화. 여러 줄 코드/명령은 code 블록을 쓰세요(content는 그대로 출력).`,
-    meta: tr`meta(선택): { tag?, date?, footer?, layout?, theme? }. layout="full"(기본, 좌측 nav 사이드바) | "plain"(사이드바 없는 중앙정렬 문서형 — 짧거나 읽기 중심 리포트). theme="dark"(기본, 다크 대시보드) | "paper"(라이트 에디토리얼 — 모눈 배경·세리프 제목·네이비 악센트). layout×theme은 직교라 자유 조합(예: plain+paper=문서형 라이트). plain은 제목·푸터가 상/하단 인라인으로 표시됩니다.`,
+    richText: tr`설명·본문 필드(subtitle/desc/sub/text/cell/callout/conclusion/summary/detail/question/reason/note)는 **굵게**·\`코드\`·[링크](url)(http/https/mailto)를 지원합니다. 같은 워크스페이스의 다른 리포트는 "리포트 #<번호>" 로 적으면 대시보드가 저절로 링크로 바꿉니다(글을 따로 달려면 [글](#/reports/<번호>) · 내려받은 파일에서는 평문). 짧은 라벨(title/subTitle/name/label/eyebrow/badge/표 columns 등)은 **굵게**·\`코드\` 두 가지만 — 링크·목록·제목 기호는 글자 그대로(줄 앞 "1." 이 번호 목록으로 먹히지 않게). 차트 글(series name·xLabels·축)은 표시자를 뺀 평문. 그 외 마크업·위험 스킴은 보안상 무력화. 여러 줄 코드/명령은 code 블록을 쓰세요(content는 그대로 출력).`,
+    meta: tr`meta(선택): { tag?, date?, footer?, layout?, theme? }. layout="full"(기본, 좌측 nav 사이드바) | "plain"(사이드바 없는 중앙정렬 문서형 — 짧거나 읽기 중심 리포트). theme="dark"(기본, 다크 대시보드) | "paper"(라이트 에디토리얼 — 모눈 배경·세리프 제목·네이비 악센트) | "brief"(결론과 확인할 일이 먼저 보이는 모양 — 어둡게 시작하고 읽는 사람이 밝기를 바꿈). layout×theme은 직교라 자유 조합(예: plain+paper=문서형 라이트). plain은 제목·푸터가 상/하단 인라인으로 표시됩니다.`,
     imageUpload:
       tr`image 블록은 2단계입니다(블록 JSON에 바이트 금지). ` +
       tr`(1) 이미지 바이트를 REST로 업로드: \`curl -s -X POST --data-binary @shot.png -H "Content-Type: image/png" {hub_rest}/images\`(HTTPS 허브면 \`--cacert "$NODE_EXTRA_CA_CERTS"\` 를 붙인다 — 허브 인증서) → 응답 \`{ image_id, mime, width, height }\`. ` +
@@ -152,6 +189,18 @@ export function reportCatalog() {
       { type: 'branchCompare', subTitle: tr`방문수 → 두 갈래`, columns: [{ header: tr`🎯 착수`, tone: 'accent', tag: 'sample_action(visits, τ)', body: tr`실제 둘 수. visit 가중 샘플.` }, { header: tr`📚 학습 타깃`, tone: 'good', tag: 'temperature_distribution', body: tr`mcts_probs — NN이 배울 분포.` }] },
       { type: 'defGrid', subTitle: tr`한눈에`, items: [{ term: tr`최종 착수`, value: tr`MCTS 방문수`, sub: tr`NN은 prior·value` }, { term: tr`후보 확장`, value: 'Dirichlet', sub: '60% policy + 40% noise' }] },
       { type: 'spotlight', title: tr`⭐ fumble — 승부처의 함정`, tone: 'danger', body: [tr`다양성이 승부처에서 최선수를 흐트러뜨리면 **패착**이 된다.`], path: [tr`Stepped target_temp=1.0 → 승부처도 visit 비례`, tr`+ Dirichlet가 최선수 외 수를 후보로`, tr`→ mcts_probs에 **다른 수**가 섞임`, tr`→ NN이 오염된 prior 학습`, tr`→ 실전 fumble → 배포 패배`] },
+      { type: 'asks', items: [{ question: tr`새 결제 화면을 언제 배포할까요?`, reason: tr`시험이 통과하면 언제든 됩니다.`, who: tr`사용자`, when: tr`이번 주 안` }, { question: tr`시험용 카드 받기`, who: tr`사용자`, kind: 'do' }] },
+      { type: 'track', title: tr`네 단계 중 둘을 마쳤고, 지금은 스테이징 시험입니다.`, steps: [{ name: tr`설계`, kind: 'done' }, { name: tr`구현`, desc: tr`오늘 11:40`, kind: 'done' }, { name: tr`스테이징 시험`, desc: tr`내일`, kind: 'now' }, { name: tr`배포`, desc: tr`날짜 미정` }] },
+      {
+        type: 'dayline',
+        title: tr`11:40 에 문구를 정한 뒤, 고침 둘이 오후에 들어갔습니다.`,
+        lanes: [
+          { name: tr`사용자 답`, kind: 'tick', points: [{ at: '09:12', text: tr`범위 확인` }, { at: '11:40', text: tr`오류 문구 정함`, label: tr`문구 정함`, kind: 'key' }] },
+          { name: tr`들어간 변경`, points: [{ at: '13:10', text: tr`오류 문구 12개`, label: '#121' }, { at: '16:05', text: tr`목록 빨라짐`, label: '#123' }] },
+          { name: tr`환불 화면`, spans: [{ from: '15:10', to: '17:20', label: tr`만드는 중` }] },
+        ],
+      },
+      { type: 'tally', title: tr`다섯 가지 중 둘은 아직 아무도 보지 않았습니다.`, items: [{ label: tr`통과`, count: 2, kind: 'pass' }, { label: tr`일부`, count: 1, kind: 'partial' }, { label: tr`안 봄`, count: 2, kind: 'unseen' }] },
     ],
   };
 }

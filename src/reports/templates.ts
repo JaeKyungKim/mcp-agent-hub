@@ -21,6 +21,7 @@
 //   · 블록이 곧 절인 것: 한눈에 = hero · 맺음 = conclusion · 구성도 = mermaid · 절차 = code(어디에 있든).
 // 다시 재는 법: 라이브 DB 사본 + 어림 분류표로 이 파일의 `sectionPresent` 를 돌린다(분류표는 다른 팀 문서 이름이 들어 저장소 밖 · 소유자 로컬).
 import { tr } from '../i18n';
+import type { ReportTheme } from './schema';
 
 export const REPORT_CATEGORIES = ['report', 'plan', 'design', 'ops', 'general'] as const;
 export type ReportCategory = (typeof REPORT_CATEGORIES)[number];
@@ -40,6 +41,8 @@ export interface SectionRule {
   ko: readonly string[];
   /** 영어 낱말 · 구 — 소문자 · 낱말 머리에서 맞춘다(enForm) */
   en: readonly string[];
+  /** Only on a day that has it (nothing to ask, nothing went wrong): named in the skeleton, never reported as missing. */
+  optional?: boolean;
 }
 
 export interface TemplateRule {
@@ -49,10 +52,10 @@ export interface TemplateRule {
   sections: readonly SectionRule[];
   /** 주로 쓰는 블록(뼈대 응답에 싣는다 · 강제 아님) */
   blocks: readonly string[];
-  /** 겉모양 기본값 — 지금 화면 기본값(dark · full)과 같다(meta 를 채우지 않는다 · 뼈대 응답에 밝힌다) */
-  look: { theme: 'dark' | 'paper'; layout: 'full' | 'plain' };
-  /** 고를 수 있는 다른 테마(개발 기획서 = paper) */
-  themes?: readonly ('dark' | 'paper')[];
+  /** 겉모양 기본값 — dark · full 은 화면 기본값이라 meta 를 채우지 않는다 · 다른 테마면 register_report 가 채운다(metaWithLook) */
+  look: { theme: ReportTheme; layout: 'full' | 'plain' };
+  /** 고를 수 있는 테마 */
+  themes: readonly ReportTheme[];
 }
 
 // ── 절 사전(12-03 소유자 "큰 뼈대인 템플릿만 독립 · 안의 요소는 공유") ─────────────────────────────────────────────────
@@ -64,13 +67,17 @@ export interface TemplateRule {
 //   · ⛔ 템플릿 안에서 절을 따로 적지 마라(같은 뜻이 두 벌이 되면 낱말이 갈라진다) — 시험이 "모든 절 = 사전의 그 객체"를 본다.
 const SECTION_DEFS = {
   overview: { blocks: ['hero'], ko: ['한눈에', '요약', '개요'], en: ['at a glance', 'overview', 'summary', 'tldr', 'tl dr'] },
-  // 데일리 리포트
+  // 데일리 리포트 — 옛 절 이름(정한 것 · 사용자 결정 · 다음)도 같은 절을 채운다 · 옛 "새로 안 것" · "남은 것" 은 자유 절
+  asks: { blocks: ['asks'], optional: true, ko: ['확인할일', '확인이필요', '확인필요'], en: ['needs an answer', 'to confirm', 'open question'] },
   done: { ko: ['오늘한일', '한일', '오늘작업', '오늘의작업', '작업내역', '진행한일', '한작업'], en: ['done', 'did', 'completed', 'what we did', 'work done'] },
-  decided: { ko: ['정한것', '결정한것', '정함', '결정사항'], en: ['decided', 'decisions made'] },
-  user_decisions: { ko: ['사용자결정', '사용자가정한', '사용자의결정', '소유자결정', '소유자가정한', '소유자의결정'], en: ['user decision', 'owner decision'] },
-  learned: { ko: ['새로안것', '새로알게', '배운것', '배운점', '알게된것', '발견'], en: ['learned', 'learnt', 'findings', 'lessons'] },
-  remaining: { ko: ['남은것', '남은일', '남은작업', '남은과제', '미완', '잔여'], en: ['remaining', 'left', 'open items', 'outstanding'] },
+  problems: { optional: true, ko: ['문제와조치', '문제', '장애'], en: ['problem', 'issue', 'incident'] },
+  checks: { blocks: ['tally'], optional: true, ko: ['검증', '시험', '확인한것'], en: ['verification', 'checks', 'tests'] },
+  decided: {
+    ko: ['결정기록', '정한것', '결정한것', '정함', '결정사항', '사용자결정', '사용자가정한', '사용자의결정', '소유자결정', '소유자가정한', '소유자의결정'],
+    en: ['decision log', 'decided', 'decisions made', 'user decision', 'owner decision'],
+  },
   next: { ko: ['다음', '내일'], en: ['next', 'tomorrow'] },
+  appendix: { optional: true, ko: ['부록', '첨부'], en: ['appendix', 'attachment'] },
   // 스크럼 문서
   last_day: { ko: ['지난작업일', '직전결과', '지난작업', '지난근무일', '어제', '전날', '지난번'], en: ['yesterday', 'last workday', 'last work day', 'last day', 'previous'] },
   // 맨 '오늘' 은 넣지 않는다 — "오늘 밖 사용자 몫"(오늘 할 일이 아님)이 채운다 · 대신 "오늘 (11-17) 예상 작업" 꼴(날짜가 끼는)을 예상작업으로
@@ -115,9 +122,10 @@ export const TEMPLATE_RULES: readonly TemplateRule[] = [
   {
     id: 'daily-report',
     category: 'report',
-    sections: pick('overview', 'done', 'decided', 'user_decisions', 'learned', 'remaining', 'next'),
-    blocks: ['hero', 'table', 'bullets', 'callout', 'conclusion'],
-    look: { theme: 'dark', layout: 'full' },
+    sections: pick('overview', 'asks', 'done', 'problems', 'checks', 'decided', 'next', 'appendix'),
+    blocks: ['hero', 'track', 'asks', 'dayline', 'table', 'tally', 'disclosure'],
+    look: { theme: 'brief', layout: 'full' },
+    themes: ['brief', 'dark'],
   },
   {
     id: 'daily-scrum',
@@ -125,6 +133,7 @@ export const TEMPLATE_RULES: readonly TemplateRule[] = [
     sections: pick('overview', 'last_day', 'today', 'waiting', 'blocked', 'decisions', 'order_notes'),
     blocks: ['hero', 'bullets', 'table', 'callout', 'railPipeline', 'conclusion'],
     look: { theme: 'dark', layout: 'full' },
+    themes: ['dark', 'brief'],
   },
   {
     id: 'dev-plan',
@@ -132,7 +141,7 @@ export const TEMPLATE_RULES: readonly TemplateRule[] = [
     sections: pick('overview', 'background', 'scope', 'decisions', 'phases', 'risks', 'impact', 'closing'),
     blocks: ['hero', 'table', 'railPipeline', 'callout', 'conclusion'],
     look: { theme: 'dark', layout: 'full' },
-    themes: ['dark', 'paper'],
+    themes: ['dark', 'paper', 'brief'],
   },
   {
     id: 'architecture',
@@ -140,6 +149,7 @@ export const TEMPLATE_RULES: readonly TemplateRule[] = [
     sections: pick('overview', 'diagram', 'components', 'flow', 'rationale', 'limits', 'evidence'),
     blocks: ['defGrid', 'mermaid', 'table', 'disclosure', 'conclusion'],
     look: { theme: 'dark', layout: 'full' },
+    themes: ['dark', 'brief'],
   },
   // 변경 미리보기(12-03 소유자 견본 HTML) — 아직 아무것도 바꾸지 않은 때 · 사람이 명령을 따라 하는 안내라 운영/안내
   {
@@ -148,10 +158,10 @@ export const TEMPLATE_RULES: readonly TemplateRule[] = [
     sections: pick('overview', 'current', 'decisions', 'after', 'steps', 'risks', 'phases', 'scope'),
     blocks: ['hero', 'railPipeline', 'table', 'code', 'bullets', 'callout', 'image'],
     look: { theme: 'dark', layout: 'full' },
-    themes: ['dark', 'paper'],
+    themes: ['dark', 'paper', 'brief'],
   },
   // 일반 — 지금 그대로(자유 조합 · 권장 절 없음 · 옛 문서의 시작점)
-  { id: DEFAULT_TEMPLATE, category: GENERAL_CATEGORY, sections: [], blocks: [], look: { theme: 'dark', layout: 'full' }, themes: ['dark', 'paper'] },
+  { id: DEFAULT_TEMPLATE, category: GENERAL_CATEGORY, sections: [], blocks: [], look: { theme: 'dark', layout: 'full' }, themes: ['dark', 'paper', 'brief'] },
 ];
 
 const RULES = new Map(TEMPLATE_RULES.map((t) => [t.id, t]));
@@ -166,6 +176,15 @@ export function isKnownTemplate(id: string | null | undefined): boolean {
 /** 템플릿 → 대분류 기본값 · 목록 밖 값 = 일반 */
 export function categoryOfTemplate(id: string | null | undefined): ReportCategory {
   return templateRuleOf(id)?.category ?? GENERAL_CATEGORY;
+}
+/**
+ * The meta a new report is stored with: a template whose look is not the plain default ('dark') passes its theme on when the caller
+ * names none. The theme is kept with the version, so old versions and other templates look as they did.
+ */
+export function metaWithLook<M extends { theme?: ReportTheme }>(template: string, meta: M | undefined): M | { theme: ReportTheme } | undefined {
+  const theme = templateRuleOf(template)?.look.theme ?? 'dark';
+  if (theme === 'dark' || meta?.theme) return meta;
+  return { ...meta, theme };
 }
 export function isCategory(c: unknown): c is ReportCategory {
   return typeof c === 'string' && (REPORT_CATEGORIES as readonly string[]).includes(c);
@@ -206,12 +225,12 @@ export function sectionPresent(rule: SectionRule, h: ReturnType<typeof headingsO
   return en.some((w) => h.en.some((t) => t.includes(w)));
 }
 
-/** 빠진 권장 절(순서대로) — 목록 밖 템플릿 · 권장 절 없는 템플릿(일반)은 빈 배열 */
+/** 빠진 권장 절(순서대로 · optional 은 빼고) — 목록 밖 템플릿 · 권장 절 없는 템플릿(일반)은 빈 배열 */
 export function missingSections(template: string | null | undefined, blocks: readonly unknown[]): SectionRule[] {
   const rule = templateRuleOf(template);
   if (!rule || rule.sections.length === 0) return [];
   const h = headingsOf(blocks);
-  return rule.sections.filter((s) => !sectionPresent(s, h));
+  return rule.sections.filter((s) => !s.optional && !sectionPresent(s, h));
 }
 
 // ── 글(부를 때마다 — 그때 언어) ───────────────────────────────────────────────────────────────────────────────
@@ -237,6 +256,8 @@ export interface TemplateText {
   sections: Record<string, { title: string; hint?: string }>;
   /** 자유 절의 예(권장 절 사이 어디든 · 빠져도 경고 없음) */
   free: string | null;
+  /** How to write this kind of report, line by line */
+  guide?: string[];
 }
 
 /** 절의 기본 이름(그때 언어) — 사전의 key 마다 하나 · 템플릿이 덮어쓰지 않으면 이 이름 */
@@ -244,11 +265,12 @@ function sectionTitles(): Record<SectionKey, string> {
   return {
     overview: tr`한눈에`,
     done: tr`오늘 한 일`,
-    decided: tr`정한 것`,
-    user_decisions: tr`사용자 결정`,
-    learned: tr`새로 안 것`,
-    remaining: tr`남은 것`,
-    next: tr`다음`,
+    asks: tr`확인할 일`,
+    problems: tr`문제와 조치`,
+    checks: tr`검증`,
+    decided: tr`결정 기록`,
+    next: tr`다음 할 일`,
+    appendix: tr`부록`,
     last_day: tr`지난 작업일`,
     today: tr`오늘 할 일`,
     waiting: tr`기다리는 것`,
@@ -290,13 +312,23 @@ export function templateText(id: string): TemplateText | null {
     case 'daily-report':
       return {
         title: tr`데일리 리포트`,
-        description: tr`하루를 마치며 쓰는 보고 — 한 일 · 정한 것 · 사용자 결정 · 새로 안 것 · 남은 것 · 다음(저녁 · 스크럼 문서와 짝).`,
+        description: tr`하루를 마치며 쓰는 보고 — 결론 → 확인할 일 → 한 일 · 문제 · 검증 · 결정 · 다음(저녁 · 스크럼 문서와 짝).`,
         sections: sectionsText(id, {
-          overview,
-          decided: { hint: tr`맡은 범위 안에서 정한 것` },
-          user_decisions: { hint: tr`사용자가 정한 것 · 말 그대로` },
+          overview: { hint: tr`hero 블록 — subtitle 의 첫 문장이 오늘의 결론(**굵게**) · stats 는 넷까지 · 단계가 넷에서 일곱인 일이면 바로 뒤에 track` },
+          asks: { hint: tr`asks 블록 — 사람이 정하거나 할 일 · 누가 · 언제까지(모르면 뺌) · 답이 없으면 무엇이 멈추는지` },
+          done: { hint: tr`table — 한 일 · 무엇이 달라졌나 · 번호 · 상태, 중요한 차례로 · 시각이 적힌 일이 여섯 건 이상이면 위에 dayline` },
+          problems: { hint: tr`무엇이 잘못됐고 · 어떻게 했고 · 무엇이 남았나` },
+          checks: { hint: tr`table — 본 것 · 결과 · 판정(안 본 것도 적는다) · 줄이 다섯 이상이면 위에 tally, 표와 같은 수로` },
+          decided: { hint: tr`무엇을 · 누가 · 까닭 · 사용자가 정한 것은 말 그대로` },
+          next: { hint: tr`무엇을 · 누가 · 언제` },
+          appendix: { hint: tr`disclosure — 커밋 · 명령 · 긴 목록처럼 찾아볼 것` },
         }),
-        free: tr`팀 고유 절(트랙 · 값 · 대조에서 잡은 것 · 다시 재는 법 · 배포 대기열 등)`,
+        free: tr`팀 고유 절(트랙 · 값 · 새로 안 것 · 다시 재는 법 · 배포 대기열 등)`,
+        guide: [
+          tr`읽는 사람은 앞 문서를 보지 않았다 — 결론과 확인할 일은 줄임말 · 번호 없이도 뜻이 통하는 문장으로.`,
+          tr`그래픽(track · dayline · tally · chart · progress)은 한 리포트에 넷까지, 실제 값이 있을 때만 — 모르는 시각 · 수는 지어내지 않고 그 그림을 뺀다.`,
+          tr`그래픽의 title 은 이름표가 아니라 그림이 말하는 한 문장("검증 결과"가 아니라 "다섯 중 둘은 아직 안 봤습니다").`,
+        ],
       };
     case 'daily-scrum':
       return {

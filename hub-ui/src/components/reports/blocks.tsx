@@ -6,6 +6,7 @@ import Md from './Md';
 import Label from './Label';
 import { labelText } from './labelParts';
 import { highlightLang } from './codeHighlight';
+import { Asks, Dayline, Tally, Track, type AsksBlock, type DaylineBlock, type TallyBlock, type TrackBlock } from './BriefBlocks';
 import { t } from '../../i18n';
 import { noteChunkError } from '../../frame/newBuild';
 
@@ -154,7 +155,11 @@ export type Block =
   | RailPipelineBlock
   | BranchCompareBlock
   | DefGridBlock
-  | SpotlightBlock;
+  | SpotlightBlock
+  | AsksBlock
+  | TrackBlock
+  | DaylineBlock
+  | TallyBlock;
 
 // ─── image data resolution ────────────────────────────────
 // The image block carries only a `ref` (image_id); the bytes live server-side. To
@@ -204,9 +209,12 @@ const CALLOUT: Record<string, { box: string; icon: string }> = {
 };
 
 // ─── blocks ───────────────────────────────────────────────
+/** The subtitle opens with a bold sentence — the conclusion, which the brief theme shows as the largest text (briefCss.ts) */
+const hasLead = (subtitle?: string): boolean => /^\s*\*\*[^*\s]/.test(subtitle ?? '');
+
 function Hero({ b }: { b: HeroBlock }) {
   return (
-    <div className="hero">
+    <div className={hasLead(b.subtitle) ? 'hero has-lead' : 'hero'}>
       {b.eyebrow && (
         <div className="hero-eyebrow">
           <Label>{b.eyebrow}</Label>
@@ -396,7 +404,7 @@ function Table({ b }: { b: TableBlock }) {
             return (
               <tr key={i} className={semToneCls(tone)}>
                 {cells.map((cell, j) => (
-                  <td key={j}>
+                  <td key={j} data-col={b.columns[j] === undefined ? undefined : labelText(b.columns[j])}>
                     <CellView c={cell} />
                   </td>
                 ))}
@@ -703,8 +711,7 @@ const CHART_HEX: Record<ChartTone, string> = {
   muted: '#64748b',
 };
 const isChartTone = (t: string | undefined): t is ChartTone => !!t && t in CHART_HEX;
-const chartColor = (tone: string | undefined, i: number): string =>
-  CHART_HEX[isChartTone(tone) ? tone : CHART_PALETTE[i % CHART_PALETTE.length]];
+const chartTone = (tone: string | undefined, i: number): ChartTone => (isChartTone(tone) ? tone : CHART_PALETTE[i % CHART_PALETTE.length]);
 
 const fmtNum = (v: number): string => {
   if (!Number.isFinite(v)) return '';
@@ -776,7 +783,7 @@ function Chart({ b }: { b: ChartBlock }) {
 
   // legend wraps greedily into rows (SVG has no auto-flow).
   const estW = (name: string) => 20 + name.length * 6.6 + 16;
-  const legendRows: { name: string; color: string; w: number }[][] = [[]];
+  const legendRows: { name: string; tone: ChartTone; w: number }[][] = [[]];
   let rowW = 0;
   series.forEach((s, i) => {
     const w = estW(s.name);
@@ -785,7 +792,7 @@ function Chart({ b }: { b: ChartBlock }) {
       legendRows.push([]);
       rowW = 0;
     }
-    legendRows[legendRows.length - 1].push({ name: s.name, color: chartColor(s.tone, i), w });
+    legendRows[legendRows.length - 1].push({ name: s.name, tone: chartTone(s.tone, i), w });
     rowW += w;
   });
   const legendH = showLegend ? legendRows.length * 18 + 8 : 0;
@@ -845,10 +852,11 @@ function Chart({ b }: { b: ChartBlock }) {
           {/* series */}
           {b.kind === 'line'
             ? series.map((s, si) => {
-                const color = chartColor(s.tone, si);
+                const tone = chartTone(s.tone, si);
+                const color = CHART_HEX[tone];
                 const pts = s.data.map((v, i) => `${xAt(i)},${yPos(v)}`).join(' ');
                 return (
-                  <g key={`s${si}`}>
+                  <g key={`s${si}`} data-tone={tone}>
                     <polyline className="chart-line" points={pts} stroke={color} />
                     {s.data.map((v, i) => (
                       <circle key={i} className="chart-dot" cx={xAt(i)} cy={yPos(v)} r={2.6} fill={color} />
@@ -867,7 +875,8 @@ function Chart({ b }: { b: ChartBlock }) {
                       y={Math.min(yPos(v), baseY)}
                       width={Math.max(1, barW - 2)}
                       height={Math.abs(yPos(v) - baseY)}
-                      fill={chartColor(s.tone, si)}
+                      fill={CHART_HEX[chartTone(s.tone, si)]}
+                      data-tone={chartTone(s.tone, si)}
                     />
                   );
                 }),
@@ -875,11 +884,12 @@ function Chart({ b }: { b: ChartBlock }) {
 
           {/* reference lines (dashed) */}
           {refs.map((r, i) => {
-            const color = chartColor(r.tone ?? 'muted', 0);
+            const tone = chartTone(r.tone ?? 'muted', 0);
+            const color = CHART_HEX[tone];
             if (r.axis === 'y') {
               const y = yPos(r.value);
               return (
-                <g key={`r${i}`}>
+                <g key={`r${i}`} data-tone={tone}>
                   <line className="chart-refline" x1={ML} y1={y} x2={ML + plotW} y2={y} stroke={color} />
                   {r.label && (
                     <text className="chart-reflabel" x={ML + plotW - 4} y={y - 4} textAnchor="end" fill={color}>
@@ -891,7 +901,7 @@ function Chart({ b }: { b: ChartBlock }) {
             }
             const x = xAt(r.value);
             return (
-              <g key={`r${i}`}>
+              <g key={`r${i}`} data-tone={tone}>
                 <line className="chart-refline" x1={x} y1={MT} x2={x} y2={plotBottom} stroke={color} />
                 {r.label && (
                   <text className="chart-reflabel" x={x + 4} y={MT + 10} textAnchor="start" fill={color}>
@@ -936,8 +946,8 @@ function Chart({ b }: { b: ChartBlock }) {
                     const ix = x;
                     x += it.w;
                     return (
-                      <g key={ii}>
-                        <rect className="chart-legend-swatch" x={ix} y={y - 8} width={12} height={12} fill={it.color} />
+                      <g key={ii} data-tone={it.tone}>
+                        <rect className="chart-legend-swatch" x={ix} y={y - 8} width={12} height={12} fill={CHART_HEX[it.tone]} />
                         <text className="chart-legend-text" x={ix + 18} y={y + 2}>
                           {it.name}
                         </text>
@@ -1161,6 +1171,14 @@ export function BlockNode({ block }: { block: Block }) {
       return <DefGrid b={block} />;
     case 'spotlight':
       return <Spotlight b={block} />;
+    case 'asks':
+      return <Asks b={block} />;
+    case 'track':
+      return <Track b={block} />;
+    case 'dayline':
+      return <Dayline b={block} />;
+    case 'tally':
+      return <Tally b={block} />;
     default:
       return null;
   }

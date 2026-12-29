@@ -191,6 +191,7 @@ export function registerUpdateReportBlocks(server: McpServer) {
           only: touched,
           readLimit: REPORT_SAFE_CHARS,
           template: { id: latest.template, given: false, base: base.blocks },
+          theme: parsed.data.meta?.theme,
         });
         const scan = reportScanFields(newTitle !== latest.title ? newTitle : undefined, blocks, meta ?? null, touched);
         return { ok: true, id: ins.row.id, ins, applied: res.applied, blocks: blocks.length, lint, scan };

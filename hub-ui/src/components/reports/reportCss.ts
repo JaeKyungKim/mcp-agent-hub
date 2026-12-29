@@ -8,6 +8,9 @@
 //   2. download    — inlined into the self-contained .html export.
 // The original fixed sidebar becomes a sticky flex column so the report embeds
 // cleanly inside a scroll container (and still works standalone).
+// The "brief" theme and the four blocks that came with it are in ./briefCss, appended at the end.
+import { BRIEF_BLOCKS_CSS, BRIEF_THEME_CSS } from './briefCss';
+
 export const REPORT_CSS = `
 .report-root {
   --bg:        #0b0f1a;
@@ -907,4 +910,4 @@ export const REPORT_CSS = `
 .report-root.paper .data-table tbody tr:hover td { background: rgba(0,0,0,0.025); }
 .report-root.paper details.disclosure > summary.disclosure-summary:hover { background: rgba(0,0,0,0.02); color: var(--accent); }
 .report-root.paper .card:hover { border-color: var(--accent); }
-`;
+${BRIEF_BLOCKS_CSS}${BRIEF_THEME_CSS}`;

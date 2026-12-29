@@ -3,6 +3,7 @@
 // (blocks: array) so the manifest's JSON-Schema export doesn't have to encode a
 // recursive union. Agents learn the real shape from list_report_templates.
 import { z } from 'zod';
+import { tr } from '../i18n';
 
 export const BADGE_KINDS = [
   'done',
@@ -32,6 +33,16 @@ export const CHART_TONES = ['teal', 'green', 'yellow', 'red', 'purple', 'muted']
 // four status colors and not the series palette. Exported for the same reason as
 // the others: the catalog must DERIVE its enum text, never re-type it.
 export const PROGRESS_TONES = ['teal', 'yellow', 'red', 'muted'] as const;
+// Visual skins (meta.theme). A report without one is 'dark'.
+export const THEMES = ['dark', 'paper', 'brief'] as const;
+export type ReportTheme = (typeof THEMES)[number];
+// What an item of the four "brief" blocks is. The field is always called `kind`: its value is a rendering instruction, and
+// that name is already left out of the search index and of the text checks (src/search/chunk.ts, lint.ts).
+export const ASK_KINDS = ['decide', 'do'] as const;
+export const TRACK_KINDS = ['done', 'now', 'next'] as const;
+export const DAYLINE_LANE_KINDS = ['dot', 'tick'] as const;
+export const DAYLINE_POINT_KINDS = ['plain', 'key'] as const;
+export const TALLY_KINDS = ['pass', 'partial', 'fail', 'unseen', 'na'] as const;
 
 const badge = z.object({ text: z.string(), kind: z.enum(BADGE_KINDS) });
 const cell = z.union([
@@ -255,6 +266,92 @@ const spotlight = z.object({
   body: z.union([z.string(), z.array(z.string())]),
   path: z.array(z.string()).optional(),
 });
+// ─── The blocks of the "brief" look ───────────
+// What a reader needs before the details: what they have to answer, where the work stands, how the day went, and how much
+// nobody has looked at yet. Structured data only, drawn without scripts, so a downloaded file and a print show the same.
+// In track · dayline · tally, `title` is the one sentence the picture says, not a label.
+
+const text1 = z.string().trim().min(1);
+
+// asks: what a person has to decide (or do) — who, and by when.
+const asks = z.object({
+  type: z.literal('asks'),
+  subTitle: z.string().optional(),
+  items: z
+    .array(
+      z.object({
+        question: text1,
+        reason: z.string().optional(),
+        who: text1,
+        when: z.string().optional(),
+        kind: z.enum(ASK_KINDS).optional(), // default 'decide'
+      }),
+    )
+    .min(1),
+});
+
+// track: the steps of the whole work and the one it is at now.
+export const TRACK_STEPS = { min: 2, max: 10 } as const;
+const track = z
+  .object({
+    type: z.literal('track'),
+    title: text1,
+    steps: z
+      .array(z.object({ name: text1, desc: z.string().optional(), kind: z.enum(TRACK_KINDS).optional() })) // default 'next'
+      .min(TRACK_STEPS.min)
+      .max(TRACK_STEPS.max),
+    note: z.string().optional(),
+  })
+  .superRefine((b, ctx) => {
+    if (b.steps.filter((s) => s.kind === 'now').length > 1)
+      ctx.addIssue({ code: 'custom', path: ['steps'], message: tr`지금 하는 단계(kind=now)는 하나만 둡니다.` });
+  });
+
+// dayline: one day's events on a clock, in lanes. The hours it spans come from the events, so there is no range to get wrong.
+const clock = z.string().regex(/^(?:(?:[01]?\d|2[0-3]):[0-5]\d|24:00)$/, { error: () => tr`시각은 하루 안의 HH:MM 입니다(00:00 ~ 24:00).` });
+/** Minutes since midnight of an 'HH:MM' that passed the schema */
+export const clockMinutes = (t: string): number => {
+  const [h, m] = t.split(':');
+  return Number(h) * 60 + Number(m);
+};
+export const DAYLINE_LANES_MAX = 6;
+const dayline = z.object({
+  type: z.literal('dayline'),
+  title: text1,
+  lanes: z
+    .array(
+      z
+        .object({
+          name: text1,
+          kind: z.enum(DAYLINE_LANE_KINDS).optional(), // default 'dot'
+          points: z.array(z.object({ at: clock, text: text1, label: z.string().optional(), kind: z.enum(DAYLINE_POINT_KINDS).optional() })).optional(),
+          spans: z.array(z.object({ from: clock, to: clock, label: text1 })).optional(),
+        })
+        .superRefine((l, ctx) => {
+          if (!l.points?.length && !l.spans?.length)
+            ctx.addIssue({ code: 'custom', path: ['points'], message: tr`줄마다 points 나 spans 가 하나는 있어야 합니다 — 시각을 모르는 일은 그리지 않습니다.` });
+          l.spans?.forEach((s, i) => {
+            if (clockMinutes(s.from) >= clockMinutes(s.to)) ctx.addIssue({ code: 'custom', path: ['spans', i, 'to'], message: tr`to 는 from 보다 뒤여야 합니다.` });
+          });
+        }),
+    )
+    .min(1)
+    .max(DAYLINE_LANES_MAX),
+  note: z.string().optional(),
+});
+
+// tally: how many checks ended in which verdict — the same numbers as the table it stands above.
+const tally = z
+  .object({
+    type: z.literal('tally'),
+    title: text1,
+    items: z.array(z.object({ label: text1, count: z.number().int().min(0), kind: z.enum(TALLY_KINDS) })).min(1),
+    note: z.string().optional(),
+  })
+  .superRefine((b, ctx) => {
+    if (!b.items.some((i) => i.count > 0)) ctx.addIssue({ code: 'custom', path: ['items'], message: tr`count 가 모두 0 이면 그릴 것이 없습니다.` });
+  });
+
 const section = z.object({
   type: z.literal('section'),
   num: z.string().optional(),
@@ -285,6 +382,10 @@ export const blockSchema: z.ZodTypeAny = z.discriminatedUnion('type', [
   branchCompare,
   defGrid,
   spotlight,
+  asks,
+  track,
+  dayline,
+  tally,
 ]);
 
 export const reportDataSchema = z.object({
@@ -298,9 +399,10 @@ export const reportDataSchema = z.object({
       footer: z.string().optional(),
       layout: z.enum(['full', 'plain']).optional(),
       // Visual skin, orthogonal to layout: 'dark' (default dashboard) | 'paper'
-      // (light editorial — graph-paper ground, serif headings). Composes with either
-      // layout. An invalid theme is rejected at register_report.
-      theme: z.enum(['dark', 'paper']).optional(),
+      // (light editorial — graph-paper ground, serif headings) | 'brief' (conclusion and
+      // open questions first; the reader switches between dark and light). Composes with
+      // either layout. An invalid theme is rejected at register_report.
+      theme: z.enum(THEMES).optional(),
     })
     .passthrough()
     .optional(),

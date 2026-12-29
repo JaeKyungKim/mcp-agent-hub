@@ -147,6 +147,8 @@ function runTests(root: string, tests: string[], timeoutS: number, patterns: str
   //    제 시험을 돌리지 않고 부모 시험기에 보고하는 꼴로 0.1초 만에 종료 0 — 모든 돌연변이가 "놓침"이 됐다(10-28 실측).
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
+  // Dashboard component tests (.tsx) need the dashboard's JSX settings — with the root tsconfig they stop at "React is not defined".
+  if (tests.every((f) => f.startsWith('hub-ui/') && f.endsWith('.tsx'))) env.TSX_TSCONFIG_PATH = join(root, 'hub-ui', 'tsconfig.app.json');
   return new Promise((done) => {
     const child = spawn(process.execPath, args, {
       cwd: root,

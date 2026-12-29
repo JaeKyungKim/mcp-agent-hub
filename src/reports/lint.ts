@@ -13,11 +13,18 @@
 //     되풀이하지 않는다 — 옮긴 블록 규칙과 같은 결).
 
 import type { SecretWarning } from '../util/secret-shapes';
+import type { ReportTheme } from './schema';
 import { TEMPLATE_IDS, isKnownTemplate, missingSections, templateText } from './templates';
 import { tr } from '../i18n';
 
 export const LONG_TITLE_CHARS = 300;
 export const MAX_WARNINGS = 20;
+/**
+ * How long a text may get in the "brief" look before it stops being read at a glance (characters of Korean; text without Hangul or
+ * Han may be twice as long). Told, never refused: most reports went over at least one of these when the look was planned.
+ */
+export const BRIEF_LIMITS = { title: 40, subtitle: 130, section: 20, stat: 30, cell: 110 } as const;
+type BriefText = keyof typeof BRIEF_LIMITS;
 
 export interface ReportWarning {
   code:
@@ -28,7 +35,9 @@ export interface ReportWarning {
     | 'long_title'
     | 'block_too_large_to_read'
     | 'unknown_template'
-    | 'missing_sections';
+    | 'missing_sections'
+    | 'long_text'
+    | 'tally_differs';
   /** 맨 위 블록 번호(update_report_blocks 의 i) · 제목이면 없음 */
   i?: number;
   /** 어디인지 — 예: blocks[3].blocks[0].text · title · template · blocks(문서 전체) */
@@ -36,6 +45,8 @@ export interface ReportWarning {
   message: string;
   /** missing_sections — 빠진 권장 절 key(순서대로 · 뼈대 응답의 sections[].key) */
   missing?: string[];
+  /** long_text — how many texts of this kind are over the limit; path is the longest of them */
+  count?: number;
 }
 
 const VERBATIM = new Set(['code', 'mermaid']);
@@ -61,6 +72,8 @@ export interface LintInput {
    * base = update_report_blocks 의 바탕 판 블록(있으면 바탕 판에 있던 권장 절이 이번에 빠진 것만 알린다)
    */
   template?: { id: string; given: boolean; base?: readonly unknown[] };
+  /** The theme this version is stored with — the length of texts is looked at only in 'brief' */
+  theme?: ReportTheme;
 }
 
 /** 템플릿 경고 — 목록 밖 값 · 빠진 권장 절(문서 단위 · 맨 앞) */
@@ -121,7 +134,86 @@ export function lintReport(input: LintInput): { warnings: ReportWarning[]; total
     }
     walkBlock(block, `blocks[${i}]`, i, add);
   });
+  tallyWarnings(input.blocks, input.only).forEach(add);
+  if (input.theme === 'brief') longTexts(input).forEach(add);
   return { warnings: out.slice(0, MAX_WARNINGS), total: out.length };
+}
+
+// ─── What the "brief" look adds ───────────
+
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+/** The characters a reader sees — without the marks of bold, code and links */
+const seen = (s: string): number => [...s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*|`/g, '').trim()].length;
+const limitOf = (kind: BriefText, s: string): number => BRIEF_LIMITS[kind] * (/[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(s) ? 1 : 2);
+const rowsOf = (table: Record<string, unknown>) => list(table.rows).map((r) => (Array.isArray(r) ? r : list(obj(r).cells)));
+
+/** One line for each kind of text that is too long, with the longest of them — not one for each place. */
+function longTexts(input: LintInput): ReportWarning[] {
+  const over = new Map<BriefText, { count: number; path: string; size: number; i?: number }>();
+  const look = (kind: BriefText, v: unknown, path: string, i?: number) => {
+    if (typeof v !== 'string' || seen(v) <= limitOf(kind, v)) return;
+    const o = over.get(kind);
+    const size = seen(v);
+    over.set(kind, { count: (o?.count ?? 0) + 1, ...(o && o.size >= size ? { path: o.path, size: o.size, i: o.i } : { path, size, i }) });
+  };
+  const walk = (block: unknown, path: string, i: number) => {
+    const b = obj(block);
+    if (b.type === 'hero') {
+      look('subtitle', b.subtitle, `${path}.subtitle`, i);
+      list(b.stats).forEach((s, k) => look('stat', obj(s).label, `${path}.stats[${k}].label`, i));
+    } else if (b.type === 'table') {
+      rowsOf(b).forEach((row, r) => row.forEach((c, k) => look('cell', typeof c === 'string' ? c : obj(c).text, `${path}.rows[${r}] · ${k}`, i)));
+    } else if (b.type === 'section') {
+      look('section', b.title, `${path}.title`, i);
+      list(b.blocks).forEach((c, k) => walk(c, `${path}.blocks[${k}]`, i));
+    }
+  };
+  look('title', input.title, 'title');
+  input.blocks.forEach((b, i) => (!input.only || input.only.has(i)) && walk(b, `blocks[${i}]`, i));
+  return [...over].map(([kind, o]) => ({
+    code: 'long_text' as const,
+    ...(o.i === undefined ? {} : { i: o.i }),
+    path: o.path,
+    count: o.count,
+    message: longTextMessage(kind, o.count, o.size),
+  }));
+}
+
+function longTextMessage(kind: BriefText, count: number, size: number): string {
+  const max = BRIEF_LIMITS[kind];
+  switch (kind) {
+    case 'title':
+      return tr`제목이 ${size}자입니다(권장 ${max}자) — 날짜 · 상태 · 요약은 hero 와 status 로 옮기면 한 줄에 들어갑니다.`;
+    case 'subtitle':
+      return tr`머리의 부제목이 ${size}자입니다(권장 ${max}자) — 첫 문장에 결론만 두고 나머지는 아래 절로 내립니다.`;
+    case 'section':
+      return tr`절 제목 ${count}곳이 깁니다(가장 긴 것 ${size}자 · 권장 ${max}자) — 덧붙인 말은 desc 로.`;
+    case 'stat':
+      return tr`숫자의 이름표 ${count}곳이 깁니다(가장 긴 것 ${size}자 · 권장 ${max}자).`;
+    case 'cell':
+      return tr`표의 ${count}칸이 깁니다(가장 긴 것 ${size}자 · 권장 ${max}자) — 한 칸에 한 가지만, 자세한 것은 disclosure 로.`;
+  }
+}
+
+/** A tally stands above the table it counts: other numbers than the rows of the next table beside it mean one of them is wrong. */
+function tallyWarnings(blocks: readonly unknown[], only?: ReadonlySet<number>): ReportWarning[] {
+  const out: ReportWarning[] = [];
+  const look = (siblings: readonly unknown[], at: (k: number) => string, top?: number) =>
+    siblings.forEach((block, k) => {
+      const i = top ?? k;
+      const b = obj(block);
+      if (b.type === 'section') return look(list(b.blocks), (c) => `${at(k)}.blocks[${c}]`, i);
+      if (b.type !== 'tally') return;
+      const t = siblings.findIndex((x, n) => n > k && obj(x).type === 'table');
+      if (t < 0 || (only && !only.has(i) && !only.has(top ?? t))) return;
+      const total = list(b.items).reduce<number>((n, x) => n + (Number(obj(x).count) || 0), 0);
+      const rows = rowsOf(obj(siblings[t])).length;
+      if (total === rows) return;
+      out.push({ code: 'tally_differs', i, path: at(k), message: tr`판정 묶음의 수는 모두 ${total}건인데 아래 표는 ${rows}줄입니다(${at(t)}) — 한쪽이 틀렸습니다. 표와 같은 수로 맞추세요.` });
+    });
+  look(blocks, (k) => `blocks[${k}]`);
+  return out;
 }
 
 /**
