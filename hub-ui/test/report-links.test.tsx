@@ -62,6 +62,27 @@ describe('Md — links to reports', () => {
   });
 });
 
+describe('Md — what stands at the start of a line stays', () => {
+  const text = (s: string): string => md(s, new Map()).replace(/\n+/g, '\n').trim();
+
+  test('a number, a dash or a ">" is text here, not the sign of a list or a quotation', () => {
+    for (const s of ['1. 서버를 띄운다', '3) 셋째', '2026. 12월', '-', '+', '*', '- 하나', '1.', '-5 ~ 3', '가 - 나']) assert.equal(text(s), s);
+    assert.equal(text('> 2코어'), '&gt; 2코어');
+    assert.equal(text('>2코어'), '&gt;2코어');
+    assert.equal(text('1. **굵게** `x`'), '1. <strong>굵게</strong> <code>x</code>');
+  });
+
+  test('each item of a list starts a line of its own, and the first one of a text needs none', () => {
+    assert.equal(text('- 하나\n- 둘').replace(/\n/g, ''), '- 하나<br/>- 둘');
+    assert.equal(text('할 일\n1. 하나\n2. 둘').replace(/\n/g, ''), '할 일<br/>1. 하나<br/>2. 둘');
+  });
+
+  test('code is left as it was written', () => {
+    assert.equal(text('`- x`'), '<code>- x</code>');
+    assert.match(text('```\n- a\n1. b\n```'), /<code>- a\n1\. b/);
+  });
+});
+
 describe('contents menu', () => {
   const report: ReportData = {
     id: 1, workspaceId: 'w', agentId: null, template: 'design-report', name: null, title: 'T', meta: null, createdAt: null,

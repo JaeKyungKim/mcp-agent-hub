@@ -22,6 +22,11 @@ One database migration.
   graph), and `claim_kanban_card` answers with `image_upload`, the command that uploads it. `images` stays optional; `"none"` is accepted and
   means the same as leaving it out.
 
+### Fixed
+
+- Report text keeps what stands at the start of a line. "1. Start the server" lost its number, "> 2 cores" its sign, and a table cell with
+  a lone "-" was empty. The items of a list now start lines of their own. Stored reports show this too: their data was always complete.
+
 ## [0.6.0] - 2026-12-25
 
 Improvements to the Kanban tab: images on cards, cards found by their number, and drop requests. Two database migrations,

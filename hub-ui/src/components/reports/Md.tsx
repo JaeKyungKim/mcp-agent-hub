@@ -1,6 +1,7 @@
 import { useContext, useMemo } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import { hashForReport, reportIdFromHash } from '../../nav/menu';
+import { remarkKeepMarkers } from './keepMarkers';
 import { ReportLinksContext, rehypeReportRefs } from './reportRefs';
 
 // Safe inline markdown — the tight subset agents use: **bold**, `code`, and
@@ -11,7 +12,7 @@ import { ReportLinksContext, rehypeReportRefs } from './reportRefs';
 //    and skipHtml drops any HTML nodes outright → `<script>` arrives as text.
 //  • JSX auto-escapes all text → agent strings cannot inject markup.
 //  • allowedElements + unwrapDisallowed strips every other element (images,
-//    headings, lists…) down to its plain text.
+//    headings, lists…) down to its plain text — the "1." or "-" of a list stays with it (keepMarkers.ts).
 //  • Links are restricted to http/https/mailto: react-markdown's default
 //    urlTransform already drops javascript:/data:, and the `a` renderer below
 //    double-checks the scheme (anything else falls back to plain text). Safe
@@ -21,6 +22,7 @@ import { ReportLinksContext, rehypeReportRefs } from './reportRefs';
 //    way back · a downloaded file draws it as plain text).
 // Rendered inline (no block <p> wrapper) so it composes inside <td>, <li>, etc.
 const ALLOWED = ['p', 'br', 'strong', 'code', 'a'];
+const REMARK_PLUGINS = [remarkKeepMarkers];
 // Exported so the tech-detail block renderer (<TechMd>) reuses the exact same
 // link-scheme allowlist without duplicating the regex.
 export const SAFE_HREF = /^(https?:|mailto:)/i;
@@ -58,6 +60,7 @@ export default function Md({ children }: { children: string }) {
       skipHtml
       allowedElements={ALLOWED}
       unwrapDisallowed
+      remarkPlugins={REMARK_PLUGINS}
       rehypePlugins={rehypePlugins}
       components={COMPONENTS}
     >
