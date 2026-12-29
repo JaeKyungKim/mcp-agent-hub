@@ -5,7 +5,6 @@ import {
   boardWip,
   checkChecklist,
   NO_IMAGES,
-  checkImageChoice,
   checkImages,
   checkList,
   checkText,
@@ -221,18 +220,8 @@ test('images — the shape of what a caller sends', () => {
   assert.equal((checkImages([{ image_id: 'a', caption: 'x'.repeat(IMAGE_LIMITS.caption + 1) }]) as { error: string }).error, 'field_too_long');
 });
 
-test('images — an agent chooses when it raises or hands in a card; a person is not asked', () => {
-  const ask = (action: Parameters<typeof checkImageChoice>[0], who: Actor, images?: unknown) => {
-    const v = checkImageChoice(action, who, images);
-    return v.ok ? null : v.error;
-  };
-  for (const action of ['create', 'submit', 'propose_drop'] as const) {
-    assert.deepEqual([ask(action, AGENT), ask(action, AGENT, null), ask(action, AGENT, [])], ['images_required', 'images_required', 'images_required'], action);
-    assert.deepEqual([ask(action, AGENT, NO_IMAGES), ask(action, AGENT, [{ image_id: 'a' }])], [null, null], action);
-  }
-  assert.equal(ask('update', AGENT), null);
-  assert.equal(ask('create', PERSON), null);
-  assert.deepEqual(checkImages(NO_IMAGES), { ok: true, value: [] });
+test('images — none is the same as leaving them out', () => {
+  for (const blank of [undefined, null, [], NO_IMAGES]) assert.deepEqual(checkImages(blank), { ok: true, value: [] }, JSON.stringify(blank));
 });
 
 // ─── Boards (plan v4) ─────────────────────────────

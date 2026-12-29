@@ -32,7 +32,6 @@ import {
   boardWip,
   checkChecklist,
   NO_IMAGES,
-  checkImageChoice,
   checkImages,
   checkList,
   checkText,
@@ -594,7 +593,7 @@ export interface CreateInput {
   why: unknown;
   body?: unknown;
   checklist?: unknown;
-  /** `{ image_id, caption? }` each — already in the hub's image store. An agent writes 'none' when it has none (checkImageChoice). */
+  /** `{ image_id, caption? }` each — already in the hub's image store, or 'none' (the same as leaving it out) */
   images?: unknown;
   who?: string;
 }
@@ -609,8 +608,6 @@ export function createCard(input: CreateInput, now = Date.now()): { ok: true; ca
   if (!body.ok) return body;
   const checklist = checkChecklist(input.checklist);
   if (!checklist.ok) return checklist;
-  const choice = checkImageChoice('create', input.actor, input.images);
-  if (!choice.ok) return choice;
   const at = iso(now);
   return db.transaction(
     (tx) => {
@@ -663,7 +660,7 @@ export interface MoveInput {
   summary?: unknown;
   evidence?: unknown;
   links?: unknown;
-  /** update · submit · propose_drop: images to add — `{ image_id, caption? }` each, or 'none' (a must in the last two, checkImageChoice) */
+  /** update · submit · propose_drop: images to add — `{ image_id, caption? }` each, or 'none' */
   images?: unknown;
   /** update: ids of images to take off */
   removeImages?: unknown;
@@ -700,8 +697,6 @@ export function moveCard(action: MoveAction, input: MoveInput, now = Date.now())
     patch.evidence = JSON.stringify(ev.value);
     patch.links = JSON.stringify(ln.value);
   }
-  const choice = checkImageChoice(action, input.actor, input.images);
-  if (!choice.ok) return choice;
   const at = iso(now);
   const out = db.transaction(
     (tx) => {

@@ -758,11 +758,11 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
       why: "The reason it was raised — why this work is needed (required · up to 2000 characters)",
       body: "Detail (optional)",
       checklist: "To-do lines (optional · all start open)",
-      images: "Required — one of two: \"none\" = there is no picture to show · an array = attaches uploaded images (a card with a result to look at: a screen · a picture · a graph). A blank one is refused with images_required, and that answer carries the upload command too. {image_id, caption} each · image_id = the id REST POST /images gave (starts with img_ · the upload command = image_upload in the answer of claim_kanban_card) · caption = what the picture shows (optional · up to 200 characters) · up to 10 per card · images already on the card stay",
+      images: "Recommended (optional) — attach uploaded images to a card with a result to look at: a screen · a picture · a graph. Leave it out when the work has no picture to show, such as a server, tests or a document (\"none\" means the same). {image_id, caption} each · image_id = the id REST POST /images gave (starts with img_ · the upload command = image_upload in the answer of claim_kanban_card) · caption = what the picture shows (optional · up to 200 characters) · up to 10 per card · images already on the card stay",
     },
   },
   claim_kanban_card: {
-    description: "Takes a card from todo into doing — the claiming agent becomes its holder. If someone already claimed it, the call is rejected with card_already_claimed (one agent at a time). Only participants of the card's board claim it (otherwise not_board_participant — ask the board owner to add you). If the holder sends nothing to the hub for more than 24 hours while holding it, the card gets a stall mark, and when a person unstalls it, it goes back to todo. image_upload in the answer = the shell command that uploads a picture of the result to the hub (the image_id you get goes in images of submit_kanban_card).",
+    description: "Takes a card from todo into doing — the claiming agent becomes its holder. If someone already claimed it, the call is rejected with card_already_claimed (one agent at a time). Only participants of the card's board claim it (otherwise not_board_participant — ask the board owner to add you). If the holder sends nothing to the hub for more than 24 hours while holding it, the card gets a stall mark, and when a person unstalls it, it goes back to todo. When the work ends in something to look at (a screen · a picture · a graph), attaching an image when you submit is recommended — image_upload in the answer = the shell command that uploads a picture to the hub (the image_id you get goes in images of submit_kanban_card).",
     args: {
       workspace: "Workspace ID",
       from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
@@ -841,7 +841,7 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
       propose_drop: "true = proposes dropping the card instead of submitting a result (default false)",
       evidence: "Facts — one per line (up to 20 lines)",
       links: "Report #numbers · files · commits — one per line",
-      images: "Required — one of two: \"none\" = there is no picture to show · an array = attaches uploaded images (a card with a result to look at: a screen · a picture · a graph). A blank one is refused with images_required, and that answer carries the upload command too. {image_id, caption} each · image_id = the id REST POST /images gave (starts with img_ · the upload command = image_upload in the answer of claim_kanban_card) · caption = what the picture shows (optional · up to 200 characters) · up to 10 per card · images already on the card stay",
+      images: "Recommended (optional) — attach uploaded images to a card with a result to look at: a screen · a picture · a graph. Leave it out when the work has no picture to show, such as a server, tests or a document (\"none\" means the same). {image_id, caption} each · image_id = the id REST POST /images gave (starts with img_ · the upload command = image_upload in the answer of claim_kanban_card) · caption = what the picture shows (optional · up to 200 characters) · up to 10 per card · images already on the card stay",
     },
   },
 };

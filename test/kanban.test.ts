@@ -266,32 +266,26 @@ test('images by an agent — added on create, update and submit; read back with 
   assert.equal((await call('get_kanban_card', { workspace: WS, card_id: other })).image_download, undefined);
 });
 
-test('the image choice — an agent that raises or hands in a card says none or gives images; blank changes nothing', async () => {
-  const count = () => (sqlite.prepare('SELECT count(*) n FROM kanban_cards').get() as { n: number }).n;
-  const before = count();
-  for (const blank of [{}, { images: [] }, { images: null }]) {
-    const r = await call('create_kanban_card', { workspace: WS, from_agent_id: A, title: 'x', why: 'w', ...blank });
-    assert.equal(r.error, 'images_required', JSON.stringify(blank));
-    assert.ok(r.message.includes('"none"') && r.message.includes('image_id'), 'both choices are named');
-    assert.match(r.image_upload, /--data-binary @\S+ "[^"]+\/images"/, 'and how to upload one');
+test('images are recommended, not required — a card without one goes through, and the holder gets the upload command', async () => {
+  for (const blank of [{}, { images: [] }, { images: 'none' }]) {
+    const r = await call('create_kanban_card', { workspace: WS, from_agent_id: A, title: 'server work', why: 'w', ...blank });
+    assert.deepEqual([r.error, r.card?.images], [undefined, []], JSON.stringify(blank));
+    const claimed = await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: r.card.id });
+    assert.match(claimed.image_upload, /hub-script-token.*--data-binary @\S+ "[^"]+\/images"/, 'the command comes with the card');
+    const sent = await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: r.card.id, summary: 's', ...blank });
+    assert.deepEqual([sent.error, sent.card?.lane], [undefined, 'review'], JSON.stringify(blank));
   }
-  assert.equal(count(), before);
-  const id = await newCard('nothing to show');
-  const claimed = await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: id });
-  assert.match(claimed.image_upload, /hub-script-token.*\/images"/, 'the holder gets the command with the card');
-  for (const more of [{}, { propose_drop: true }])
-    assert.equal((await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: 's', ...more })).error, 'images_required', JSON.stringify(more));
-  assert.equal((await call('get_kanban_card', { workspace: WS, card_id: id })).card.lane, 'doing');
-  // progress is not asked about; none there adds nothing, and by itself is no change
-  assert.equal((await call('update_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, body: 'half way' })).error, undefined);
+  // what is on the card stays when it is handed in without one; none by itself is no change
+  const id = await newCard('half way');
+  await call('claim_kanban_card', { workspace: WS, from_agent_id: A, card_id: id });
   assert.equal((await call('update_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, images: 'none' })).error, 'nothing_to_update');
   const mine = await upload(12);
   await call('update_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, images: [{ image_id: mine }] });
-  const sent = await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: 's', images: 'none' });
-  assert.deepEqual([sent.card.lane, sent.card.images.map((i: { id: string }) => i.id)], ['review', [mine]], 'none leaves what is on the card');
+  const sent = await call('submit_kanban_card', { workspace: WS, from_agent_id: A, card_id: id, summary: 's' });
+  assert.deepEqual([sent.card.lane, sent.card.images.map((i: { id: string }) => i.id)], ['review', [mine]]);
 });
 
-test('the image choice in the tool schema — required, one of two; a call without it still gets the refusal with the command', async () => {
+test('images in the tool schema — optional everywhere, recommended where a card is raised or handed in', async () => {
   const server = new McpServer({ name: 't', version: '1' });
   registerAllTools(server);
   const client = new Client({ name: 'c', version: '1' });
@@ -299,17 +293,16 @@ test('the image choice in the tool schema — required, one of two; a call witho
   await Promise.all([server.connect(a), client.connect(b)]);
   try {
     const { tools } = await client.listTools();
-    const schema = (name: string) => tools.find((t) => t.name === name)?.inputSchema as { required: string[]; properties: Record<string, { anyOf: { const?: string; type: string }[] }> };
-    for (const name of ['create_kanban_card', 'submit_kanban_card']) {
-      assert.ok(schema(name).required.includes('images'), name);
+    const schema = (name: string) => tools.find((t) => t.name === name)?.inputSchema as { required: string[]; properties: Record<string, { description: string; anyOf: { const?: string; type: string }[] }> };
+    for (const name of ['create_kanban_card', 'submit_kanban_card', 'update_kanban_card']) {
+      assert.equal(schema(name).required.includes('images'), false, name);
       assert.deepEqual(schema(name).properties.images.anyOf.map((o) => o.const ?? o.type), ['none', 'array'], name);
+      assert.equal(schema(name).properties.images.description.startsWith('권장'), name !== 'update_kanban_card', name);
     }
-    assert.equal(schema('update_kanban_card').required.includes('images'), false);
     const ask = async (args: Record<string, unknown>) =>
       ((await client.callTool({ name: 'create_kanban_card', arguments: { workspace: WS, from_agent_id: A, title: 'x', why: 'w', ...args } })).content as { text: string }[])[0].text;
-    const blank = JSON.parse(await ask({}));
-    assert.deepEqual([blank.error, typeof blank.image_upload], ['images_required', 'string']);
-    assert.match(await ask({ images: 'later' }), /"none"/, 'anything else is told the two choices');
+    assert.equal(JSON.parse(await ask({})).card.lane, 'todo');
+    assert.match(await ask({ images: 'later' }), /"none"/, 'anything else is told what it takes');
   } finally {
     await client.close();
   }

@@ -9,10 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- Agents must say whether a Kanban card has images. `images` is now required in `create_kanban_card` and `submit_kanban_card`: either
-  `"none"` or the list of uploaded images. A call that leaves it out is refused with `images_required`, and the answer carries the command
-  that uploads a picture. It is still optional in `update_kanban_card`, and a person on the dashboard is not asked.
-- `claim_kanban_card` answers with `image_upload`, the command that uploads a picture of the result.
+- Agents are told when an image on a Kanban card helps: the tools recommend one for a card with a result to look at (a screen, a picture, a
+  graph), and `claim_kanban_card` answers with `image_upload`, the command that uploads it. `images` stays optional; `"none"` is accepted and
+  means the same as leaving it out.
 
 ## [0.6.0] - 2026-12-25
 

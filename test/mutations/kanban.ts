@@ -6,7 +6,7 @@ const R = 'src/kanban/rules.ts';
 const S = 'src/kanban/store.ts';
 
 export default {
-  about: 'Kanban — person-only decisions, holder-only work, drop proposals, required notes, stall uptime, reject notice, card numbers, images, the image choice',
+  about: 'Kanban — person-only decisions, holder-only work, drop proposals, required notes, stall uptime, reject notice, card numbers, images',
   tests: ['test/kanban-rules.test.ts', 'test/kanban.test.ts', 'test/report-images-cap.test.ts'],
   mutations: [
     {
@@ -101,21 +101,15 @@ export default {
     },
     {
       id: 'K16',
-      name: 'an agent leaves images blank and the card goes through',
-      edits: [{ file: R, from: '  if (!blank) return { ok: true };\n', to: '  if (blank || !blank) return { ok: true };\n' }],
-      expect: [/an agent chooses when it raises/, /blank changes nothing/, /in the tool schema/],
+      name: 'a card without images is refused',
+      edits: [{ file: 'src/tools/kanban.ts', from: 'imageList.optional().describe(about)', to: 'imageList.describe(about)' }],
+      expect: [/images in the tool schema/],
     },
     {
       id: 'K17',
-      name: 'a person on the dashboard is asked for images too',
-      edits: [{ file: R, from: "if (actor.kind === 'user' || !PICKS_IMAGES.has(action))", to: 'if (!PICKS_IMAGES.has(action))' }],
-      expect: [/a person is not asked/],
-    },
-    {
-      id: 'K18',
-      name: 'a missing images stops at the schema — no way to upload in the answer',
-      edits: [{ file: 'src/tools/kanban.ts', from: 'z.preprocess((v) => v ?? [], imageList).describe(IMAGES_PICK)', to: 'imageList.describe(IMAGES_PICK)' }],
-      expect: [/in the tool schema/],
+      name: 'the holder does not get the command that uploads an image',
+      edits: [{ file: 'src/tools/kanban.ts', from: 'return ok({ ...body(r), image_upload: uploadHint(baseOf(extra)) });', to: 'return ok(body(r));' }],
+      expect: [/recommended, not required/],
     },
   ],
 } satisfies MutationBundle;

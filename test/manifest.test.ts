@@ -38,7 +38,7 @@ describe('tool registry / manifest single source', () => {
       const p = TOOL_MANIFEST.find((t) => t.name === tool)?.params.find((x) => x.name === 'images');
       return [p?.type, p?.required];
     };
-    assert.deepEqual(images('submit_kanban_card'), ['"none"|array', true]);
+    assert.deepEqual(images('submit_kanban_card'), ['"none"|array', false]);
     assert.deepEqual(images('update_kanban_card'), ['"none"|array', false]);
   });
 

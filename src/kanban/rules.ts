@@ -129,27 +129,9 @@ export interface CardImage extends CardImageRef {
   mime: string;
 }
 
-/** What an agent writes in `images` when it has no picture to show. The other choice is the list of images. */
+/** `images` may be left out, or say this: there is no picture to show. Attaching one is advice (src/tools/kanban.ts), never a rule: many
+ *  cards — servers, tests, documents — have nothing to look at. */
 export const NO_IMAGES = 'none';
-
-/** The moves in which an agent says which it is. A progress update is not one of them: it comes many times a day. */
-const PICKS_IMAGES: ReadonlySet<MoveAction | 'create'> = new Set<MoveAction | 'create'>(['create', 'submit', 'propose_drop']);
-
-/**
- * An agent that raises or hands in a card says whether it has images: left blank, the call is refused. While `images` was
- * optional, nearly every card came in without one, screens included, and nobody could tell "nothing to show" from "forgot".
- * A person is not asked.
- */
-export function checkImageChoice(action: MoveAction | 'create', actor: Actor, images: unknown): { ok: true } | RuleRefusal {
-  if (actor.kind === 'user' || !PICKS_IMAGES.has(action)) return { ok: true };
-  const blank = images === undefined || images === null || (Array.isArray(images) && images.length === 0);
-  if (!blank) return { ok: true };
-  return no(
-    400,
-    'images_required',
-    tr`images 가 비어 있어 아무것도 하지 않았습니다 — 보여 줄 그림이 없으면 "none" · 있으면 올린 이미지의 배열 [{image_id, caption}] 을 적습니다.`,
-  );
-}
 
 /** The images a caller wants on a card — `{ image_id, caption? }` each. Whether they are in the hub is checked by the store. */
 export function checkImages(v: unknown): Checked<{ id: string; caption: string | null }[]> {
