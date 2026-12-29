@@ -114,6 +114,11 @@ export const reports = {
     navOpen: '☰ 목차',
     navFoldTitle: '왼쪽 목차 접기 — 이 브라우저가 기억합니다',
     navOpenTitle: '왼쪽 목차 펴기',
+    /** 밝기 단추 — 새 디자인(brief) 리포트에만 */
+    toLight: '밝게 보기',
+    toDark: '어둡게 보기',
+    toLightTitle: '밝은 화면으로 바꾸기 — 이 브라우저가 기억합니다',
+    toDarkTitle: '어두운 화면으로 바꾸기 — 이 브라우저가 기억합니다',
     loading: '로딩 중…',
   },
   /** 칸반 리포트 — 목록의 "칸반" 칩과 읽기만 보기(칸반 기획 3판 09 절 · 저장하지 않는 실시간 리포트) */

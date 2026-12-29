@@ -13,17 +13,12 @@
 //     되풀이하지 않는다 — 옮긴 블록 규칙과 같은 결).
 
 import type { SecretWarning } from '../util/secret-shapes';
-import type { ReportTheme } from './schema';
+import { BRIEF_LIMITS, type ReportTheme } from './schema';
 import { TEMPLATE_IDS, isKnownTemplate, missingSections, templateText } from './templates';
 import { tr } from '../i18n';
 
 export const LONG_TITLE_CHARS = 300;
 export const MAX_WARNINGS = 20;
-/**
- * How long a text may get in the "brief" look before it stops being read at a glance (characters of Korean; text without Hangul or
- * Han may be twice as long). Told, never refused: most reports went over at least one of these when the look was planned.
- */
-export const BRIEF_LIMITS = { title: 40, subtitle: 130, section: 20, stat: 30, cell: 110 } as const;
 type BriefText = keyof typeof BRIEF_LIMITS;
 
 export interface ReportWarning {

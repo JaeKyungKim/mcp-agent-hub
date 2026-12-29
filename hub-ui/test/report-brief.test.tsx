@@ -8,6 +8,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { BlockNode, type Block } from '../src/components/reports/blocks';
 import { ReportBody, buildStandaloneHtml, type ReportData, type ReportTheme } from '../src/components/reports/ReportView';
 import { REPORT_CSS } from '../src/components/reports/reportCss';
+import { loadScheme, saveScheme } from '../src/components/reports/reportScheme';
+import SchemeButton from '../src/components/reports/SchemeButton';
 import { BRIEF_BLOCKS_CSS, BRIEF_THEME_CSS } from '../src/components/reports/briefCss';
 import {
   COMPACT_PLOT,
@@ -189,9 +191,45 @@ describe('the look', () => {
     }
   });
 
+  test('the button to turn it light is there only for the look that has both grounds', () => {
+    const button = (theme: ReportTheme | undefined, scheme: 'dark' | 'light'): string =>
+      renderToStaticMarkup(createElement(SchemeButton, { theme, scheme, onChange: () => {} }));
+    for (const theme of [undefined, 'dark', 'paper'] as const) assert.equal(button(theme, 'dark') + button(theme, 'light'), '', String(theme));
+    assert.match(button('brief', 'dark'), />밝게 보기</);
+    assert.match(button('brief', 'light'), />어둡게 보기</);
+  });
+
+  test('the choice is remembered — dark until there is one, and without storage', () => {
+    const kept = new Map<string, string>();
+    const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+    assert.equal(loadScheme(store), 'dark');
+    saveScheme('light', store);
+    assert.equal(loadScheme(store), 'light');
+    saveScheme('dark', store);
+    assert.equal(loadScheme(store), 'dark');
+    const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
+    assert.doesNotThrow(() => saveScheme('light', blocked));
+    assert.equal(loadScheme(blocked), 'dark');
+    assert.equal(loadScheme(null), 'dark');
+  });
+
   test('a downloaded file has the ground of its look behind the report', () => {
-    const grounds = THEMES.map((theme) => buildStandaloneHtml('t', '<div></div>', theme).match(/background:(#\w+);\}/)?.[1]);
+    const grounds = THEMES.map((theme) => buildStandaloneHtml('t', '<div></div>', theme).match(/min-height:100%;([^}]*)\}/)?.[1]);
+    assert.ok(grounds.every((g) => g?.includes('background:')), String(grounds));
     assert.equal(new Set(grounds).size, THEMES.length, String(grounds));
+  });
+
+  test('a downloaded file is dark or light as the computer that opens it, whatever the dashboard showed', () => {
+    const file = (theme: ReportTheme, scheme: 'dark' | 'light', navFolded = false): string => {
+      const root = renderToStaticMarkup(createElement(ReportBody, { report: report(theme), scheme, navFolded }));
+      return buildStandaloneHtml('t', root, theme);
+    };
+    const dark = file('brief', 'dark');
+    assert.match(dark, /<div class="report-root brief">/);
+    assert.equal(file('brief', 'light'), dark);
+    assert.match(file('brief', 'light', true), /<div class="report-root brief nav-folded">/);
+    assert.match(dark, /html,body\{[^}]*color-scheme:light dark;background:light-dark\(/);
+    for (const theme of ['dark', 'paper'] as const) assert.doesNotMatch(file(theme, 'light').match(/html,body\{[^}]*\}/)?.[0] ?? '', /light-dark|color-scheme/);
   });
 
   test('the conclusion is large only when the subtitle opens with it', () => {
@@ -250,6 +288,30 @@ describe('the look', () => {
         if (ratio(a, b) < 4.5) low.push(`${text} on ${ground} (${i ? 'dark' : 'light'}) ${ratio(a, b).toFixed(2)}`);
       }
     assert.deepEqual(low, []);
+  });
+
+  test('a picture is never wider than its column, whatever width it asks for', () => {
+    const picture = (maxWidth?: number): string =>
+      renderToStaticMarkup(createElement(ReportBody, { report: { ...report('brief'), blocks: [{ type: 'image', ref: 'a', alt: 'A', maxWidth }] }, images: new Map([['a', 'data:image/png;base64,AA==']]) }));
+    assert.match(picture(720), /style="max-width:min\(100%, 720px\)"/);
+    assert.doesNotMatch(picture(), /style=/);
+    assert.match(REPORT_CSS, /\.report-root \.report-image-img \{[^}]*max-width: 100%/);
+  });
+
+  test('a commit number is not broken into two lines in a narrow column, a long path may be', () => {
+    const cell = html({ type: 'table', columns: ['a', 'b'], rows: [['`394dec4`', '`hub-ui/src/components/reports/blocks.tsx`'], [{ code: 'fd4a479' }, 'x']] });
+    for (const commit of ['394dec4', 'fd4a479']) assert.ok(cell.includes(`<code data-short="">${commit}</code>`), commit);
+    assert.match(cell, /<code>hub-ui\/src/);
+    assert.match(rules(BRIEF_THEME_CSS).find((r) => r.selector === '.report-root.brief code[data-short]')?.body ?? '', /white-space: nowrap/);
+  });
+
+  test('on paper a heading stays with what follows, a block is kept whole, and folded details are printed', () => {
+    const print = rules(BRIEF_THEME_CSS.slice(BRIEF_THEME_CSS.lastIndexOf('@media print {') + '@media print {'.length));
+    const having = (declaration: RegExp): string => print.filter((r) => declaration.test(r.body)).map((r) => r.selector).join(' ');
+    for (const c of ['section-header', 'section-desc', 'sub-title']) assert.ok(classesOf(having(/break-after: avoid/)).includes(c), c);
+    for (const c of ['card', 'report-image', 'chart-block', 'spotlight', 'conclusion']) assert.ok(classesOf(having(/break-inside: avoid/)).includes(c), c);
+    assert.match(having(/content-visibility: visible/), /details\.disclosure::details-content/);
+    assert.match(having(/color-scheme: light/), /brief-dark/);
   });
 
   test('on a phone a table row names its columns, and a chart carries its tones for the light ground', () => {

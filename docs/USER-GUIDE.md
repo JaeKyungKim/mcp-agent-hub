@@ -143,6 +143,7 @@ Other things worth asking for:
 |---|---|
 | To continue tomorrow in a fresh window | "Leave a handoff on the hub for the role `backend`." — and the next day: "Take over the latest handoff for `backend`." |
 | A written result you can read and share | "Register a report on the hub about what you found." |
+| What was done today and what you have to decide | "Put today's work on the hub as a daily report." |
 | A file on another PC | "Upload this file to the hub." — and there: "Download it from the hub." |
 | One test run at a time on a shared PC | "Take the machine lock before you start the tests, and release it after." |
 
@@ -209,6 +210,19 @@ Click a card to read the report:
 4. **Contents** — folds the menu on the left away or brings it back. The browser remembers your choice.
 
 A number in the text such as "report #12" opens that report. Back returns to the place you were reading.
+
+A daily report opens with its conclusion. Any other report gets the same look when you ask the agent for "the brief look, conclusion
+first". Reports that are already there keep the look they have.
+
+![A daily report with its conclusion, what needs an answer, the day on a clock and the light view button](images/guide-report-daily-en.png)
+
+1. The conclusion of the day, in the largest text.
+2. What you have to decide or do, with who and by when.
+3. What happened, on a clock. Something without a known time is left out of the picture.
+4. **Light view** — turns the report light. The browser remembers your choice.
+
+A downloaded file follows the light or dark setting of the computer that opens it. For paper or a PDF, open the downloaded file and print
+it: it is always printed light, and what is folded on the screen is printed too.
 
 ## 9. Files
 

@@ -7,6 +7,8 @@ const VIEW = 'hub-ui/src/components/reports/BriefBlocks.tsx';
 const CSS = 'hub-ui/src/components/reports/briefCss.ts';
 const BLOCKS = 'hub-ui/src/components/reports/blocks.tsx';
 const REPORT = 'hub-ui/src/components/reports/ReportView.tsx';
+const BUTTON = 'hub-ui/src/components/reports/SchemeButton.tsx';
+const SCHEME = 'hub-ui/src/components/reports/reportScheme.ts';
 
 export default {
   about: 'Report look "brief" and its blocks on the dashboard — label places, text for what is not drawn, contrast, older looks untouched',
@@ -119,6 +121,54 @@ export default {
       name: 'the pictures switch at another width than the labels were placed for',
       edits: [{ file: CSS, from: '@container rb (width >= 660px) {', to: '@container rb (width >= 560px) {' }],
       expect: [/switch at the width/],
+    },
+    {
+      id: 'BV18',
+      name: 'every report shows the button, also those with one ground',
+      edits: [{ file: BUTTON, from: "if (theme !== 'brief') return null;", to: '' }],
+      expect: [/only for the look that has both grounds/],
+    },
+    {
+      id: 'BV19',
+      name: 'the first report opens light',
+      edits: [{ file: SCHEME, from: 'loadFlag(KEY, false, store)', to: 'loadFlag(KEY, true, store)' }],
+      expect: [/the choice is remembered/],
+    },
+    {
+      id: 'BV20',
+      name: 'a downloaded file keeps the brightness of the dashboard',
+      edits: [{ file: REPORT, from: '${withoutScheme(reportRootHtml)}', to: '${reportRootHtml}' }],
+      expect: [/as the computer that opens it/],
+    },
+    {
+      id: 'BV21',
+      name: 'the page behind a downloaded report stays dark on a light computer',
+      edits: [{ file: REPORT, from: 'color-scheme:light dark;background:light-dark(#ffffff,#121827);', to: 'background:#121827;' }],
+      expect: [/as the computer that opens it/],
+    },
+    {
+      id: 'BV22',
+      name: 'a picture with a width of its own runs off a phone screen',
+      edits: [{ file: BLOCKS, from: 'maxWidth: `min(100%, ${b.maxWidth}px)`', to: 'maxWidth: `${b.maxWidth}px`' }],
+      expect: [/never wider than its column/],
+    },
+    {
+      id: 'BV23',
+      name: 'folded details are missing on paper',
+      edits: [{ file: CSS, from: 'content-visibility: visible; block-size: auto;', to: 'block-size: auto;' }],
+      expect: [/folded details are printed/],
+    },
+    {
+      id: 'BV24',
+      name: 'a subtitle is left alone at the foot of a page',
+      edits: [{ file: CSS, from: ':is(.section-header, .section-desc, .sub-title, .disclosure-summary) { break-after: avoid; }', to: '.section-header { break-after: avoid; }' }],
+      expect: [/a heading stays with what follows/],
+    },
+    {
+      id: 'BV25',
+      name: 'a commit number breaks in the middle of a narrow column',
+      edits: [{ file: CSS, from: '.report-root.brief code[data-short] { white-space: nowrap; }\n', to: '' }],
+      expect: [/is not broken into two lines/],
     },
   ],
 } satisfies MutationBundle;

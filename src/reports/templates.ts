@@ -21,7 +21,7 @@
 //   · 블록이 곧 절인 것: 한눈에 = hero · 맺음 = conclusion · 구성도 = mermaid · 절차 = code(어디에 있든).
 // 다시 재는 법: 라이브 DB 사본 + 어림 분류표로 이 파일의 `sectionPresent` 를 돌린다(분류표는 다른 팀 문서 이름이 들어 저장소 밖 · 소유자 로컬).
 import { tr } from '../i18n';
-import type { ReportTheme } from './schema';
+import { BRIEF_LIMITS, type ReportTheme } from './schema';
 
 export const REPORT_CATEGORIES = ['report', 'plan', 'design', 'ops', 'general'] as const;
 export type ReportCategory = (typeof REPORT_CATEGORIES)[number];
@@ -314,7 +314,7 @@ export function templateText(id: string): TemplateText | null {
         title: tr`데일리 리포트`,
         description: tr`하루를 마치며 쓰는 보고 — 결론 → 확인할 일 → 한 일 · 문제 · 검증 · 결정 · 다음(저녁 · 스크럼 문서와 짝).`,
         sections: sectionsText(id, {
-          overview: { hint: tr`hero 블록 — subtitle 의 첫 문장이 오늘의 결론(**굵게**) · stats 는 넷까지 · 단계가 넷에서 일곱인 일이면 바로 뒤에 track` },
+          overview: { hint: tr`hero 블록 — title 은 어느 팀의 며칠 보고인지(절 이름이 아니라) · subtitle 은 두세 문장, 그중 첫 문장만 **굵게** = 오늘의 결론 · stats 는 넷까지 · 단계가 넷에서 일곱인 일이면 바로 뒤에 track` },
           asks: { hint: tr`asks 블록 — 사람이 정하거나 할 일 · 누가 · 언제까지(모르면 뺌) · 답이 없으면 무엇이 멈추는지` },
           done: { hint: tr`table — 한 일 · 무엇이 달라졌나 · 번호 · 상태, 중요한 차례로 · 시각이 적힌 일이 여섯 건 이상이면 위에 dayline` },
           problems: { hint: tr`무엇이 잘못됐고 · 어떻게 했고 · 무엇이 남았나` },
@@ -326,6 +326,8 @@ export function templateText(id: string): TemplateText | null {
         free: tr`팀 고유 절(트랙 · 값 · 새로 안 것 · 다시 재는 법 · 배포 대기열 등)`,
         guide: [
           tr`읽는 사람은 앞 문서를 보지 않았다 — 결론과 확인할 일은 줄임말 · 번호 없이도 뜻이 통하는 문장으로.`,
+          tr`길이 — 문서 제목 ${BRIEF_LIMITS.title}자 · 머리 부제목 ${BRIEF_LIMITS.subtitle}자 · 절 제목 ${BRIEF_LIMITS.section}자 · 숫자 이름표 ${BRIEF_LIMITS.stat}자 · 표 한 칸 ${BRIEF_LIMITS.cell}자까지. 등록하기 전에 세어 보고 줄인다.`,
+          tr`기록에 없는 담당 · 날짜 · 까닭은 지어내지 않고 모른다고 적는다 — 확인할 일에는 사람의 답을 정말로 기다리는 것만, 없으면 그 절을 뺀다.`,
           tr`그래픽(track · dayline · tally · chart · progress)은 한 리포트에 넷까지, 실제 값이 있을 때만 — 모르는 시각 · 수는 지어내지 않고 그 그림을 뺀다.`,
           tr`그래픽의 title 은 이름표가 아니라 그림이 말하는 한 문장("검증 결과"가 아니라 "다섯 중 둘은 아직 안 봤습니다").`,
         ],

@@ -239,6 +239,7 @@ export const BRIEF_THEME_CSS = `
 .report-root.brief .sub-title { font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--white); margin: 0 0 8px; }
 .report-root.brief .sub-title::after { display: none; }
 .report-root.brief code { background: var(--surface2); color: var(--text2); font-size: 13px; overflow-wrap: anywhere; }
+.report-root.brief code[data-short] { white-space: nowrap; }
 .report-root.brief .lbl code { font-size: .88em; }
 .report-root.brief main a:hover, .report-root.brief .sidebar-footer a:hover { color: var(--white); }
 .report-root.brief :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -399,6 +400,7 @@ export const BRIEF_THEME_CSS = `
   .report-root.brief .stat-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .report-root.brief .stat-val { font-size: 24px; }
   .report-root.brief .section { margin-top: 36px; }
+  .report-root.brief .chart-svg { min-width: 600px; }
   .report-root.brief .data-table thead { display: none; }
   .report-root.brief .data-table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--border); }
   .report-root.brief .data-table tr:last-child { border-bottom: 0; }
@@ -407,13 +409,15 @@ export const BRIEF_THEME_CSS = `
   .report-root.brief .data-table tbody td:not(:first-child)::before { content: attr(data-col); float: left; width: 5em; margin-left: -5.5em; color: var(--muted); font-weight: 400; }
 }
 
-/* ── print: always the light one ── */
+/* ── print: always the light one. A heading stays with what follows it, a block is not cut between two pages, and what is
+      folded on the screen is printed too — paper has nothing to open. ── */
 @media print {
   .report-root.brief, .report-root.brief:is(.brief-dark, .brief-light) { color-scheme: light; font-size: 10.5pt; }
   .report-root.brief :is(.hero, .content) { padding-inline: 0; }
-  .report-root.brief :is(tr, .pipe-step, .rail-step, .card, .def-item) { break-inside: avoid; }
-  .report-root.brief .section-header { break-after: avoid; }
+  .report-root.brief :is(tr, .pipe-step, .rail-step, .card, .def-item, .bullet-list li, .branch-col, .five-pillars, .progress-list > *, .report-image, .chart-block, .mermaid-svg, .spotlight, .conclusion, .info-box, .warn-box, .defer-box, .good-box, .acc-box) { break-inside: avoid; }
+  .report-root.brief :is(.section-header, .section-desc, .sub-title, .disclosure-summary) { break-after: avoid; }
+  .report-root.brief details.disclosure::details-content { content-visibility: visible; block-size: auto; }
   .report-root.brief .mermaid-svg svg { filter: invert(1) hue-rotate(180deg); }
-  .report-root.brief :is(.card-badge, .pri-tag, .rail-badge, .rail-dot, .code-block, .progress-track, .progress-fill, .spotlight, .conclusion, .info-box, .good-box, .acc-box, .defer-box, .icon) { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .report-root.brief :is(.card-badge, .pri-tag, .rail-badge, .rail-dot, .bullet-list li, .code-wrap, .code-lang, .code-block, .progress-track, .progress-fill, .spotlight, .conclusion, .info-box, .good-box, .acc-box, .defer-box, .icon) { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 `;

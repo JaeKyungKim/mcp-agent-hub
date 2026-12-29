@@ -63,7 +63,7 @@ describe('Md — links to reports', () => {
 });
 
 describe('Md — what stands at the start of a line stays', () => {
-  const text = (s: string): string => md(s, new Map()).replace(/\n+/g, '\n').trim();
+  const text = (s: string): string => md(s, new Map()).replaceAll(' data-short=""', '').replace(/\n+/g, '\n').trim();
 
   test('a number, a dash or a ">" is text here, not the sign of a list or a quotation', () => {
     for (const s of ['1. 서버를 띄운다', '3) 셋째', '2026. 12월', '-', '+', '*', '- 하나', '1.', '-5 ~ 3', '가 - 나']) assert.equal(text(s), s);

@@ -36,6 +36,12 @@ export const PROGRESS_TONES = ['teal', 'yellow', 'red', 'muted'] as const;
 // Visual skins (meta.theme). A report without one is 'dark'.
 export const THEMES = ['dark', 'paper', 'brief'] as const;
 export type ReportTheme = (typeof THEMES)[number];
+/**
+ * How long a text may get in the "brief" look before it stops being read at a glance (characters of Korean; text without Hangul or
+ * Han may be twice as long). Told, never refused: most reports went over at least one of these when the look was planned.
+ * The daily skeleton names them before the writing (templates.ts), the answer to a registration after it (lint.ts).
+ */
+export const BRIEF_LIMITS = { title: 40, subtitle: 130, section: 20, stat: 30, cell: 110 } as const;
 // What an item of the four "brief" blocks is. The field is always called `kind`: its value is a rendering instruction, and
 // that name is already left out of the search index and of the text checks (src/search/chunk.ts, lint.ts).
 export const ASK_KINDS = ['decide', 'do'] as const;

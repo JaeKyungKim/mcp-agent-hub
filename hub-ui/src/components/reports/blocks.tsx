@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import Md from './Md';
 import Label from './Label';
-import { labelText } from './labelParts';
+import { isShortCode, labelText } from './labelParts';
 import { highlightLang } from './codeHighlight';
 import { Asks, Dayline, Tally, Track, type AsksBlock, type DaylineBlock, type TallyBlock, type TrackBlock } from './BriefBlocks';
 import { t } from '../../i18n';
@@ -355,7 +355,7 @@ function CellView({ c }: { c: Cell }) {
   if (typeof c === 'string') return <Md>{c}</Md>;
   const parts: ReactNode[] = [];
   if (c.text) parts.push(<Md key="t">{c.text}</Md>);
-  if (c.code) parts.push(<code key="c">{c.code}</code>);
+  if (c.code) parts.push(<code key="c" data-short={isShortCode(c.code) ? '' : undefined}>{c.code}</code>);
   if (c.badge)
     parts.push(
       <span key="b" className={badgeClass(c.badge.kind)}>
@@ -975,7 +975,8 @@ function ImageBlockView({ b }: { b: ImageBlock }) {
   const resolve = useContext(ImageDataContext);
   const src = resolve(b.ref);
   const alignCls = IMG_ALIGN[b.align ?? 'center'] ?? 'img-center';
-  const cap = b.maxWidth ? { maxWidth: `${b.maxWidth}px` } : undefined;
+  // Never wider than its column — a plain pixel cap would put the right side of the picture off a phone screen
+  const cap = b.maxWidth ? { maxWidth: `min(100%, ${b.maxWidth}px)` } : undefined;
   return (
     <figure className={`report-image ${alignCls}`}>
       {src ? (

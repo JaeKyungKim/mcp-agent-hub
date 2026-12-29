@@ -323,5 +323,11 @@ export default {
       edits: [{ file: TOOL, from: 'const stored = metaWithLook(tpl, parsed.data.meta);', to: 'const stored = parsed.data.meta;' }],
       expect: [/takes the brief theme unless one is named/],
     },
+    {
+      id: 'RT48',
+      name: 'the daily skeleton names another length than the check does',
+      edits: [{ file: T, from: '머리 부제목 ${BRIEF_LIMITS.subtitle}자', to: '머리 부제목 200자' }],
+      expect: [/뼈대 — 권장 절/],
+    },
   ],
 } satisfies MutationBundle;

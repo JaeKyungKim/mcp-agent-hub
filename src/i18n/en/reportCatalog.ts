@@ -531,8 +531,8 @@ export const reportCatalog: Msgs = {
     "Appendix",
   "하루를 마치며 쓰는 보고 — 결론 → 확인할 일 → 한 일 · 문제 · 검증 · 결정 · 다음(저녁 · 스크럼 문서와 짝).":
     "The report written at the end of the day — conclusion → what needs an answer → done · problems · verification · decisions · next (evening · paired with the scrum document).",
-  "hero 블록 — subtitle 의 첫 문장이 오늘의 결론(**굵게**) · stats 는 넷까지 · 단계가 넷에서 일곱인 일이면 바로 뒤에 track":
-    "hero block — the first sentence of subtitle is the conclusion of the day (**bold**) · up to four stats · for work of four to seven steps, a track right after it",
+  "hero 블록 — title 은 어느 팀의 며칠 보고인지(절 이름이 아니라) · subtitle 은 두세 문장, 그중 첫 문장만 **굵게** = 오늘의 결론 · stats 는 넷까지 · 단계가 넷에서 일곱인 일이면 바로 뒤에 track":
+    "hero block — title says whose report of which day this is (not the name of a section) · subtitle is two or three sentences, only the first in **bold** = the conclusion of the day · up to four stats · for work of four to seven steps, a track right after it",
   "asks 블록 — 사람이 정하거나 할 일 · 누가 · 언제까지(모르면 뺌) · 답이 없으면 무엇이 멈추는지":
     "asks block — what a person decides or does · who · by when (left out if not known) · what stops without an answer",
   "table — 한 일 · 무엇이 달라졌나 · 번호 · 상태, 중요한 차례로 · 시각이 적힌 일이 여섯 건 이상이면 위에 dayline":
@@ -551,6 +551,10 @@ export const reportCatalog: Msgs = {
     "Sections of your team (tracks · values · what was learned · how to measure again · deploy queue, etc.)",
   "읽는 사람은 앞 문서를 보지 않았다 — 결론과 확인할 일은 줄임말 · 번호 없이도 뜻이 통하는 문장으로.":
     "The reader has not seen earlier documents — the conclusion and what needs an answer are sentences that make sense without abbreviations · numbers.",
+  "길이 — 문서 제목 {0}자 · 머리 부제목 {1}자 · 절 제목 {2}자 · 숫자 이름표 {3}자 · 표 한 칸 {4}자까지. 등록하기 전에 세어 보고 줄인다.":
+    "Lengths — document title {0} characters · subtitle of the hero {1} · section title {2} · label of a number {3} · one table cell {4} at most (twice that in text without Hangul). Count and shorten before registering.",
+  "기록에 없는 담당 · 날짜 · 까닭은 지어내지 않고 모른다고 적는다 — 확인할 일에는 사람의 답을 정말로 기다리는 것만, 없으면 그 절을 뺀다.":
+    "Who, when and why are never made up when the notes do not say — write that it is not known. Only what truly waits for a person's answer goes into what needs an answer; with nothing to ask, leave that section out.",
   "그래픽(track · dayline · tally · chart · progress)은 한 리포트에 넷까지, 실제 값이 있을 때만 — 모르는 시각 · 수는 지어내지 않고 그 그림을 뺀다.":
     "Up to four pictures (track · dayline · tally · chart · progress) in one report, and only from real values — a time · a number that is not known is not made up; that picture stays out.",
   "그래픽의 title 은 이름표가 아니라 그림이 말하는 한 문장(\"검증 결과\"가 아니라 \"다섯 중 둘은 아직 안 봤습니다\").":

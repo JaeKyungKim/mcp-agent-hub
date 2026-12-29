@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BRIEF_LIMITS, LONG_TITLE_CHARS, MAX_WARNINGS, lintReport, type LintInput } from '../src/reports/lint';
+import { LONG_TITLE_CHARS, MAX_WARNINGS, lintReport, type LintInput } from '../src/reports/lint';
+import { BRIEF_LIMITS } from '../src/reports/schema';
 import { REPORT_CATALOG } from '../src/reports/catalog';
 
 const LIMIT = 40_000;

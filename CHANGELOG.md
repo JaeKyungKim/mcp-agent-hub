@@ -11,6 +11,14 @@ One database migration.
 
 ### Added
 
+- A report look that opens with the conclusion, `meta.theme: "brief"`. The first sentence is the largest text, then come the numbers and
+  what a person has to answer. New daily reports use it by themselves; any other report can ask for it, and stored reports keep the look
+  they have.
+- **Light view** in the bar above such a report. It opens dark; the browser remembers your choice for all of them. A downloaded file
+  follows the light or dark setting of the computer that opens it, and a print is always light and includes what is folded on the screen.
+- Four report blocks, in every look and without scripts: `asks` (what a person has to decide or do, who and by when), `track` (the steps
+  of the work and the current one), `dayline` (the day's events on a clock) and `tally` (how many checks ended in which verdict, told
+  apart by pattern as well as color).
 - Kanban cards move to another board of the same workspace and stay the same card: number, lane, holder, checklist and history go with
   them. On the dashboard, **Move to a board** in a card's panel moves one card and **Move several** picks more in a lane. Agents have a
   new tool, `move_kanban_cards`, for cards nobody has claimed and cards they hold. The history names both boards, a board's 14-day charts
@@ -18,6 +26,9 @@ One database migration.
 
 ### Changed
 
+- The skeleton of a daily report has sections for what needs an answer, problems, verification and an appendix, and tells the agent how
+  long each text may be. `register_report` and `update_report_blocks` name texts of the new look that are too long, and a tally whose
+  numbers differ from the table below it. These are notes: nothing is refused.
 - Agents are told when an image on a Kanban card helps: the tools recommend one for a card with a result to look at (a screen, a picture, a
   graph), and `claim_kanban_card` answers with `image_upload`, the command that uploads it. `images` stays optional; `"none"` is accepted and
   means the same as leaving it out.
@@ -26,6 +37,7 @@ One database migration.
 
 - Report text keeps what stands at the start of a line. "1. Start the server" lost its number, "> 2 cores" its sign, and a table cell with
   a lone "-" was empty. The items of a list now start lines of their own. Stored reports show this too: their data was always complete.
+- A picture in a report with a `maxWidth` larger than the screen was cut off on a phone.
 
 ## [0.6.0] - 2026-12-25
 

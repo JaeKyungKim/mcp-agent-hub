@@ -42,6 +42,7 @@ import {
   templateText,
 } from '../src/reports/templates';
 import { REPORT_CATALOG, templateSkeleton } from '../src/reports/catalog';
+import { BRIEF_LIMITS } from '../src/reports/schema';
 import { categoryOf, importReportCategories, setReportCategory } from '../src/reports/category-store';
 import { categoryFromText, parseCsv, readCategoryTable } from '../src/reports/category-import';
 import { inKo, withLang } from '../src/i18n';
@@ -227,6 +228,8 @@ describe('③ 카탈로그', () => {
     );
     assert.deepEqual(daily.look, { theme: 'brief', layout: 'full', themes: ['brief', 'dark'] });
     assert.ok(daily.sections.every((s: { hint?: string }) => s.hint) && daily.guide.length >= 3, 'what goes where, and how to write it');
+    const lengths = daily.guide.find((g: string) => g.startsWith('길이'));
+    for (const [what, max] of Object.entries(BRIEF_LIMITS)) assert.match(lengths, new RegExp(`(?<!\\d)${max}자`), `${what} — told before the writing, not only after it`);
     assert.ok(daily.rules.includes('optional') && !r.template.rules.includes('optional'));
     assert.equal(r.template.guide, undefined);
     const scrum = await call('list_report_templates', { template: 'daily-scrum' });

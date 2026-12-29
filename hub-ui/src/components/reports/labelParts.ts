@@ -6,6 +6,9 @@ export type LabelPart =
 
 const CODE_SPAN = /`([^`\n]+)`/g;
 
+/** Code this short — a commit, a number, a flag — stays on one line even in a narrow column (`data-short` in briefCss.ts); a path may break */
+export const isShortCode = (code: unknown): boolean => typeof code === 'string' && code.length <= 16;
+
 /** 라벨 글을 조각으로 — 백틱 짝(안은 글자 그대로)을 먼저 찾고, 그 밖의 ** 를 앞에서부터 둘씩 짝짓는다. */
 export function labelParts(s: string): LabelPart[] {
   const codes: { start: number; end: number; text: string }[] = [];

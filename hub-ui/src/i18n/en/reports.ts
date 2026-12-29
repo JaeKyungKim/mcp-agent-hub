@@ -95,6 +95,10 @@ export const reports: Dict['reports'] = {
     navOpen: '☰ Contents',
     navFoldTitle: 'Hide the contents on the left — this browser remembers it',
     navOpenTitle: 'Show the contents on the left',
+    toLight: 'Light view',
+    toDark: 'Dark view',
+    toLightTitle: 'Switch to the light view — this browser remembers it',
+    toDarkTitle: 'Switch to the dark view — this browser remembers it',
     loading: 'Loading…',
   },
   kanban: {

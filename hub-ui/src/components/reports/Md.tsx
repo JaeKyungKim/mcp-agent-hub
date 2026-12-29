@@ -2,6 +2,7 @@ import { useContext, useMemo } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import { hashForReport, reportIdFromHash } from '../../nav/menu';
 import { remarkKeepMarkers } from './keepMarkers';
+import { isShortCode } from './labelParts';
 import { ReportLinksContext, rehypeReportRefs } from './reportRefs';
 
 // Safe inline markdown — the tight subset agents use: **bold**, `code`, and
@@ -32,7 +33,7 @@ export const SAFE_HREF = /^(https?:|mailto:)/i;
 const COMPONENTS: Components = {
   p: ({ children }) => <>{children}</>,
   strong: ({ children }) => <strong>{children}</strong>,
-  code: ({ children }) => <code>{children}</code>,
+  code: ({ children }) => <code data-short={isShortCode(children) ? '' : undefined}>{children}</code>,
   a: ({ href, title, children }) => {
     const reportId = href ? reportIdFromHash(href) : null;
     if (reportId !== null) {

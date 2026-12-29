@@ -14,6 +14,8 @@ import Md from './Md';
 import Label from './Label';
 import { labelText } from './labelParts';
 import { loadNavFolded, saveNavFolded } from './navFold';
+import { loadScheme, saveScheme, type ReportScheme } from './reportScheme';
+import SchemeButton from './SchemeButton';
 import { NO_REPORT_LINKS, ReportLinksContext, type ReportLinkMap } from './reportRefs';
 import { hashForReport } from '../../nav/menu';
 import ReportVersionPanel, { StaleVersionBanner } from './ReportVersionPanel';
@@ -25,13 +27,18 @@ import { t } from '../../i18n';
 
 /** Looks of a report (mirrors THEMES in src/reports/schema.ts) */
 export type ReportTheme = 'dark' | 'paper' | 'brief';
-/** The brief look has two grounds — it opens dark */
-export type ReportScheme = 'dark' | 'light';
-/** What lies behind the report in a downloaded file */
-const PAGE_BG: Record<ReportTheme, string> = { dark: '#0b0f1a', paper: '#e7e9ee', brief: '#121827' };
+/** What lies behind the report in a downloaded file — the brief look follows the computer that opens it */
+const PAGE_CSS: Record<ReportTheme, string> = {
+  dark: 'background:#0b0f1a;',
+  paper: 'background:#e7e9ee;',
+  brief: 'color-scheme:light dark;background:light-dark(#ffffff,#121827);',
+};
 
 const themeClass = (theme: ReportTheme | undefined, scheme: ReportScheme): string =>
   theme === 'paper' ? ' paper' : theme === 'brief' ? ` brief brief-${scheme}` : '';
+/** The dashboard names dark or light on the report itself; a file leaves it to the computer that opens it */
+const withoutScheme = (rootHtml: string): string =>
+  rootHtml.replace(/(<div class="report-root[^"]*?) brief-(?:dark|light)(?=[ "])/, '$1');
 
 export interface ReportData {
   id: number;
@@ -84,13 +91,13 @@ export function buildStandaloneHtml(
 ): string {
   // The outer page bg sits behind .report-root (which paints its own themed surface);
   // match it to the theme so there's no dark flash around a paper report.
-  const pageBg = PAGE_BG[theme] ?? PAGE_BG.dark;
+  const page = PAGE_CSS[theme] ?? PAGE_CSS.dark;
   return (
     '<!DOCTYPE html>\n<html lang="ko">\n<head>\n<meta charset="UTF-8">\n' +
     '<meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
     `<title>${escapeHtml(title)}</title>\n${FONTS_HTML}\n<style>\n` +
-    `html,body{margin:0;padding:0;min-height:100%;background:${pageBg};}\n` +
-    `${REPORT_CSS}\n${STANDALONE_CSS}\n</style>\n</head>\n<body>\n${reportRootHtml}\n</body>\n</html>`
+    `html,body{margin:0;padding:0;min-height:100%;${page}}\n` +
+    `${REPORT_CSS}\n${STANDALONE_CSS}\n</style>\n</head>\n<body>\n${withoutScheme(reportRootHtml)}\n</body>\n</html>`
   );
 }
 
@@ -301,6 +308,8 @@ export default function ReportView({
   const scrollRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [navFolded, setNavFolded] = useState(() => loadNavFolded(window.innerWidth));
+  // Read before the first paint, so a report never shows the other ground for a moment
+  const [scheme, setScheme] = useState(() => loadScheme());
   // Where the reader was in a report they left through a link — Back returns to that place
   const leftAt = useRef(new Map<number, number>());
 
@@ -365,6 +374,11 @@ export default function ReportView({
   const toggleNav = () => {
     setNavFolded(!navFolded);
     saveNavFolded(!navFolded);
+  };
+
+  const changeScheme = (next: ReportScheme) => {
+    setScheme(next);
+    saveScheme(next);
   };
 
   // 판 이력 — 리포트가 도착한 뒤 (workspaceId, name) 으로 한 번. 실패는 조용히 넘긴다:
@@ -460,7 +474,7 @@ export default function ReportView({
     <div className="flex flex-col h-full min-h-0">
       {/* toolbar (dashboard chrome — excluded from the export) */}
       <div className="flex items-center justify-between gap-3 px-4 py-2 border-b border-gray-700 bg-gray-950 flex-shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 flex-1 min-w-16">
           {report && report.meta?.layout !== 'plain' && (
             <button
               onClick={toggleNav}
@@ -475,7 +489,8 @@ export default function ReportView({
             {labelText(title)}
           </span>
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <SchemeButton theme={report?.meta?.theme} scheme={scheme} onChange={changeScheme} />
           {vdata != null && vdata.count > 1 && (
             <button
               onClick={() => setShowVersions((v) => !v)}
@@ -528,7 +543,7 @@ export default function ReportView({
         <style>{REPORT_CSS + SCREEN_CSS}</style>
         {report ? (
           <ReportLinksContext.Provider value={links}>
-            <ReportBody report={report} activeId={activeId} rootRef={rootRef} images={images} navFolded={navFolded} />
+            <ReportBody report={report} activeId={activeId} rootRef={rootRef} images={images} navFolded={navFolded} scheme={scheme} />
           </ReportLinksContext.Provider>
         ) : (
           <div className="p-6 text-xs text-gray-500">{L.loading}</div>

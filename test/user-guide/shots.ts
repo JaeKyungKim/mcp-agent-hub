@@ -214,6 +214,29 @@ function checkoutScreen(s: { head: string; line: string; hint: string; button: s
     .toBuffer();
 }
 
+/** A daily report of the API agent, in the look a daily gets by itself. Returns its id. */
+async function registerDaily(api: Agent, lang: Lang): Promise<number> {
+  const D = SAMPLE[lang].report.daily;
+  const [scope, settled, settledLabel, texts, limit, list] = D.points;
+  const r = await api.call('register_report', {
+    workspace: WS, from_agent_id: api.id, name: 'daily-12-18', template: 'daily-report', title: D.title,
+    blocks: [
+      { type: 'hero', eyebrow: D.eyebrow, title: D.h1, subtitle: D.sub, stats: [{ value: '3', label: D.stats[0] }, { value: '2', label: D.stats[1], tone: 'yellow' }, { value: '40 / 42', label: D.stats[2] }] },
+      { type: 'track', title: D.track, steps: D.steps.map(([name, desc], i) => ({ name, ...(desc ? { desc } : {}), kind: i < 3 ? 'done' : i === 3 ? 'now' : 'next' })) },
+      { type: 'section', num: '1', title: D.asks, blocks: [{ type: 'asks', items: [{ question: D.ask[0], reason: D.ask[1], who: D.ask[2], when: D.ask[3] }, { question: D.todo[0], who: D.todo[1], kind: 'do' }] }] },
+      { type: 'section', num: '2', title: D.done, blocks: [
+        { type: 'dayline', title: D.day, lanes: [
+          { name: D.lanes[0], kind: 'tick', points: [{ at: '09:10', text: scope }, { at: '11:40', text: settled, label: settledLabel, kind: 'key' }] },
+          { name: D.lanes[1], points: [{ at: '13:20', text: texts, label: '#121' }, { at: '14:45', text: limit, label: '#122' }, { at: '16:30', text: list, label: '#123' }] },
+          { name: D.lanes[2], spans: [{ from: '15:00', to: '17:10', label: D.span }] },
+        ] },
+        { type: 'table', columns: D.cols, rows: D.rows.map(([what, how, state], i) => [what, how, ['#121 · #122', '#123', '#124'][i], { badge: { text: state, kind: i < 2 ? 'done' : 'wip' } }]) },
+      ] },
+    ],
+  });
+  return r.id as number;
+}
+
 /** The sample team at work: messages, a handoff, context, reports, files, guides and the tech list. Returns the design report's id. */
 async function seed(lang: Lang, bearer: string): Promise<number> {
   const S = SAMPLE[lang];
@@ -818,6 +841,15 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
   await open('admin');
   await sleep(2500);
   await B.shot('admin', { height: 900 });
+
+  // The look that opens with the conclusion — after the search, so that no other picture has this report in it
+  await B.goto(`${UI}/#/reports/${await registerDaily(api, lang)}`);
+  await B.waitSel('.report-root.brief .day');
+  await sleep(900);
+  await B.shot('report-daily', {
+    height: 1180,
+    marks: [{ sel: '.hero-sub strong', dx: -4 }, { sel: '.asks' }, { sel: '.day', dy: 10 }, { sel: 'button', text: L('밝게 보기', 'Light view') }],
+  });
 
   // A new browser and a machine without a screen ask to be let in
   const C = await Tab.open(cdp, lang, { ua: UA.safari, ip: IP.web });
