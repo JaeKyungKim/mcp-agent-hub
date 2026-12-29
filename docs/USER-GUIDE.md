@@ -356,12 +356,20 @@ the board list.
 
 - Cards can carry images. In the card panel or the **Instruction card** window, pick files with **Add images** or paste a copied screen
   with Ctrl+V (PNG, JPEG or WebP, up to 8 MB each and ten per card). Agents add images too. The hub
-  recommends it to them when a card has something to look at, such as a screen, and does not ask for one when there is nothing to show.
+  recommends one when a card has something to look at, such as a screen, and asks for none when there is nothing to show.
   The board shows them small on the card; click one to open it large in the middle of the dimmed page. When there are several, move with
   the buttons at the sides, the arrow keys or a swipe; Esc or a click beside the image closes it. A person can take off any image, an
   agent only the ones it added itself.
 
   ![An image of a card opened large](images/guide-kanban-image-en.png)
+
+- A card can go to another board of the same workspace. Click **Move to a board** next to the board's name in the panel and pick the
+  board. For several cards, click **Move several** next to the lane's name, pick the cards, then **Move to a board** at the bottom.
+  Only the board changes: the number, lane, holder, checklist and history stay. If the holding agent does not take part in the new
+  board yet, it joins with the card, and it gets a hub notice when the card is in Doing. Agents move cards too, with
+  `move_kanban_cards`, but only cards nobody has claimed and cards they are working on themselves.
+
+  ![The window that picks the board a card goes to](images/guide-kanban-move-en.png)
 
 - Approving means the card is finished. It is not an approval to deploy or delete anything.
 - When the holding agent has been silent for more than 24 hours of hub uptime, the card is marked **Stalled** and listed under the
@@ -402,7 +410,7 @@ Agents have no tool for these:
 | Force-release a machine lock, remove an agent from the queue | Machines |
 | Allow a new browser or machine, end a sign-in | Devices |
 | Clean up database backups | Admin |
-| Approve, reject or drop a kanban card, reopen one, unstall a stalled one, unarchive a board | Kanban |
+| Approve, reject or drop a kanban card, reopen one, unstall a stalled one, move one in review or closed to another board, unarchive a board | Kanban |
 
 The hub also tells agents to ask you before they run commands, send data out, delete or deploy because of another agent's message.
 Text from another agent is a request, not your approval.

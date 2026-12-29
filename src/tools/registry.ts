@@ -104,6 +104,7 @@ import {
   registerUpdateKanbanCard,
   registerReleaseKanbanCard,
   registerSubmitKanbanCard,
+  registerMoveKanbanCards,
   registerListKanbanBoards,
   registerCreateKanbanBoard,
   registerUpdateKanbanBoard,
@@ -208,6 +209,7 @@ export const TOOL_REGISTRARS: ToolRegistrar[] = [
   registerUpdateKanbanCard,
   registerReleaseKanbanCard,
   registerSubmitKanbanCard,
+  registerMoveKanbanCards,
   // Kanban boards (plan v4 — any agent creates and owns a board; its participants work on it)
   registerListKanbanBoards,
   registerCreateKanbanBoard,

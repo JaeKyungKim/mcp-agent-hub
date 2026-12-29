@@ -99,5 +99,17 @@ export default {
       edits: [{ file: 'hub-ui/src/components/kanban/cardUpload.ts', from: "if ((box === 'TEXTAREA' || box === 'INPUT') && data.getData('text/plain')) return [];", to: '' }],
       expect: [/stays text in a text box/],
     },
+    {
+      id: 'KV17',
+      name: 'the board a card is on, and an archived one, are offered to move to',
+      edits: [{ file: V, from: '  boards.filter((b) => !b.archived && b.id !== current)', to: '  [...boards]' }],
+      expect: [/the boards to pick from/],
+    },
+    {
+      id: 'KV16',
+      name: 'a card that left the board on the screen does not say so',
+      edits: [{ file: V, from: '  detail.board && detail.board.id !== onScreen ? detail.board : null;', to: '  null;' }],
+      expect: [/on another board than the one on the screen/],
+    },
   ],
 } satisfies MutationBundle;

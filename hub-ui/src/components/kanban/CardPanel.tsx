@@ -1,7 +1,8 @@
 // Kanban tab — the panel of one card: what the card says, and under it — always in view — what a person can do with it. Approve is
 // one click; reject, drop and reopen open one text box each (what was typed for one is never sent with another). A card its agent
 // proposes to drop is dropped with one click (the reason is on the card) or kept with a comment. The server decides (src/kanban/rules.ts) and its refusal is shown. There is no undo: a reject has already told the agent, and a closed card is
-// reopened with a reason. CardPanelView is pure (tests draw it).
+// reopened with a reason. The board line takes the card to another board (MoveDialog.tsx); a card that is on another board than the one on
+// the screen says so. CardPanelView is pure (tests draw it).
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import axios from 'axios';
 import { t } from '../../i18n';
@@ -10,13 +11,17 @@ import { AskTag } from './AskTag';
 import { PanelImages, type OpenImages } from './CardImages';
 import { filesIn, uploadImages } from './cardUpload';
 import { Glyph } from './kanbanIcons';
+import { FRAME_FOCUS } from '../../frame/frameStyle';
 import { API, btnDecide, btnLine, btnQuiet, field, personTag, tag } from './kanbanStyle';
 import {
   IMAGE_TYPES,
   NO_NOTES,
   actionsFor,
+  boardElsewhere,
+  boardName,
   cardNo,
   eventKey,
+  hashForBoard,
   isPersonTag,
   isProposal,
   laneName,
@@ -25,6 +30,7 @@ import {
   serverMessage,
   splitTitle,
   summaryIsDropReason,
+  transferText,
   type CardDetail,
   type CardView,
   type NoteAction,
@@ -35,19 +41,24 @@ import {
 /** Reads the card, draws it (CardPanelView) and sends a person's move. */
 export function CardPanel({
   workspace,
+  board,
   id,
   boardAt,
-  readOnly,
+  readOnly: onReadOnly,
   waiting,
   onNext,
   onClose,
   onDone,
   onImages,
+  onMove,
   notice = null,
 }: {
   workspace: string;
+  /** the board on the screen — the card may be on another one */
+  board: number;
   id: number;
   boardAt: string;
+  /** the board on the screen is archived */
   readOnly: boolean;
   /** other cards of the board waiting for a person */
   waiting: number;
@@ -55,6 +66,8 @@ export function CardPanel({
   onClose: () => void;
   onDone: () => void;
   onImages: OpenImages;
+  /** a person takes the card to another board */
+  onMove: (card: CardView) => void;
   /** what went wrong before the panel opened (an image of a new card that could not be added) */
   notice?: string | null;
 }) {
@@ -70,6 +83,8 @@ export function CardPanel({
   const picker = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  // its own board says whether it can change
+  const readOnly = detail?.board ? detail.board.archived : onReadOnly;
 
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
@@ -191,6 +206,8 @@ export function CardPanel({
         waiting={waiting}
         onNext={onNext}
         readOnly={readOnly}
+        onScreen={board}
+        onMove={readOnly || !detail ? undefined : () => onMove(detail.card)}
         onImages={onImages}
         imageEdit={readOnly ? undefined : { busy: sending, removing, onPick: () => picker.current?.click(), onRemoving: setRemoving, onRemove: (image) => void removeImage(image) }}
       />
@@ -226,6 +243,10 @@ interface PanelProps {
   onNext: () => void;
   /** a card of an archived board — no buttons */
   readOnly?: boolean;
+  /** the board on the screen */
+  onScreen?: number;
+  /** absent = the card stays on its board */
+  onMove?: () => void;
   onImages: OpenImages;
   imageEdit?: Parameters<typeof PanelImages>[0]['edit'];
 }
@@ -253,7 +274,8 @@ export function CardPanelView(p: PanelProps) {
         <p className="px-5 py-2 text-sm text-frame-muted">{p.error ?? t().kanban.page.loading}</p>
       ) : (
         <>
-          <CardBody detail={p.detail} onImages={p.onImages} imageEdit={p.imageEdit} />
+          <Elsewhere detail={p.detail} onScreen={p.onScreen} />
+          <CardBody detail={p.detail} onImages={p.onImages} imageEdit={p.imageEdit} onMove={p.onMove} />
           <Decision {...p} card={p.detail.card} />
         </>
       )}
@@ -261,7 +283,22 @@ export function CardPanelView(p: PanelProps) {
   );
 }
 
-function CardBody({ detail, onImages, imageEdit }: { detail: CardDetail } & Pick<PanelProps, 'onImages' | 'imageEdit'>) {
+/** The card is on another board than the one on the screen — it was just moved, or the address is an old one. */
+function Elsewhere({ detail, onScreen }: { detail: CardDetail; onScreen?: number }) {
+  const M = t().kanban.move;
+  const b = onScreen === undefined ? null : boardElsewhere(detail, onScreen);
+  if (!b) return null;
+  return (
+    <p role="status" className="flex-none mx-5 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-control-line bg-frame-raised px-3.5 py-2 text-sm text-frame-primary">
+      <span className="flex-1 min-w-[12rem] break-keep wrap-anywhere">{M.away(boardName(b))}</span>
+      <a href={hashForBoard(b.workspace, b.id, detail.card.id)} className={`font-semibold text-frame-strong underline underline-offset-4 ${FRAME_FOCUS}`}>
+        {M.goCard}
+      </a>
+    </p>
+  );
+}
+
+function CardBody({ detail, onImages, imageEdit, onMove }: { detail: CardDetail } & Pick<PanelProps, 'onImages' | 'imageEdit' | 'onMove'>) {
   const L = t().kanban.panel;
   const E = t().kanban.event as Record<string, string>;
   const c = detail.card;
@@ -271,14 +308,21 @@ function CardBody({ detail, onImages, imageEdit }: { detail: CardDetail } & Pick
   const dropWhy = summaryIsDropReason(detail.events);
   const summary: [string, string | null] = [dropWhy ? L.dropWhy : L.summary, dropWhy && !proposal && c.lane !== 'dropped' ? null : c.summary];
   // a proposal opens with its reason — that is what a person decides on
+  const first = proposal ? [summary] : [];
   const rows: [string, string | null][] = [
-    ...(proposal ? [summary] : []),
     [L.maker, c.origin === 'user' ? L.userMaker : L.agentMaker(c.createdBy)],
     [proposal ? L.proposer : L.holder, c.holder ?? L.nobody],
     [L.why, c.why],
     [L.body, c.body],
     ...(proposal ? [] : [summary]),
   ];
+  const line = ([name, value]: [string, string | null]) =>
+    value && (
+      <div key={name} className="contents">
+        <dt className="text-frame-muted">{name}</dt>
+        <dd className="text-frame-primary whitespace-pre-wrap break-keep wrap-anywhere">{value}</dd>
+      </div>
+    );
   const label = 'text-[13px] text-frame-muted';
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-1 pb-6 flex flex-col gap-4 text-sm leading-[22px]">
@@ -295,15 +339,21 @@ function CardBody({ detail, onImages, imageEdit }: { detail: CardDetail } & Pick
         )}
       </div>
       <dl className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-x-3 gap-y-2.5 pt-4 border-t border-frame-raised">
-        {rows.map(
-          ([name, value]) =>
-            value && (
-              <div key={name} className="contents">
-                <dt className="text-frame-muted">{name}</dt>
-                <dd className="text-frame-primary whitespace-pre-wrap break-keep wrap-anywhere">{value}</dd>
-              </div>
-            ),
+        {first.map(line)}
+        {detail.board && (
+          <div className="contents">
+            <dt className="self-center text-frame-muted">{t().kanban.move.board}</dt>
+            <dd className="flex items-center gap-3">
+              <span className="flex-1 min-w-0 text-frame-primary break-keep wrap-anywhere">{boardName(detail.board)}</span>
+              {onMove && (
+                <button type="button" onClick={onMove} data-move={c.id} className={`${btnLine} -my-1`}>
+                  {t().kanban.move.open}
+                </button>
+              )}
+            </dd>
+          </div>
         )}
+        {rows.map(line)}
       </dl>
       <PanelImages id={c.id} no={cardNo(c.id)} images={c.images} onOpen={onImages} edit={imageEdit} />
       {c.evidence.length > 0 && (
@@ -348,6 +398,7 @@ function CardBody({ detail, onImages, imageEdit }: { detail: CardDetail } & Pick
           {detail.events.map((e, i) => (
             <li key={i}>
               <span className="tabular-nums text-frame-muted">{fmtDateTime(e.at)}</span> {E[eventKey(detail.events, i)] ?? e.action} · {e.actor === 'user' ? L.userMaker : e.actor}
+              {transferText(e) && <span className="block pl-3">{transferText(e)}</span>}
               {e.note && <span className="block pl-3 text-frame-muted whitespace-pre-wrap">{e.note}</span>}
             </li>
           ))}

@@ -73,6 +73,7 @@ const EXPECTED_TOOLS = [
   'list_reports',
   'list_tech',
   'move_feature_guide',
+  'move_kanban_cards',
   'patch_context',
   'read_messages',
   'register_agent',

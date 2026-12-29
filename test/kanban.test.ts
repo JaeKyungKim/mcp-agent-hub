@@ -67,7 +67,7 @@ const newCard = async (title: string, by = A) => {
   return r.card.id as number;
 };
 
-test('no tool lets an agent approve, reject or drop — the kanban tools are exactly these eleven', () => {
+test('no tool lets an agent approve, reject or drop — the kanban tools are exactly these twelve', () => {
   const kanbanTools = Object.keys(handlers).filter((n) => n.includes('kanban')).sort();
   assert.deepEqual(kanbanTools, [
     'archive_kanban_board',
@@ -77,6 +77,7 @@ test('no tool lets an agent approve, reject or drop — the kanban tools are exa
     'get_kanban_card',
     'list_kanban_boards',
     'list_kanban_cards',
+    'move_kanban_cards',
     'release_kanban_card',
     'submit_kanban_card',
     'update_kanban_board',

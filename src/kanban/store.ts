@@ -40,17 +40,22 @@ import {
   decideBoard,
   decideCardOnBoard,
   decideMove,
+  decideTransfer,
   dropFromAfter,
+  eventsOnBoard,
   holderAfter,
   isDropProposal,
   isLane,
+  joinsWith,
   needsNote,
   planImages,
   planMembers,
   progressOf,
   stallOf,
+  TRANSFER_MAX,
   type WipWarnings,
   type Actor,
+  type BoardFlowEvent,
   type BoardState,
   type CardImage,
   type CardImageRef,
@@ -137,6 +142,13 @@ export interface CardView extends CardSummary {
   touchedAt: string;
 }
 
+/** A board as a line of the card's history names it */
+export interface BoardRef {
+  id: number;
+  name: string;
+  isDefault: boolean;
+}
+
 export interface CardEventView {
   at: string;
   actor: string;
@@ -145,6 +157,9 @@ export interface CardEventView {
   fromLane: string | null;
   toLane: string | null;
   note: string | null;
+  /** only on a transfer: the boards the card went between */
+  fromBoard?: BoardRef | null;
+  toBoard?: BoardRef | null;
 }
 
 /** Hub outages from hub_boots (the old process's last alive mark → the next start). */
@@ -414,20 +429,30 @@ export function boardOf(ws: string, opts: BoardOptions = {}, now = Date.now()): 
   };
 }
 
-/** The card moves of these cards, through the card index (the events table has no workspace index). */
-function flowEventsOf(cardIds: number[]): FlowEvent[] {
-  const out: FlowEvent[] = [];
-  for (let i = 0; i < cardIds.length; i += CHUNK) {
-    const part = cardIds.slice(i, i + CHUNK);
+/** What happened on a board: the moves of the cards on it and of those that left it, while they were there (rules eventsOnBoard).
+ *  Read through the card index — the events table has no workspace index. */
+function flowEventsOf(boardId: number, cardIds: number[]): FlowEvent[] {
+  const left = db.selectDistinct({ id: kanbanCardEvents.cardId }).from(kanbanCardEvents).where(eq(kanbanCardEvents.fromBoard, boardId)).all();
+  const ids = [...new Set([...cardIds, ...left.map((r) => r.id)])];
+  const all: BoardFlowEvent[] = [];
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const part = ids.slice(i, i + CHUNK);
     for (const e of db
-      .select({ cardId: kanbanCardEvents.cardId, at: kanbanCardEvents.at, from: kanbanCardEvents.fromLane, to: kanbanCardEvents.toLane })
+      .select({
+        cardId: kanbanCardEvents.cardId,
+        at: kanbanCardEvents.at,
+        from: kanbanCardEvents.fromLane,
+        to: kanbanCardEvents.toLane,
+        fromBoard: kanbanCardEvents.fromBoard,
+        toBoard: kanbanCardEvents.toBoard,
+      })
       .from(kanbanCardEvents)
       .where(inArray(kanbanCardEvents.cardId, part))
       .orderBy(asc(kanbanCardEvents.id)) // one call may leave two rows with the same time (images, then the move)
       .all())
-      out.push({ cardId: e.cardId, at: Date.parse(e.at), from: isLane(e.from) ? e.from : null, to: isLane(e.to) ? e.to : null });
+      all.push({ ...e, at: Date.parse(e.at), from: isLane(e.from) ? e.from : null, to: isLane(e.to) ? e.to : null });
   }
-  return out;
+  return eventsOnBoard(all, boardId);
 }
 
 /** The numbers and cards one board's report draws (archived boards too — they stay readable). */
@@ -457,7 +482,7 @@ export function boardFacts(ws: string, board: unknown, now = Date.now()): BoardF
     doing: cards.filter((c) => c.lane === 'doing'),
     review: cards.filter((c) => c.lane === 'review'),
     stalled: cards.filter((c) => c.stalled).sort((x, y) => (y.silentHours ?? 0) - (x.silentHours ?? 0) || x.id - y.id),
-    days: dailyFlow(flowEventsOf(b.rows.map((r) => r.id)), now),
+    days: dailyFlow(flowEventsOf(row.id, b.rows.map((r) => r.id)), now),
   };
 }
 
@@ -467,6 +492,14 @@ export function kanbanReport(ws: string, board: unknown, now = Date.now()): ({ o
   const f = boardFacts(ws, board, now);
   if ('ok' in f) return f;
   return { ok: true, ...buildKanbanReport(f, now) };
+}
+
+/** Boards as the history names them — with the name they have now (a board is never deleted). */
+function boardRefs(ids: (number | null)[]): Map<number, BoardRef> {
+  const want = [...new Set(ids.filter((i): i is number => i !== null))];
+  if (!want.length) return new Map();
+  const rows = db.select({ id: kanbanBoards.id, name: kanbanBoards.name, isDefault: kanbanBoards.isDefault }).from(kanbanBoards).where(inArray(kanbanBoards.id, want)).all();
+  return new Map(rows.map((r) => [r.id, { ...r, isDefault: r.isDefault === 1 }]));
 }
 
 /** One card with its history (newest last, at most the last 100 moves). */
@@ -486,6 +519,7 @@ export function cardDetail(
     .all();
   const last = events.slice(-100);
   const brow = r.boardId !== null ? boardRowOf(db, ws, r.boardId) : undefined;
+  const refs = boardRefs(last.flatMap((e) => [e.fromBoard, e.toBoard]));
   return {
     ok: true,
     card: viewOf(r, stallMarks(db, [r], now).get(r.id)),
@@ -498,6 +532,7 @@ export function cardDetail(
       fromLane: e.fromLane,
       toLane: e.toLane,
       note: e.note,
+      ...(e.toBoard !== null ? { fromBoard: refs.get(e.fromBoard ?? 0) ?? null, toBoard: refs.get(e.toBoard) ?? null } : {}),
     })),
     eventsTruncated: events.length > last.length,
   };
@@ -529,7 +564,20 @@ type Via = 'mcp' | 'dashboard';
 
 function addEvent(
   tx: Tx,
-  e: { cardId: number; ws: string; at: string; actor: Actor; via: Via; action: string; from: Lane | null; to: Lane | null; note?: string | null; who?: string | null },
+  e: {
+    cardId: number;
+    ws: string;
+    at: string;
+    actor: Actor;
+    via: Via;
+    action: string;
+    from: Lane | null;
+    to: Lane | null;
+    note?: string | null;
+    who?: string | null;
+    /** a transfer only */
+    boards?: { from: number | null; to: number };
+  },
 ): void {
   tx.insert(kanbanCardEvents)
     .values({
@@ -543,6 +591,8 @@ function addEvent(
       toLane: e.to,
       note: e.note ?? null,
       who: e.who ?? null,
+      fromBoard: e.boards?.from ?? null,
+      toBoard: e.boards?.to ?? null,
     })
     .run();
 }
@@ -811,6 +861,144 @@ export function cardImageBytes(ws: string, cardId: number, imageId: string): { i
   if (!r || !imagesOf(r).some((i) => i.id === imageId)) return null;
   const img = db.select().from(reportImages).where(eq(reportImages.id, imageId)).get();
   return img ? { id: img.id, mime: img.mime, bytes: img.bytes as Buffer } : null;
+}
+
+export interface TransferInput {
+  ws: string;
+  /** card numbers — 1 to TRANSFER_MAX */
+  cards: unknown;
+  /** the board they go to */
+  board: unknown;
+  actor: Actor;
+  via: Via;
+  /** why — an agent has to say it */
+  note?: unknown;
+  who?: string;
+  /** only say what would happen (the window in which a person picks the board) */
+  dry?: boolean;
+}
+
+export interface TransferResult {
+  ok: true;
+  /** the board the cards are on now */
+  board: BoardInfo;
+  moved: { id: number; title: string; lane: Lane; fromBoard: number | null }[];
+  /** cards that were on the board already — left as they are */
+  already: number[];
+  /** agents that became participants with their card */
+  joined: string[];
+}
+
+/** Card numbers from a tool or route argument — each once, in the order given. */
+function cardIdsArg(v: unknown): { ok: true; value: number[] } | Refusal {
+  const bad = !Array.isArray(v) || !v.length || v.some((x) => typeof x !== 'number' || !Number.isSafeInteger(x) || x <= 0);
+  if (bad) return no(400, 'invalid_field', tr`옮길 카드의 번호를 배열로 적어야 합니다.`);
+  const ids = [...new Set(v as number[])];
+  if (ids.length > TRANSFER_MAX) return no(400, 'too_many_cards', tr`한 번에 ${TRANSFER_MAX}장까지 옮깁니다(${ids.length}장).`);
+  return { ok: true, value: ids };
+}
+
+/**
+ * Takes cards to another board of the workspace (0054): only the board changes — number, lane, holder, checklist and history stay. All
+ * of them or none: one card that may not go keeps the others too, and the refusal names each. Cards already there are skipped, so the
+ * same call again writes nothing.
+ */
+export function transferCards(input: TransferInput, now = Date.now()): TransferResult | Refusal {
+  const ids = cardIdsArg(input.cards);
+  if (!ids.ok) return ids;
+  const note = checkText('note', input.note, LIMITS.note, input.actor.kind === 'agent');
+  if (!note.ok) return note;
+  const at = iso(now);
+  const out = db.transaction(
+    (tx): TransferResult | Refusal => {
+      if (!workspaceExists(tx, input.ws)) return noWorkspace(input.ws);
+      const target = boardFromArg(tx, input.ws, input.board);
+      if ('ok' in target) return target;
+      const rows = tx.select().from(kanbanCards).where(and(eq(kanbanCards.workspaceId, input.ws), inArray(kanbanCards.id, ids.value))).all();
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      const boardIds = [...new Set([target.id, ...rows.flatMap((r) => (r.boardId === null ? [] : [r.boardId]))])];
+      const members = membersByBoard(tx, boardIds);
+      const boards = new Map(tx.select().from(kanbanBoards).where(inArray(kanbanBoards.id, boardIds)).all().map((b) => [b.id, b]));
+      const stateOf = (id: number) => stateOfBoard(boards.get(id) as BoardRow, members.get(id) ?? []);
+      const to = stateOf(target.id);
+      const refused: { cardId: number; error: string; message: string }[] = [];
+      const already: number[] = [];
+      const moving: CardRow[] = [];
+      for (const id of ids.value) {
+        const r = byId.get(id);
+        if (!r) {
+          refused.push({ cardId: id, error: 'card_not_found', message: noCard(input.ws, id).message });
+          continue;
+        }
+        if (r.boardId === target.id) {
+          already.push(id);
+          continue;
+        }
+        const v = decideTransfer(input.actor, stateOfCard(r), r.boardId === null ? to : stateOf(r.boardId), to);
+        if (v.ok) moving.push(r);
+        else refused.push({ cardId: id, error: v.error, message: v.message });
+      }
+      if (refused.length)
+        return no(
+          409,
+          'cards_not_moved',
+          tr`옮길 수 없는 카드가 있어 아무것도 옮기지 않았습니다.` + refused.map((f) => `\n#${f.cardId} — ${f.message}`).join(''),
+          { boardId: target.id, refused },
+        );
+      const joining = [...new Set(moving.flatMap((r) => joinsWith(stateOfCard(r), to) ?? []))];
+      const gone = notInWorkspace(tx, input.ws, joining);
+      const joined = joining.filter((a) => !gone.includes(a)).sort();
+      const result = (b: BoardInfo): TransferResult => ({
+        ok: true,
+        board: b,
+        moved: moving.map((r) => ({ id: r.id, title: r.title, lane: r.lane as Lane, fromBoard: r.boardId })),
+        already,
+        joined,
+      });
+      if (input.dry) return result(infoOf(target, members.get(target.id) ?? []));
+      for (const agentId of joined) {
+        tx.insert(kanbanBoardMembers).values({ boardId: target.id, agentId, addedBy: input.actor.id, addedAt: at }).run();
+        addBoardEvent(tx, { boardId: target.id, ws: input.ws, at, actor: input.actor, via: input.via, action: 'add', agent: agentId, who: input.who });
+      }
+      if (joined.length) tx.update(kanbanBoards).set({ updatedAt: at }).where(eq(kanbanBoards.id, target.id)).run();
+      for (const r of moving) {
+        tx.update(kanbanCards)
+          .set({ boardId: target.id, updatedAt: at, ...(input.actor.kind === 'agent' ? { touchedAt: at } : {}) })
+          .where(eq(kanbanCards.id, r.id))
+          .run();
+        const lane = r.lane as Lane;
+        addEvent(tx, { cardId: r.id, ws: input.ws, at, actor: input.actor, via: input.via, action: 'transfer', from: lane, to: lane, note: note.value, who: input.who, boards: { from: r.boardId, to: target.id } });
+      }
+      if (input.actor.kind === 'user') {
+        const working = new Map<string, CardRow[]>();
+        for (const r of moving) if (r.lane === 'doing' && r.holder) working.set(r.holder, [...(working.get(r.holder) ?? []), r]);
+        for (const [holder, cards] of working) {
+          const n = inHubLang(() => transferNotice(cards, target, note.value));
+          deliverSystem(tx, { sender: KANBAN_SENDER, to: holder, title: n.title, body: n.body, todo: n.todo }, at);
+        }
+      }
+      return result(infoOf(joined.length ? { ...target, updatedAt: at } : target, [...(members.get(target.id) ?? []), ...joined].sort()));
+    },
+    { behavior: 'immediate' },
+  );
+  if (out.ok && !input.dry && out.moved.length && input.actor.kind === 'user')
+    log(EV.kanban.transferred, { ws: input.ws, cards: out.moved.map((m) => `#${m.id}`).join(' '), board: out.board.id, joined: out.joined.join(' ') || '-', who: input.who ?? '-' });
+  return out;
+}
+
+/** Cards a notice lists by name; the rest are counted. */
+const NOTICE_CARDS = 10;
+
+/** The notice the holder gets when a person takes the cards it is working on to another board. */
+function transferNotice(cards: CardRow[], to: BoardRow, why: string | null): { title: string; body: string; todo: string } {
+  const name = to.isDefault === 1 && to.name === 'default' ? tr`기본 보드` : to.name;
+  const list = cards.slice(0, NOTICE_CARDS).map((c) => `#${c.id} ${c.title}`).join('\n');
+  const more = cards.length > NOTICE_CARDS ? `\n${tr`그 밖에 ${cards.length - NOTICE_CARDS}장`}` : '';
+  return {
+    title: tr`맡은 카드 ${cards.length}장을 사람이 다른 보드로 옮겼습니다 — ${name}`,
+    body: `${list}${more}${why ? `\n${tr`까닭: ${why}`}` : ''}`,
+    todo: tr`하던 대로 이어서 하기 — 카드 번호 · 칸 · 체크리스트 · 맡은 에이전트는 그대로이고 낼 때도 같은 번호를 씁니다.`,
+  };
 }
 
 /** The notice the holder gets when a person rejects its card (plan Q2: back to doing, to the same agent). */

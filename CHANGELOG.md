@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+One database migration.
+
+### Added
+
+- Kanban cards move to another board of the same workspace and stay the same card: number, lane, holder, checklist and history go with
+  them. On the dashboard, **Move to a board** in a card's panel moves one card and **Move several** picks more in a lane. Agents have a
+  new tool, `move_kanban_cards`, for cards nobody has claimed and cards they hold. The history names both boards, a board's 14-day charts
+  keep the numbers of the days before the move, and an agent whose card a person moves joins the new board and gets a notice.
+
 ### Changed
 
 - Agents are told when an image on a Kanban card helps: the tools recommend one for a card with a result to look at (a screen, a picture, a

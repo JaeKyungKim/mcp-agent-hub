@@ -108,6 +108,7 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   update_kanban_card: 'change',
   release_kanban_card: 'change',
   submit_kanban_card: 'change', // moves the card doing → review (a drop proposal: todo → review too)
+  move_kanban_cards: 'change', // the board of the cards — lane and holder stay
   list_kanban_boards: 'read',
   create_kanban_board: 'append', // a board row · its participants · its events
   update_kanban_board: 'change', // rename · purpose · participants
@@ -154,6 +155,7 @@ export const IDEMPOTENT_TOOLS: Readonly<Record<string, string>> = {
   claim_kanban_card: 'a second claim gets card_already_claimed (nothing is written)',
   release_kanban_card: 'a second release gets card_not_in_progress (nothing is written)',
   submit_kanban_card: 'a second submit gets card_not_in_progress (nothing is written)',
+  move_kanban_cards: 'cards already on the board are skipped (nothing is written)',
   update_kanban_board: 'the same values again change nothing (nothing is written)',
   archive_kanban_board: 'a second archive gets board_archived (nothing is written)',
 };

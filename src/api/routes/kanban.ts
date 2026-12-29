@@ -19,6 +19,7 @@ import {
   moveCard,
   setBoardArchived,
   hubBoards,
+  transferCards,
   updateBoard,
   type Refusal,
 } from '../../kanban/store';
@@ -132,6 +133,17 @@ export function registerKanbanRoutes(app: FastifyInstance, mode: LoginMode) {
       return r;
     },
   );
+
+  // A person takes cards to another board of the workspace — all of them or none · dry = only what would happen (who joins the board)
+  app.post<{ Params: { ws: string }; Body: { cards?: unknown; board?: unknown; note?: unknown; dry?: unknown } }>('/workspaces/:ws/kanban/cards/move', async (req, reply) => {
+    const b = req.body ?? {};
+    const r = transferCards({ ws: req.params.ws, cards: b.cards, board: b.board, note: b.note, dry: b.dry === true, actor: PERSON, via: 'dashboard', who: whoOf(req) });
+    if (!r.ok) {
+      reply.status(r.status);
+      return refusalBody(r);
+    }
+    return r;
+  });
 
   // A person's decision on one card: approve · reject (comment required) · drop (reason required)
   app.post<{ Params: { ws: string; id: string }; Body: { verdict?: unknown; note?: unknown } }>(

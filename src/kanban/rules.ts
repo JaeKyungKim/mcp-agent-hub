@@ -5,9 +5,10 @@
 // Who may do what:
 //   agent (MCP)      — create a board (and own it), manage or archive a board it owns; raise and claim cards on a board it
 //                      takes part in, update / release / submit a card it holds; propose dropping a card it holds, or one
-//                      nobody claimed on a board it takes part in (a person then drops it or sends it back)
+//                      nobody claimed on a board it takes part in (a person then drops it or sends it back); take a card
+//                      nobody claimed, or one it holds, to another board it takes part in
 //   person (REST)    — create and manage any board, archive and unarchive it; create (an instruction card), approve / reject /
-//                      drop, reopen a closed card, unstall a stalled card
+//                      drop, reopen a closed card, unstall a stalled card, take any card to another board
 // ⛔ An agent can never approve, reject or drop: there is no MCP tool for it, and these rules refuse it as well.
 import { tr } from '../i18n';
 import { HOUR_MS } from '../util/time-units';
@@ -353,12 +354,44 @@ export interface FlowEvent {
   at: number;
   from: Lane | null;
   to: Lane | null;
+  /** The card came onto the board (from = null) or left it (to = null) — it did not change lanes */
+  transfer?: true;
+}
+
+/** A card event with the boards of a transfer — null on every other event. */
+export interface BoardFlowEvent extends FlowEvent {
+  fromBoard: number | null;
+  toBoard: number | null;
+}
+
+/**
+ * The events of one board: what happened to its cards while they were on it, with their coming and leaving. `events` holds, in the
+ * order they were written, all events of the cards that are or were on the board. So a day that has passed keeps its numbers when a
+ * card is moved later.
+ */
+export function eventsOnBoard(events: readonly BoardFlowEvent[], board: number): FlowEvent[] {
+  // the board a card was on before its first transfer; a card that was never moved is on this one
+  const here = new Map<number, boolean>();
+  for (const e of events) if (e.toBoard !== null && !here.has(e.cardId)) here.set(e.cardId, e.fromBoard === board);
+  const out: FlowEvent[] = [];
+  for (const { fromBoard: _from, toBoard, ...e } of events) {
+    const was = here.get(e.cardId) ?? true;
+    if (toBoard === null) {
+      if (was) out.push(e);
+      continue;
+    }
+    const comes = toBoard === board;
+    if (comes) out.push({ ...e, from: null, transfer: true });
+    else if (was) out.push({ ...e, to: null, transfer: true });
+    here.set(e.cardId, comes);
+  }
+  return out;
 }
 
 export interface DayPoint {
   /** Local date YYYY-MM-DD */
   day: string;
-  /** Moves into done that day (approvals) */
+  /** Moves into done that day (approvals) — a finished card that came from another board is not one */
   approved: number;
   /** Cards in each lane when that day ended — today: now */
   lanes: LaneCounts;
@@ -388,7 +421,8 @@ export function dailyFlow(events: readonly FlowEvent[], now: number, days = REPO
     while (next < sorted.length && sorted[next].at < end) {
       const e = sorted[next++];
       if (e.to) lane.set(e.cardId, e.to);
-      if (e.to === 'done' && e.from !== 'done' && e.at >= start) approved += 1;
+      else if (e.transfer) lane.delete(e.cardId);
+      if (e.to === 'done' && e.from !== 'done' && !e.transfer && e.at >= start) approved += 1;
     }
     const counts = Object.fromEntries(LANES.map((l) => [l, 0])) as LaneCounts;
     for (const l of lane.values()) counts[l] += 1;
@@ -467,6 +501,46 @@ export function decideCardOnBoard(action: MoveAction | 'create' | 'images', acto
       tr`이 보드의 참여자만 카드를 올리고 집을 수 있습니다 — 보드 주인(${ownerLabel(board.owner)})에게 참여자로 넣어 달라고 하세요.`,
     );
   return { ok: true };
+}
+
+// ─── Taking a card to another board (0054) ─────────────────────────────
+//
+// Called a transfer here: "move" is a change of lane. Only the board changes — the number, the lane, the holder and the history stay.
+
+/** Most cards one call takes. */
+export const TRANSFER_MAX = 50;
+
+/**
+ * Can `actor` take this card from board `from` to board `to`? A person takes any card. An agent takes a card nobody claimed when it
+ * takes part in both boards, and a card it holds when it takes part in the new one. A card in review waits for a person, and a closed
+ * one counts in the progress of two boards: those are a person's.
+ */
+export function decideTransfer(actor: Actor, card: CardState, from: BoardState, to: BoardState): { ok: true } | RuleRefusal {
+  if (from.archived || to.archived) return archivedRefusal();
+  if (actor.kind === 'user') return { ok: true };
+  if (card.lane !== 'todo' && card.lane !== 'doing')
+    return no(403, 'person_only', tr`${card.lane} 칸의 카드를 다른 보드로 옮기는 것은 사람만 대시보드에서 합니다.`);
+  if (card.lane === 'doing' && card.holder !== actor.id)
+    return no(403, 'not_card_holder', tr`이 카드를 집은 에이전트(${card.holder ?? '-'})만 할 수 있습니다.`);
+  const missing = card.lane === 'todo' && !from.participants.has(actor.id) ? from : !to.participants.has(actor.id) ? to : null;
+  if (missing)
+    return no(
+      403,
+      'not_board_participant',
+      missing === to
+        ? tr`옮길 보드의 참여자가 아닙니다 — 보드 주인(${ownerLabel(to.owner)})에게 참여자로 넣어 달라고 하세요.`
+        : tr`이 카드가 있는 보드의 참여자가 아닙니다 — 보드 주인(${ownerLabel(from.owner)})에게 참여자로 넣어 달라고 하세요.`,
+    );
+  return { ok: true };
+}
+
+/**
+ * The agent that joins the new board with the card: its holder, while the card is being worked on or may come back from review.
+ * Without it the agent could finish the card but never claim it again. null = nobody has to.
+ */
+export function joinsWith(card: CardState, to: Pick<BoardState, 'participants'>): string | null {
+  const working = card.lane === 'doing' || (card.lane === 'review' && card.dropFrom !== 'todo');
+  return working && card.holder && !to.participants.has(card.holder) ? card.holder : null;
 }
 
 /**

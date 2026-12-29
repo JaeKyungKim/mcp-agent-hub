@@ -22,8 +22,8 @@ export default {
       edits: [
         {
           file: RULES,
-          from: "      if (e.to === 'done' && e.from !== 'done' && e.at >= start) approved += 1;",
-          to: "      if (e.to === 'done' && e.from !== 'done') approved += 1;",
+          from: "      if (e.to === 'done' && e.from !== 'done' && !e.transfer && e.at >= start) approved += 1;",
+          to: "      if (e.to === 'done' && e.from !== 'done' && !e.transfer) approved += 1;",
         },
       ],
       expect: [/daily flow/],

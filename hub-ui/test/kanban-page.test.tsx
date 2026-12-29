@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { Children, createElement, isValidElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { KanbanBoard } from '../src/components/kanban/KanbanPage';
+import { KanbanBoard, PickBar, type Picking } from '../src/components/kanban/KanbanPage';
+import { MoveDialogView } from '../src/components/kanban/MoveDialog';
 import { CardPanelView } from '../src/components/kanban/CardPanel';
 import { Lightbox } from '../src/components/kanban/CardImages';
 import UserWaitingPanel from '../src/components/main/UserWaitingPanel';
@@ -13,6 +14,7 @@ import { ReviewBadge } from '../src/nav/NavRail';
 import {
   NO_FILTER,
   NO_NOTES,
+  type BoardInfo,
   type BoardView,
   type CardDetail,
   type CardImage,
@@ -247,6 +249,70 @@ describe('the card panel', () => {
       { at: AT, actor: 'user', via: 'dashboard', action: 'reject', fromLane: 'review', toLane: 'doing', note: 'use 422' },
     ]));
     for (const s of ['제출 · kb-p-a', '반려 · 사람(대시보드)', 'use 422']) assert.ok(h.includes(s), `없다: ${s}`);
+  });
+});
+
+describe('taking cards to another board', () => {
+  const info = (over: Partial<BoardInfo> = {}): BoardInfo => ({ id: 1, workspace: 'kb', name: 'goal 1', purpose: null, owner: 'kb-p-a', isDefault: false, archived: false, archivedAt: null, createdAt: AT, updatedAt: AT, participants: ['kb-p-a'], ...over });
+  const summary = (over: Partial<BoardInfo>) => ({ ...info(over), counts: { todo: 4, doing: 2, review: 0, done: 0, dropped: 0 }, progress: { done: 0, total: 6, percent: 0 }, stalledCount: 0 });
+
+  test('the panel names the board and has the button beside it, apart from the decision; without it the card stays', () => {
+    const d = { ...detail({}), board: info() };
+    const h = drawPanel(d, { onScreen: 1, onMove: noop });
+    assert.deepEqual(buttons(h), ['다른 보드로', '승인', '반려', '폐기']);
+    assert.ok(h.includes('goal 1') && !h.includes('지금 다른 보드에'));
+    assert.deepEqual(buttons(drawPanel(d, { onScreen: 1 })), ['승인', '반려', '폐기']);
+  });
+  test('a card that left the board on the screen — where it is now, and the way there', () => {
+    const h = drawPanel({ ...detail({}), board: info({ id: 2, name: 'goal 2' }) }, { onScreen: 1, onMove: noop });
+    assert.ok(h.includes('이 카드는 지금 다른 보드에 있습니다 — goal 2'));
+    assert.match(h, /href="#\/kanban\/board\/kb\/2\/14"[^>]*>그 보드에서 열기</);
+  });
+  test('history — the boards the card went between', () => {
+    const ref = (id: number) => ({ id, name: `goal ${id}`, isDefault: false });
+    const h = drawPanel(detail({}, [{ at: AT, actor: 'user', via: 'dashboard', action: 'transfer', fromLane: 'todo', toLane: 'todo', note: 'next goal', fromBoard: ref(1), toBoard: ref(2) }]));
+    assert.ok(h.includes('보드 옮김 · 사람(대시보드)') && h.includes('goal 1 → goal 2') && h.includes('next goal'));
+  });
+
+  const picking = (over: Partial<Picking> = {}): Picking => ({ picked: null, moved: null, onStart: noop, onToggle: noop, onStop: noop, onMove: noop, ...over });
+  const drawLane = (p: Picking | undefined, tab: LaneTab = 'doing', filter = NO_FILTER) =>
+    renderToStaticMarkup(createElement(KanbanBoard, { board, filter, onFilter: noop, tab, onTab: noop, selected: null, onOpen: noop, onNewCard: noop, onEdit: noop, onArchive: noop, onImages: noop, picking: p }));
+  test('several — a lane with more than one card starts it; not a lane with one, a search, or an archived board', () => {
+    assert.ok(buttons(drawLane(picking())).includes('여러 장 옮기기'));
+    for (const h of [drawLane(picking(), 'todo'), drawLane(picking(), 'doing', { ...NO_FILTER, query: 'e' }), drawLane(undefined)]) assert.ok(!h.includes('여러 장 옮기기'));
+  });
+  test('while picking, the tiles are check boxes that say what they pick', () => {
+    const h = drawLane(picking({ picked: [17] }));
+    const tiles = [...h.matchAll(/data-card="(\d+)"([^>]*)/g)].map((m) => [Number(m[1]), /role="checkbox"/.test(m[2]), /aria-checked="true"/.test(m[2])]);
+    assert.deepEqual(tiles, [[17, true, true], [22, true, false], [23, true, false], [26, true, false]]);
+    assert.ok(h.includes('K-17 고르기 — Refund API') && !h.includes('여러 장 옮기기'));
+  });
+  test('the bar — how many, no way on with none; after the move, where they went', () => {
+    const bar = (p: Partial<Picking>) => renderToStaticMarkup(createElement(PickBar, picking(p)));
+    assert.equal(bar({}), '');
+    assert.match(bar({ picked: [] }), /옮길 카드를 고르세요.*<button[^>]* disabled=""[^>]*>다른 보드로</);
+    const two = bar({ picked: [17, 22] });
+    assert.ok(two.includes('2장 고름') && !two.includes(' disabled=""'));
+    assert.match(bar({ moved: { count: 2, board: info({ id: 2, name: 'goal 2' }) } }), /카드 2장을 옮겼습니다 — goal 2.*href="#\/kanban\/board\/kb\/2"[^>]*>그 보드 열기/);
+  });
+
+  type DialogProps = Parameters<typeof MoveDialogView>[0];
+  const dialog = (over: Partial<DialogProps> = {}) =>
+    renderToStaticMarkup(createElement(MoveDialogView, { workspace: 'kb', cards: [{ id: 14, title: 'API design' }], boards: [summary({ id: 2, name: 'goal 2' }), summary({ id: 3, name: 'goal 3' })], target: null, onPick: noop, joined: [], note: '', onNote: noop, busy: false, err: null, onSend: noop, onClose: noop, ...over }));
+  test('the window — what goes, the boards with their cards, and no move before one is picked', () => {
+    const h = dialog();
+    for (const s of ['K-14 API design', 'goal 2', 'goal 3', '등록/대기 4 · 실행 중 2', '기록은 그대로 따라갑니다']) assert.ok(h.includes(s), `없다: ${s}`);
+    assert.match(h, /<button[^>]* disabled=""[^>]*>옮기기</);
+    const ready = dialog({ target: 3 });
+    assert.ok(!/disabled=""[^>]*>옮기기</.test(ready) && (ready.match(/checked=""/g) ?? []).length === 1);
+    assert.ok(dialog({ cards: [{ id: 14, title: 'a' }, { id: 17, title: 'b' }] }).includes('카드 2장 — K-14, K-17'));
+  });
+  test('the window — who joins the board, a refusal, and a workspace with one board', () => {
+    assert.ok(!dialog({ target: 3 }).includes('참여자가 아닌 에이전트'));
+    assert.ok(dialog({ target: 3, joined: ['kb-web-b'] }).includes('함께 넣습니다 — web-b'));
+    assert.ok(dialog({ target: 3, err: 'the server said no' }).includes('the server said no'));
+    const none = dialog({ boards: [] });
+    assert.ok(none.includes('옮길 다른 보드가 없습니다') && !none.includes('type="radio"'));
   });
 });
 

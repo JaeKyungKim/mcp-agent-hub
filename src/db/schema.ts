@@ -817,7 +817,10 @@ export const kanbanCardEvents = sqliteTable('kanban_card_events', {
   toLane: text('to_lane'),
   note: text('note'),
   who: text('who'),
-}); // index kanban_card_events_card(card_id, id) is in SQL only
+  // 0054 — a 'transfer' event only: the boards the card went between
+  fromBoard: integer('from_board').references(() => kanbanBoards.id),
+  toBoard: integer('to_board').references(() => kanbanBoards.id),
+}); // indexes kanban_card_events_card(card_id, id) and kanban_card_events_from_board(from_board) are in SQL only
 
 // kanban_board_members (0051) — the participants of a board (the owner agent included). Removing one deletes its row;
 // kanban_board_events keeps who added and removed whom.

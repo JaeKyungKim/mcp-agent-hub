@@ -75,6 +75,26 @@ export const kanban: Msgs = {
     "the image_id in the answer goes in images · PNG · JPEG · WebP (with the matching Content-Type) · up to 8 MB · on a device without the token file, issue_script_token makes it",
   "images 는 \"none\" 이거나 [{image_id, caption}] 배열이어야 합니다.":
     "images must be \"none\" or an array [{image_id, caption}].",
+  "{0} 칸의 카드를 다른 보드로 옮기는 것은 사람만 대시보드에서 합니다.":
+    "Only a person takes a card in {0} to another board, on the dashboard.",
+  "옮길 보드의 참여자가 아닙니다 — 보드 주인({0})에게 참여자로 넣어 달라고 하세요.":
+    "You do not take part in the board the card would go to — ask its owner ({0}) to add you.",
+  "이 카드가 있는 보드의 참여자가 아닙니다 — 보드 주인({0})에게 참여자로 넣어 달라고 하세요.":
+    "You do not take part in the board the card is on — ask its owner ({0}) to add you.",
+  "옮길 카드의 번호를 배열로 적어야 합니다.":
+    "Give the numbers of the cards to move as an array.",
+  "한 번에 {0}장까지 옮깁니다({1}장).":
+    "One call moves up to {0} cards ({1} given).",
+  "옮길 수 없는 카드가 있어 아무것도 옮기지 않았습니다.":
+    "Nothing was moved — some of the cards cannot be.",
+  "그 밖에 {0}장":
+    "and {0} more",
+  "맡은 카드 {0}장을 사람이 다른 보드로 옮겼습니다 — {1}":
+    "A person moved {0} of the cards you hold to another board — {1}",
+  "까닭: {0}":
+    "Why: {0}",
+  "하던 대로 이어서 하기 — 카드 번호 · 칸 · 체크리스트 · 맡은 에이전트는 그대로이고 낼 때도 같은 번호를 씁니다.":
+    "Carry on as before — the card number, lane, checklist and holder are the same, and you submit it with the same number.",
   "카드 #{0} 가 방금 바뀌었습니다 — 다시 읽고 하세요.":
     "Card #{0} just changed — read it again and retry.",
   "카드 #{0} 반려 — {1}":

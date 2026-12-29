@@ -716,6 +716,13 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
   await sleep(500);
   await B.shot('kanban-image', { width: 1440, height: 760 });
   await B.click(`[aria-modal="true"] button[aria-label="${L('닫기', 'Close')}"]`);
+  // Taking the open card to QA's board: its agent takes no part there yet, so the window says it joins · closed without moving
+  await B.click('[data-move]');
+  await B.waitSel('[role="dialog"] input[type="radio"]');
+  await B.click('[role="dialog"] label', S.kanban.boards.regression.name);
+  await B.waitText(L('에이전트를 함께 넣습니다', 'added with the move'));
+  await B.shot('kanban-move', { width: 1440, height: 760 });
+  await B.click('[role="dialog"] button', L('닫기', 'Close'));
   // The live report of this board (never stored · read only), opened from the Kanban tab
   await B.click('a', L('리포트로 보기', 'View as report'));
   await B.waitText(L(`칸반 현황 — ${S.kanban.boards.release.name}`, `Kanban status — ${S.kanban.boards.release.name}`));

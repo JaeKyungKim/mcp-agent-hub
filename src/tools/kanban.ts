@@ -8,8 +8,8 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { touchAgent } from '../agents/liveness';
-import { boardOf, boardsOf, cardDetail, createBoard, createCard, moveCard, setBoardArchived, updateBoard, type Refusal } from '../kanban/store';
-import { BOARD_LIMITS, IMAGE_LIMITS, LANES, LIMITS, NO_IMAGES, STALL_AFTER_HOURS, WIP_DOING_PER_AGENT, WIP_REVIEW_BOARD } from '../kanban/rules';
+import { boardOf, boardsOf, cardDetail, createBoard, createCard, moveCard, setBoardArchived, transferCards, updateBoard, type Refusal } from '../kanban/store';
+import { BOARD_LIMITS, IMAGE_LIMITS, LANES, LIMITS, NO_IMAGES, STALL_AFTER_HOURS, TRANSFER_MAX, WIP_DOING_PER_AGENT, WIP_REVIEW_BOARD } from '../kanban/rules';
 import { filesConfig, restBase } from '../files/store';
 import { tr } from '../i18n';
 import { snakeKeys } from '../util/snake-keys';
@@ -293,6 +293,35 @@ export function registerSubmitKanbanCard(server: McpServer) {
   );
 }
 
+export function registerMoveKanbanCards(server: McpServer) {
+  server.registerTool(
+    'move_kanban_cards',
+    {
+      title: 'Move Kanban Cards',
+      description:
+        '카드를 같은 워크스페이스의 다른 보드로 옮깁니다 — 바뀌는 것은 보드뿐이고 카드 번호 · 칸 · 맡은 에이전트 · 체크리스트 · 이미지 · 기록은 그대로입니다. ' +
+        '보드를 나누거나 다음 목표의 보드를 만들었을 때, 카드를 새로 만들고 옛 카드의 폐기를 제안하는 대신 이것을 씁니다. ' +
+        '옮길 수 있는 카드 = 등록/대기 카드(지금 보드와 옮길 보드 둘 다의 참여자일 때) · 자기가 맡은 실행 중 카드(옮길 보드의 참여자일 때). ' +
+        '결정 대기 · 승인 완료 · 드랍/폐기 카드는 사람만 대시보드에서 옮깁니다. ' +
+        '한 장이라도 옮길 수 없으면 아무것도 옮기지 않고 cards_not_moved 로 거절하며, refused 에 카드마다 까닭이 실립니다. 이미 그 보드에 있는 카드는 건너뜁니다(already).',
+      inputSchema: {
+        workspace: z.string().describe(WS),
+        from_agent_id: z.string().describe(FROM_AGENT),
+        card_ids: z.array(z.number().int().positive()).min(1).describe(`옮길 카드 번호(${TRANSFER_MAX}장까지)`),
+        to_board_id: z.number().int().positive().describe('옮길 보드의 번호(list_kanban_boards) — 보관한 보드로는 옮기지 못합니다'),
+        note: z.string().describe(`옮기는 까닭(필수 · 카드마다 기록에 남음 · ${LIMITS.note}자까지)`),
+      },
+    },
+    async ({ workspace, from_agent_id, card_ids, to_board_id, note }, extra: Extra) => {
+      const bad = checkCaller(workspace, from_agent_id, extra, 'move_kanban_cards');
+      if (bad) return bad;
+      const r = transferCards({ ws: workspace, cards: card_ids, board: to_board_id, note, actor: { kind: 'agent', id: from_agent_id }, via: 'mcp' });
+      if (!r.ok) return refused(r);
+      return ok(body(r));
+    },
+  );
+}
+
 // ─── Boards (plan v4 · step 2c) ─────────────────────────────
 
 export function registerListKanbanBoards(server: McpServer) {
@@ -327,7 +356,7 @@ export function registerCreateKanbanBoard(server: McpServer) {
       description:
         '새 칸반 보드를 만듭니다 — 만든 에이전트가 주인이자 참여자가 됩니다. 만들 수 있는 보드 수에 제한은 없습니다. ' +
         'participants 로 같은 워크스페이스의 에이전트를 함께 넣을 수 있습니다(다른 워크스페이스의 에이전트는 넣지 못합니다). ' +
-        '이름은 워크스페이스 안에서 겹치지 않아야 합니다(보관한 보드 포함). ' +
+        '이름은 워크스페이스 안에서 겹치지 않아야 합니다(보관한 보드 포함). 다른 보드에 이미 있는 카드는 새로 만들지 말고 move_kanban_cards 로 옮깁니다. ' +
         BOARD_NOTE,
       inputSchema: {
         workspace: z.string().describe(WS),

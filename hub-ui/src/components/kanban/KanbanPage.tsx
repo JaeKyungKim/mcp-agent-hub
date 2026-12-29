@@ -2,9 +2,10 @@
 // list (BoardList.tsx · the workspace picker in the top bar picks one workspace or every workspace). A board shows one lane at a
 // time — it opens on what waits for a person — and, on the right, the panel of the open card (CardPanel.tsx).
 // Agents move cards with MCP tools; a person decides here: approve · reject · drop a card in review, reopen a closed card,
-// unstall a stalled one, add an instruction card, and create, edit or archive a board. Every move is a button (no drag and
-// drop) and the server decides whether it is allowed (src/kanban/rules.ts) — this page only draws what the server sent and
-// shows its refusal text. An archived board is read only.
+// unstall a stalled one, add an instruction card, take cards to another board (one from its panel, or several picked in the
+// lanes — MoveDialog.tsx), and create, edit or archive a board. Every move is a button (no drag and drop) and the server
+// decides whether it is allowed (src/kanban/rules.ts) — this page only draws what the server sent and shows its refusal
+// text. An archived board is read only.
 //
 // Addresses (kanbanView.ts kanbanRoute): `#/kanban` = the board list · `#/kanban/board/<ws>/<board>` = a board ·
 // `…/<card>` = with that card's panel · `#/kanban/<card>` = a card whose board is looked up first (Flow's waiting list) —
@@ -30,6 +31,7 @@ import {
   NO_FILTER,
   agentsOf,
   askOf,
+  boardName,
   cardNo,
   cardNoIn,
   elsewhere,
@@ -48,6 +50,7 @@ import {
   tagsOf,
   waitingAfter,
   wipText,
+  type BoardInfo,
   type BoardView,
   type CardDetail,
   type CardImageRef,
@@ -66,6 +69,7 @@ import { CardHit } from './CardHit';
 import { AskTag } from './AskTag';
 import { Lightbox, TileThumbs, type OpenImages } from './CardImages';
 import { CardPanel } from './CardPanel';
+import { MoveDialog, type MovingCard } from './MoveDialog';
 import { filesIn, uploadImages } from './cardUpload';
 import { Glyph } from './kanbanIcons';
 import { openOnEnter, useCardLookup } from './useCardLookup';
@@ -189,6 +193,11 @@ function LoadedBoard({ view, boardId, card, onChanged }: { view: BoardView; boar
   const [large, setLarge] = useState<{ no: string; images: readonly CardImageRef[]; at: number } | null>(null);
   const openImages: OpenImages = (c, at) => setLarge({ no: cardNo(c.id), images: c.images, at });
   const [notice, setNotice] = useState<{ card: number; text: string } | null>(null);
+  // several cards for another board: null = not picking · what left the board meanwhile is not picked any more
+  const [picked, setPicked] = useState<readonly number[] | null>(null);
+  const chosen = picked ? view.cards.filter((c) => picked.includes(c.id)) : [];
+  const [moving, setMoving] = useState<{ from: number; cards: readonly MovingCard[] } | null>(null);
+  const [moved, setMoved] = useState<{ count: number; board: BoardInfo } | null>(null);
   const board = view.board;
   const readOnly = !!board?.archived;
   const open = (id: number) => {
@@ -199,29 +208,51 @@ function LoadedBoard({ view, boardId, card, onChanged }: { view: BoardView; boar
     // the keyboard goes back to the card the panel was opened from
     if (card !== null) document.querySelector<HTMLElement>(`[data-card="${card}"]`)?.focus({ preventScroll: true });
   };
+  const picking: Picking | undefined = readOnly
+    ? undefined
+    : {
+        picked: picked && chosen.map((c) => c.id),
+        moved,
+        onStart: () => {
+          setMoved(null);
+          setPicked([]);
+          if (card !== null) window.location.hash = hashForBoard(workspace, boardId);
+        },
+        onToggle: (id) => setPicked((p) => (p?.includes(id) ? p.filter((x) => x !== id) : [...(p ?? []), id])),
+        onStop: () => {
+          setPicked(null);
+          setMoved(null);
+        },
+        onMove: () => setMoving({ from: boardId, cards: chosen }),
+      };
   const waiting = card === null ? [] : waitingAfter(view.cards, card);
   // a number that is not on this board is looked for on the others
   const look = useCardLookup(elsewhere(view.cards, filter.query));
   return (
     <div className="relative flex-1 min-h-0 flex">
-      <KanbanBoard
-        board={view}
-        filter={filter}
-        onFilter={setFilter}
-        tab={tab}
-        onTab={setTab}
-        selected={card}
-        onOpen={open}
-        onNewCard={readOnly ? undefined : () => setCreating(true)}
-        onEdit={() => setDialog('edit')}
-        onArchive={() => setDialog('archive')}
-        look={look}
-        onImages={openImages}
-      />
+      <div className="flex-1 min-w-0 flex flex-col">
+        <KanbanBoard
+          board={view}
+          filter={filter}
+          onFilter={setFilter}
+          tab={tab}
+          onTab={setTab}
+          selected={card}
+          onOpen={open}
+          onNewCard={readOnly ? undefined : () => setCreating(true)}
+          onEdit={() => setDialog('edit')}
+          onArchive={() => setDialog('archive')}
+          look={look}
+          onImages={openImages}
+          picking={picking}
+        />
+        {picking && <PickBar {...picking} />}
+      </div>
       {card !== null && (
         <CardPanel
           key={card}
           workspace={workspace}
+          board={boardId}
           id={card}
           boardAt={view.at}
           readOnly={readOnly}
@@ -230,6 +261,7 @@ function LoadedBoard({ view, boardId, card, onChanged }: { view: BoardView; boar
           onClose={close}
           onDone={onChanged}
           onImages={openImages}
+          onMove={(c) => setMoving({ from: c.boardId ?? boardId, cards: [c] })}
           notice={notice?.card === card ? notice.text : null}
         />
       )}
@@ -244,6 +276,26 @@ function LoadedBoard({ view, boardId, card, onChanged }: { view: BoardView; boar
             setTab('todo');
             onChanged();
             open(id);
+          }}
+        />
+      )}
+      {moving && (
+        <MoveDialog
+          workspace={workspace}
+          board={moving.from}
+          cards={moving.cards}
+          onClose={() => {
+            setMoving(null);
+            document.querySelector<HTMLElement>('[data-move]')?.focus({ preventScroll: true });
+          }}
+          onMoved={(r) => {
+            setMoving(null);
+            // picked in the lanes: say where they went · from the panel: the panel says it
+            if (picked) {
+              setPicked(null);
+              setMoved({ count: r.moved.length, board: r.board });
+            }
+            onChanged();
           }}
         />
       )}
@@ -274,6 +326,18 @@ function LoadedBoard({ view, boardId, card, onChanged }: { view: BoardView; boar
   );
 }
 
+/** Picking cards to take to another board */
+export interface Picking {
+  /** null = not picking */
+  picked: readonly number[] | null;
+  /** what the last move did, until it is closed */
+  moved: { count: number; board: BoardInfo } | null;
+  onStart: () => void;
+  onToggle: (id: number) => void;
+  onStop: () => void;
+  onMove: () => void;
+}
+
 /** The head, the tools, the lane tabs and the cards of the picked lane — pure (tests render it). */
 export function KanbanBoard({
   board,
@@ -288,6 +352,7 @@ export function KanbanBoard({
   onArchive,
   look,
   onImages,
+  picking,
 }: {
   board: BoardView;
   filter: Filter;
@@ -303,6 +368,8 @@ export function KanbanBoard({
   /** the number in the search is no card of this board — the card it names elsewhere */
   look?: CardLookup | null;
   onImages: OpenImages;
+  /** absent = the cards stay on this board (an archived one) */
+  picking?: Picking;
 }) {
   const L = t().kanban.page;
   // ages ("in review 2 days") are measured against the board's own time — the server's clock when it was read
@@ -316,7 +383,7 @@ export function KanbanBoard({
   // the server counts every card, also those over the loading limit — with a filter only what is here can be counted
   const count = (k: LaneTab) => (filter.who || finding ? cards[k].length : k === 'stalled' ? board.stalledCount : board.counts[k]);
   const lane = (k: LaneTab) => (
-    <LaneCards key={k} lane={k} count={count(k)} cards={cards[k]} filtered={filter.who !== ''} selected={selected} onOpen={onOpen} onImages={onImages} nowMs={nowMs} workspace={board.workspace} />
+    <LaneCards key={k} lane={k} count={count(k)} cards={cards[k]} filtered={filter.who !== ''} selected={selected} onOpen={onOpen} onImages={onImages} nowMs={nowMs} workspace={board.workspace} picking={picking} canStart={!finding} />
   );
   const found = LANES.filter((l) => cards[l].length > 0);
   return (
@@ -382,6 +449,41 @@ export function KanbanBoard({
   );
 }
 
+/** Under the board while cards are picked — how many, and where to with them — and after a move, where they went. */
+export function PickBar({ picked, moved, onStop, onMove }: Picking) {
+  const M = t().kanban.move;
+  if (!picked && !moved) return null;
+  const n = picked?.length ?? 0;
+  return (
+    <div className="flex-none flex flex-wrap items-center gap-x-3 gap-y-2 px-4 md:px-6 py-3 bg-frame-surface border-t border-control-line">
+      <p role="status" className="flex-1 min-w-[10rem] text-[15px] font-semibold text-frame-strong break-keep wrap-anywhere">
+        {picked ? M.picked(n) : moved && M.done(moved.count, boardName(moved.board))}
+      </p>
+      {picked ? (
+        <>
+          <button type="button" onClick={onStop} className={btnQuiet}>
+            {M.stop}
+          </button>
+          <button type="button" disabled={n === 0} onClick={onMove} className={btnMain}>
+            {M.open}
+          </button>
+        </>
+      ) : (
+        moved && (
+          <>
+            <button type="button" onClick={onStop} className={btnQuiet}>
+              {M.cancel}
+            </button>
+            <a href={hashForBoard(moved.board.workspace, moved.board.id)} className={btnLine}>
+              {M.go}
+            </a>
+          </>
+        )
+      )}
+    </div>
+  );
+}
+
 /** Whose cards — the tags agents write in front of titles, and the agents that hold or raised a card. */
 function WhoFilter({ board, who, onWho }: { board: BoardView; who: string; onWho: (who: string) => void }) {
   const L = t().kanban.page;
@@ -429,6 +531,8 @@ function LaneCards({
   onImages,
   nowMs,
   workspace,
+  picking,
+  canStart,
 }: {
   lane: LaneTab;
   count: number;
@@ -439,6 +543,9 @@ function LaneCards({
   onImages: OpenImages;
   nowMs: number;
   workspace: string;
+  picking?: Picking;
+  /** the lane has the button that starts picking (not among the matches of a search) */
+  canStart: boolean;
 }) {
   const L = t().kanban.page;
   const name = lane === 'stalled' ? L.stalledTab : laneName(lane);
@@ -446,9 +553,16 @@ function LaneCards({
   const hint = (L.laneHint as Partial<Record<LaneTab, string>>)[lane];
   return (
     <section aria-label={`${name} ${count}`} className={hot ? 'rounded-md border border-notice-line bg-notice-bg p-3.5' : ''}>
-      <h3 className={`text-[15px] leading-6 font-semibold ${hot ? 'text-notice-text' : 'text-frame-strong'}`}>
-        {name} <span className={`ml-1 font-medium tabular-nums ${hot ? '' : 'text-frame-muted'}`}>{count}</span>
-      </h3>
+      <div className="flex items-center gap-3">
+        <h3 className={`flex-1 text-[15px] leading-6 font-semibold ${hot ? 'text-notice-text' : 'text-frame-strong'}`}>
+          {name} <span className={`ml-1 font-medium tabular-nums ${hot ? '' : 'text-frame-muted'}`}>{count}</span>
+        </h3>
+        {picking && !picking.picked && canStart && cards.length > 1 && (
+          <button type="button" onClick={picking.onStart} className={`${btnQuiet} -my-2.5`}>
+            {t().kanban.move.start}
+          </button>
+        )}
+      </div>
       {hint && cards.length > 0 && <p className={`mt-0.5 text-[13px] ${hot ? 'text-notice-text' : 'text-frame-muted'}`}>{hint}</p>}
       {cards.length === 0 ? (
         <p className="py-2 text-sm text-frame-muted">{filtered ? L.noMatch : L.emptyLane}</p>
@@ -456,7 +570,7 @@ function LaneCards({
         <ul className="mt-3 grid gap-2.5 items-start grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
           {cards.map((c) => (
             <li key={c.id}>
-              <CardTile card={c} selected={c.id === selected} onOpen={onOpen} onImages={onImages} nowMs={nowMs} workspace={workspace} />
+              <CardTile card={c} selected={c.id === selected} onOpen={onOpen} onImages={onImages} nowMs={nowMs} workspace={workspace} picking={picking} />
             </li>
           ))}
         </ul>
@@ -469,12 +583,15 @@ function LaneCards({
 const PIPS = 12;
 
 /** One card: the button that opens it, and under it — not inside, a button holds no buttons — its images */
-function CardTile({ card, selected, onOpen, onImages, nowMs, workspace }: { card: CardSummary; selected: boolean; onOpen: (id: number) => void; onImages: OpenImages; nowMs: number; workspace: string }) {
+function CardTile({ card, selected: open, onOpen, onImages, nowMs, workspace, picking }: { card: CardSummary; selected: boolean; onOpen: (id: number) => void; onImages: OpenImages; nowMs: number; workspace: string; picking?: Picking }) {
   const L = t().kanban.card;
   const { tags, text } = splitTitle(card.title);
   const waits = card.lane === 'review';
   const ask = askOf(card);
   const [done, lines] = [card.checklistDone, card.checklistTotal];
+  // while cards are picked the tile is a check box, and opens nothing
+  const picked = picking?.picked?.includes(card.id) ?? null;
+  const selected = picked ?? open;
   return (
     <div
       className={`group rounded-md border bg-frame-surface flex flex-col hover:bg-frame-raised ${
@@ -484,12 +601,17 @@ function CardTile({ card, selected, onOpen, onImages, nowMs, workspace }: { card
       <button
         type="button"
         data-card={card.id}
-        onClick={() => onOpen(card.id)}
-        aria-pressed={selected}
-        aria-label={`${ask ? `${L.ask[ask]} · ` : ''}${L.open(cardNo(card.id), card.title)}`}
+        onClick={() => (picked === null ? onOpen(card.id) : picking?.onToggle(card.id))}
+        {...(picked === null ? { 'aria-pressed': selected } : { role: 'checkbox', 'aria-checked': picked })}
+        aria-label={picked === null ? `${ask ? `${L.ask[ask]} · ` : ''}${L.open(cardNo(card.id), card.title)}` : t().kanban.move.pick(cardNo(card.id), card.title)}
         className={`w-full text-left rounded-md px-4 py-3 flex flex-col gap-1.5 ${FRAME_FOCUS}`}
       >
         <span className="flex items-start gap-3">
+          {picked !== null && (
+            <span aria-hidden="true" className={`flex-none grid place-items-center w-5 h-5 mt-px rounded border ${picked ? 'border-accent bg-accent text-frame-base' : 'border-control-line'}`}>
+              {picked && <Glyph name="check" className="w-3.5 h-3.5" />}
+            </span>
+          )}
           <span className={`flex-1 min-w-0 text-[15px] leading-[22px] font-semibold break-keep wrap-anywhere ${card.lane === 'dropped' ? 'text-frame-muted' : 'text-frame-strong'}`}>{text}</span>
           <AskTag card={card} />
         </span>
@@ -525,7 +647,7 @@ function CardTile({ card, selected, onOpen, onImages, nowMs, workspace }: { card
           </span>
         )}
       </button>
-      {card.images.length > 0 && <TileThumbs id={card.id} no={cardNo(card.id)} images={card.images} onOpen={onImages} />}
+      {card.images.length > 0 && picked === null && <TileThumbs id={card.id} no={cardNo(card.id)} images={card.images} onOpen={onImages} />}
     </div>
   );
 }

@@ -1193,6 +1193,13 @@ export const EV = {
       'Kanban',
       (f) => `${f.ws} card #${f.card} ${f.action} → ${f.to} (${f.who})`,
     ),
+    // A person took cards to another board — joined = the holders that became participants of it
+    transferred: event<{ ws: V; cards: V; board: V; joined: V; who: V }>(
+      'kanban.transferred',
+      'info',
+      'Kanban',
+      (f) => `${f.ws} cards ${f.cards} → board #${f.board} (joined ${f.joined}, ${f.who})`,
+    ),
     // The notice to the holder of a rejected card — sent=false when that agent is gone (deleted)
     rejectNotice: event<{ ws: V; card: V; to: V; sent: V }>(
       'kanban.reject_notice',

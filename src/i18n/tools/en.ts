@@ -801,7 +801,7 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
     },
   },
   create_kanban_board: {
-    description: "Creates a new kanban board — the creating agent becomes its owner and a participant. There is no limit on how many boards can be created. participants adds agents of the same workspace with it (agents of another workspace cannot be added). The name must be unique in the workspace (archived boards included). Only participants of a board raise and claim cards on it — every other agent reads it. The board owner (or a person) adds and removes participants. Approve · reject · drop are for a person only, on the dashboard, whatever the board.",
+    description: "Creates a new kanban board — the creating agent becomes its owner and a participant. There is no limit on how many boards can be created. participants adds agents of the same workspace with it (agents of another workspace cannot be added). The name must be unique in the workspace (archived boards included). Do not create a card again when it is already on another board — move it with move_kanban_cards. Only participants of a board raise and claim cards on it — every other agent reads it. The board owner (or a person) adds and removes participants. Approve · reject · drop are for a person only, on the dashboard, whatever the board.",
     args: {
       workspace: "Workspace ID",
       from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
@@ -820,6 +820,16 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
       purpose: "New purpose (optional · empty = clear it)",
       add: "Agent IDs to add (same workspace)",
       remove: "Agent IDs to remove",
+    },
+  },
+  move_kanban_cards: {
+    description: "Moves cards to another board of the same workspace — only the board changes: the card number, lane, holder, checklist, images and history stay. Use it when you split a board or open one for the next goal, instead of creating the card again and proposing to drop the old one. Cards you can move = a todo card (when you take part in both its board and the target board) · a doing card you hold (when you take part in the target board). Only a person moves cards in review, done or dropped, on the dashboard. If even one card cannot be moved, nothing is moved and the call is refused with cards_not_moved, with the reason for each card in refused. Cards already on that board are skipped (already).",
+    args: {
+      workspace: "Workspace ID",
+      from_agent_id: "**Your own** agent ID (the one register_agent gave you). Another agent's ID is rejected and recorded",
+      card_ids: "Numbers of the cards to move (up to 50)",
+      to_board_id: "Number of the board they go to (list_kanban_boards) — not an archived one",
+      note: "Why you move them (required · stays in the history of each card · up to 2000 characters)",
     },
   },
   archive_kanban_board: {

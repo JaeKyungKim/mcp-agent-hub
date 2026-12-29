@@ -53,6 +53,13 @@ export interface CardView extends CardSummary {
   touchedAt: string;
 }
 
+/** A board as a line of the history names it */
+export interface BoardRef {
+  id: number;
+  name: string;
+  isDefault: boolean;
+}
+
 export interface CardEventView {
   at: string;
   actor: string;
@@ -61,6 +68,9 @@ export interface CardEventView {
   fromLane: string | null;
   toLane: string | null;
   note: string | null;
+  /** only on a transfer: the boards the card went between */
+  fromBoard?: BoardRef | null;
+  toBoard?: BoardRef | null;
 }
 
 export interface WipWarnings {
@@ -255,6 +265,30 @@ export const NO_NOTES: Notes = { reject: '', drop: '', reopen: '' };
 
 /** The text sent with a move — approve and unstall send none. */
 export const noteOf = (action: PersonAction, notes: Notes): string => (action === 'approve' || action === 'unstall' ? '' : notes[action].trim());
+
+// ─── Taking cards to another board ─────────────────────────────
+
+/** POST /workspaces/:ws/kanban/cards/move — with `dry`, what would happen (mirrors src/kanban/store.ts TransferResult) */
+export interface TransferResult {
+  ok: true;
+  board: BoardInfo;
+  moved: { id: number; title: string; lane: Lane; fromBoard: number | null }[];
+  already: number[];
+  /** agents that become participants of the board with their card */
+  joined: string[];
+}
+
+/** The boards a card of `current` can go to: the other open ones of the workspace, by name (2 before 10). */
+export const boardsToMoveTo = (boards: readonly BoardSummary[], current: number): BoardSummary[] =>
+  boards.filter((b) => !b.archived && b.id !== current).sort((a, b) => boardName(a).localeCompare(boardName(b), undefined, { numeric: true }));
+
+/** The board an open card is on, when that is not the board on the screen: it was moved, or the address is an old one. */
+export const boardElsewhere = (detail: Pick<CardDetail, 'board'>, onScreen: number): BoardInfo | null =>
+  detail.board && detail.board.id !== onScreen ? detail.board : null;
+
+/** "Goal 1 → Goal 2" — the boards of a transfer in the history, or null for every other line. */
+export const transferText = (e: CardEventView): string | null =>
+  e.toBoard ? [e.fromBoard, e.toBoard].flatMap((b) => (b ? [boardName(b)] : [])).join(' → ') : null;
 
 // ─── Images on a card ─────────────────────────────
 

@@ -13,8 +13,10 @@ import {
   askOf,
   cardIdFromHash,
   hashForCard,
+  boardElsewhere,
   boardListing,
   boardState,
+  boardsToMoveTo,
   cardNoIn,
   columnsFor,
   elsewhere,
@@ -40,6 +42,7 @@ import {
   summaryIsDropReason,
   tabsOf,
   tagsOf,
+  transferText,
   waitingAfter,
   wipText,
   LIST_VIEW,
@@ -97,6 +100,8 @@ describe('① the server answer has the shape the tab reads', () => {
     ['export interface BoardInfo {', 10],
     ['export interface BoardView {', 7],
     ['export interface CardPlace {', 3],
+    ['export interface BoardRef {', 3],
+    ['export interface TransferResult {', 5],
   ] as const) {
     test(`${start} — same keys`, () => assert.deepEqual(keysOf(ui, start), keysOf(store, start, min)));
   }
@@ -367,6 +372,25 @@ describe('board list and participants', () => {
     assert.deepEqual(memberDiff(['a', 'b'], ['b', 'c'], 'user'), { add: ['c'], remove: ['a'] });
     assert.deepEqual(memberDiff(['o', 'b'], [], 'o'), { add: [], remove: ['b'] });
     assert.deepEqual(memberDiff(['b'], ['b'], 'o'), { add: ['o'], remove: [] }, 'an owner missing from the list is put back');
+  });
+});
+
+describe('taking cards to another board', () => {
+  test('the boards to pick from — open ones of the list but its own, by name, 2 before 10', () => {
+    const boards = [b({ id: 1, name: 'goal 10' }), b({ id: 2, name: 'goal 2' }), b({ id: 3, name: 'goal 1' }), b({ id: 4, name: 'goal 0', archived: true, archivedAt: AT2 })];
+    assert.deepEqual(boardsToMoveTo(boards, 3).map((x) => x.id), [2, 1]);
+    assert.deepEqual(boardsToMoveTo([boards[0], boards[3]], 1), [], 'nowhere to go');
+  });
+  test('a card that is on another board than the one on the screen says which', () => {
+    assert.equal(boardElsewhere({ board: b({ id: 3 }) }, 3), null);
+    assert.equal(boardElsewhere({ board: b({ id: 3 }) }, 1)?.id, 3);
+    assert.equal(boardElsewhere({ board: null }, 1), null);
+  });
+  test('history — the two boards of a transfer, and no board on any other line', () => {
+    const e = { at: AT2, actor: 'user', via: 'dashboard', action: 'transfer', fromLane: 'todo', toLane: 'todo', note: null };
+    assert.equal(transferText({ ...e, fromBoard: { id: 1, name: 'default', isDefault: true }, toBoard: { id: 2, name: 'goal 2', isDefault: false } }), '기본 보드 → goal 2');
+    assert.equal(transferText({ ...e, fromBoard: null, toBoard: { id: 2, name: 'goal 2', isDefault: false } }), 'goal 2');
+    assert.equal(transferText({ ...e, action: 'claim' }), null);
   });
 });
 
