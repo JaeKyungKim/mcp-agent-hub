@@ -9,20 +9,30 @@ const TURN_MS = 8;
 /** Steps between two looks at the clock — a fraction of a millisecond */
 const STEPS = 20;
 
+/** Lets everything that is waiting go first */
+export const nextTurn = (): Promise<void> => new Promise((go) => setImmediate(go));
+
+/** Asks `go` again until it answers — for a few milliseconds, then everything that is waiting goes first */
+export async function inTurns<T>(go: () => T | null, turnMs = TURN_MS): Promise<T> {
+  for (;;) {
+    const until = performance.now() + turnMs;
+    do {
+      const r = go();
+      if (r !== null) return r;
+    } while (performance.now() < until);
+    await nextTurn();
+  }
+}
+
 /** Several agents may save at once: their reviews wait for each other instead of sharing every turn of the event loop */
 let last: Promise<unknown> = Promise.resolve();
 
 export function reviewInTurns(doc: unknown, objects: unknown = [], turnMs = TURN_MS): Promise<Review> {
   const mine = last.then(async () => {
+    // the checks before the demo are one piece: 10 to 20 ms for the largest document
+    await nextTurn();
     const go = startReview(doc, objects);
-    for (;;) {
-      const until = performance.now() + turnMs;
-      do {
-        const r = go(STEPS);
-        if (r) return r;
-      } while (performance.now() < until);
-      await new Promise((next) => setImmediate(next));
-    }
+    return inTurns(() => go(STEPS), turnMs);
   });
   last = mine.catch(() => undefined);
   return mine;

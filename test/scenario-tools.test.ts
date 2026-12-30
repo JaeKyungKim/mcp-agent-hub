@@ -9,59 +9,24 @@
 import './setup-testdb';
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { setHubLangForTest } from '../src/i18n/lang';
 import { pinSessionAgent } from '../src/mcp/session-identity';
 import { placesOf, type AppDoc, type GameDoc, type Scene } from '../src/scenarios/engine';
 import { registerAllTools } from '../src/tools/registry';
-import { RESPONSE_SAFE_CHARS } from '../src/tools/response-budget';
+import { callsIn, connect, type Answer, type Json } from './scenario-client';
 import { example, guideApp, guideGame, sample } from './scenario-kit';
 
 const WS = 'tl';
 const [ANN, BEN] = ['tl-p-ann', 'tl-p-ben'];
-type Json = any;
-interface Answer {
-  facts: Json;
-  /** the blocks behind the facts */
-  texts: string[];
-  isError: boolean;
-}
-
-async function connect(): Promise<Client> {
-  const server = new McpServer({ name: 'hub', version: '1' }, { capabilities: { logging: {} } });
-  registerAllTools(server);
-  const c = new Client({ name: 'an-agent', version: '1' });
-  const [here, there] = InMemoryTransport.createLinkedPair();
-  await server.connect(there);
-  await c.connect(here);
-  return c;
-}
-let client: Client;
-async function call(name: string, args: Json, from = client): Promise<Answer> {
-  const r = (await from.callTool({ name, arguments: { workspace: WS, ...args } })) as { content: { type: string; text: string }[]; isError?: boolean };
-  const texts = r.content.filter((c) => c.type === 'text').map((c) => c.text);
-  assert.ok(texts.reduce((n, t) => n + t.length, 0) <= RESPONSE_SAFE_CHARS, `${name} answers more than fits`);
-  return { facts: JSON.parse(texts[0]), texts: texts.slice(1), isError: r.isError === true };
-}
-const good = async (name: string, args: Json): Promise<Answer> => {
-  const r = await call(name, args);
-  assert.equal(r.isError, false, JSON.stringify(r.facts).slice(0, 600));
-  return r;
-};
-const bad = async (name: string, args: Json): Promise<Json> => {
-  const r = await call(name, args);
-  assert.equal(r.isError, true, 'it was not refused');
-  return r.facts;
-};
+const { open, close, call, good, bad } = callsIn(WS);
 const create = (name: string, scenario: unknown, more: Json = {}) => good('create_scenario', { from_agent_id: ANN, name, scenario, ...more });
 
 before(async () => {
-  client = await connect();
+  await open();
   for (const laptop of ['ann', 'ben']) await good('register_agent', { project: 'p', laptop });
 });
-after(() => client.close());
+after(close);
 
 describe('① the guide is enough', () => {
   for (const lang of ['ko', 'en'] as const)
@@ -214,7 +179,8 @@ describe('④ an answer always fits', () => {
 
 describe('⑤ who writes', () => {
   test('there are seven tools; what a person decides is not among them', async () => {
-    const names = (await client.listTools()).tools.map((t) => t.name).filter((n) => n.includes('scenario'));
+    const c = await connect();
+    const names = (await c.listTools()).tools.map((t) => t.name).filter((n) => n.includes('scenario'));
     assert.deepEqual(names, ['get_scenario_guide', 'list_scenarios', 'get_scenario', 'create_scenario', 'update_scenario', 'put_scenario_objects', 'list_scenario_objects']);
   });
 

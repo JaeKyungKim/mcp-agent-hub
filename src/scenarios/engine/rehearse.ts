@@ -29,8 +29,12 @@ export type Player<T> = (steps: number) => T | null;
 
 const round = (n: number): number => Math.round(n * 10) / 10;
 
-export function rehearsal(doc: ScenarioDoc, seed = 7): Player<Rehearsal> {
-  return doc.kind === 'game' ? gameRehearsal(doc, seed) : appRehearsal(doc);
+/** The moment a scenario begins with */
+export const firstMoment = (doc: ScenarioDoc, seed = 7): GameState | AppState => (doc.kind === 'game' ? newGame(doc, seed) : newApp(doc));
+
+/** `st` is played on as the demo goes: whoever hands in a moment can look at how far it has come, and at where it ended */
+export function rehearsal(doc: ScenarioDoc, seed = 7, st = firstMoment(doc, seed)): Player<Rehearsal> {
+  return doc.kind === 'game' ? gameRehearsal(doc, st as GameState) : appRehearsal(doc, st as AppState);
 }
 
 export function rehearse(doc: ScenarioDoc, seed = 7): Rehearsal {
@@ -41,9 +45,8 @@ export function rehearse(doc: ScenarioDoc, seed = 7): Rehearsal {
   }
 }
 
-function gameRehearsal(doc: GameDoc, seed: number): Player<Rehearsal> {
+function gameRehearsal(doc: GameDoc, st: GameState): Player<Rehearsal> {
   const demo = doc.demo ?? [];
-  const st: GameState = newGame(doc, seed);
   let mem: Memory = { fast: true };
   let at = 0;
   let steps = 0;
@@ -80,9 +83,8 @@ function missed(goal: Cond | undefined, st: AppState): Note {
   return ['goalMissed', name, String(want), String(Array.isArray(have) ? have.length : (have ?? '')).slice(0, 100)];
 }
 
-function appRehearsal(doc: AppDoc): Player<Rehearsal> {
+function appRehearsal(doc: AppDoc, st: AppState): Player<Rehearsal> {
   const demo = doc.demo ?? [];
-  const st: AppState = newApp(doc);
   let at = 0;
   const so = () => ({ seen: st.seen, secs: round(at * APP_SECS), log: st.log });
   const stop = (why: Note): Rehearsal => ({ ok: false, at: at + 1, cmd: demo[at] ?? null, why, ...so() });

@@ -58,3 +58,24 @@ export function room(rules: Rule[], more: Partial<Scene> = {}, doc: Partial<Game
     ],
   };
 }
+
+/** Drawings of sizes the samples do not have: tiny, uneven, larger than a cell, over two cells, cut off by the edge of the map */
+export function oddRoom(): { scenario: GameDoc; objects: LookObject[] } {
+  const palette = { a: '#40d0a0', b: '#d04060', c: '#f0e050', d: '#3050c0', e: '#101418' };
+  const look = (name: string, w: number, h: number, letters = 'abcde.'): LookObject => ({
+    name,
+    how: 'pixels',
+    palette,
+    poses: { idle: [Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => letters[(x * 3 + y * 5 + ((x * y) % 7)) % letters.length]).join(''))] },
+  });
+  const sizes: [number, number][] = [[1, 1], [3, 5], [7, 7], [9, 12], [15, 13], [17, 17], [20, 24], [27, 13], [33, 64], [40, 40], [64, 64]];
+  const things = sizes.flatMap((_, i): { cast: string; at: [number, number]; size: number }[] => [
+    { cast: `one${i}`, at: [1 + (i % 8), 1 + Math.floor(i / 8)], size: 1 },
+    { cast: `two${i}`, at: [1 + ((i * 3) % 7), 1 + (i % 4)], size: 2 },
+  ]);
+  const cast = Object.fromEntries(things.map(({ cast: name, size }) => [name, { look: `o${name.slice(3)}`, size }]));
+  return {
+    scenario: room([], { things: things.map(({ cast: name, at }) => ({ cast: name, at })) }, { cast: { hero: { look: 'hero' }, ...cast } }),
+    objects: [look('floor', 16, 16, 'abcde'), look('wall', 15, 13), look('hero', 14, 16), ...sizes.map(([w, h], i) => look(`o${i}`, w, h))],
+  };
+}

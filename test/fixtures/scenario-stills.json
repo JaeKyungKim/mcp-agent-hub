@@ -1,0 +1,71 @@
+{
+  "about": "What PixiJS draws of these scenes and moments on the page: size, and sha256 (its first 24 digits) of the red, green and blue of every point. Taken 2026-12-30 with pixi.js 8.24.0 and the dashboard's gameStage.ts in a headless Chrome 159 with a graphics card (WebGL); its 2D renderer gave the same for the six samples. How it was taken: test/scenario-still.test.ts.",
+  "scenes": {
+    "haiku-station": {
+      "corridor": "768x528 52b46e19ca74847ec3723a3a",
+      "hall": "768x528 bbafb48ab05c2c69d0515e75",
+      "generator": "768x528 e09cb3c39cf9e2fe50eb91b1"
+    },
+    "opus-library": {
+      "hall": "768x528 008bbb506f7608d186ae8112",
+      "study": "768x528 97df74eb44c55c82552fcf9b",
+      "vault": "768x528 7f6e7c414f9e185d373331a5"
+    },
+    "opus-station": {
+      "dock": "768x528 d8cd5b735d6080b55afee83f",
+      "hall": "768x528 e710d405206a8611a77c9446",
+      "power": "768x528 5864743b1330412cda35e805"
+    },
+    "our-game": {
+      "field": "768x528 798c0b041a1e505e6491f08b",
+      "cave": "768x528 a5f1e254d7885dcb829a1eca",
+      "beach": "768x528 f3509b6134d3a134652f1ea5",
+      "lake": "768x528 c3dd38872f2ea0c552458e0e",
+      "hall": "768x528 c63b993eea573355b63a212a",
+      "bats": "768x528 ef27af0e01962305efe623d9",
+      "lair": "768x528 38bc88bc430ef95286358b15",
+      "vault": "768x528 0c3ba60943665b8e40b58eca"
+    },
+    "sonnet-bread": {
+      "bakery": "768x528 0a7576bd4d6d321bd06722b2",
+      "grandma_home": "768x528 d951ca5a85c94ec735788941",
+      "painter_home": "768x528 7cd0d7df1878053434cea865",
+      "fisher_home": "768x528 ef6a018214d10b07dbbfb7ed"
+    },
+    "sonnet-station": {
+      "bay": "768x528 f7e04971cb56d80436760b77",
+      "hall": "768x528 5c8960aa2e1ea387df729d1f",
+      "power": "768x528 ea0472793756b75f6646e776"
+    },
+    "odd-room": {
+      "room": "800x560 e6c698625fb09b842d83dd93"
+    }
+  },
+  "moments": [
+    {
+      "game": "our-game",
+      "looks": "768x528 24eabfefffcbbf35829aeb18",
+      "state": {"scene":"beach","opened":{},"things":[],"foes":[{"id":"crab-1","cast":"crab","look":"crab","x":4.924999999999978,"y":3.5,"dir":"left","walk":1.0500000000000012,"hits":1,"hurt":0,"go":0.707354969337272,"reload":3.1116380462531623},{"id":"crab-2","cast":"crab","look":"crab","x":9.5,"y":6.3249999999999975,"dir":"up","walk":1.0500000000000012,"hits":1,"hurt":0,"go":0.6399110807649167,"reload":0.11428154951427039},{"id":"crab-3","cast":"crab","look":"crab","x":11.5,"y":2.924999999999997,"dir":"up","walk":1.0500000000000012,"hits":1,"hurt":0,"go":0.4852916890755287,"reload":1.3058446104871146}],"hero":{"x":3.3366666666666664,"y":3.5066666666666753,"dir":"right","hp":3,"max":3,"safe":0,"swing":0,"walk":0,"struck":[]},"shots":[{"look":"pebble","x":4.749999999999978,"y":3.5,"vx":-4.5,"vy":0,"by":"모래게"}]}
+    },
+    {
+      "game": "our-game",
+      "looks": "768x528 f366e92443c2a13412807b38",
+      "state": {"scene":"beach","opened":{},"things":[],"foes":[{"id":"crab-2","cast":"crab","look":"crab","x":9.099999999999994,"y":6.149999999999995,"dir":"left","walk":2.466666666666663,"hits":1,"hurt":0,"go":0.9743657464860014,"reload":1.728698288411838},{"id":"crab-3","cast":"crab","look":"crab","x":12.350000000000012,"y":2.1999999999999997,"dir":"left","walk":2.4333333333333296,"hits":1,"hurt":0,"go":0.5627304208464916,"reload":2.7649108124850326}],"hero":{"x":4.716666666666663,"y":6.496666666666661,"dir":"right","hp":2.5,"max":3,"safe":0,"swing":0,"walk":0,"struck":["crab-1"]},"shots":[{"look":"pebble","x":11.97500000000002,"y":2.1999999999999997,"vx":-4.5,"vy":0,"by":"모래게"}]}
+    },
+    {
+      "game": "our-game",
+      "looks": "768x528 8ff6e0615fc6dd120ffa99f2",
+      "state": {"scene":"beach","opened":{},"things":[],"foes":[{"id":"crab-2","cast":"crab","look":"crab","x":8.674999999999988,"y":6.149999999999995,"dir":"left","walk":2.749999999999995,"hits":1,"hurt":0,"go":0.6910324131526672,"reload":1.4453649550785057},{"id":"crab-3","cast":"crab","look":"crab","x":11.925000000000006,"y":2.1999999999999997,"dir":"left","walk":2.716666666666662,"hits":1,"hurt":0,"go":0.27939708751315817,"reload":2.4815774791517002}],"hero":{"x":6.019999999999989,"y":6.496666666666661,"dir":"right","hp":2.5,"max":3,"safe":0,"swing":0,"walk":0,"struck":["crab-1"]},"shots":[{"look":"pebble","x":10.700000000000031,"y":2.1999999999999997,"vx":-4.5,"vy":0,"by":"모래게"}]}
+    },
+    {
+      "game": "haiku-station",
+      "looks": "768x528 94cf4f9a92b54300352a54df",
+      "state": {"scene":"generator","opened":{"hall":{"7,0":"O"}},"things":[{"id":"power","cast":"panel","look":"panel","x":7.5,"y":4.5}],"foes":[],"hero":{"x":7.5,"y":8.975000000000005,"dir":"up","hp":3,"max":3,"safe":0,"swing":0,"walk":0,"struck":["robot2"]},"shots":[]}
+    },
+    {
+      "game": "opus-library",
+      "looks": "768x528 9d5ddc2dbbd0cda401394e59",
+      "state": {"scene":"hall","opened":{"hall":{"12,1":"D"}},"things":[{"id":"cat","cast":"cat","look":"cat","x":9.5,"y":8.5},{"id":"star_lit","cast":"star_on","look":"star_on","x":9.5,"y":1.5},{"id":"moon_lit","cast":"moon_on","look":"moon_on","x":3.5,"y":1.5},{"id":"sun_lit","cast":"sun_on","look":"sun_on","x":6.5,"y":1.5}],"foes":[],"hero":{"x":12.449999999999958,"y":2.075,"dir":"up","hp":3,"max":3,"safe":0,"swing":0,"walk":0,"struck":[]},"shots":[]}
+    }
+  ]
+}

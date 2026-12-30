@@ -228,7 +228,7 @@ export default {
     {
       id: 'SE35',
       name: 'the review never lets other work in between',
-      edits: [{ file: T, from: '      await new Promise((next) => setImmediate(next));\n', to: '      await undefined;\n' }],
+      edits: [{ file: T, from: '    await nextTurn();\n  }\n}', to: '    await undefined;\n  }\n}' }],
       expect: [/other work gets its turn/],
       tests: ['test/scenario-samples.test.ts'],
     },

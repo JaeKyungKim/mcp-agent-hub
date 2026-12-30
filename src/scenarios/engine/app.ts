@@ -78,6 +78,9 @@ function seeAll(st: AppState, p: Part, faint = false, item?: { row: Row; n: numb
   ];
 }
 
+/** The window that is in front of the screen now */
+export const frontOf = (doc: AppDoc, st: AppState): Part | undefined => screenOf(doc, st).over?.find((o) => shown(o, from(st.data)));
+
 /** The screen as it stands now */
 export function see(doc: AppDoc, st: AppState): View {
   const screen = screenOf(doc, st);
@@ -85,7 +88,7 @@ export function see(doc: AppDoc, st: AppState): View {
   const get = from(st.data);
   const badges: View['badges'] = {};
   for (const [tab, name] of Object.entries(doc.badges ?? {})) badges[tab as HubTab] = Number(worth(`{${name}}`, get)) || 0;
-  return { screen, body: one(screen.body), foot: one(screen.foot), over: one(screen.over?.find((o) => shown(o, get))), toast: st.toast, badges };
+  return { screen, body: one(screen.body), foot: one(screen.foot), over: one(frontOf(doc, st)), toast: st.toast, badges };
 }
 
 /** Every part of a view that can be reached now, in drawing order */

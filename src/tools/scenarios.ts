@@ -7,23 +7,25 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { touchAgent } from '../agents/liveness';
 import { currentLang, tr } from '../i18n';
-import { placesOf, tellProblem, tellStop } from '../scenarios/engine';
+import { appStatus, gameStatus, placesOf, tell, tellProblem, tellStop, type AppState, type GameState, type ScenarioDoc } from '../scenarios/engine';
 import { APP_GUIDE_EN, GAME_GUIDE_EN } from '../scenarios/guide-en';
 import { APP_GUIDE_KO, GAME_GUIDE_KO } from '../scenarios/guide-ko';
 import { jsonText } from '../scenarios/json-text';
-import { createScenario, listObjects, listScenarios, NOTE_LIMIT, putObjects, SOURCE_LIMIT, updateScenario, versionLines, versionOf, type Refusal, type Saved } from '../scenarios/store';
+import { show, type ShowOptions, type Version } from '../scenarios/shown';
+import { createScenario, listObjects, listScenarios, NOTE_LIMIT, objectsAt, putObjects, SOURCE_LIMIT, updateScenario, versionLines, versionOf, type Refusal, type Saved } from '../scenarios/store';
 import type { DemoResult, ScenarioCard } from '../scenarios/wire';
-import { log } from '../util/log';
+import { errorMessage, log } from '../util/log';
 import { EV } from '../util/log-events';
 import { checkSecrets, SECRET_DESCRIPTION_NOTE, SECRET_REMEDY } from '../util/secret-shapes';
 import { snakeKeys } from '../util/snake-keys';
 import { ok, err } from './_response';
 import { callerRefusal } from './caller-check';
 import { baseOf, uploadLine } from './image-shell';
-import { largestFitting, renderedSize, RESPONSE_SAFE_CHARS, windowAt } from './response-budget';
+import { headText, largestFitting, renderedSize, RESPONSE_SAFE_CHARS, windowAt } from './response-budget';
 
 type Extra = { requestInfo?: { url?: URL }; sessionId?: string } | undefined;
-type ToolResult = { content: { type: 'text'; text: string }[]; isError?: true };
+type Block = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
+type ToolResult = { content: Block[]; isError?: true };
 
 const WS = '워크스페이스 ID';
 const FROM_AGENT = '**자기** 에이전트 ID(register_agent 가 준 것). 다른 에이전트의 ID 를 적으면 거부되고 기록됩니다';
@@ -54,6 +56,35 @@ function demoFacts(d: DemoResult | null): Record<string, unknown> | null {
   if (!d) return null;
   const how = d.ok ? { hearts_left: d.hearts, taps: d.taps } : { stopped: tellStop(d, currentLang()) };
   return { ok: d.ok, ...how, secs: d.secs, seen: inLine(d.seen, MOST_NAMES) };
+}
+
+/** One moment in a few words: where it is, what the status panel shows, what happened last */
+function momentFacts(doc: ScenarioDoc, st: GameState | AppState): Record<string, unknown> {
+  const lang = currentLang();
+  const game = 'hero' in st;
+  const status = doc.kind === 'game' ? gameStatus(doc, st as GameState, lang) : appStatus(doc, st as AppState, lang);
+  const last = st.log.slice(-5).map((l) => (l.scene ? `${l.scene}: ` : '') + headText(tell(l.note, lang)));
+  return {
+    scene: game ? st.scene : st.screen,
+    ...(game ? { hero_at: `[${Math.floor(st.hero.x)}, ${Math.floor(st.hero.y)}]` } : {}),
+    status: inLine(status.map((s) => `${s.name} ${headText(s.value, 40)}`), 20),
+    ...(last.length ? { last } : {}),
+  };
+}
+
+/** What a scenario looks like: facts, and what follows them — a picture, or the screens in words. It is an addition: when it cannot be made,
+ *  what was asked for has been done all the same. */
+async function looks(now: Version, o: ShowOptions, about: { ws: string; name: string; version: number }): Promise<{ facts: Record<string, unknown>; blocks: Block[] }> {
+  try {
+    const { names, left, png, text } = await show(now, o);
+    const what = now.doc.kind === 'game' ? { picture: names } : { screens: inLine(names, MOST_NAMES) };
+    const facts = names.length ? { ...what, ...some('not_shown', left) } : { looks_the_same: true };
+    const picture: Block[] = png ? [{ type: 'image', data: png.toString('base64'), mimeType: 'image/png' }] : [];
+    return { facts, blocks: text === undefined ? picture : [{ type: 'text', text }] };
+  } catch (e) {
+    log(EV.scenarios.notShown, { ...about, message: errorMessage(e) }, { err: e });
+    return { facts: { not_shown_because: tr`보이는 모습을 만들지 못했습니다(허브 로그에 까닭이 있습니다) — 자료에는 문제가 없습니다.` }, blocks: [] };
+  }
 }
 
 /** A scenario in a list — and the head of every other answer. Screens of an app are called scenes too: the arguments do the same. */
@@ -184,16 +215,18 @@ export function registerGetScenario(server: McpServer) {
         '시나리오 한 판의 자료를 읽습니다 — 기본은 지금 판의 전체, version 으로 옛 판, scene 으로 장면(웹앱은 화면) 하나만. ' +
         '응답 = 첫 덩어리(JSON · 판 정보 · 장면 목록 · 쓴 오브젝트와 그 판 · 시연 결과 · 최근 판들) + 둘째 덩어리(자료 그대로의 JSON 글). ' +
         '글이 응답 한도를 넘으면 앞부분만 싣고 text.next_offset 을 줍니다(offset 으로 이어 받기). ' +
+        'look 이면 둘째 덩어리가 자료 대신 보이는 모습입니다 — 게임은 장면 그림 한 장, 웹앱은 화면마다 보이는 글과 누를 것의 목록. ' +
         '고칠 때는 응답의 version.number 를 update_scenario 의 base_version 에 적습니다.',
       inputSchema: {
         workspace: z.string().describe(WS),
         name: z.string().describe(NAME),
         version: z.number().int().positive().optional().describe('판 번호(없으면 지금 판)'),
         scene: z.string().optional().describe('이 장면(웹앱은 화면)만 — 장면의 id'),
+        look: z.boolean().optional().describe('자료 대신 보이는 모습(기본 false) — scene 과 함께면 그 장면만 크게'),
         offset: z.number().int().min(0).optional().describe(OFFSET),
       },
     },
-    async ({ workspace, name, version, scene, offset }) => {
+    async ({ workspace, name, version, scene, look, offset }) => {
       const v = versionOf(workspace, name, version);
       if (!v.ok) return refused(v);
       const places = placesOf(v.doc);
@@ -201,22 +234,22 @@ export function registerGetScenario(server: McpServer) {
       if (scene !== undefined && !one) return err('scene_not_found', tr`이 시나리오에 장면 "${scene.slice(0, 60)}" 이 없습니다.`, { scenes: places.map((p) => p.id) });
       const lines = versionLines(v.scenarioId);
       const used = Object.entries(v.used).flatMap(([n, at]) => (at === null ? [] : [`${n} ${at}`]));
-      return withText(
-        (text) => ({
-          name,
-          kind: v.doc.kind,
-          version: { number: v.number, newest: v.newest, agent: v.agent, note: v.note, created_at: v.createdAt },
-          demo: demoFacts(v.demo),
-          scenes: places.map((p) => (p.name ? `${p.id} (${p.name})` : p.id)),
-          ...(used.length ? { objects: inLine(used, 200) } : {}),
-          ...some('missing_objects', v.missing),
-          versions: lines.slice(0, 10).map((l) => snakeKeys(l)),
-          versions_total: lines.length,
-          text: { what: one ? `scene ${one.id}` : 'scenario', ...text },
-        }),
-        jsonText(one ?? v.doc),
-        offset,
-      );
+      const facts = {
+        name,
+        kind: v.doc.kind,
+        version: { number: v.number, newest: v.newest, agent: v.agent, note: v.note, created_at: v.createdAt },
+        demo: demoFacts(v.demo),
+        scenes: places.map((p) => (p.name ? `${p.id} (${p.name})` : p.id)),
+        ...(used.length ? { objects: inLine(used, 200) } : {}),
+        ...some('missing_objects', v.missing),
+        versions: lines.slice(0, 10).map((l) => snakeKeys(l)),
+        versions_total: lines.length,
+      };
+      if (look) {
+        const seen = await looks({ doc: v.doc, objects: objectsAt(workspace, v.used) }, { only: scene }, { ws: workspace, name, version: v.number });
+        return { content: [...ok({ ...facts, ...seen.facts }).content, ...seen.blocks] };
+      }
+      return withText((text) => ({ ...facts, text: { what: one ? `scene ${one.id}` : 'scenario', ...text } }), jsonText(one ?? v.doc), offset);
     },
   );
 }
@@ -260,21 +293,29 @@ export function registerListScenarioObjects(server: McpServer) {
 
 const SAVE_NOTE =
   '저장하기 전에 허브가 자료를 검사하고(틀리면 scenario_refused · problems 에 어디가 왜 틀렸는지) 시연을 처음부터 끝까지 해 봅니다. ' +
-  '시연이 중간에 멈춰도 저장되고 demo.stopped 에 어디서 왜 멈췄는지 옵니다. 아직 아무도 그리지 않은 오브젝트(missing_objects)는 이름표를 단 네모로 보입니다.';
+  '시연이 중간에 멈춰도 저장되고 demo.stopped 에 어디서 왜 멈췄는지, demo.moment 에 그때의 장면과 상태가 옵니다. 아직 아무도 그리지 않은 오브젝트(missing_objects)는 이름표를 단 네모로 보입니다. ' +
+  '응답 = 첫 덩어리(JSON) + 보이는 모습 — 게임은 장면 그림 한 장(picture 에 그림 속 장면의 이름을 줄마다), 웹앱은 화면마다 보이는 글과 누를 것의 목록(글).';
 
-/** What was saved, and what is worth knowing about it. `written` = what the agent sent. */
-function savedFacts(r: Saved, tool: string, agent: string, written: Record<string, unknown>): Record<string, unknown> {
+/** What was saved, what is worth knowing about it, and what it looks like now. `written` = what the agent sent. */
+async function savedAnswer(r: Saved, ws: string, tool: string, agent: string, written: Record<string, unknown>): Promise<ToolResult> {
   const fields = Object.entries(written).flatMap(([path, value]) => (value === undefined ? [] : [{ path, value }]));
   const secrets = checkSecrets(tool, fields, SECRET_REMEDY.scenario, `${r.scenario.name}#${r.scenario.version}`, agent);
   // the missing objects have a field of their own
   const remarks = r.review.warn.filter((p) => p.note[0] !== 'notUploaded').map((p) => ({ code: p.note[0], at: p.at, message: tellProblem(p, currentLang()) }));
-  const { agent: _by, ...card } = cardFacts(r.scenario);
-  return {
+  const { agent: _by, demo, ...card } = cardFacts(r.scenario);
+  const { doc, objects, before, review } = r;
+  const stopped = review.demo?.ok === false ? review.end : undefined;
+  const { name, version } = r.scenario;
+  const seen = await looks({ doc, objects }, { stopped, before: before && { doc: before.doc, objects: objectsAt(ws, before.used) } }, { ws, name, version });
+  const facts = {
     ...card,
+    demo: stopped ? { ...(demo as object), moment: momentFacts(doc, stopped) } : demo,
     ...some('missing_objects', r.missing),
     ...some('objects_changed', r.moved),
     ...(secrets.length || remarks.length ? { warnings: [...secrets, ...remarks].slice(0, 40) } : {}),
+    ...seen.facts,
   };
+  return { content: [...ok(facts).content, ...seen.blocks] };
 }
 
 const logSaved = (ws: string, agent: string, r: Saved, since: number) => {
@@ -311,7 +352,7 @@ export function registerCreateScenario(server: McpServer) {
       const r = await createScenario({ ws: workspace, agent: from_agent_id, name, doc: given.values.scenario, note });
       if (!r.ok) return refused(r);
       logSaved(workspace, from_agent_id, r, since);
-      return ok(savedFacts(r, 'create_scenario', from_agent_id, { ...given.values, note }));
+      return savedAnswer(r, workspace, 'create_scenario', from_agent_id, { ...given.values, note });
     },
   );
 }
@@ -327,6 +368,7 @@ export function registerUpdateScenario(server: McpServer) {
         '고친 곳만 보냅니다: scenes(고치거나 더할 장면 통째로) · remove_scenes(뺄 장면) · set(장면 밖의 칸). 처음부터 다시 쓸 때는 scenario 하나만 보냅니다. ' +
         '새 판은 오브젝트의 가장 새 판으로 그려집니다(objects_changed) — 넷 다 비우면 같은 자료를 새 그림으로 그린 판이 됩니다. ' +
         SAVE_NOTE +
+        ' 보이는 모습은 앞 판과 다르게 보이는 장면만 옵니다(하나도 없으면 looks_the_same).' +
         ' 보관한 시나리오는 scenario_archived. ' +
         GUIDE_FIRST +
         ' ' +
@@ -362,7 +404,7 @@ export function registerUpdateScenario(server: McpServer) {
       });
       if (!r.ok) return refused(r);
       logSaved(workspace, from_agent_id, r, since);
-      return ok(savedFacts(r, 'update_scenario', from_agent_id, { ...given.values, note }));
+      return savedAnswer(r, workspace, 'update_scenario', from_agent_id, { ...given.values, note });
     },
   );
 }

@@ -55,7 +55,28 @@ export const scenarios: Msgs = {
     "objects is empty.",
   "다른 에이전트가 올린 오브젝트와 이름이 같습니다 — 하나도 저장하지 않았습니다. 다른 그림이면 다른 이름을 쓰고, 그 그림을 고치는 것이면 replace 에 이름을 적습니다: {0}":
     "Another agent put objects under these names — none was saved. A different drawing takes a different name; to change that drawing, write its name in replace: {0}",
+  // src/scenarios/outline.ts · shown.ts
+  "[글 → id] 누를 수 있다 · <안내 글 = 적힌 글 → id> 적을 수 있다 · ~ 지금은 흐려서 쓸 수 없다 · (글) 꼬리표나 그림 · | 오른쪽 옆 칸":
+    "[words → id] can be pressed · <hint = typed text → id> can be typed into · ~ faint now, cannot be used · (words) a tag or a picture · | the column to the right",
+  "(알림: {0})":
+    "(message: {0})",
+  "(같은 것 {0}개 더)":
+    "({0} more like it)",
+  "시연이 지나지 않음 — 처음 값":
+    "not in the demo — with the first values",
+  "처음":
+    "at the start",
+  "시연 {0}번째 줄 뒤":
+    "after demo line {0}",
+  "앞에 뜬 창 {0}":
+    "window {0} in front",
+  "{0}(시연이 멈춘 순간)":
+    "{0} (where the demo stopped)",
+  "{0}(창 {1})":
+    "{0} (window {1})",
   // src/tools/scenarios.ts
+  "보이는 모습을 만들지 못했습니다(허브 로그에 까닭이 있습니다) — 자료에는 문제가 없습니다.":
+    "What it looks like could not be made (the hub log says why) — nothing is wrong with the document.",
   "{0} 를 JSON 으로 읽을 수 없습니다 — {1}":
     "{0} cannot be read as JSON — {1}",
   "응답의 image_id 를 오브젝트의 image 에 적습니다 · PNG · 8MB 까지 · 토큰 파일이 없는 기기는 issue_script_token 이 만듭니다":

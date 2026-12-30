@@ -1223,6 +1223,13 @@ export const EV = {
       'Scenarios',
       (f) => `${f.ws}/${f.name} v${f.version} saved (${f.kind}, by=${f.by}, demo=${f.demo}, ${f.ms}ms)`,
     ),
+    // it was saved (or read) all the same; only the picture or the description is missing from the answer
+    notShown: event<{ ws: V; name: V; version: V; message: V }>(
+      'scenarios.not_shown',
+      'error',
+      'Scenarios',
+      (f) => `${f.ws}/${f.name} v${f.version}: no picture or description — ${f.message}`,
+    ),
     // who = ip · user agent of the dashboard request
     archived: event<{ ws: V; name: V; what: V; who: V }>(
       'scenarios.archived',

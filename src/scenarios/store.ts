@@ -1,5 +1,6 @@
 // Scenarios — the one set of functions that the agents' tools (src/tools/scenarios.ts) and the dashboard's REST (src/api/routes/scenarios.ts)
 // both call. What a document may say and how it plays is the engine's (./engine); this file keeps the versions and the objects.
+// What an agent gets to see after saving is in ./shown.
 //
 // ⛔ Every write is one immediate transaction. A review plays for up to a few seconds while the hub goes on answering others, so what a save
 //    was judged by — the name is free, the base version is the newest one — is looked at again inside the transaction.
@@ -209,6 +210,8 @@ export interface Saved {
   review: Review;
   /** compared with the version before; empty for the first one */
   moved: ObjectMoved[];
+  /** the version it was written on */
+  before?: { doc: ScenarioDoc; used: Used };
 }
 
 export interface SaveInput {
@@ -271,7 +274,7 @@ function conflict(tx: Reader, r: typeof scenarios.$inferSelect, base: number): R
 }
 
 /** The new row of the version, and the scenario pointing at it */
-function commit(input: SaveInput, note: string | null, r: Reviewed, base: { version: number; used: Used } | null): Saved | Refusal {
+function commit(input: SaveInput, note: string | null, r: Reviewed, base: { version: number; doc: ScenarioDoc; used: Used } | null): Saved | Refusal {
   const at = now();
   const { doc } = r;
   return db.transaction(
@@ -315,6 +318,7 @@ function commit(input: SaveInput, note: string | null, r: Reviewed, base: { vers
         missing: missingIn(r.used),
         review: r.review,
         moved: base === null ? [] : movedFrom(base.used, r.used),
+        ...(base && { before: base }),
       };
     },
     { behavior: 'immediate' },
@@ -371,7 +375,7 @@ export async function updateScenario(input: UpdateInput): Promise<Saved | Refusa
   if (r.doc.kind !== before.doc.kind) return no(400, 'kind_changed', tr`종류(kind)는 바꿀 수 없습니다 — 새 이름으로 만듭니다.`);
   if (isDeepStrictEqual(r.doc, before.doc) && isDeepStrictEqual(r.used, before.used))
     return no(409, 'nothing_changed', tr`판 ${input.base} 와 다른 곳이 없어 새 판을 만들지 않았습니다.`, { version: input.base });
-  return commit(input, n.note, r, { version: input.base, used: before.used });
+  return commit(input, n.note, r, { version: input.base, doc: before.doc, used: before.used });
 }
 
 /** A person puts a scenario away or takes it out again. Nothing is lost, and it can still be run. */

@@ -79,7 +79,8 @@ export type ProcessResult =
 // ⛔ 값으로 `import sharp from 'sharp'` 를 되살리지 마라(타입은 import type) — test/report-images-lazy.test.ts 가 막는다.
 type SharpFn = typeof sharp;
 let sharpLoad: Promise<SharpFn> | null = null;
-function loadSharp(): Promise<SharpFn> {
+/** 시나리오의 장면 그림(src/scenarios/shown.ts)도 이것으로 싣는다 */
+export function loadSharp(): Promise<SharpFn> {
   sharpLoad ??= import('sharp').then(
     (m) => ((m as { default?: SharpFn }).default ?? (m as unknown as SharpFn)),
     (e: unknown) => {
