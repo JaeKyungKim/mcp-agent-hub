@@ -6,8 +6,12 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { setLang } from '../src/i18n';
+import app from '../../src/scenarios/samples/our-app.json';
+import game from '../../src/scenarios/samples/our-game.json';
+import english from '../../src/scenarios/samples/lang/en.json';
+import { rehearse, review, tellProblem, type ScenarioDoc } from '../src/components/scenarios/engine';
 import { ScenarioListView } from '../src/components/scenarios/ScenarioList';
-import { SAMPLES, sampleDemo } from '../src/components/scenarios/samples';
+import { reworded, SAMPLES, sampleDemo } from '../src/components/scenarios/samples';
 import type { ScenarioCard } from '../src/components/scenarios/wire';
 import { AT, line, TWELVE } from './scenario-kit';
 
@@ -77,5 +81,46 @@ describe('the list', () => {
     assert.doesNotMatch(h, /[가-힣]/);
     for (const s of ['1 scenario', '1 archived', '2 samples', 'Demo runs to the end']) assert.ok(h.includes(s), s);
     await setLang('ko');
+  });
+});
+
+describe('the two samples in English', () => {
+  const HANGUL = /[ㄱ-ㆎ가-힣]/;
+  const texts = (v: unknown): string[] => (typeof v === 'string' ? [v] : typeof v === 'object' && v !== null ? Object.entries(v).flatMap(([k, x]) => [k, ...texts(x)]) : []);
+
+  test('a text is replaced as a whole, also the words a demo types', () => {
+    const words = { 문: 'Door', '고쳐 주세요': 'Please fix' };
+    assert.deepEqual(reworded({ name: '문', at: [1, '문 앞'], demo: ['type why 고쳐 주세요', 'tap send'] }, words), {
+      name: 'Door',
+      at: [1, '문 앞'],
+      demo: ['type why Please fix', 'tap send'],
+    });
+  });
+
+  test('no Korean is left, and every line of the table is used', () => {
+    assert.deepEqual(texts(reworded([game, app], english)).filter((s) => HANGUL.test(s)), []);
+    const written = new Set(texts([game, app]));
+    assert.deepEqual(Object.keys(english).filter((k) => !written.has(k)), []);
+  });
+
+  test('they pass the checks of the hub and their demos run to the end, as the Korean ones do', () => {
+    for (const s of [game, app]) {
+      const en = reworded(s, english);
+      const r = review(en.scenario, en.objects);
+      assert.deepEqual([r.ok, r.bad.map((p) => tellProblem(p, 'en')), r.warn.map((p) => tellProblem(p, 'en'))], [true, [], []]);
+      assert.ok(r.demo?.ok);
+      const ko = rehearse(s.scenario as unknown as ScenarioDoc);
+      assert.deepEqual([r.demo.secs, r.demo.log.length, r.demo.seen], [ko.secs, ko.log.length, ko.seen]);
+    }
+  });
+
+  test('the dashboard shows them in its own language', async () => {
+    const titles = () => SAMPLES.map((s) => s.doc.title);
+    await setLang('en');
+    assert.deepEqual(titles(), [english[game.scenario.title as keyof typeof english], english[app.scenario.title as keyof typeof english]]);
+    assert.equal(SAMPLES[0].doc, SAMPLES[0].doc);
+    assert.ok(!HANGUL.test(JSON.stringify([SAMPLES.map((s) => [s.doc, s.objects]), SAMPLES.map((s) => sampleDemo(s))])));
+    await setLang('ko');
+    assert.deepEqual(titles(), [game.scenario.title, app.scenario.title]);
   });
 });

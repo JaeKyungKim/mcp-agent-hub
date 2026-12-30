@@ -164,7 +164,7 @@
       {
        "row": [
         {"tag": "결정 대기", "look": "warn", "if": {"plan": "wait"}},
-        {"tag": "확정", "if": {"plan": "done"}},
+        {"tag": "확정됨", "if": {"plan": "done"}},
         {"text": "2판 · api-a", "tone": "muted", "size": "s"},
         {"gap": 1, "grow": 1},
         {
