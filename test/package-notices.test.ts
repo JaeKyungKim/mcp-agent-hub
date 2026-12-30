@@ -218,6 +218,17 @@ test('⑦ 이 저장소 그대로 — 멈춤 0 · 주요 꾸러미 · 결과물 
   const has = (n: string, use: string) => r.entries.some((e) => e.name === n && e.usedIn.includes(use as never));
   for (const n of ['fastify', '@modelcontextprotocol/sdk', 'zod', 'drizzle-orm']) assert.ok(has(n, 'server'), `server ${n}`);
   if (existsSync(join(REPO, 'hub-ui', 'node_modules', 'react'))) assert.ok(has('react', 'dashboard'), 'dashboard react');
+  // PixiJS (the games of the Scenarios tab) and everything it brings: each with its own license text, and nothing but MIT · ISC · BSD
+  const ui = (JSON.parse(readFileSync(join(REPO, 'hub-ui', 'package-lock.json'), 'utf8')) as { packages: Record<string, { dependencies?: Record<string, string> }> }).packages;
+  const brought = new Set(['pixi.js']);
+  for (const n of brought) for (const d of Object.keys(ui[`node_modules/${n}`]?.dependencies ?? {})) brought.add(d);
+  assert.ok(brought.size > 5, `the lock does not say what pixi.js needs: ${[...brought].join(' ')}`);
+  if (existsSync(join(REPO, 'hub-ui', 'node_modules', 'pixi.js')))
+    for (const n of brought) {
+      const e = r.entries.find((x) => x.name === n && x.usedIn.includes('dashboard'));
+      assert.ok(e?.texts.length, `${n} — no license text in the notices`);
+      assert.match(e.license, /^(MIT|ISC|BSD-3-Clause)$/, n);
+    }
   if (natives.length) assert.ok(has('better-sqlite3', 'native'), 'native better-sqlite3');
   assert.ok(!r.entries.some((e) => /^(typescript|vite|eslint|tsx)$/.test(e.name)), '빌드 · 개발 도구가 끼었다');
   for (const e of r.entries) assert.ok(e.license || e.texts.length, `${e.name} — 라이선스 칸도 글도 없다`);

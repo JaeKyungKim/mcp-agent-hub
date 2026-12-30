@@ -10,7 +10,7 @@
 // · isChunkLoadError — 조각 불러오기 실패의 꼴(브라우저마다 글이 다르다)만 가린다(그림 글 오류 · REST 오류 응답 · 다른 TypeError 는 아니다).
 // · 알리기 = markNewBuild → 띠(NewBuildBand.tsx "대시보드 새 판이 나왔습니다" + [새로 고침]) · ⛔ 자동으로 새로 고치지 않는다(읽거나 쓰는 중일 수 있다).
 // · 잡는 곳 = window 의 `vite:preloadError`(vite 가 감싼 동적 import 전부 · payload = 그 오류 · 막지 않아 부른 쪽 catch 도 돈다) +
-//   우리 catch 셋(머메이드 · highlighter = components/reports/blocks.tsx · 사전 조각 = i18n/index.ts apply).
+//   우리 catch 넷(머메이드 · highlighter = components/reports/blocks.tsx · 사전 조각 = i18n/index.ts apply · 게임 그리기 = components/scenarios/loadPixi.ts).
 // · 미리 알기 = 탭이 다시 보일 때 + 보이는 동안 ENTRY_CHECK_MS 마다, 지금 index.html 의 진입 스크립트 이름을 이 탭의 것과 견준다.
 //   창을 계속 띄워 두면 "다시 보임"이 없어 배포 뒤에도 옛 단추가 남았다(12-25 — 폐기 요청 카드에 승인 단추) · 허브에 다시 붙는 순간은
 //   쓰지 않는다 — 배포는 허브를 먼저 띄우고 화면을 나중에 바꾼다(요청 하나 약 0.5KB · 개발 서버는 진입이 /src/main.tsx 라 늘 같아 안 뜬다 · 못 받으면 아무것도 안 한다).
@@ -42,7 +42,7 @@ export function isChunkLoadError(e: unknown): boolean {
 }
 
 /** 어디서 알았나(로그 · 시험용 — 띠의 글은 같다) */
-export type NewBuildWhy = 'preload' | 'mermaid' | 'highlight' | 'dict' | 'entry';
+export type NewBuildWhy = 'preload' | 'mermaid' | 'highlight' | 'dict' | 'game' | 'entry';
 
 let seen: NewBuildWhy | null = null;
 const listeners = new Set<() => void>();

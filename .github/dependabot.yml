@@ -38,6 +38,10 @@ updates:
     ignore:
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
+      # Pinned to the version that was measured (frame rate, CSP violations, captures) — measure again, then move it on purpose.
+      # Security updates still come: update-types holds back version updates only.
+      - dependency-name: "pixi.js"
+        update-types: [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
       # As above. eslint and @eslint/js move together (a lone @eslint/js major does not match eslint).
       - dependency-name: "typescript"
         update-types: [version-update:semver-major]
