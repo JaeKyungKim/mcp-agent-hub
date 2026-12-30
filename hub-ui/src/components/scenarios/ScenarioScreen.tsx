@@ -20,13 +20,13 @@ import type { GameScreen } from './gameScreen';
 import { ObjectList } from './ObjectList';
 import { PlayApp, PlayGame } from './Play';
 import { SAMPLES, sampleDemo, sampleSheet } from './samples';
-import { hubSheet, scenarioUrl, setArchived, type Detail } from './scenarioData';
+import { hubSheet, scenarioUrl, setArchived } from './scenarioData';
 import { DemoLine } from './ScenarioList';
 import { segment, segments } from './scenarioStyle';
 import { demoText, hashForScenario, kindText, WAYS, type Route } from './scenarioView';
 import { SceneMap } from './SceneMap';
 import { useLooks } from './useLooks';
-import type { DemoResult } from './wire';
+import type { DemoResult, ScenarioDetail } from './wire';
 
 /** What the parts of the screen need to know about the scenario, stored or not */
 interface Shown {
@@ -52,12 +52,12 @@ export function SampleScreen({ route }: { route: Route }) {
 
 export function StoredScreen({ workspace, route }: { workspace: string; route: Route }) {
   const L = t().scenarios.head;
-  const { data, error, reload } = usePolledResource<Detail>(scenarioUrl(workspace, route.name, route.version), {
+  const { data, error, reload } = usePolledResource<ScenarioDetail>(scenarioUrl(workspace, route.name, route.version), {
     errorMessage: L.notThere,
     live: { workspace, tables: LIVE_DEPS.scenarios },
   });
   // A newer version does not push the open one away: someone may be in the middle of it. It says so and waits.
-  const [shown, setShown] = useState<Detail['version'] | null>(null);
+  const [shown, setShown] = useState<ScenarioDetail['version'] | null>(null);
   if (data && shown === null) setShown(data.version);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -81,7 +81,7 @@ export function StoredScreen({ workspace, route }: { workspace: string; route: R
     window.location.hash = hashForScenario(s.name, { ...route, workspace, version: version === s.version ? null : version });
   };
   const from = (object: string): string | null => {
-    const o = shown.origins?.[object];
+    const o = shown.origins[object];
     return o ? [shortAgent(o.agent, workspace), o.source].filter(Boolean).join(' · ') : null;
   };
   return (

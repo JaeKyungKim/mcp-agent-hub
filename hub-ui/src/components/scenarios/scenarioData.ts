@@ -4,9 +4,6 @@ import axios from 'axios';
 import { imageUrl } from '../kanban/kanbanView';
 import type { CaptureReply, CaptureRequest, ScenarioCard, ScenarioDetail } from './wire';
 
-/** One scenario with one of its versions · `origins` = who drew each object and what they made it from, where the hub tells */
-export type Detail = ScenarioDetail & { version: { origins?: Record<string, { agent: string; source: string | null }> } };
-
 const base = (workspace: string) => `/api/workspaces/${encodeURIComponent(workspace)}/scenarios`;
 export const listUrl = (workspace: string, archived: boolean): string => `${base(workspace)}${archived ? '?archived=1' : ''}`;
 export const scenarioUrl = (workspace: string, name: string, version: number | null): string => `${base(workspace)}/${name}${version === null ? '' : `?version=${version}`}`;
