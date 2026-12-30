@@ -4,14 +4,16 @@ import { t } from '../../i18n';
 import { lang } from '../../i18n/state';
 import { FRAME_FOCUS } from '../../frame/frameStyle';
 import { btnLine } from '../kanban/kanbanStyle';
-import { gameStatus, sceneOf, tell } from './engine';
+import { AppPlay } from './AppPlay';
+import type { AppRun } from './appRun';
+import { appStatus, gameStatus, sceneOf, screenOf, tell } from './engine';
 import { GamePlay } from './GamePlay';
 import type { GameRun } from './gameRun';
 import type { GameScreen } from './gameScreen';
 import type { Looks } from './looks';
 import { Panel } from './Panel';
 import { useRun, type Mode, type Run } from './run';
-import { logLines } from './scenarioView';
+import { hasInput, logLines } from './scenarioView';
 
 /** Demo or oneself, from the beginning, and how it is done */
 function Controls({ run, orders, how, onPick }: { run: Run; orders: number; how: ReactNode; /** a button was pressed — the focus goes back to the scenario */ onPick: () => void }) {
@@ -54,9 +56,11 @@ function Controls({ run, orders, how, onPick }: { run: Run; orders: number; how:
   );
 }
 
-const Around = ({ children, side }: { children: ReactNode; side: ReactNode }) => (
+/** The panel stands beside a game wherever there is room for both. An app needs the width itself, so there the panel is under it until the window
+ *  is a very wide one. */
+const Around = ({ children, side, app }: { children: ReactNode; side: ReactNode; app?: boolean }) => (
   <div className="@container/play px-4 md:px-6 pb-10">
-    <div className="grid gap-4 items-start grid-cols-[minmax(0,1fr)] @min-[60rem]/play:grid-cols-[minmax(0,1fr)_18rem]">
+    <div className={`grid gap-4 items-start grid-cols-[minmax(0,1fr)] ${app ? '@min-[90rem]/play:grid-cols-[minmax(0,1fr)_18rem]' : '@min-[60rem]/play:grid-cols-[minmax(0,1fr)_18rem]'}`}>
       <div className="min-w-0 flex flex-col gap-3">{children}</div>
       <div className="@container/side min-w-0">{side}</div>
     </div>
@@ -98,6 +102,31 @@ export function PlayGame({ run, looks, calm, onScreen }: { run: GameRun; looks: 
         }
         onPick={() => box.current?.querySelector<HTMLElement>('[data-stage]')?.focus({ preventScroll: true })}
       />
+    </Around>
+  );
+}
+
+export function PlayApp({ run }: { run: AppRun }) {
+  useRun(run);
+  const L = t().scenarios.play;
+  const { doc, st } = run;
+  const screen = screenOf(doc, st);
+  return (
+    <Around
+      app={doc.device !== 'phone'}
+      side={
+        <Panel
+          kind="app"
+          now={{ name: screen.name ?? screen.id, about: screen.about }}
+          status={appStatus(doc, st, lang())}
+          orders={doc.demo ?? []}
+          at={run.mode === 'demo' ? run.at : null}
+          log={logLines(st.log)}
+        />
+      }
+    >
+      <AppPlay run={run} />
+      <Controls run={run} orders={doc.demo?.length ?? 0} how={hasInput(doc) ? L.pressAndType : L.press} onPick={() => undefined} />
     </Around>
   );
 }

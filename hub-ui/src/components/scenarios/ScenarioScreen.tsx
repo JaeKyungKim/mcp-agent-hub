@@ -10,15 +10,15 @@ import { hashForTab } from '../../nav/menu';
 import { Glyph } from '../kanban/kanbanIcons';
 import { btnLine, btnQuiet, tag } from '../kanban/kanbanStyle';
 import { serverMessage, shortAgent } from '../kanban/kanbanView';
-import { startOf, type LookObject, type ScenarioDoc } from './engine';
+import { AppRun } from './appRun';
+import type { LookObject, ScenarioDoc } from './engine';
 import { GameRun } from './gameRun';
 import type { GameScreen } from './gameScreen';
-import { PlayGame } from './Play';
+import { PlayApp, PlayGame } from './Play';
 import { SAMPLES, sampleDemo, sampleSheet } from './samples';
 import { hubSheet, scenarioUrl, setArchived } from './scenarioData';
 import { DemoLine } from './ScenarioList';
 import { demoText, hashForScenario, kindText, type Route } from './scenarioView';
-import { PlaceStill } from './PlaceStill';
 import { useLooks } from './useLooks';
 import type { DemoResult, ScenarioDetail } from './wire';
 
@@ -200,12 +200,10 @@ function Body({ doc, objects, sheetUrl }: Shown) {
   const looks = useLooks(doc.kind === 'game' ? objects : null, sheetUrl);
   const calm = useReducedMotion();
   // it begins with its demo — unless the person wants less motion, then nothing moves before they press something
-  const [run] = useState(() => (doc.kind === 'game' ? new GameRun(doc, calm ? 'play' : 'demo', calm) : null));
+  const [run] = useState(() => {
+    const mode = calm ? 'play' : 'demo';
+    return doc.kind === 'game' ? new GameRun(doc, mode, calm) : new AppRun(doc, mode);
+  });
   const [, setScreen] = useState<GameScreen | null>(null);
-  if (run) return <PlayGame run={run} looks={looks} calm={calm} onScreen={setScreen} />;
-  return (
-    <div className="px-4 md:px-6 pb-10">
-      <PlaceStill doc={doc} looks={looks} place={startOf(doc)} ratio={16 / 11} zoom={3} />
-    </div>
-  );
+  return run instanceof GameRun ? <PlayGame run={run} looks={looks} calm={calm} onScreen={setScreen} /> : <PlayApp run={run} />;
 }

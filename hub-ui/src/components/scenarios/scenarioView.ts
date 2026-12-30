@@ -2,7 +2,7 @@
 import { t } from '../../i18n';
 import { lang } from '../../i18n/state';
 import { hashForTab } from '../../nav/menu';
-import { tell, type GameDoc, type LogLine, type ScenarioDoc } from './engine';
+import { tell, type AppDoc, type GameDoc, type LogLine, type Part, type ScenarioDoc } from './engine';
 import { SCENARIO_NAME, type DemoResult, type ScenarioCard } from './wire';
 
 /** Three ways to look at one document: play it, the map of its scenes, the drawings it uses */
@@ -71,3 +71,8 @@ export function liveliest(doc: GameDoc): string {
 /** What happened, oldest first: a time in a game, a number in an app */
 export const logLines = (log: readonly LogLine[]): { when: string; text: string }[] =>
   log.map((l, i) => ({ when: l.t === undefined ? String(i + 1) : t().scenarios.panel.secs(l.t.toFixed(1)), text: tell(l.note, lang()) }));
+
+const partsIn = (p: Part): Part[] => [p, ...[...(p.row ?? p.col ?? []), ...(p.show ? [p.show] : [])].flatMap(partsIn)];
+/** Every part of an app, whether or not it is shown now */
+export const partsOf = (doc: AppDoc): Part[] => doc.screens.flatMap((s) => [s.body, ...(s.foot ? [s.foot] : []), ...(s.over ?? [])].flatMap(partsIn));
+export const hasInput = (doc: AppDoc): boolean => partsOf(doc).some((p) => p.input !== undefined);

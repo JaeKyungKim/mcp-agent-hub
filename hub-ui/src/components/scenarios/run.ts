@@ -12,7 +12,7 @@ export abstract class Run {
   at = 0;
   /** why the demo cannot go on */
   stuck: Note | null = null;
-  /** stands still for as long as something is in front of it: the capture window, another browser tab */
+  /** stands still for as long as a window of the page is in front of it */
   paused = false;
   private readonly orders: readonly string[];
   private readonly listeners = new Set<() => void>();
@@ -39,6 +39,12 @@ export abstract class Run {
     this.mode = mode;
     if (mode === 'demo') this.restart();
     else this.changed();
+  }
+
+  pause(on: boolean): void {
+    if (on === this.paused) return;
+    this.paused = on;
+    this.changed();
   }
 
   protected reset(): void {

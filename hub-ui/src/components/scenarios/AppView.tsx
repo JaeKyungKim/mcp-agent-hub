@@ -3,7 +3,7 @@
 // an address in it, so a press can lead nowhere but into the scenario (`hands`).
 //
 // Drawn into a shadow tree (ShadowBox.tsx) with its own styles (appStyle.ts).
-import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { t } from '../../i18n';
 import { NavIcon } from '../../nav/icons';
 import { Glyph } from '../kanban/kanbanIcons';
@@ -167,6 +167,14 @@ export function AppView({ doc, st, view, narrow, hands, aim = null, follow = fal
   const { screen, body, foot, over } = view;
   const behind = over !== null;
   useFocusAlong(root, screen.id, over ? numberOf(over.part) : 0, follow);
+  // what the demo is about to press is brought into sight — inside the app, the page does not move
+  useEffect(() => {
+    const el = root.current?.querySelector('[data-aim]');
+    const box = el?.closest('.body, .veil, .menu');
+    if (!el || !box) return;
+    const [a, b] = [el.getBoundingClientRect(), box.getBoundingClientRect()];
+    if (a.top < b.top || a.bottom > b.bottom) box.scrollTop += (a.top + a.bottom - b.top - b.bottom) / 2;
+  }, [aim, screen.id, narrow]);
 
   const hub = doc.device === 'hub';
   const menu = hub && (
@@ -268,7 +276,7 @@ const firstWords = (s: Seen): string | undefined => s.part.text !== undefined &&
 
 /** When a press opens a window or another screen, the element that was pressed is gone or behind it. The focus goes on to what has opened, and
  *  back to that element when the window closes — unless the person is somewhere else on the page by now. */
-function useFocusAlong(root: React.RefObject<HTMLDivElement | null>, screen: string, over: number, follow: boolean): void {
+function useFocusAlong(root: RefObject<HTMLDivElement | null>, screen: string, over: number, follow: boolean): void {
   const last = useRef({ screen, over, from: null as string | null });
   useLayoutEffect(() => {
     const el = root.current;

@@ -55,6 +55,8 @@ export const scenarios: Dict['scenarios'] = {
     stuck: (why) => `The demo stopped here — ${why}`,
     keys: (tool) => (tool ? `Walk with the arrow keys and swing with space (${tool}). Space also turns the page of a speech.` : 'Walk with the arrow keys and come close to talk. Space turns the page of a speech.'),
     fingers: (tool) => (tool ? `Walk with the arrows and swing with the round button (${tool}). It also turns the page of a speech.` : 'Walk with the arrows and come close to talk. The round button turns the page of a speech.'),
+    press: 'You can press anything yourself at any time, also while the demo is running.',
+    pressAndType: 'You can press anything yourself at any time, also while the demo is running, and type into the inputs.',
     stage: (title) => `Game — ${title}`,
     loading: 'Getting the game ready…',
     failed: 'The game could not be drawn.',
@@ -65,6 +67,11 @@ export const scenarios: Dict['scenarios'] = {
     go: { up: 'Up', down: 'Down', left: 'Left', right: 'Right' },
     act: 'OK',
     next: 'Next',
+  },
+  notReal: {
+    hub: 'Drawn by a scenario. This is not the real hub.',
+    app: 'Drawn by a scenario. This is not a real app.',
+    onlyHere: 'Pressing changes nothing outside this scenario.',
   },
   panel: {
     title: 'Where it stands',

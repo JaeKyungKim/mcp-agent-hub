@@ -1,5 +1,5 @@
 // How the parts of an app are laid out: from the few words an agent can write (row, col, w, grow, pad …) to page styles. An agent never writes a
-// position or a style, and picks colours by name — the names are the hub's own tokens (index.css). Pure (test/scenario-app-style.test.ts ·
+// position or a style, and picks colours by name — the names are the hub's own tokens (index.css). Pure (test/scenario-app.test.ts ·
 // mutations scenario-app).
 import type { CSSProperties } from 'react';
 import type { Part, Seen, Tone } from './engine';
@@ -31,7 +31,7 @@ export const TOKENS = [...new Set(Object.values(TONE))].map((n) => `--color-${n}
 const SIZE = { s: 13, m: 15, l: 18, xl: 26 };
 export const sizeOf = (p: Part): number => (typeof p.size === 'number' ? p.size : SIZE[p.size ?? 'm']);
 
-/** An app this wide or less is laid out for a phone: columns under each other */
+/** An app this wide or less is laid out as on a phone: columns under each other */
 export const NARROW = 760;
 /** A column wider than this takes the whole width on a phone */
 const WIDE_PART = 180;
@@ -127,8 +127,8 @@ export const APP_CSS = `
 .top .ws { padding: 2px 11px; border: 1px solid ${tone('control')}; border-radius: 5px; background: ${tone('raised')}; overflow: hidden; text-overflow: ellipsis; }
 .top .find { display: flex; align-items: center; gap: 8px; margin-left: auto; color: ${tone('secondary')}; }
 .mid { flex: 1; min-height: 0; display: flex; }
-.menu { flex: none; display: flex; flex-direction: column; gap: 4px; width: 72px; padding: 8px 5px; border-right: 1px solid ${tone('line')}; overflow: hidden auto; }
-.item { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 4px 0; border: 0; border-radius: 5px; background: none; font-size: 12px; line-height: 18px; }
+.menu { flex: none; display: flex; flex-direction: column; gap: 3px; width: 72px; padding: 8px 5px; border-right: 1px solid ${tone('line')}; overflow: hidden auto; }
+.item { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 46px; padding: 2px 0; border: 0; border-radius: 5px; background: none; font-size: 12px; line-height: 18px; }
 .app .item { color: ${tone('muted')}; font-size: 12px; line-height: 18px; }
 .app .item.on { background: ${tone('raised')}; color: ${tone('strong')}; }
 .item .icon { font-size: 22px; }
