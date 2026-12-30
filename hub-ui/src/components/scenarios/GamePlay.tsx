@@ -33,7 +33,7 @@ export function GamePlay({ run, looks, calm, onScreen }: { run: GameRun; looks: 
     if (!host.current || !measured) return;
     let screen: GameScreen | null = null;
     let gone = false;
-    const words = { won: L.won, lost: L.lost, again: L.tryAgain };
+    const words = { won: L.won, lost: L.lost, again: L.tryAgain, times: L.times, secs: (n: number) => t().scenarios.panel.secs(String(n)) };
     GameScreen.open(host.current, run, looks, { ui, calm, resolution, words }).then(
       (s) => {
         if (gone) return s.close();

@@ -1,9 +1,9 @@
-// Draws a moment of a game with PixiJS: the scene, whoever is in it, the bar with the hearts, the speech and the end. Nothing here decides
-// anything — the engine has done that, and placing.ts says where everything stands. The drawings come from looks.ts.
+// Draws a moment of a game with PixiJS: the scene, whoever is in it, the bar with the hearts, the time that runs out, the speech and the end.
+// Nothing here decides anything — the engine has done that, and placing.ts says where everything stands. The drawings come from looks.ts.
 //
 // The picture is always about 768 points wide, whatever the size of the map, so that the bar and the speech have the same room in every game.
 // On a phone the page shows it at half that width: `ui` makes the letters larger by as much, so that they can still be read.
-import { tileIn, type GameDoc, type GameState } from './engine';
+import { countdowns, tileIn, type GameDoc, type GameState } from './engine';
 import type { Pixi } from './loadPixi';
 import { POINTS, wrap, type Frame, type Looks } from './looks';
 import { moved, placed, spread, STEP } from './placing';
@@ -21,8 +21,13 @@ const MOST_HEARTS = 10;
 /** Things carried that the bar has room for — the panel beside the game lists all of them */
 const MOST_CARRIED = 3;
 const HEART = ['0110110', '1111111', '1111111', '0111110', '0011100', '0001000'];
+/** Countdowns there is room for — again the panel lists all of them — and the seconds from which on one of them has another colour */
+const MOST_COUNTDOWNS = 3;
+const HURRY = 10;
 /** Seconds from black to the next scene */
 const LIGHT = 0.25;
+/** Seconds in which the ring of a strike spreads */
+const RING = 0.35;
 
 /** The colours of the bar and the boxes */
 export interface Ink {
@@ -43,7 +48,8 @@ export interface StageOptions {
   font: string;
   /** width of a text in points */
   measure: (text: string, size: number, bold: boolean) => number;
-  words: { won: string; lost: string; again: string };
+  /** `times` = how many of something, short: "×3" · "×20만" · `secs` = seconds that are left */
+  words: { won: string; lost: string; again: string; times: (n: number) => string; secs: (n: number) => string };
   ink: Ink;
 }
 
@@ -76,10 +82,12 @@ export class GameStage {
   private readonly actors: Made<'Container'>;
   private readonly puffs: Made<'Graphics'>;
   private readonly dark: Made<'Graphics'>;
+  private readonly clocks: Made<'Container'>;
   private readonly bar: Made<'Container'>;
   private readonly box: Made<'Container'>;
   private readonly end: Made<'Container'>;
   private barKey = '';
+  private clockKey = '[]';
   private speech: { say: GameState['say']; text: Made<'Text'>; lines: string; more: Made<'Graphics'> } | null = null;
   private endKey = '';
   /** when the last fade had gone all the way to black */
@@ -104,16 +112,18 @@ export class GameStage {
     this.world.addChild(this.here.box, this.next.box, this.actors, this.puffs);
     this.dark = new pixi.Graphics().rect(0, 0, this.width, this.height - BAR).fill(0x000000);
     this.dark.y = BAR;
+    this.clocks = box();
     this.bar = box();
     this.box = box();
     this.end = box();
-    this.root.addChild(this.world, this.dark, this.bar, this.box, this.end);
+    this.root.addChild(this.world, this.dark, this.clocks, this.bar, this.box, this.end);
   }
 
   /** `spoken` = how many letters of the speech are out */
   draw(st: GameState, spoken: number): void {
     this.drawScene(st);
     this.drawActors(st);
+    this.drawClocks(st);
     this.drawBar(st);
     this.drawSpeech(st, spoken);
     this.drawEnd(st);
@@ -174,12 +184,47 @@ export class GameStage {
 
     this.puffs.clear();
     const c = this.cell;
+    const { calm, ink } = this.o;
     for (const f of st.fx)
       if (f.kind === 'puff' && f.t < 0.45) {
-        const far = c * f.size * (0.2 + (this.o.calm ? 0.2 : f.t));
+        const far = c * f.size * (0.2 + (calm ? 0.2 : f.t));
         for (let i = 0; i < 6; i++) this.puffs.circle(f.x * c + Math.cos((i / 3) * Math.PI) * far, f.y * c + Math.sin((i / 3) * Math.PI) * far, c * f.size * 0.16 * (1 - f.t * 2));
-        this.puffs.fill({ color: this.o.ink.strong, alpha: 0.9 });
+        this.puffs.fill({ color: ink.strong, alpha: 0.9 });
+      } else if (f.kind === 'strike' && f.t < RING) {
+        // as far as it reaches, quick at first · with less motion it is there at once, faint, and gone again
+        const left = 1 - f.t / RING;
+        const far = calm ? f.r : 0.4 + (f.r - 0.4) * (1 - left * left);
+        // light on dark, so that it is seen on every ground
+        for (const [width, color] of [[0.2, ink.base], [0.1, ink.strong]]) this.puffs.circle(f.x * c, f.y * c, far * c).stroke({ width: width * c, color, alpha: calm ? 0.4 : left });
       }
+  }
+
+  /** What runs out, right below the bar: its words and the seconds that are left. Of more than there is room for, those that are over first. */
+  private drawClocks(st: GameState): void {
+    const all = st.over ? [] : countdowns(st);
+    const last = all.map((x) => x.secs).sort((a, b) => a - b)[MOST_COUNTDOWNS - 1] ?? Infinity;
+    const shown = all.filter((x) => x.secs <= last).slice(0, MOST_COUNTDOWNS);
+    const key = JSON.stringify(shown);
+    if (key === this.clockKey) return;
+    this.clockKey = key;
+    for (const x of this.clocks.removeChildren()) x.destroy({ children: true });
+    const { ink, ui, words, measure } = this.o;
+    const size = 16 * ui;
+    const pad = size * 0.8;
+    const h = size * 1.75;
+    const [left, right] = [16, this.width - 16];
+    let [x, y] = [left, BAR + 10];
+    for (const { text, secs } of shown) {
+      const rest = ` ${words.secs(secs)}`;
+      const said = this.cut(text, size, true, right - left - 2 * pad - measure(rest, size, true)) + rest;
+      const w = measure(said, size, true) + 2 * pad;
+      if (x > left && x + w > right) [x, y] = [left, y + h + 6];
+      const hurry = secs <= HURRY;
+      const line = this.text(said, x + pad, y + h / 2, size, hurry ? ink.base : ink.strong, true);
+      line.anchor.set(0, 0.5);
+      this.clocks.addChild(new this.pixi.Graphics().roundRect(x, y, w, h, h / 2).fill({ color: hurry ? ink.mark : ink.base, alpha: 0.92 }).stroke({ width: 2, color: hurry ? ink.mark : ink.line }), line);
+      x += w + 8;
+    }
   }
 
   private text(words: string, x: number, y: number, size: number, color: number, bold = false): Made<'Text'> {
@@ -253,7 +298,9 @@ export class GameStage {
       this.bar.addChild(s);
     }
     if (counted) {
-      const t = this.text(`×${n}`, x + 56, 78, 14, ink.strong, true);
+      const many = this.o.words.times(Number(n));
+      // a large one is a little smaller, so that it stays inside its box
+      const t = this.text(many, x + 56, 78, Math.min(14, (14 * 50) / this.o.measure(many, 14, true)), ink.strong, true);
       t.anchor.set(1);
       this.bar.addChild(t);
     }
@@ -292,7 +339,7 @@ export class GameStage {
     const { say } = st;
     if (this.speech?.say !== say) {
       for (const x of this.box.removeChildren()) x.destroy({ children: true });
-      this.speech = say ? this.openSpeech(say) : null;
+      this.speech = say ? this.openSpeech(say, st) : null;
     }
     if (!say || !this.speech) return;
     const { text, lines, more } = this.speech;
@@ -301,7 +348,7 @@ export class GameStage {
     more.visible = spoken >= say.text.length;
   }
 
-  private openSpeech(say: NonNullable<GameState['say']>): NonNullable<GameStage['speech']> {
+  private openSpeech(say: NonNullable<GameState['say']>, st: GameState): NonNullable<GameStage['speech']> {
     const { ink, ui, measure } = this.o;
     const w = this.width - 48;
     const pad = 22;
@@ -320,7 +367,7 @@ export class GameStage {
     const y = this.height - h - 24;
     this.box.addChild(new this.pixi.Graphics().roundRect(24, y, w, h, 10).fill({ color: ink.base, alpha: 0.94 }).stroke({ width: 3, color: ink.strong }));
     if (who && say.by) {
-      const f = this.looks.frame(who.look, { still: true, box: { words: this.doc.names?.[say.by] ?? say.by, size: 1 } });
+      const f = this.looks.frame((say.by === 'hero' && st.hero.look) || who.look, { still: true, box: { words: this.doc.names?.[say.by] ?? say.by, size: 1 } });
       const s = new this.pixi.Sprite(this.textureOf(f));
       s.anchor.set(0.5);
       s.position.set(24 + 54, y + h / 2);
@@ -346,8 +393,16 @@ export class GameStage {
         const { ink, ui, words, measure } = this.o;
         const [w, h] = [this.width, this.height - BAR];
         this.end.addChild(new this.pixi.Graphics().rect(0, BAR, w, h).fill({ color: ink.base, alpha: 0.8 }));
-        const size = 32 * ui;
-        const lines = wrap(over.win ? over.text : words.lost, (s) => measure(s, size, true) <= w - 80).slice(0, 5);
+        // a story that is lost may have its own words for it
+        const said = over.win ? over.text : over.text || words.lost;
+        // as large as there is room for between the bar and the middle
+        let size = 32 * ui;
+        let lines: string[];
+        for (;;) {
+          lines = wrap(said, (s) => measure(s, size, true) <= w - 80);
+          if (lines.length * size * 1.35 <= h / 2 - 8 || size <= 14) break;
+          size -= 2;
+        }
         const title = this.text(lines.join('\n'), w / 2, BAR + h / 2 - 8, size, over.win ? ink.mark : ink.strong, true);
         title.style.align = 'center';
         title.style.lineHeight = size * 1.35;

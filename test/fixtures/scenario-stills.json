@@ -39,6 +39,10 @@
     },
     "odd-room": {
       "room": "800x560 e6c698625fb09b842d83dd93"
+    },
+    "night-meadow": {
+      "meadow": "768x512 4320e1c5066be6bd8f12d59f",
+      "barn": "768x512 bec91c31ff44d361f95f9955"
     }
   },
   "moments": [
@@ -66,6 +70,11 @@
       "game": "opus-library",
       "looks": "768x528 9d5ddc2dbbd0cda401394e59",
       "state": {"scene":"hall","opened":{"hall":{"12,1":"D"}},"things":[{"id":"cat","cast":"cat","look":"cat","x":9.5,"y":8.5},{"id":"star_lit","cast":"star_on","look":"star_on","x":9.5,"y":1.5},{"id":"moon_lit","cast":"moon_on","look":"moon_on","x":3.5,"y":1.5},{"id":"sun_lit","cast":"sun_on","look":"sun_on","x":6.5,"y":1.5}],"foes":[],"hero":{"x":12.449999999999958,"y":2.075,"dir":"up","hp":3,"max":3,"safe":0,"swing":0,"walk":0,"struck":[]},"shots":[]}
+    },
+    {
+      "game": "night-meadow",
+      "looks": "768x512 11a2177167d3de0b1719908d",
+      "state": {"scene":"barn","opened":{},"things":[{"id":"scarecrow","cast":"scarecrow","look":"scarecrow-lit","x":6.5,"y":4.5}],"foes":[],"hero":{"x":5.750000000000008,"y":4.475000000000002,"dir":"right","hp":4,"max":4,"safe":0,"swing":0,"walk":0,"struck":[],"speed":4.5,"look":"shepherd-bell"},"shots":[]}
     }
   ]
 }

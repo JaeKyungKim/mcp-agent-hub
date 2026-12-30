@@ -501,6 +501,8 @@ describe('⑦ what the panels and the map are made of', () => {
     const lines = (l: E.Lang) => E.gameStatus(doc, st, l).map((s) => `${s.name}: ${s.value}`);
     assert.deepEqual(lines('ko'), ['하트: 3 / 3', '나무 검: 없음', '조개: 1', '열쇠: 0', '남은 적: 0']);
     assert.deepEqual(lines('en'), ['Hearts: 3 / 3', '나무 검: no', '조개: 1', '열쇠: 0', 'Enemies left: 0']);
+    st.has.shell = 1_234_567;
+    assert.equal(lines('en')[2], '조개: 1,234,567', 'a large count can be read, and is all of it');
     const web = guideApp();
     const a = E.newApp(web);
     press(web, a, 'plus');

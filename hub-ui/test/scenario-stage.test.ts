@@ -95,7 +95,7 @@ const looksOf = (names: string[], sizes: Record<string, number> = {}) =>
   withBoxes(new Map(names.map((n): [string, Look] => [n, { fps: 2, poses: { idle: [frame(n, sizes[n]), frame(`${n}'`, sizes[n])] } }])), (words, size) => frame(`[${words}]`, 48 * size));
 
 const ink = { base: 1, surface: 2, line: 3, strong: 4, muted: 5, mark: 6, good: 7, heart: 8 };
-const options = (over: Partial<StageOptions> = {}): StageOptions => ({ ui: 1, calm: false, font: 'f', measure: (s, size) => s.length * size * 0.6, words: { won: 'WON', lost: 'LOST', again: 'AGAIN' }, ink, ...over });
+const options = (over: Partial<StageOptions> = {}): StageOptions => ({ ui: 1, calm: false, font: 'f', measure: (s, size) => s.length * size * 0.6, words: { won: 'WON', lost: 'LOST', again: 'AGAIN', times: (n) => `×${n}`, secs: (n) => `${n}s` }, ink, ...over });
 const all = (b: Box): Box[] => [b, ...b.children.flatMap(all)];
 const words = (b: Box) => all(b).flatMap((x) => (x instanceof Words ? [x.text] : []));
 
@@ -116,9 +116,9 @@ const doc: GameDoc = {
 };
 const stageOf = (d = doc, o: Partial<StageOptions> = {}, names = ['floor', 'wall', 'shut', 'open', 'hero', 'blade', 'elder', 'key']) => new GameStage(PIXI, d, looksOf(names), options(o));
 const layers = (s: GameStage) => {
-  const [world, dark, bar, box, end] = (s.root as unknown as Box).children;
+  const [world, dark, clocks, bar, box, end] = (s.root as unknown as Box).children;
   const [here, next, actors, puffs] = world.children;
-  return { world, dark, bar, box, end, here, next, actors: actors.children as Picture[], puffs: puffs as Shape };
+  return { world, dark, clocks, bar, box, end, here, next, actors: actors.children as Picture[], puffs: puffs as Shape };
 };
 const tile = (layer: Box, x: number, y: number) => (layer.children[y * 10 + x] as Picture).texture?.of;
 
@@ -210,6 +210,25 @@ describe('the scene', () => {
     assert.equal(textures.length, made);
   });
 
+  test('a strike is a ring that spreads as far as it reaches and fades; with less motion it is there at once, faint, and does not move', () => {
+    const ring = (t: number, calm = false) => {
+      const s = stageOf(doc, { calm });
+      s.draw({ ...newGame(doc), fx: [{ kind: 'strike', x: 4.5, y: 3.5, r: 2.5, t }] }, 0);
+      const { shapes } = layers(s).puffs;
+      const [circle, stroke] = shapes.slice(-2);
+      return shapes.length ? { x: circle[1], y: circle[2], cells: Number(circle[3]) / cellFor(10), alpha: (stroke[1] as { alpha: number }).alpha, color: (stroke[1] as { color: number }).color } : null;
+    };
+    const all = [0, 0.1, 0.2, 0.3, 0.34].map((t) => ring(t)!);
+    assert.deepEqual([all[0].x, all[0].y, all[0].color], [4.5 * 80, 3.5 * 80, ink.strong]);
+    assert.ok(all.every((r, i) => i === 0 || (r.cells > all[i - 1].cells && r.alpha < all[i - 1].alpha)), JSON.stringify(all));
+    assert.ok(all[0].cells < 0.5 && all[4].cells > 2.49 && all[4].cells <= 2.5 && all[4].alpha < 0.05);
+    assert.equal(ring(0.36), null);
+    const calm = [0, 0.1, 0.3].map((t) => ring(t, true)!);
+    assert.deepEqual(calm.map((r) => r.cells), [2.5, 2.5, 2.5]);
+    assert.ok(calm.every((r) => r.alpha === calm[0].alpha && r.alpha < 0.5));
+    assert.equal(ring(0.36, true), null);
+  });
+
   test('everything is taken down with it', () => {
     textures.length = 0;
     const s = stageOf();
@@ -231,6 +250,18 @@ describe('placing', () => {
     assert.deepEqual(at({ dir: 'up' }).map((p) => p.look), ['elder', 'hero']);
     const [, hero, blade] = at({ dir: 'right', swing: 0.2 });
     assert.ok(blade.x > hero.x + 0.8 && blade.turn === Math.PI / 2);
+  });
+
+  test('the hero looks the way a rule has changed it, until the next change — in the box of a speech too', () => {
+    const changed = { look: 'hero_bell' };
+    assert.deepEqual([at({}), at(changed), at({ ...changed, dir: 'up', swing: 0.2 })].map((all) => all.at(-1)?.look), ['hero', 'hero_bell', 'hero_bell']);
+    const s = stageOf(doc, {}, ['floor', 'hero', 'hero_bell', 'elder']);
+    const st = newGame(doc);
+    const face = (by: string, look?: string) => {
+      s.draw({ ...st, hero: { ...st.hero, look }, say: { text: 'Hm', by, t: 0 } }, 2);
+      return (layers(s).box.children[1] as Picture).texture?.of;
+    };
+    assert.deepEqual([face('hero'), face('hero', 'hero_bell'), face('elder', 'hero_bell')], ['hero', 'hero_bell', 'elder']);
   });
 
   test('after a hit the hero blinks; with less motion it is only paler', () => {
@@ -278,6 +309,16 @@ describe('the bar', () => {
     assert.ok(words(layers(s).bar).some((w) => w.replace('\n', ' ').startsWith('Wooden')));
   });
 
+  test('the longest count there is stays inside its box', () => {
+    for (const many of ['×9999', '×99.9만', '×9999만', '×999.9K']) {
+      const s = stageOf(doc, { measure: (x, size) => [...x].reduce((w, c) => w + (c === '만' ? 1 : c === '.' ? 0.25 : 0.57) * size, 0), words: { ...options().words, times: () => many } });
+      s.draw(newGame(doc), 0);
+      const count = all(layers(s).bar).find((x): x is Words => x instanceof Words && x.text === many)!;
+      const wide = [...many].reduce((w, c) => w + (c === '만' ? 1 : c === '.' ? 0.25 : 0.57) * Number(count.style.fontSize), 0);
+      assert.ok(wide <= 50.01 && Number(count.style.fontSize) >= 11, `${many}: ${wide} wide in letters of ${count.style.fontSize}`);
+    }
+  });
+
   test('a long name of a scene is cut before it reaches the things that are carried', () => {
     const s = stageOf({ ...doc, scenes: [{ ...doc.scenes[0], name: 'A scene with a name that goes on and on for sixty letters or so' }] });
     s.draw(newGame(doc), 0);
@@ -285,6 +326,54 @@ describe('the bar', () => {
     const slot = all(layers(s).bar).flatMap((x) => (x instanceof Shape ? x.shapes : [])).find((a) => a[0] === 'box');
     assert.ok(name.endsWith('…'));
     assert.ok(20 + name.length * 21 * 0.6 < Number(slot?.[1]), `${name.length} letters, the first box at ${slot?.[1]}`);
+  });
+});
+
+describe('time that runs out', () => {
+  const waits = (...all: [show: string | undefined, left: number][]): GameState => ({ ...newGame(doc), waits: all.map(([show, left]) => ({ scene: 'a', left, secs: 60, ...(show === undefined ? {} : { show }), do: [] })) });
+  const pills = (s: GameStage) =>
+    layers(s).clocks.children.flatMap((x, i, list) => (x instanceof Shape ? [{ box: x.shapes[0].slice(1, 5).map(Number), color: (x.shapes[1][1] as { color: number }).color, said: (list[i + 1] as Words).text, size: Number((list[i + 1] as Words).style.fontSize) }] : []));
+
+  test('its words and the seconds, right below the bar; another colour for the last ten; without `show` nobody hears of it', () => {
+    const s = stageOf();
+    s.draw(waits(['Until dawn', 12], [undefined, 3], ['Tea', 9.5]), 0);
+    assert.deepEqual(pills(s).map((p) => [p.said, p.color]), [['Until dawn 12s', ink.base], ['Tea 10s', ink.mark]]);
+    const [first, second] = pills(s).map((p) => p.box);
+    assert.ok(first[1] > BAR && first[1] <= BAR + 12 && first[1] + first[3] < BAR + cellFor(10), 'below the bar, within the first row of the scene');
+    assert.ok(second[0] > first[0] + first[2] && second[1] === first[1], 'side by side');
+    s.draw(newGame(doc), 0);
+    assert.deepEqual(pills(s), []);
+  });
+
+  test('it is drawn anew when a second has gone by, not in every picture', () => {
+    const s = stageOf();
+    s.draw(waits(['Until dawn', 12]), 0);
+    const [before] = layers(s).clocks.children;
+    s.draw(waits(['Until dawn', 11.5]), 0);
+    assert.equal(layers(s).clocks.children[0], before);
+    s.draw(waits(['Until dawn', 10.9]), 0);
+    assert.ok(before.gone && pills(s)[0].said === 'Until dawn 11s');
+  });
+
+  test('three at most: those that are over first, in the order they were started — and none once the story is over', () => {
+    const s = stageOf();
+    const st = waits(['a', 50], ['b', 9], ['c', 40], ['d', 20], ['e', 30]);
+    s.draw(st, 0);
+    assert.deepEqual(pills(s).map((p) => p.said), ['b 9s', 'd 20s', 'e 30s']);
+    s.draw(waits(['a', 5], ['b', 5], ['c', 5], ['d', 5]), 0);
+    assert.equal(pills(s).length, 3);
+    s.draw({ ...st, over: { win: false, text: '', t: 0 } }, 0);
+    assert.deepEqual(pills(s), []);
+  });
+
+  test('on a phone as large as the other words, and still inside the picture: too long is cut, too many go into the next line', () => {
+    const s = stageOf(doc, { ui: 1.7 });
+    s.draw(waits(['Until dawn', 100], ['Until the light in the storehouse goes out and it is dark', 90], ['Tea', 80]), 0);
+    const all = pills(s);
+    assert.equal(all[0].size, 16 * 1.7);
+    assert.match(all[1].said, /^Until the .*… 90s$/);
+    for (const { box, said } of all) assert.ok(box[0] >= 0 && box[0] + box[2] <= s.width, `${said}: ${box}`);
+    assert.ok(all[1].box[1] > all[0].box[1] + all[0].box[3] && all[2].box[1] > all[1].box[1], 'each in a line of its own');
   });
 });
 
@@ -313,6 +402,26 @@ describe('speech and end', () => {
         const [, , y, , h] = (layers(s).box.children[0] as Shape).shapes[0].map(Number);
         assert.ok(y >= BAR && y + h <= s.height, `${d.size} × ${ui}: ${y} + ${h} of ${s.height}`);
       }
+  });
+
+  test('the end of a story that is lost in its own words', () => {
+    const s = stageOf();
+    s.draw({ ...newGame(doc), over: { win: false, text: 'The sun is up', t: 1 } }, 0);
+    assert.deepEqual(words(layers(s).end), ['The sun is up', 'AGAIN']);
+  });
+
+  test('the longest end stays between the bar and the middle and is not cut, on a phone too', () => {
+    const long = 'The sun is up. '.repeat(13).trim();
+    for (const d of [doc, { ...doc, size: [24, 6] as [number, number], scenes: doc.scenes.map((x) => ({ ...x, map: Array(6).fill('.'.repeat(24)) })) }])
+      for (const ui of [1, 2.1])
+        for (const win of [true, false]) {
+          const s = stageOf(d, { ui });
+          s.draw({ ...newGame(doc), scene: d.scenes[0].id, over: { win, text: long, t: 1 } }, 0);
+          const title = all(layers(s).end).find((x): x is Words => x instanceof Words)!;
+          assert.equal(title.text.replaceAll('\n', ' '), long);
+          const high = title.text.split('\n').length * Number(title.style.lineHeight);
+          assert.ok(title.position.y - high >= BAR || Number(title.style.fontSize) <= 14, `${d.size} × ${ui}: ${title.position.y} - ${high}`);
+        }
   });
 
   test('the end: its own words after a win, ours after a fall', () => {

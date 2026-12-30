@@ -49,7 +49,7 @@ export function placed(doc: GameDoc, st: GameState, calm: boolean): Placed[] {
   const [sx, sy] = st.move?.how === 'slide' && st.move.dir && !calm ? STEP[st.move.dir] : [0, 0];
   const x = h.x + sx * moved(st) * 0.9;
   const y = h.y + sy * moved(st) * 0.9 - 0.1;
-  const hero: Placed = { look: doc.cast.hero.look, pose: h.dir, t: h.walk, still: h.walk === 0, x, y, size: 1, words: nameOf('hero'), alpha: blink(h.safe, 12) ? (calm ? 0.6 : 0.35) : 1 };
+  const hero: Placed = { look: h.look ?? doc.cast.hero.look, pose: h.dir, t: h.walk, still: h.walk === 0, x, y, size: 1, words: nameOf('hero'), alpha: blink(h.safe, 12) ? (calm ? 0.6 : 0.35) : 1 };
   const [ux, uy, turn] = STEP[h.dir];
   const { blade } = doc.cast.hero;
   const swung: Placed[] = h.swing > 0 && blade ? [{ look: blade, pose: 'idle', t: 0, x: x + ux * 0.82, y: y + 0.05 + uy * 0.82, size: 1, words: nameOf(doc.cast.hero.needs ?? blade), turn }] : [];

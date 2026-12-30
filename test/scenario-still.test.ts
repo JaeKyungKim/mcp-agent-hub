@@ -7,7 +7,7 @@
 // How the pictures of ① were taken (test/fixtures/scenario-stills.json): a page with the dashboard's gameStage.ts, looks.ts and pixi.ts, opened in
 // a headless Chrome under the dashboard's CSP. For every scene `stage.draw(peek(doc, scene), 0)` with less motion switched on, then
 // `renderer.extract.pixels` of the scene alone, without the bar above it. The moments are from the demos of the samples: something flies, a door
-// has been opened, and nothing blinks. When the page draws something else on purpose, take them again.
+// has been opened, a rule has changed how the hero looks, and nothing blinks. When the page draws something else on purpose, take them again.
 import './setup-testdb';
 import { before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,7 +19,7 @@ import { processImage, storeImage } from '../src/api/routes/images';
 import { peek, type GameDoc, type GameState, type LookObject, type ScenarioDoc } from '../src/scenarios/engine';
 import { show } from '../src/scenarios/shown';
 import { gridFor, MOST_SIDE } from '../src/scenarios/still';
-import { oddRoom, room, sample, SAMPLES } from './scenario-kit';
+import { oddRoom, room, sample, SAMPLES, words } from './scenario-kit';
 
 const TAKEN: { scenes: Record<string, Record<string, string>>; moments: { game: string; looks: string; state: GameState }[] } = JSON.parse(
   readFileSync(join(__dirname, 'fixtures', 'scenario-stills.json'), 'utf8'),
@@ -60,6 +60,8 @@ before(async () => {
   }
   const { scenario, objects } = oddRoom();
   games.set('odd-room', { doc: scenario, objects });
+  const night = words('night-meadow');
+  games.set('night-meadow', { doc: night.scenario as GameDoc, objects: night.objects });
 });
 
 describe('① the same points as PixiJS', () => {
@@ -75,8 +77,8 @@ describe('① the same points as PixiJS', () => {
     });
   test('there is one of every game among the samples', () => assert.deepEqual([...games.keys()].sort(), Object.keys(TAKEN.scenes).sort()));
 
-  test('moments in the middle of a game: enemies between two cells, something in the air, an opened door', async () => {
-    assert.ok(TAKEN.moments.some((m) => m.state.shots.length) && TAKEN.moments.some((m) => Object.keys(m.state.opened).length));
+  test('moments in the middle of a game: enemies between two cells, something in the air, an opened door, a hero who looks different', async () => {
+    assert.ok(TAKEN.moments.some((m) => m.state.shots.length) && TAKEN.moments.some((m) => Object.keys(m.state.opened).length) && TAKEN.moments.some((m) => m.state.hero.look));
     for (const { game, looks, state } of TAKEN.moments) {
       const { names, png } = await show(games.get(game)!, { only: '', stopped: state });
       assert.deepEqual([names, sum(await points(png))], [[`${state.scene}(시연이 멈춘 순간)`], looks], `${game}: ${state.scene}`);

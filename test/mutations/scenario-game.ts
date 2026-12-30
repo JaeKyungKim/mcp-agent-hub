@@ -1,6 +1,6 @@
 // Playing and drawing a game on the Scenarios tab — the demo a person watches is the one the hub played, whoever takes it over has a game of their
-// own, a press is one press and a use one use, the clock stands still behind a window and never jumps, less motion is less
-// motion, and nothing is left of a game that was closed.
+// own, a press is one press and a use one use, the clock stands still behind a window and never jumps, what runs out and what is missing can be seen,
+// less motion is less motion, and nothing is left of a game that was closed.
 import type { MutationBundle } from './types';
 
 const R = 'hub-ui/src/components/scenarios/gameRun.ts';
@@ -281,6 +281,62 @@ export default {
       name: 'a large count is rounded up',
       edits: [{ file: N, from: 'Math.floor(n / (size / 10))', to: 'Math.round(n / (size / 10))' }],
       expect: [/never more than there is/],
+    },
+    {
+      id: 'SG42',
+      name: 'the last ten seconds look like all the others',
+      tests: STAGE,
+      edits: [{ file: S, from: 'const hurry = secs <= HURRY;', to: 'const hurry = secs < 0;' }],
+      expect: [/another colour for the last ten/],
+    },
+    {
+      id: 'SG43',
+      name: 'a countdown runs out of the picture of a phone',
+      tests: STAGE,
+      edits: [{ file: S, from: '      if (x > left && x + w > right) [x, y] = [left, y + h + 6];\n', to: '' }],
+      expect: [/still inside the picture/],
+    },
+    {
+      id: 'SG44',
+      name: 'the countdown that is over first is left out for want of room',
+      tests: STAGE,
+      edits: [{ file: S, from: 'all.filter((x) => x.secs <= last).slice(', to: 'all.slice(' }],
+      expect: [/those that are over first/],
+    },
+    {
+      id: 'SG45',
+      name: 'the ring of a strike spreads although less motion was asked for',
+      tests: STAGE,
+      edits: [{ file: S, from: 'const far = calm ? f.r : 0.4', to: 'const far = 0.4' }],
+      expect: [/does not move/],
+    },
+    {
+      id: 'SG46',
+      name: 'the hero looks as before although a rule has changed that',
+      tests: STAGE,
+      edits: [{ file: P, from: 'h.look ?? doc.cast.hero.look', to: 'doc.cast.hero.look' }],
+      expect: [/looks the way a rule has changed it/],
+    },
+    {
+      id: 'SG47',
+      name: 'a story that is lost ends with our words instead of its own',
+      tests: STAGE,
+      edits: [{ file: S, from: 'over.win ? over.text : over.text || words.lost', to: 'over.win ? over.text : words.lost' }],
+      expect: [/lost in its own words/],
+    },
+    {
+      id: 'SG48',
+      name: 'a long end covers the bar',
+      tests: STAGE,
+      edits: [{ file: S, from: 'if (lines.length * size * 1.35 <= h / 2 - 8 || size <= 14) break;', to: 'break;' }],
+      expect: [/stays between the bar and the middle/],
+    },
+    {
+      id: 'SG49',
+      name: 'a large count in the panel is a row of digits',
+      tests: ['test/scenario-engine.test.ts'],
+      edits: [{ file: 'src/scenarios/engine/status.ts', from: "typeof v === 'number' ? commas(v)", to: "typeof v === 'number' ? String(v)" }],
+      expect: [/the status panel calls things by their names/],
     },
   ],
 } satisfies MutationBundle;
