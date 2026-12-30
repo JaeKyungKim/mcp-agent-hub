@@ -25,9 +25,9 @@ export function startReview(doc: unknown, objects: unknown = []): Player<Review>
     const demo = play(steps);
     if (!demo) return null;
     const { bad, warn } = found;
-    if (!demo.ok && demo.why[0] === 'demoTooLong') return { ok: false, bad: [...bad, { at: 'demo', note: demo.why }], warn, demo, end };
+    if (!demo.ok && demo.why[0] === 'demoTooLong') return { ok: false, ...found, bad: [...bad, { at: 'demo', note: demo.why }], demo, end };
     const missed = placesOf(d).filter((s) => !demo.seen.includes(s.id));
-    return { ok: true, bad, warn: demo.ok && missed.length ? [...warn, { at: 'demo', note: ['notShown', missed.map((s) => s.id).join(', ')] }] : warn, demo, end };
+    return { ok: true, ...found, warn: demo.ok && missed.length ? [...warn, { at: 'demo', note: ['notShown', missed.map((s) => s.id).join(', ')] }] : warn, demo, end };
   };
 }
 

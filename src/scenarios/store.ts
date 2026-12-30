@@ -11,7 +11,7 @@ import { reportImages, scenarioObjects, scenarios, scenarioVersions } from '../d
 import { workspaceExists } from '../files/store';
 import { currentLang, tr } from '../i18n';
 import { applyChange, type Change } from './change';
-import { check, checkLooks, looksOf, MOST, placesOf, tellProblem, type LookObject, type Problem, type Review, type ScenarioDoc } from './engine';
+import { check, checkLooks, MOST, placesOf, tellProblem, type LookObject, type Problem, type Review, type ScenarioDoc } from './engine';
 import { no, type Refusal } from './refusal';
 import { reviewInTurns } from './review-in-turns';
 import { SCENARIO_NAME, type DemoResult, type HubScenarios, type ScenarioCard, type ScenarioDetail, type ScenarioList, type VersionLine } from './wire';
@@ -39,13 +39,14 @@ const noVersion = (name: string, version: unknown, newest: number) =>
   no(404, 'version_not_found', tr`시나리오 ${name} 에 판 ${String(version).slice(0, 20)} 이 없습니다 — 지금 판은 ${newest} 입니다.`, { newestVersion: newest });
 const isArchived = (name: string) => no(409, 'scenario_archived', tr`시나리오 ${name} 는 보관되어 있습니다 — 사람이 대시보드에서 꺼내면 고칠 수 있습니다.`);
 
-/** What the checker found, as text in the language of whoever asked */
-const refused = (error: 'scenario_refused' | 'objects_refused', problems: string[]) =>
+/** What the checker found, as text in the language of whoever asked · `missing` = the names nobody has drawn yet: the agent has to draw them all
+ *  the same, so it hears of them now and not only when the scenario is saved */
+const refused = (error: 'scenario_refused' | 'objects_refused', problems: string[], missing: string[] = []) =>
   no(
     400,
     error,
     error === 'scenario_refused' ? tr`시나리오에 틀린 곳이 있어 저장하지 않았습니다 — problems 에 어디가 왜 틀렸는지 있습니다.` : tr`오브젝트에 틀린 곳이 있어 하나도 저장하지 않았습니다 — problems 에 어디가 왜 틀렸는지 있습니다.`,
-    { problems },
+    { problems, ...(missing.length ? { missingObjects: missing } : {}) },
   );
 const told = (bad: Problem[]) => bad.map((p) => tellProblem(p, currentLang()));
 
@@ -243,15 +244,14 @@ function noteOf(v: unknown): { ok: true; note: string | null } | Refusal {
 
 type Reviewed = { ok: true; doc: ScenarioDoc; review: Review; objects: LookObject[]; used: Used };
 
-/** Checked, and its demo played. The first look is without the objects: which ones it is drawn with can only be read from a document whose
- *  shape is right. */
+/** Checked, and its demo played. The first look is without the objects: it says which ones the document is drawn with. */
 async function reviewed(ws: string, doc: unknown): Promise<Reviewed | Refusal> {
-  const { bad } = check(doc);
-  if (bad.length) return refused('scenario_refused', told(bad));
+  const { bad, missing: names } = check(doc);
+  const { objects, used } = newestObjects(ws, names);
+  if (bad.length) return refused('scenario_refused', told(bad), missingIn(used));
   const d = doc as ScenarioDoc;
-  const { objects, used } = newestObjects(ws, looksOf(d));
   const review = await reviewInTurns(d, objects);
-  return review.ok ? { ok: true, doc: d, review, objects, used } : refused('scenario_refused', told(review.bad));
+  return review.ok ? { ok: true, doc: d, review, objects, used } : refused('scenario_refused', told(review.bad), missingIn(used));
 }
 
 /** The engine's result without its log, as it is kept and shown */

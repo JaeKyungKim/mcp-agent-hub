@@ -4,6 +4,7 @@
 //   ③ nobody is asked for a password, and there are no links and no outside addresses
 //   ④ whatever arrives, the checker answers; and what it accepts, the engine plays to the end
 //   ⑤ both languages say everything
+//   ⑥ every mistake in one answer — and none that is only the consequence of another
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -357,6 +358,19 @@ describe('③ no passwords, no links, no outside addresses', () => {
 
 // ─── ④ ─────────────────────────────────────────────
 
+type Path = (string | number)[];
+/** Every place in a document, from the outside in */
+const paths = (v: unknown, at: Path = [], out: Path[] = []): Path[] => {
+  if (typeof v === 'object' && v !== null)
+    for (const k of Object.keys(v)) {
+      const p = [...at, Array.isArray(v) ? Number(k) : k];
+      out.push(p);
+      paths((v as Record<string, unknown>)[k], p, out);
+    }
+  return out;
+};
+const at = (v: Loose, p: Path): Loose => p.reduce((o, k) => o?.[k], v);
+
 describe('④ whatever arrives', () => {
   test('things that are no scenario at all', () => {
     for (const v of [undefined, null, 0, '', 'game', [], [1], true, {}, { kind: 'game' }, { kind: 'app' }, { kind: ['game'] }, { kind: 'game', scenes: null }]) {
@@ -391,16 +405,6 @@ describe('④ whatever arrives', () => {
     return ((seed ^ (seed >>> 14)) >>> 0) / 4294967296;
   };
   const ODD: unknown[] = [null, true, 0, -1, 0.5, 2, 1e9, '', 'x', 'hero', '~', [], {}, [[]], [0, 0], [99, 99], 'constructor', '__proto__', '{x}', '{wait}', { a: 1 }, 'touch hero', '>=1'];
-  const paths = (v: unknown, at: (string | number)[] = [], out: (string | number)[][] = []): (string | number)[][] => {
-    if (typeof v === 'object' && v !== null)
-      for (const k of Object.keys(v)) {
-        const p = [...at, Array.isArray(v) ? Number(k) : k];
-        out.push(p);
-        paths((v as Record<string, unknown>)[k], p, out);
-      }
-    return out;
-  };
-  const at = (v: Loose, p: (string | number)[]): Loose => p.reduce((o, k) => o?.[k], v);
 
   test('a thousand samples with something torn out, swapped or made up: the checker answers, and the engine plays what it lets through', () => {
     const rnd = chance(20261230);
@@ -495,4 +499,132 @@ test('⑤ the objects of the samples are the only ones there are: a scenario wit
   assert.deepEqual(E.check(scenario, objects).warn, []);
   const less = objects.filter((o: LookObject) => o.name !== 'cat');
   assert.deepEqual(E.check(scenario, less).warn, [{ at: 'objects', note: ['notUploaded', 'cat'] }]);
+});
+
+// ─── ⑥ ─────────────────────────────────────────────
+
+describe('⑥ every mistake in one answer', () => {
+  const told = (doc: unknown, objects: unknown = []) => E.check(doc, objects).bad.map((p) => E.tellProblem(p));
+
+  test('a word that nobody knows, a value, a screen, a condition: the first answer names them all', () => {
+    const doc: Loose = guideApp();
+    shop(doc).push({ text: 'x', size: 'huge' }, { slider: 3 }, { text: '{nothere}' }, { id: 'away', button: 'x', tap: [{ go: 'nowhere' }] }, { text: 'x', dim: { nothere2: true } });
+    assert.deepEqual(told(doc), [
+      'screens.shop.body.col[5].size: "huge"은(는) 쓸 수 없다 — 쓸 수 있는 것: s · m · l · xl',
+      'screens.shop.body.col[6]: 모르는 칸 slider',
+      'screens.shop.body.col[6]: 무엇을 그릴지 없다 — text · button · tag · icon · image · meter · input · row · col · each · gap 중 하나',
+      'screens.shop.body.col[7]: data 에 없는 값 "nothere" — 처음 값을 data 에 적는다',
+      'screens.shop.body.col[8].tap[0]: 없는 화면 "nowhere"로 간다',
+      'screens.shop.body.col[9]: data 에 없는 값 "nothere2" — 처음 값을 data 에 적는다',
+      'screens.shop.body.col[9]: dim 은 누르거나 적는 것에만 쓴다',
+    ]);
+  });
+
+  test('a game: a row that is too short, a word too many and a door to nowhere, in three scenes', () => {
+    const doc: Loose = guideGame();
+    doc.cast.crab.speed = 'fast';
+    doc.scenes[0].map[4] = '#.......#';
+    doc.scenes[1].rules[1].do[0].sing = 'a song';
+    doc.scenes[2].doors[0].to = 'moon';
+    assert.deepEqual(told(doc), [
+      'cast.crab.speed: 0.2에서 10 사이의 수여야 한다',
+      'scenes.beach.rules[1].do[0]: 모르는 칸 sing — 쓸 수 있는 것: give · count',
+      'field: 5째 줄이 10칸이 아니라 9칸',
+      'tower: 없는 장면 "moon"로 가는 문',
+    ]);
+  });
+
+  test('a broken drawing does not hide what is wrong with the story, whatever words are in it', () => {
+    const doc: Loose = guideGame();
+    doc.start.scene = 'home';
+    for (const word of ['gold', 'home']) assert.deepEqual(told(doc, [{ ...key(), palette: { k: word } }]), ['key.palette.k: 색은 "#1a2b3c" 꼴이어야 한다', 'start.scene: 없는 장면 "home"']);
+  });
+
+  test('a name in something that could not be read is not called missing elsewhere', () => {
+    const cases: [E.ScenarioDoc, (d: Loose) => void, string[]][] = [
+      [guideGame(), (d) => (d.scenes[0].thing = d.scenes[0].things.splice(1)), ['scenes.field: 모르는 칸 thing — 쓸 수 있는 것: id · name · about · map · doors · sides · things · rules']],
+      [guideGame(), (d) => delete Object.assign(d, { hass: d.has }).has, ['scenario: 모르는 칸 hass — 쓸 수 있는 것: kind · title · about · demo · size · tiles · solid · names · cast · has · start · scenes · goal']],
+      [guideApp(), (d) => delete Object.assign(d, { values: d.data }).data, ['scenario: 모르는 칸 values — 쓸 수 있는 것: kind · title · about · demo · device · workspace · data · names · badges · start · screens · goal']],
+      [guideApp(), (d) => (shop(d)[0].row[2] = { button: 'x', on_tap: [], dim: { count: 0 } }), ['screens.shop.body.col[0].row[2]: 모르는 칸 on_tap']],
+    ];
+    for (const [doc, change, want] of cases) {
+      change(doc);
+      assert.deepEqual(told(doc), want);
+    }
+  });
+
+  test('a mistake is not swallowed by others that have nothing to do with it', () => {
+    const more = {
+      game: (d: Loose) => {
+        d.about = 7;
+        d.cast.lamp.solid = 'yes';
+        d.scenes[2].rules[0].do.splice(1, 0, { dance: true });
+      },
+      app: (d: Loose) => {
+        d.about = 7;
+        d.screens[1].body.col.push({ text: 7 }, { slider: 3 });
+      },
+    };
+    let compared = 0;
+    for (const b of TABLE) {
+      if (!b.bad || b.objects || b.bad[0].startsWith('kind:')) continue;
+      const kind = b.game ? 'game' : 'app';
+      const doc: Loose = kind === 'game' ? guideGame() : guideApp();
+      const objects: Loose[] = [];
+      more[kind](doc);
+      (b.game ?? b.app)?.(doc, objects);
+      const bad = told(doc, objects);
+      assert.ok(bad.includes('about: 글이어야 한다'));
+      for (const x of b.bad) assert.ok(bad.includes(x), `${String(b.game ?? b.app).slice(0, 120)}\nnot told: ${x}\ntold: ${bad.join('\n')}`);
+      compared++;
+    }
+    assert.ok(compared > 70, `only ${compared} mistakes were compared`);
+  });
+
+  /** What the checker says of a shape, not of a meaning */
+  const SHAPE = new Set<string>(['missing', 'unknownWord', 'badKind', 'notText', 'textTooLong', 'badName', 'notNumber', 'notWhole', 'notFlag', 'notValue', 'notOneOf', 'badTone', 'notCell', 'notLetter', 'notMeter', 'notList', 'notObject', 'emptyList', 'listTooLong', 'emptyCond', 'unknownDo', 'oneAtATime', 'oneKind', 'noKind', 'badOn', 'noLink', 'noSecret']);
+  /** A path the way the answers write it — scenes by their id, or by their number when it cannot be read */
+  const written = (doc: Loose, path: Path): string[] => {
+    const join = (from: string, p: Path) => p.reduce<string>((s, k) => (typeof k === 'number' ? `${s}[${k}]` : s ? `${s}.${k}` : k), from);
+    const [first, second, ...rest] = path;
+    if ((first !== 'scenes' && first !== 'screens') || typeof second !== 'number') return [join('', path)];
+    return [join(`${first}[${second}]`, rest), join(`${first}.${doc[first]?.[second]?.id}`, rest)];
+  };
+  const WRONG: unknown[] = [null, 7, -1, 0.3, true, 'two words', '', [], {}];
+  const GONE = Symbol('left out');
+
+  test('whatever is torn out of a document or put into it: what cannot be read is told, and nothing that follows from it', () => {
+    let broken = 0;
+    for (const whole of [guideGame(), guideApp()]) {
+      const text = JSON.stringify(whole);
+      for (const path of paths(whole))
+        for (const v of [...WRONG, GONE]) {
+          const doc: Loose = JSON.parse(text);
+          const box = at(doc, path.slice(0, -1));
+          const last = path[path.length - 1];
+          if (v !== GONE) box[last] = structuredClone(v);
+          else if (Array.isArray(box)) continue;
+          else delete box[last];
+          const { bad } = E.check(doc);
+          if (!bad.some((p) => SHAPE.has(p.note[0]))) continue;
+          broken++;
+          const places = written(doc, path);
+          const above = written(doc, path.slice(0, -1));
+          for (const p of bad) {
+            const near = places.some((x) => p.at === x || p.at.startsWith(`${x}.`) || p.at.startsWith(`${x}[`)) || above.includes(p.at) || p.at === 'scenario';
+            assert.ok(near && SHAPE.has(p.note[0]), `${path.join('.')} = ${JSON.stringify(v === GONE ? 'left out' : v)}\n${bad.map((x) => E.tellProblem(x)).join('\n')}`);
+          }
+        }
+    }
+    assert.ok(broken > 3000, `only ${broken} documents were broken`);
+  });
+
+  test('the drawings nobody has made yet are named for a document that is refused, too — as far as it can be read', () => {
+    const doc: Loose = guideGame();
+    doc.start.scene = 'home';
+    doc.cast.lamp.look = 7;
+    const r = E.review(doc, [key()]);
+    assert.deepEqual([r.ok, r.missing], [false, ['grass', 'tree', 'gate_shut', 'gate', 'hero', 'sword', 'keeper', 'crab', 'pebble', 'shell', 'lamp_on']]);
+    assert.deepEqual([E.review(guideApp()).missing, E.check(null).missing], [[], []]);
+  });
 });

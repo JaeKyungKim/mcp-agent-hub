@@ -1,15 +1,16 @@
 // The checks before a scenario is saved: is it well formed, and does everything it names exist. An agent cannot see the screen, so every answer
 // says where and why, and how to put it right when that is not obvious.
 //
-// Two passes. The shape first (types, unknown words, sizes) — while something is wrong there, nothing else is asked. Then the meaning, which
-// can rely on the shape. After both the engine may play the document without looking at it again: the test throws broken documents at this
-// file and lets the engine play whatever it accepts.
+// Two passes, and every mistake is told at once. The shape first (types, unknown words, sizes): what is wrong there is said, and the document
+// goes on as far as it is right (`Rough`). Then the meaning, which looks at all that is left. What could not be read is unknown, not missing:
+// a complaint that may only be the consequence of another one is not made. After both the engine may play the document without looking at it
+// again: the test throws broken documents at this file and lets the engine play whatever it accepts.
 import { MOST_ROWS } from './app';
 import { cellsFrom, idOf, SIDE_DIR } from './game';
 import { partsIn, placesOf, startOf } from './map';
 import { slotName, SLOT } from './values';
 import { DEVICES, HUB_TABS, ICONS, TONES } from './types';
-import type { Act, AppDoc, Cell, Cond, Effect, GameDoc, LookObject, Part, Row, ScenarioDoc, Scene, Screen, Side } from './types';
+import type { Act, AppDoc, Cell, Cond, Effect, GameDoc, Part, Row, ScenarioDoc, Scene, Screen, Side, Thing } from './types';
 import type { Note } from './words';
 
 export interface Problem {
@@ -49,11 +50,17 @@ export const MOST = {
   mistakes: 500,
 } as const;
 
-/** What was found, each thing once */
+/** What was found, each thing once — and what became of the parts that could not be read */
 class Report {
   bad: Problem[] = [];
   warn: Problem[] = [];
   private said = new Set<string>();
+  /** every word of what was left out: a name in there may be the very one that seems to be missing somewhere else */
+  private words = new Set<string>();
+  /** the places where something was left out that says nothing about what it was meant to be */
+  private blank = new Set<string>();
+  /** objects with a key nobody knows — it may be the one that seems to be missing beside it */
+  private odd = new WeakSet<object>();
   /** enough is enough: a document can hold a hundred thousand mistakes */
   get full(): boolean {
     return this.bad.length >= MOST.mistakes;
@@ -64,15 +71,58 @@ class Report {
   note(at: string, note: Note): void {
     if (this.warn.length < MOST.answers && this.first(at, note)) this.warn.push({ at, note });
   }
+  /** Says what is wrong with a value that cannot be used at all */
+  drop(at: string, note: Note, v: unknown): undefined {
+    this.no(at, note);
+    this.leave(at, v);
+  }
+  /** Leaves something out and keeps its words */
+  leave(at: string, v: unknown): void {
+    const before = this.words.size;
+    const walk = (x: unknown): void => {
+      if (typeof x === 'string') for (const w of [x, ...x.split(/[^\p{L}\p{N}_-]+/u)]) this.words.add(w);
+      else if (typeof x === 'object' && x !== null)
+        for (const [k, y] of Object.entries(x)) {
+          if (!Array.isArray(x)) this.words.add(k);
+          walk(y);
+        }
+    };
+    walk(v);
+    if (this.words.size === before) this.blank.add(at);
+  }
+  strange(v: object): void {
+    this.odd.add(v);
+  }
+  /** Something is wrong with the keys of this object, so nothing beside them is missing for certain */
+  isOdd(v: object): boolean {
+    return this.odd.has(v);
+  }
+  /** The name stands in something that was left out */
+  mentions(name: string): boolean {
+    return this.words.has(name);
+  }
+  /** Starts on something else: the words of a broken drawing say nothing about the story */
+  forget(): void {
+    this.words.clear();
+    this.blank.clear();
+  }
+  /** What was left out here may have been anything */
+  isBlank(at: string): boolean {
+    return this.blank.has(at);
+  }
   private first(at: string, note: Note): boolean {
     const key = JSON.stringify([at, note]);
     return !this.said.has(key) && Boolean(this.said.add(key));
   }
 }
 
+/** A document as far as its shape is right. A key with nothing behind it was written, but could not be read — and so was an item that is undefined. */
+export type Rough<T> = T extends string | number | boolean | Cell ? T : T extends readonly (infer U)[] ? (Rough<U> | undefined)[] : T extends object ? { [K in keyof T]?: Rough<T[K]> } : T;
+
 // ─── the shape ─────────────────────────────────────────────
 
-type Check = (v: unknown, at: string, r: Report) => void;
+/** Says what is wrong with a value and gives back as much of it as is right */
+type Check = (v: unknown, at: string, r: Report) => unknown;
 interface Field {
   check: Check;
   need: boolean;
@@ -93,105 +143,104 @@ const quote = (v: unknown): string => (typeof v === 'string' ? v : (JSON.stringi
 const text =
   (most: number): Check =>
   (v, at, r) => {
-    if (typeof v !== 'string') return r.no(at, ['notText']);
+    if (typeof v !== 'string') return r.drop(at, ['notText'], v);
     if (v.length > most) r.no(at, ['textTooLong', most, v.length]);
     const out = OUTSIDE.exec(v);
     if (out) r.no(at, ['outside', quote(out[0])]);
+    return v;
   };
 const name: Check = (v, at, r) => {
-  if (typeof v !== 'string') r.no(at, ['notText']);
-  else if (!isName(v)) r.no(at, ['badName', quote(v)]);
+  if (typeof v !== 'string') return r.drop(at, ['notText'], v);
+  return isName(v) ? v : r.drop(at, ['badName', quote(v)], v);
 };
 const num =
   (low: number, high: number, whole = false): Check =>
-  (v, at, r) => {
-    if (typeof v !== 'number' || !(v >= low && v <= high) || (whole && !Number.isInteger(v))) r.no(at, [whole ? 'notWhole' : 'notNumber', low, high]);
-  };
-const flag: Check = (v, at, r) => {
-  if (typeof v !== 'boolean') r.no(at, ['notFlag']);
-};
+  (v, at, r) =>
+    typeof v !== 'number' || !(v >= low && v <= high) || (whole && !Number.isInteger(v)) ? r.drop(at, [whole ? 'notWhole' : 'notNumber', low, high], v) : v;
+const flag: Check = (v, at, r) => (typeof v === 'boolean' ? v : r.drop(at, ['notFlag'], v));
 const oneOf =
   (all: readonly string[]): Check =>
-  (v, at, r) => {
-    if (typeof v !== 'string' || !all.includes(v)) r.no(at, ['notOneOf', quote(v), all.join(' · ')]);
-  };
-const tone: Check = (v, at, r) => {
-  if (typeof v !== 'string' || !(TONES as readonly string[]).includes(v)) r.no(at, ['badTone', quote(v), TONES.join(' · ')]);
-};
-const cell: Check = (v, at, r) => {
-  if (!Array.isArray(v) || v.length !== 2 || !v.every((n) => Number.isInteger(n))) r.no(at, ['notCell']);
-};
-const letter: Check = (v, at, r) => {
-  if (typeof v !== 'string' || v.length !== 1) r.no(at, ['notLetter']);
-};
+  (v, at, r) =>
+    typeof v === 'string' && all.includes(v) ? v : r.drop(at, ['notOneOf', quote(v), all.join(' · ')], v);
+const tone: Check = (v, at, r) => (typeof v === 'string' && (TONES as readonly string[]).includes(v) ? v : r.drop(at, ['badTone', quote(v), TONES.join(' · ')], v));
+const cell: Check = (v, at, r) => (Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n)) ? v : r.drop(at, ['notCell'], v));
+const letter: Check = (v, at, r) => (typeof v === 'string' && v.length === 1 ? v : r.drop(at, ['notLetter'], v));
 const list =
   (item: Check, most = 1000): Check =>
   (v, at, r) => {
-    if (!Array.isArray(v)) return r.no(at, ['notList']);
-    if (v.length > most) return r.no(at, ['listTooLong', most, v.length]);
-    for (const [i, x] of v.entries()) if (!r.full) item(x, `${at}[${i}]`, r);
+    if (!Array.isArray(v)) return r.drop(at, ['notList'], v);
+    if (v.length > most) return r.drop(at, ['listTooLong', most, v.length], v);
+    return v.map((x: unknown, i) => (r.full ? undefined : item(x, `${at}[${i}]`, r)));
   };
 /** An object whose keys the agent chooses */
 const record =
   (key: Check, value: Check, most = 1000): Check =>
   (v, at, r) => {
-    if (!isObject(v)) return r.no(at, ['notObject']);
+    if (!isObject(v)) return r.drop(at, ['notObject'], v);
     const all = Object.entries(v);
-    if (all.length > most) return r.no(at, ['listTooLong', most, all.length]);
-    for (const [k, x] of all) {
-      if (r.full) return;
-      key(k, at, r);
-      value(x, `${at}.${k}`, r);
-    }
+    if (all.length > most) return r.drop(at, ['listTooLong', most, all.length], v);
+    const good: [string, unknown][] = [];
+    for (const [k, x] of all) if (!r.full && key(k, at, r) !== undefined) good.push([k, value(x, `${at}.${k}`, r)]);
+    return Object.fromEntries(good); // never written key by key: "__proto__" is an ordinary key here
   };
-/** An object with these keys and no others */
-const shape =
-  (fields: Record<string, Field>): Check =>
-  (v, at, r) => {
-    if (!isObject(v)) return r.no(at, ['notObject']);
-    unknown(v, at || 'scenario', r, Object.keys(fields));
-    for (const [k, f] of Object.entries(fields)) {
-      if (v[k] !== undefined) f.check(v[k], at ? `${at}.${k}` : k, r);
-      else if (f.need) r.no(at ? `${at}.${k}` : k, ['missing']);
+/** An object with these keys and no others. A document has ten thousand of them, most with three or four of the keys there could be. */
+const shape = (fields: Record<string, Field>): Check => {
+  const known = Object.keys(fields);
+  const place = new Map(known.map((k, i) => [k, i]));
+  const needed = known.filter((k) => fields[k].need);
+  return (v, at, r) => {
+    if (!isObject(v)) return r.drop(at, ['notObject'], v);
+    const keys = Object.keys(v);
+    const odd = keys.some((k) => !place.has(k)) && unknown(v, at || 'scenario', r, fields);
+    // told in the order the keys are explained in, given back in the order they were written in
+    const out: Record<string, unknown> = {};
+    const there = keys.filter((k) => place.has(k) && v[k] !== undefined);
+    for (const k of there) out[k] = undefined;
+    const todo = [...there, ...needed.filter((k) => v[k] === undefined)];
+    if (todo.length > 1) todo.sort((a, b) => (place.get(a) ?? 0) - (place.get(b) ?? 0));
+    for (const k of todo) {
+      const here = at ? `${at}.${k}` : k;
+      if (v[k] === undefined) r.drop(here, ['missing'], undefined);
+      else out[k] = fields[k].check(v[k], here, r);
     }
+    if (odd) r.strange(out);
+    return out;
   };
+};
 
 /** Words that ask for a link or a hidden input get the reason, any other unknown word gets the ones that exist */
-function unknown(v: Record<string, unknown>, at: string, r: Report, known: string[]): void {
+function unknown(v: Record<string, unknown>, at: string, r: Report, fields: Record<string, Field>): true {
+  const known = Object.keys(fields);
   const odd = Object.keys(v).filter((k) => !known.includes(k));
-  if (!odd.length) return;
   if (odd.some((k) => /^(?:href|link|url|src)$/i.test(k))) r.no(at, ['noLink']);
   else if (odd.some((k) => asksForSecret(k) || asksForSecret(String(v[k])))) r.no(at, ['noSecret']);
   else r.no(at, ['unknownWord', odd.slice(0, 8).join(' · '), known.length <= 14 ? known.join(' · ') : '']);
+  for (const k of odd) r.leave(at, { [k]: v[k] });
+  return true;
 }
 
-const value: Check = (v, at, r) => {
-  if (typeof v === 'string') text(500)(v, at, r);
-  else if (typeof v !== 'boolean' && !(typeof v === 'number' && Number.isFinite(v))) r.no(at, ['notValue']);
-};
-const row: Check = (v, at, r) => record(name, value)(v, at, r);
-const pairs: Check = (v, at, r) => {
-  if (isObject(v) && !Object.keys(v).length) r.no(at, ['emptyCond']);
-  else record(name, value)(v, at, r);
-};
-const cond: Check = (v, at, r) => {
-  if (!Array.isArray(v)) pairs(v, at, r);
-  else if (!v.length) r.no(at, ['emptyCond']);
-  else list(pairs, 20)(v, at, r);
-};
+const words500 = text(500);
+const value: Check = (v, at, r) => (typeof v === 'string' ? words500(v, at, r) : typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) ? v : r.drop(at, ['notValue'], v));
+const row: Check = record(name, value);
+const pairs: Check = (v, at, r) => (isObject(v) && !Object.keys(v).length ? r.drop(at, ['emptyCond'], v) : row(v, at, r));
+const anyOf = list(pairs, 20);
+const cond: Check = (v, at, r) => (!Array.isArray(v) ? pairs(v, at, r) : v.length ? anyOf(v, at, r) : r.drop(at, ['emptyCond'], v));
 
 type Verbs = Record<string, { check: Check; with?: Record<string, Field> }>;
 /** One word out of these, with what goes with it: `{ "give": "key", "count": 1 }` */
-const verbs =
-  (all: Verbs): Check =>
-  (v, at, r) => {
-    if (!isObject(v)) return r.no(at, ['notObject']);
-    const said = Object.keys(v).filter((k) => Object.hasOwn(all, k));
-    if (!said.length) return r.no(at, ['unknownDo', Object.keys(v).slice(0, 8).join(' · '), Object.keys(all).join(' · ')]);
-    if (said.length > 1) return r.no(at, ['oneAtATime', said.join(' · ')]);
-    const one = all[said[0]];
-    shape({ [said[0]]: need(one.check), ...one.with })(v, at, r);
+const verbs = (all: Verbs): Check => {
+  const one = new Map(Object.entries(all).map(([k, x]) => [k, shape({ [k]: need(x.check), ...x.with })]));
+  return (v, at, r) => {
+    if (!isObject(v)) {
+      r.leave(at, undefined); // a text in the place of a step may have been meant as any of them
+      return r.drop(at, ['notObject'], v);
+    }
+    const said = Object.keys(v).filter((k) => one.has(k));
+    if (!said.length) return r.drop(at, ['unknownDo', Object.keys(v).slice(0, 8).join(' · '), Object.keys(all).join(' · ')], v);
+    if (said.length > 1) return r.drop(at, ['oneAtATime', said.join(' · ')], v);
+    return one.get(said[0])?.(v, at, r);
   };
+};
 
 const DIR = Object.values(SIDE_DIR);
 const THING = { cast: need(name), id: may(name), at: need(cell) };
@@ -207,10 +256,11 @@ const EFFECTS: Verbs = {
   remove: { check: name },
   win: { check: text(200) },
 };
+const billions = num(-1e9, 1e9);
 const ACTS: Verbs = {
   go: { check: name },
   set: { check: record(name, value) },
-  add: { check: record(name, (v, at, r) => (isObject(v) ? row(v, at, r) : num(-1e9, 1e9)(v, at, r))) },
+  add: { check: record(name, (v, at, r) => (isObject(v) ? row : billions)(v, at, r)) },
   toast: { check: text(200) },
 };
 
@@ -236,23 +286,23 @@ const DOOR = {
   to: need(name),
   arrive: need(cell),
   face: may(oneOf(DIR)),
-  needs: may(record(name, (v, at, r) => (typeof v === 'boolean' ? undefined : num(1, 999, true)(v, at, r)))),
+  needs: may(record(name, (v, at, r) => (typeof v === 'boolean' ? v : num(1, 999, true)(v, at, r)))),
   as: may(letter),
 };
 const RULE = {
-  on: need((v, at, r) => {
-    if (typeof v !== 'string' || !/^(?:enter|clear|touch \S+)$/.test(v)) r.no(at, ['badOn', quote(v)]);
-  }),
+  on: need((v, at, r) => (typeof v === 'string' && /^(?:enter|clear|touch \S+)$/.test(v) ? v : r.drop(at, ['badOn', quote(v)], v))),
   once: may(flag),
   if: may(cond),
   unless: may(cond),
   do: need(list(verbs(EFFECTS), 60)),
 };
+/** A row of letters: what they mean is looked up later */
+const line: Check = (v, at, r) => (typeof v === 'string' ? v : r.drop(at, ['notText'], v));
 const SCENE = {
   id: need(name),
   name: may(text(60)),
   about: may(text(300)),
-  map: need(list((v, at, r) => (typeof v === 'string' ? undefined : r.no(at, ['notText'])), 200)),
+  map: need(list(line, 200)),
   doors: may(list(shape(DOOR), 200)),
   sides: may(shape(Object.fromEntries(Object.keys(SIDE_DIR).map((s) => [s, may(name)])))),
   things: may(list(shape(THING), 200)),
@@ -263,18 +313,18 @@ const HEAD = { kind: need(oneOf(['game', 'app'])), title: need(text(100)), about
 const twoOf =
   (across: Check, down: Check): Check =>
   (v, at, r) => {
-    if (!Array.isArray(v) || v.length !== 2) return r.no(at, ['notCell']);
-    across(v[0], `${at}[0]`, r);
-    down(v[1], `${at}[1]`, r);
+    if (!Array.isArray(v) || v.length !== 2) return r.drop(at, ['notCell'], v);
+    const both = [across(v[0], `${at}[0]`, r), down(v[1], `${at}[1]`, r)];
+    return both.includes(undefined) ? undefined : both;
   };
 const GAME = {
   ...HEAD,
   size: need(twoOf(num(8, MOST.across, true), num(6, MOST.down, true))),
   tiles: need(record(letter, name, MOST.letters)),
-  solid: need(text(MOST.letters)),
+  solid: need((v, at, r) => (typeof v === 'string' && v.length > MOST.letters ? r.drop(at, ['textTooLong', MOST.letters, v.length], v) : text(MOST.letters)(v, at, r))),
   names: may(record(name, text(60))),
   cast: need(record(name, shape(CAST))),
-  has: may(record(name, (v, at, r) => (typeof v === 'boolean' ? undefined : num(0, 1e6)(v, at, r)))),
+  has: may(record(name, (v, at, r) => (typeof v === 'boolean' ? v : num(0, 1e6)(v, at, r)))),
   start: need(shape({ scene: need(name), at: need(cell) })),
   scenes: need(places(SCENE)),
   goal: may(text(300)),
@@ -282,6 +332,7 @@ const GAME = {
 
 /** What a part can be — exactly one of these */
 const KINDS = ['text', 'button', 'tag', 'icon', 'image', 'meter', 'input', 'row', 'col', 'each'] as const;
+const points = num(0, 400);
 const PART: Record<string, Field> = {
   text: may(text(2000)),
   button: may(text(100)),
@@ -289,11 +340,7 @@ const PART: Record<string, Field> = {
   icon: may(oneOf(ICONS)),
   image: may(text(100)),
   meter: may(
-    list((v, at, r) => {
-      if (!Array.isArray(v) || v.length !== 2) return r.no(at, ['notMeter']);
-      name(v[0], `${at}[0]`, r);
-      tone(v[1], `${at}[1]`, r);
-    }, 20),
+    list((v, at, r) => (Array.isArray(v) && v.length === 2 ? [name(v[0], `${at}[0]`, r), tone(v[1], `${at}[1]`, r)] : r.drop(at, ['notMeter'], v)), 20),
   ),
   input: may(text(200)),
   row: may(list((v, at, r) => part(v, at, r))),
@@ -312,9 +359,9 @@ const PART: Record<string, Field> = {
   w: may(num(1, 2000)),
   h: may(num(1, 2000)),
   grow: may(num(0, 20)),
-  pad: may((v, at, r) => (Array.isArray(v) && v.length === 2 ? v.forEach((n) => num(0, 400)(n, at, r)) : num(0, 400)(v, at, r))),
+  pad: may((v, at, r) => (Array.isArray(v) && v.length === 2 ? v.map((n) => points(n, at, r)) : points(v, at, r))),
   fill: may(tone),
-  line: may((v, at, r) => (v === true ? undefined : tone(v, at, r))),
+  line: may((v, at, r) => (v === true ? v : tone(v, at, r))),
   round: may(num(0, 100)),
   align: may(oneOf(['middle', 'fill'])),
   stretch: may(flag),
@@ -323,12 +370,14 @@ const PART: Record<string, Field> = {
   tone: may(tone),
   nowrap: may(flag),
 };
-function part(v: unknown, at: string, r: Report): void {
-  shape(PART)(v, at, r);
-  if (!isObject(v)) return;
+const anyPart = shape(PART);
+function part(v: unknown, at: string, r: Report): unknown {
+  const out = anyPart(v, at, r);
+  if (!isObject(v)) return out;
   const kinds = KINDS.filter((k) => v[k] !== undefined);
   if (kinds.length > 1) r.no(at, ['oneKind', kinds.join(' · ')]);
   else if (!kinds.length && v.gap === undefined) r.no(at, ['noKind', [...KINDS, 'gap'].join(' · ')]);
+  return out;
 }
 const SCREEN = {
   id: need(name),
@@ -339,12 +388,14 @@ const SCREEN = {
   foot: may(part),
   over: may(list(part, 20)),
 };
+/** What a value is called, and what it is called when it is this or that. Any text can be a value. */
+const NAMED = shape({ name: need(text(60)), values: may(record((k) => k, text(60))) });
 const APP = {
   ...HEAD,
   device: may(oneOf(DEVICES)),
   workspace: may(text(60)),
   data: may(record(name, (v, at, r) => (Array.isArray(v) ? list(row, MOST.rows)(v, at, r) : value(v, at, r)))),
-  names: may(record(name, (v, at, r) => (isObject(v) ? shape({ name: need(text(60)), values: may(record(() => undefined, text(60))) })(v, at, r) : text(60)(v, at, r)))),
+  names: may(record(name, (v, at, r) => (isObject(v) ? NAMED : text(60))(v, at, r))),
   badges: may(record(oneOf(HUB_TABS), name)),
   start: need(name),
   screens: need(places(SCREEN)),
@@ -361,10 +412,10 @@ export const VOCABULARY = {
 function places(fields: Record<string, Field>): Check {
   const one = shape(fields);
   return (v, at, r) => {
-    if (!Array.isArray(v)) return r.no(at, ['notList']);
-    if (!v.length) return r.no(at, ['emptyList']);
-    if (v.length > MOST.places) return r.no(at, ['listTooLong', MOST.places, v.length]);
-    v.forEach((x, i) => one(x, isObject(x) && typeof x.id === 'string' && isName(x.id) ? `${at}.${x.id}` : `${at}[${i}]`, r));
+    if (!Array.isArray(v)) return r.drop(at, ['notList'], v);
+    if (!v.length) return r.drop(at, ['emptyList'], v);
+    if (v.length > MOST.places) return r.drop(at, ['listTooLong', MOST.places, v.length], v);
+    return v.map((x: unknown, i) => one(x, isObject(x) && typeof x.id === 'string' && isName(x.id) ? `${at}.${x.id}` : `${at}[${i}]`, r));
   };
 }
 
@@ -404,32 +455,30 @@ export function asksForSecret(s: string): boolean {
 // ─── the objects ─────────────────────────────────────────────
 
 const OBJECT_HEAD = { name: need(name), label: may(text(60)), fps: may(num(0.5, 30)), how: need(oneOf(['pixels', 'sheet'])) };
-const color: Check = (v, at, r) => {
-  if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) r.no(at, ['notColor']);
-};
+const color: Check = (v, at, r) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : r.drop(at, ['notColor'], v));
 const poses = (frame: Check): Check => {
-  const frames = record(name, (v, at, r) => (Array.isArray(v) && !v.length ? r.no(at, ['emptyList']) : list(frame, MOST.frames)(v, at, r)));
-  return (v, at, r) => (isObject(v) && !Object.keys(v).length ? r.no(at, ['emptyPoses']) : frames(v, at, r));
+  const all = list(frame, MOST.frames);
+  const frames = record(name, (v, at, r) => (Array.isArray(v) && !v.length ? r.drop(at, ['emptyList'], v) : all(v, at, r)));
+  return (v, at, r) => (isObject(v) && !Object.keys(v).length ? r.drop(at, ['emptyPoses'], v) : frames(v, at, r));
 };
-const PIXELS = { ...OBJECT_HEAD, palette: need(record(letter, color)), poses: need(poses(list((v, at, r) => (typeof v === 'string' ? undefined : r.no(at, ['notText'])), MOST.points))) };
+const PIXELS = { ...OBJECT_HEAD, palette: need(record(letter, color)), poses: need(poses(list(line, MOST.points))) };
 const SHEET = {
   ...OBJECT_HEAD,
-  image: need((v, at, r) => {
-    if (typeof v !== 'string' || !/^[\w.-]{1,100}$/.test(v)) r.no(at, ['badImage']);
-  }),
+  image: need((v, at, r) => (typeof v === 'string' && /^[\w.-]{1,100}$/.test(v) ? v : r.drop(at, ['badImage'], v))),
   cell: need(twoOf(num(1, MOST.points, true), num(1, MOST.points, true))),
   poses: need(poses(twoOf(num(0, 999, true), num(0, 999, true)))),
 };
 
-function checkObjects(objects: unknown, r: Report): LookObject[] {
+/** The names of the objects that came along */
+function checkObjects(objects: unknown, r: Report): Set<string> {
   if (!Array.isArray(objects)) {
     r.no('objects', ['notList']);
-    return [];
+    return new Set();
   }
   const big = tooMuch(objects, MOST.objectChars);
   if (big) {
     r.no('objects', big);
-    return [];
+    return new Set();
   }
   const seen = new Set<string>();
   objects.forEach((o: unknown, i) => {
@@ -439,7 +488,7 @@ function checkObjects(objects: unknown, r: Report): LookObject[] {
     seen.add(at);
     if (isObject(o) && o.how === 'pixels' && isObject(o.poses)) drawings(o.poses, isObject(o.palette) ? o.palette : {}, at, r);
   });
-  return objects as LookObject[];
+  return seen;
 }
 
 /** Every row as long as the first, every letter with a colour */
@@ -460,281 +509,379 @@ function drawings(poses: Record<string, unknown>, palette: Record<string, unknow
 
 // ─── the meaning: a game ─────────────────────────────────────────────
 
-const effectsOf = (s: Scene): Effect[] => (s.rules ?? []).flatMap((x) => x.do);
+const isThere = <T>(x: T | undefined): x is T => x !== undefined;
+/** The items of a list that could be read, with their places */
+const placed = <T>(all: (T | undefined)[] | undefined, at: string): [T, string][] => (all ?? []).flatMap((x, i): [T, string][] => (x === undefined ? [] : [[x, `${at}[${i}]`]]));
+const own = (o: object | undefined, k: string): boolean => o !== undefined && Object.hasOwn(o, k);
+
+/** It was written, but nobody can read it */
+const unread = <T extends object>(o: T, k: keyof T): boolean => k in o && o[k] === undefined;
+
+const effectsOf = (s: Rough<Scene>): Rough<Effect>[] => (s.rules ?? []).flatMap((x) => x?.do ?? []).filter(isThere);
 /** The names of the objects a document is drawn with, each once: the letters of the maps, the cast with what it throws and swings, and what a
- *  rule turns something into. An app is drawn without objects. For a document whose shape is right. */
-export function looksOf(doc: ScenarioDoc): string[] {
-  if (doc.kind === 'app') return [];
+ *  rule turns something into. An app is drawn without objects. Of a document that is not right yet: those that can be read. */
+export function looksOf(doc: Rough<ScenarioDoc>): string[] {
+  if (doc.kind !== 'game') return [];
   const used = [
-    ...Object.values(doc.tiles),
-    ...Object.values(doc.cast).flatMap((c) => [c.look, c.throws, c.blade]),
-    ...doc.scenes.flatMap((s) => effectsOf(s).flatMap((e) => ('look' in e ? [e.as] : []))),
+    ...Object.values(doc.tiles ?? {}),
+    ...Object.values(doc.cast ?? {}).flatMap((c) => [c?.look, c?.throws, c?.blade]),
+    ...(doc.scenes ?? []).filter(isThere).flatMap((s) => effectsOf(s).flatMap((e) => ('look' in e ? [e.as] : []))),
   ];
-  return [...new Set(used)].filter((l) => l !== undefined);
+  return [...new Set(used.filter(isThere))];
 }
-const condNames = (c: Cond | undefined): string[] => (c === undefined ? [] : (Array.isArray(c) ? c : [c]).flatMap((x) => Object.keys(x)));
+const condNames = (c: Rough<Cond> | undefined): string[] => (c === undefined ? [] : (Array.isArray(c) ? c : [c]).flatMap((x) => Object.keys(x ?? {})));
 
-function checkGame(doc: GameDoc, looks: Set<string>, r: Report): void {
-  const [w, h] = doc.size;
-  const scene = new Map(doc.scenes.map((s) => [s.id, s]));
-  const carried = new Set([...Object.keys(doc.has ?? {}), ...doc.scenes.flatMap((s) => effectsOf(s).flatMap((e) => ('give' in e ? [e.give] : [])))]);
-  const inside = ([x, y]: Cell, wide = 1) => x >= 0 && y >= 0 && x + wide <= w && y + wide <= h;
-  const letterAt = (id: string, [x, y]: Cell) => scene.get(id)?.map[y]?.[x];
-  const shut = (id: string, at: Cell) => {
-    const c = letterAt(id, at);
-    return c === undefined || doc.solid.includes(c);
-  };
+/** What a thing is called — undefined when it cannot be read */
+const callOf = (t: Rough<Thing> | undefined): string | undefined => (t === undefined || 'id' in t ? t?.id : t.cast);
+
+/** A scene as far as it can be read */
+interface Room {
+  s: Rough<Scene>;
+  /** how the answers call it, and its place in the document */
+  call: string;
+  here: string;
+  /** the rows of its map that are as long as they should be */
+  rows: (string | undefined)[];
+}
+
+/** How large the maps are when all of them are the same: as good as a size that cannot be read. Else 0 — nobody knows. */
+function sizeOfMaps(scenes: GameDoc['scenes'] | Rough<GameDoc>['scenes']): Cell {
+  const maps = (scenes ?? []).map((s) => s?.map ?? []);
+  const [w, h] = [maps[0]?.[0]?.length ?? 0, maps[0]?.length ?? 0];
+  return maps.every((m) => m.length === h && m.every((line) => line?.length === w)) ? [w, h] : [0, 0];
+}
+
+function checkGame(doc: Rough<GameDoc>, r: Report): void {
+  const [w, h] = doc.size ?? sizeOfMaps(doc.scenes);
+  const { cast, tiles, solid } = doc;
+  const rooms = (doc.scenes ?? []).flatMap((s, i): Room[] => (s ? [{ s, call: s.id ?? `scenes[${i}]`, here: s.id === undefined ? `scenes[${i}]` : `scenes.${s.id}`, rows: [] }] : []));
+  const calls = rooms.map((x) => x.call);
+  const room = new Map(rooms.filter((x) => calls.indexOf(x.call) === calls.lastIndexOf(x.call)).map((x) => [x.call, x]));
+  // Whether something is missing can only be said where all that could have been it can be read. A thing a rule does that cannot be read says
+  // at least which names it is about; anything else may have been called anything.
+  const scenesKnown = doc.scenes !== undefined && doc.scenes.every((s) => s?.id !== undefined) && room.size === rooms.length;
+  const noScene = (id: string) => scenesKnown && !room.has(id) && !r.mentions(id);
+  const doneKnown = (all: (Rough<Effect> | undefined)[] | undefined, at: string): boolean => all !== undefined && all.every((e, i) => e !== undefined || !r.isBlank(`${at}[${i}]`));
+  const rulesKnown = ({ s, here }: Room) => !unread(s, 'rules') && (s.rules ?? []).every((x, i) => x !== undefined && doneKnown(x.do, `${here}.rules[${i}].do`));
+
+  const carried = new Set([...Object.keys(doc.has ?? {}), ...rooms.flatMap(({ s }) => effectsOf(s).flatMap((e) => ('give' in e ? [e.give] : [])))]);
+  const giftsKnown = !unread(doc, 'has') && !carried.has(undefined) && doc.scenes !== undefined && rooms.length === doc.scenes.length && rooms.every(rulesKnown);
   const carries = (names: string[], at: string) => {
-    for (const k of names) if (!carried.has(k)) r.no(at, ['notCarried', k]);
+    if (giftsKnown) for (const k of names) if (!carried.has(k) && !r.mentions(k)) r.no(at, ['notCarried', k]);
   };
-  const known = (cast: string, at: string) => {
-    if (!Object.hasOwn(doc.cast, cast)) r.no(at, ['notInCast', cast]);
-    return Object.hasOwn(doc.cast, cast);
+  /** what it starts as was written, but nobody can read it */
+  const unclear = (k: string) => unread(doc, 'has') || (doc.has !== undefined && unread(doc.has, k)) || r.mentions(k);
+  const inCast = (id: string, at: string) => {
+    if (cast && !own(cast, id) && !r.mentions(id)) r.no(at, ['notInCast', id]);
+    return own(cast, id);
+  };
+  const noLetter = (c: string) => tiles !== undefined && !own(tiles, c) && !r.mentions(c);
+
+  /** Inside the map — as long as nobody knows how large it is, everything is */
+  const inside = ([x, y]: Cell, wide = 1) => !w || (x >= 0 && y >= 0 && x + wide <= w && y + wide <= h);
+  const letterAt = (x: Room, [cx, cy]: Cell): string | undefined => x.rows[cy]?.[cx];
+  /** Whether nobody can walk there — undefined when that cannot be told */
+  const shut = (x: Room | undefined, at: Cell): boolean | undefined => {
+    if (!x || !w || solid === undefined) return undefined;
+    if (!inside(at)) return true;
+    const c = letterAt(x, at);
+    return c === undefined || !own(tiles, c) ? undefined : solid.includes(c);
   };
 
-  if (!Object.hasOwn(doc.cast, 'hero')) r.no('cast.hero', ['noHero']);
-  else if (doc.cast.hero.needs !== undefined) carries([doc.cast.hero.needs], 'cast.hero.needs');
-  for (const c of new Set(doc.solid)) if (!Object.hasOwn(doc.tiles, c)) r.no('solid', ['unknownLetter', c]);
-  if (!scene.has(doc.start.scene)) r.no('start.scene', ['noScene', doc.start.scene]);
+  if (cast && !own(cast, 'hero')) r.no('cast.hero', ['noHero']);
+  else if (cast?.hero?.needs !== undefined) carries([cast.hero.needs], 'cast.hero.needs');
+  for (const c of new Set(solid)) if (noLetter(c)) r.no('solid', ['unknownLetter', c]);
+  const { start } = doc;
+  if (start?.scene !== undefined && noScene(start.scene)) r.no('start.scene', ['noScene', start.scene]);
 
-  const before = r.bad.length;
-  sameIds(doc.scenes, 'scenes', r);
-  for (const s of doc.scenes) {
-    if (s.map.length !== h) r.no(s.id, ['mapRows', h, s.map.length]);
-    s.map.forEach((line, y) => {
-      if (line.length !== w) r.no(s.id, ['mapRow', y + 1, w, line.length]);
-      for (const c of new Set(line)) if (!Object.hasOwn(doc.tiles, c)) r.no(s.id, ['unknownLetter', c]);
+  sameIds(calls, 'scenes', r);
+  for (const x of rooms) {
+    const { map } = x.s;
+    if (!map) continue;
+    if (w && map.length !== h) r.no(x.call, ['mapRows', h, map.length]);
+    map.forEach((row, y) => {
+      if (row === undefined) return;
+      if (w && row.length !== w) r.no(x.call, ['mapRow', y + 1, w, row.length]);
+      for (const c of new Set(row)) if (noLetter(c)) r.no(x.call, ['unknownLetter', c]);
     });
+    if (map.length === h) x.rows = map.map((row) => (row?.length === w ? row : undefined));
   }
-  if (r.bad.length > before) return; // from here on a scene and its cells can be looked up
 
-  if (scene.has(doc.start.scene) && (!inside(doc.start.at) || shut(doc.start.scene, doc.start.at))) r.no('start.at', ['startBlocked']);
-  for (const s of doc.scenes) {
-    const here = `scenes.${s.id}`;
+  const first = start?.scene === undefined ? undefined : room.get(start.scene);
+  if (first && start?.at && (!inside(start.at) || shut(first, start.at))) r.no('start.at', ['startBlocked']);
+  for (const x of rooms) {
+    const { s, call, here } = x;
     const effects = effectsOf(s);
     /** cells of this scene that a rule changes into something open */
-    const opened = new Set(effects.flatMap((e) => ('open' in e && !doc.solid.includes(e.as) ? [String(e.open)] : [])));
-    const put = effects.flatMap((e) => ('put' in e ? [{ ...e.put, id: e.put.id ?? e.put.cast }] : []));
-    const things = (s.things ?? []).map((t, i) => ({ ...t, id: idOf(t, i) }));
+    const opened = new Set(effects.flatMap((e) => ('open' in e && !solid?.includes(e.as ?? '') ? [String(e.open)] : [])));
+    const put = effects.flatMap((e) => ('put' in e ? [{ ...e.put, id: callOf(e.put) }] : []));
+    const things = (s.things ?? []).map((t, i) => ({ ...t, id: t?.cast === undefined || 'id' in t ? t?.id : idOf(t as Thing, i), place: `${here}.things[${i}]` }));
     const ids = new Set([...things, ...put].map((t) => t.id));
+    const thingsKnown = !unread(s, 'things') && !ids.has(undefined) && rulesKnown(x);
+    const noThing = (id: string) => thingsKnown && !ids.has(id) && !r.mentions(id);
 
-    (s.doors ?? []).forEach((d, i) => {
-      const at = `${here}.doors[${i}]`;
-      if (!inside(d.at)) r.no(`${at}.at`, ['outOfMap', d.at.join(', ')]);
-      else if (d.needs && !shut(s.id, d.at)) r.no(at, ['lockedButOpen', letterAt(s.id, d.at) ?? '']);
-      else if (!d.needs && shut(s.id, d.at) && !opened.has(String(d.at)) && !s.doors?.some((x) => x.needs && x.to === d.to)) r.note(at, ['nobodyOpens']);
+    for (const [d, at] of placed(s.doors, `${here}.doors`)) {
+      if (d.at) {
+        if (!inside(d.at)) r.no(`${at}.at`, ['outOfMap', d.at.join(', ')]);
+        else if (d.needs && shut(x, d.at) === false) r.no(at, ['lockedButOpen', letterAt(x, d.at) ?? '']);
+        else if (!('needs' in d) && shut(x, d.at) && !opened.has(String(d.at)) && !s.doors?.some((y) => y?.needs && y.to === d.to)) r.note(at, ['nobodyOpens']);
+      }
       if (d.needs) carries(Object.keys(d.needs), `${at}.needs`);
-      if (d.needs && d.as === undefined) r.no(at, ['lockedNeedsAs']);
-      if (d.as !== undefined) letterOpen(doc, d.as, `${at}.as`, r);
-      if (!scene.has(d.to)) r.no(s.id, ['doorToNowhere', d.to]);
-      else if (!inside(d.arrive) || shut(d.to, d.arrive)) r.no(s.id, ['arriveBlocked', d.to]);
-    });
-    for (const [side, to] of Object.entries(s.sides ?? {}) as [Side, string][]) {
-      if (!scene.has(to)) r.no(s.id, ['sideToNowhere', to]);
-      else checkSide(doc, s, side, to, shut, r);
+      if (d.needs && !('as' in d) && !r.isOdd(d)) r.no(at, ['lockedNeedsAs']);
+      if (d.as !== undefined) letterOpen(d.as, `${at}.as`);
+      if (d.to === undefined) continue;
+      if (noScene(d.to)) r.no(call, ['doorToNowhere', d.to]);
+      else if (d.arrive && (!inside(d.arrive) || shut(room.get(d.to), d.arrive))) r.no(call, ['arriveBlocked', d.to]);
+    }
+    for (const [side, to] of Object.entries(s.sides ?? {}) as [Side, string | undefined][]) {
+      if (to === undefined) continue;
+      if (noScene(to)) r.no(call, ['sideToNowhere', to]);
+      else checkSide(x, side, to);
     }
 
-    things.forEach((t, i) => checkThing(t, `${here}.things[${i}]`));
-    sameIds(things, `${here}.things`, r);
-    (s.rules ?? []).forEach((x, i) => {
-      const at = `${here}.rules[${i}]`;
-      const id = /^touch (.+)$/.exec(x.on)?.[1];
-      if (id !== undefined && !ids.has(id)) r.no(at, ['notInThisScene', id]);
-      carries([...condNames(x.if), ...condNames(x.unless)], at);
-      x.do.forEach((e, j) => checkEffect(e, `${at}.do[${j}]`, ids));
-    });
-    const foes = new Set([...things, ...put].filter((t) => Object.hasOwn(doc.cast, t.cast) && doc.cast[t.cast].role === 'enemy').map((t) => t.id));
-    if (foes.size > MOST.foes) r.no(s.id, ['tooManyFoes', MOST.foes, foes.size]);
+    for (const t of things) checkThing(t, t.place);
+    sameIds(things.flatMap((t) => t.id ?? []), `${here}.things`, r);
+    for (const [rule, at] of placed(s.rules, `${here}.rules`)) {
+      const id = /^touch (.+)$/.exec(rule.on ?? '')?.[1];
+      if (id !== undefined && noThing(id)) r.no(at, ['notInThisScene', id]);
+      carries([...condNames(rule.if), ...condNames(rule.unless)], at);
+      for (const [e, place] of placed(rule.do, `${at}.do`)) checkEffect(e, place);
+    }
+    const foes = new Set([...things, ...put].filter((t) => t.cast !== undefined && own(cast, t.cast) && cast?.[t.cast]?.role === 'enemy').map((t) => t.id));
+    if (foes.size > MOST.foes) r.no(call, ['tooManyFoes', MOST.foes, foes.size]);
 
-    function checkThing(t: { cast: string; id: string; at: Cell }, at: string): void {
-      if (!known(t.cast, at)) return;
+    function checkThing(t: { cast?: string; id?: string; at?: Cell }, at: string): void {
+      if (t.cast === undefined || !inCast(t.cast, at)) return;
       if (t.cast === 'hero') return r.no(at, ['heroIsNoThing']);
-      const c = doc.cast[t.cast];
+      const c = cast?.[t.cast];
+      if (!c || !t.at || ('size' in c && c.size === undefined)) return;
       if (!inside(t.at, c.size)) return r.no(`${at}.at`, ['outOfMap', t.at.join(', ')]);
-      if (!c.flies && cellsFrom(t.at, c.size).some((x) => shut(s.id, x) && !opened.has(String(x)))) r.no(at, ['onBlocked', t.id]);
+      if (!('flies' in c && c.flies !== false) && cellsFrom(t.at, c.size).some((y) => shut(x, y) && !opened.has(String(y)))) r.no(at, ['onBlocked', t.id ?? t.cast]);
     }
-    function checkEffect(e: Effect, at: string, ids: Set<string>): void {
-      if ('say' in e && e.by !== undefined) known(e.by, at);
-      if ('take' in e) carries([e.take], at);
-      if (('give' in e || 'take' in e) && e.count !== undefined) {
-        const k = 'give' in e ? e.give : e.take;
-        if (typeof doc.has?.[k] !== 'number') r.no(at, ['countNeedsNumber', k]);
-      }
+    function checkEffect(e: Rough<Effect>, at: string): void {
+      if ('say' in e && e.by !== undefined) inCast(e.by, at);
+      if ('take' in e && e.take !== undefined) carries([e.take], at);
+      const k = 'give' in e ? e.give : 'take' in e ? e.take : undefined;
+      if (k !== undefined && 'count' in e && typeof doc.has?.[k] !== 'number' && !unclear(k)) r.no(at, ['countNeedsNumber', k]);
       if ('open' in e) {
-        if (!inside(e.open)) r.no(at, ['outOfMap', e.open.join(', ')]);
-        if (!Object.hasOwn(doc.tiles, e.as)) r.no(at, ['unknownLetter', e.as]);
+        if (e.open && !inside(e.open)) r.no(at, ['outOfMap', e.open.join(', ')]);
+        if (e.as !== undefined && noLetter(e.as)) r.no(at, ['unknownLetter', e.as]);
       }
-      if ('put' in e) checkThing({ ...e.put, id: e.put.id ?? e.put.cast }, at);
+      if ('put' in e && e.put) checkThing({ ...e.put, id: e.put.id ?? e.put.cast }, at);
       const target = 'remove' in e ? e.remove : 'look' in e ? e.look : undefined;
-      if (target !== undefined && !ids.has(target)) r.no(at, ['notInThisScene', target]);
+      if (target !== undefined && noThing(target)) r.no(at, ['notInThisScene', target]);
     }
   }
 
-  const boxes = looksOf(doc).filter((l) => !looks.has(l));
-  if (boxes.length) r.note('objects', ['notUploaded', boxes.join(' · ')]);
-  unreached(doc, (id) => [...(scene.get(id)?.doors ?? []).map((d) => d.to), ...Object.values(scene.get(id)?.sides ?? {})], r);
+  function letterOpen(c: string, at: string): void {
+    if (noLetter(c)) r.no(at, ['unknownLetter', c]);
+    else if (solid?.includes(c)) r.no(at, ['stillShut', c]);
+  }
+
+  /** Walking off a side needs an open cell here and an open cell at the same place over there */
+  function checkSide(x: Room, side: Side, to: string): void {
+    const [ux] = { north: [0], south: [0], west: [-1], east: [1] }[side];
+    const n = ux ? h : w;
+    const edge = (i: number, far: boolean): Cell => (ux ? [ux > 0 === far ? 0 : w - 1, i] : [i, (side === 'south') === far ? 0 : h - 1]);
+    const all = Array.from({ length: n }, (_, i) => ({ here: shut(x, edge(i, false)), there: shut(room.get(to), edge(i, true)) }));
+    if (!w || all.some((c) => c.here === undefined)) return;
+    const open = all.filter((c) => !c.here);
+    if (!open.length) return r.no(x.call, ['sideShut', side]);
+    if (open.some((c) => c.there === undefined)) return;
+    const through = open.filter((c) => !c.there);
+    if (!through.length) r.no(x.call, ['sideBlocked', side, to]);
+    else if (through.length < open.length) r.note(x.call, ['sidePartly', side, to]);
+  }
 }
 
-function letterOpen(doc: GameDoc, c: string, at: string, r: Report): void {
-  if (!Object.hasOwn(doc.tiles, c)) r.no(at, ['unknownLetter', c]);
-  else if (doc.solid.includes(c)) r.no(at, ['stillShut', c]);
-}
-
-/** Walking off a side needs an open cell here and an open cell at the same place over there */
-function checkSide(doc: GameDoc, s: Scene, side: Side, to: string, shut: (id: string, at: Cell) => boolean, r: Report): void {
-  const [w, h] = doc.size;
-  const [ux] = { north: [0], south: [0], west: [-1], east: [1] }[side];
-  const n = ux ? h : w;
-  const edge = (i: number, far: boolean): Cell => (ux ? [ux > 0 === far ? 0 : w - 1, i] : [i, (side === 'south') === far ? 0 : h - 1]);
-  const open = Array.from({ length: n }, (_, i) => i).filter((i) => !shut(s.id, edge(i, false)));
-  const through = open.filter((i) => !shut(to, edge(i, true)));
-  if (!open.length) r.no(s.id, ['sideShut', side]);
-  else if (!through.length) r.no(s.id, ['sideBlocked', side, to]);
-  else if (through.length < open.length) r.note(s.id, ['sidePartly', side, to]);
-}
-
-function sameIds(all: { id: string }[], at: string, r: Report): void {
+function sameIds(all: string[], at: string, r: Report): void {
   const seen = new Set<string>();
-  for (const { id } of all) {
+  for (const id of all) {
     if (seen.has(id)) r.no(at, ['twice', id]);
     seen.add(id);
   }
 }
 
+/** The scenes or screens that nothing leads to */
 function unreached(doc: ScenarioDoc, next: (id: string) => string[], r: Report): void {
   const seen = new Set([startOf(doc)]);
   for (const id of seen) for (const to of next(id)) seen.add(to);
   for (const s of placesOf(doc)) if (!seen.has(s.id)) r.note(s.id, ['unreached']);
 }
+function fromScene(doc: GameDoc): (id: string) => string[] {
+  const scene = new Map(doc.scenes.map((s) => [s.id, s]));
+  return (id) => [...(scene.get(id)?.doors ?? []).map((d) => d.to), ...Object.values(scene.get(id)?.sides ?? {})];
+}
+function fromScreen(doc: AppDoc): (id: string) => string[] {
+  // a menu of the hub's frame opens the first screen of its tab
+  const byMenu = doc.device === 'hub' ? doc.screens.filter((s, i, all) => s.tab && all.findIndex((x) => x.tab === s.tab) === i).map((s) => s.id) : [];
+  const goes = (s: Screen | undefined): string[] => (s ? rootsOf(s).flatMap(([p]) => partsIn(p).flatMap((k) => (k.tap ?? []).flatMap((a) => ('go' in a ? [a.go] : [])))) : []);
+  return (id) => [...byMenu, ...goes(doc.screens.find((s) => s.id === id))];
+}
 
 // ─── the meaning: an app ─────────────────────────────────────────────
 
 /** How many values an act changes */
-function writesOf(a: Act): number {
-  if ('set' in a) return Object.keys(a.set).length;
-  if ('add' in a) return Object.values(a.add).reduce<number>((n, x) => n + (typeof x === 'object' ? Object.keys(x).length : 1), 0);
+function writesOf(a: Rough<Act>): number {
+  if ('set' in a) return Object.keys(a.set ?? {}).length;
+  if ('add' in a) return Object.values(a.add ?? {}).reduce<number>((n, x) => n + (typeof x === 'object' ? Object.keys(x).length : 1), 0);
   return 0;
 }
 
-function checkApp(doc: AppDoc, r: Report): void {
+const rootsOf = <S extends Screen | Rough<Screen>>(s: S): [NonNullable<S['body']>, string][] => {
+  const all: [S['body'] | undefined, string][] = [[s.body, 'body'], [s.foot, 'foot'], ...(s.over ?? []).map((o, i): [S['body'] | undefined, string] => [o, `over[${i}]`])];
+  return all.flatMap(([p, where]) => (p === undefined ? [] : [[p as NonNullable<S['body']>, where]]));
+};
+/** A part and everything inside it that can be read, with their places */
+function eachPart(p: Rough<Part>, at: string, look: (p: Rough<Part>, at: string) => void): void {
+  look(p, at);
+  for (const box of ['row', 'col'] as const) p[box]?.forEach((k, i) => k && eachPart(k, `${at}.${box}[${i}]`, look));
+  if (p.show) eachPart(p.show, `${at}.show`, look);
+}
+function roughIn(p: Rough<Part>): Rough<Part>[] {
+  const all: Rough<Part>[] = [];
+  eachPart(p, '', (k) => all.push(k));
+  return all;
+}
+
+function checkApp(doc: Rough<AppDoc>, r: Report): void {
   const data = doc.data ?? {};
-  const has = (k: string) => Object.hasOwn(data, k);
-  const isList = (k: string) => has(k) && Array.isArray(data[k]);
-  const screens = new Set(doc.screens.map((s) => s.id));
-  sameIds(doc.screens, 'screens', r);
-  if (!screens.has(doc.start)) r.no('start', ['noScreen', doc.start]);
-  for (const k of Object.keys(doc.names ?? {})) if (!has(k)) r.no('names', ['noValue', k]);
-  for (const [tab, k] of Object.entries(doc.badges ?? {})) if (!has(k)) r.no(`badges.${tab}`, ['noValue', k]);
-  for (const k of condNames(doc.goal)) if (!has(k)) r.no('goal', ['noValue', k]);
+  const dataKnown = !unread(doc, 'data');
+  const has = (k: string) => own(data, k);
+  const isList = (k: string) => Array.isArray(data[k]);
+  /** it is there, but nobody can read what it is */
+  const unclear = (k: string) => !dataKnown || unread(data, k) || r.mentions(k);
+  const noValue = (k: string, at: string) => {
+    if (!has(k) && dataKnown && !r.mentions(k)) r.no(at, ['noValue', k]);
+  };
+  const screens = (doc.screens ?? []).flatMap((s, i) => (s ? [{ s, here: s.id === undefined ? `screens[${i}]` : `screens.${s.id}` }] : []));
+  const names = screens.flatMap(({ s }) => s.id ?? []);
+  const screensKnown = doc.screens !== undefined && names.length === doc.screens.length && new Set(names).size === names.length;
+  const noScreen = (id: string) => screensKnown && !names.includes(id) && !r.mentions(id);
+  sameIds(names, 'screens', r);
+  if (doc.start !== undefined && noScreen(doc.start)) r.no('start', ['noScreen', doc.start]);
+  for (const k of Object.keys(doc.names ?? {})) noValue(k, 'names');
+  for (const [tab, k] of Object.entries(doc.badges ?? {})) if (k !== undefined) noValue(k, `badges.${tab}`);
+  for (const k of condNames(doc.goal)) noValue(k, 'goal');
 
   /** what the items of each list are made of — those it starts with and those a tap adds */
   const fields = new Map<string, Set<string>>();
-  const learn = (k: string, x: Row) => {
+  const learn = (k: string, x: Rough<Row>) => {
     const all = fields.get(k) ?? new Set();
     for (const f of Object.keys(x)) all.add(f);
     fields.set(k, all);
   };
   /** how long each list can get */
   const longest = new Map(Object.entries(data).map(([k, v]) => [k, Array.isArray(v) ? v.length : 0]));
-  for (const [k, v] of Object.entries(data)) if (Array.isArray(v)) v.forEach((x) => learn(k, x));
-  const roots = (s: Screen): [Part, string][] => [
-    [s.body, 'body'],
-    ...(s.foot ? [[s.foot, 'foot'] as [Part, string]] : []),
-    ...(s.over ?? []).map((o, i): [Part, string] => [o, `over[${i}]`]),
-  ];
-  for (const s of doc.screens)
-    for (const a of roots(s).flatMap(([root]) => partsIn(root).flatMap((p) => p.tap ?? [])))
-      for (const [k, x] of Object.entries('add' in a ? a.add : {})) {
-        if (typeof x !== 'object') continue;
-        learn(k, x);
-        longest.set(k, MOST_ROWS);
-      }
+  /** lists whose items cannot all be read */
+  const vague = new Set<string>();
+  for (const [k, v] of Object.entries(data))
+    if (Array.isArray(v)) for (const x of v) if (x) learn(k, x); else vague.add(k);
+  /** no tap anywhere that cannot be read — it may have added items */
+  let tapsKnown = screens.length === doc.screens?.length;
+  for (const { s, here } of screens) {
+    if (s.body === undefined || unread(s, 'foot') || unread(s, 'over') || s.over?.some((o) => !o)) tapsKnown = false;
+    for (const [root, where] of rootsOf(s))
+      eachPart(root, `${here}.${where}`, (p, at) => {
+        if (unread(p, 'tap') || unread(p, 'show') || unread(p, 'row') || unread(p, 'col') || (p.row ?? p.col)?.some((k) => !k)) tapsKnown = false;
+        p.tap?.forEach((a, i) => {
+          if (a ? 'add' in a && !a.add : r.isBlank(`${at}.tap[${i}]`)) tapsKnown = false;
+          for (const [k, x] of Object.entries(a && 'add' in a ? (a.add ?? {}) : {}))
+            if (x === undefined) vague.add(k);
+            else if (typeof x === 'object') {
+              learn(k, x);
+              longest.set(k, MOST_ROWS);
+            }
+        });
+      });
+  }
 
-  for (const s of doc.screens) {
+  /** Every key of it is understood and it draws something: only then can one say that something is missing beside them */
+  const isWhole = (p: Rough<Part>) => !r.isOdd(p) && [...KINDS, 'gap' as const].some((k) => k in p);
+  for (const { s, here } of screens) {
     const repeated = new Set<string>();
     const single = new Set<string>();
     let drawn = 0;
-    for (const [root, where] of roots(s)) {
-      const at = `screens.${s.id}.${where}`;
-      if (root.each !== undefined) r.no(at, ['eachNeedsBox']);
-      if (where.startsWith('over') && root.if === undefined && root.unless === undefined) r.no(at, ['alwaysOpen']);
+    for (const [root, where] of rootsOf(s)) {
+      const at = `${here}.${where}`;
+      if ('each' in root) r.no(at, ['eachNeedsBox']);
+      if (where.startsWith('over') && !('if' in root) && !('unless' in root) && isWhole(root)) r.no(at, ['alwaysOpen']);
       walk(root, at, undefined, undefined);
     }
-    for (const id of single) if (repeated.has(id.replace(/-\d+$/, '')) && /-\d+$/.test(id)) r.no(`screens.${s.id}`, ['idOfItem', id]);
-    if (drawn > MOST.drawn) r.no(`screens.${s.id}`, ['tooMuchDrawn', MOST.drawn, drawn]);
+    for (const id of single) if (repeated.has(id.replace(/-\d+$/, '')) && /-\d+$/.test(id)) r.no(here, ['idOfItem', id]);
+    if (drawn > MOST.drawn) r.no(here, ['tooMuchDrawn', MOST.drawn, drawn]);
 
     /** `list` = the list this part is repeated for, `before` = the part in front of it — for the first of a row or col, what stands in front of that */
-    function walk(p: Part, at: string, list: string | undefined, before: Part | undefined): void {
+    function walk(p: Rough<Part>, at: string, list: string | undefined, before: Rough<Part> | undefined): void {
       const mine = (k: string) => list !== undefined && (fields.get(list)?.has(k) ?? false);
       const times = list === undefined ? 1 : (longest.get(list) ?? 0);
-      const known = (k: string, here = at) => {
+      const whole = isWhole(p);
+      const known = (k: string, place = at) => {
         drawn += times;
-        if (!has(k) && !mine(k)) r.no(here, ['noValue', k]);
+        if (!mine(k) && (list === undefined || (tapsKnown && !vague.has(list)))) noValue(k, place);
       };
       drawn += times;
-      const slots = (t: string | undefined, here = at) => {
-        for (const m of (t ?? '').matchAll(SLOT)) known(m[1], here);
+      const slots = (t: string | undefined, place = at) => {
+        for (const m of (t ?? '').matchAll(SLOT)) known(m[1], place);
       };
       for (const t of [p.text, p.button, p.tag, p.image, p.input]) slots(t);
       for (const k of [p.if, p.unless, p.dim].flatMap(condNames)) known(k);
-      for (const [k] of p.meter ?? []) known(k, `${at}.meter`);
+      for (const m of p.meter ?? []) if (m?.[0] !== undefined) known(m[0], `${at}.meter`);
       if (p.id !== undefined) (list === undefined ? single : repeated).add(p.id);
-      if (p.tap && p.id === undefined) r.no(at, ['tapNeedsId']);
-      if (p.dim !== undefined && !partsIn(p).some((k) => k.tap ?? k.input !== undefined)) r.no(at, ['dimNeedsTap']);
-      if (p.input !== undefined) checkInput(p, at, known, before);
-      else if (p.value !== undefined) r.no(at, ['valueNeedsInput']);
-      const writes = (p.tap ?? []).reduce((n, a) => n + writesOf(a), 0);
+      if ('tap' in p && !('id' in p) && whole) r.no(at, ['tapNeedsId']);
+      if ('dim' in p && !roughIn(p).some((k) => 'tap' in k || 'input' in k || r.isOdd(k))) r.no(at, ['dimNeedsTap']);
+      if ('input' in p) checkInput(p, at, known, before);
+      else if ('value' in p && whole) r.no(at, ['valueNeedsInput']);
+      const writes = (p.tap ?? []).reduce((n, a) => n + (a ? writesOf(a) : 0), 0);
       if (writes > MOST.writes) r.no(`${at}.tap`, ['tooManyWrites', MOST.writes, writes]);
-      (p.tap ?? []).forEach((a, i) => {
-        const here = `${at}.tap[${i}]`;
-        if ('go' in a && !screens.has(a.go)) r.no(here, ['noScreen', a.go]);
-        if ('toast' in a) slots(a.toast, here);
+      for (const [a, place] of placed(p.tap, `${at}.tap`)) {
+        if ('go' in a && a.go !== undefined && noScreen(a.go)) r.no(place, ['noScreen', a.go]);
+        if ('toast' in a) slots(a.toast, place);
         if ('set' in a)
-          for (const [k, v] of Object.entries(a.set)) {
-            known(k, here);
-            if (isList(k)) r.no(here, ['setList', k]);
-            if (typeof v === 'string') slots(v, here);
+          for (const [k, v] of Object.entries(a.set ?? {})) {
+            known(k, place);
+            if (isList(k)) r.no(place, ['setList', k]);
+            if (typeof v === 'string') slots(v, place);
           }
         if ('add' in a)
-          for (const [k, v] of Object.entries(a.add)) {
-            known(k, here);
+          for (const [k, v] of Object.entries(a.add ?? {})) {
+            known(k, place);
+            if (v === undefined || unclear(k)) continue;
             if (typeof v === 'object') {
-              if (!isList(k)) r.no(here, ['addNeedsList', k]);
-              for (const x of Object.values(v)) if (typeof x === 'string') slots(x, here);
-            } else if (isList(k)) r.no(here, ['addNeedsItem', k]);
-            else if (has(k) && !mine(k) && typeof data[k] !== 'number') r.no(here, ['addNeedsNumber', k]);
+              if (!isList(k)) r.no(place, ['addNeedsList', k]);
+              for (const y of Object.values(v)) if (typeof y === 'string') slots(y, place);
+            } else if (isList(k)) r.no(place, ['addNeedsItem', k]);
+            else if (has(k) && !mine(k) && typeof data[k] !== 'number') r.no(place, ['addNeedsNumber', k]);
           }
-      });
+      }
       if (p.each !== undefined) {
         if (list !== undefined) r.no(at, ['eachInEach']);
-        if (!isList(p.each)) r.no(at, ['noList', p.each]); // without the list none of its values would be known: one mistake, one answer
-        else if (!p.show) r.no(at, ['eachNeedsShow']);
-        else walk(p.show, `${at}.show`, p.each, undefined);
-      } else if (p.show) r.no(at, ['showNeedsEach']);
-      for (const box of ['row', 'col'] as const) p[box]?.forEach((k, i, all) => walk(k, `${at}.${box}[${i}]`, list, i ? all[i - 1] : before));
+        // without the list none of its values would be known: one mistake, one answer
+        if (!isList(p.each)) {
+          if (!unclear(p.each)) r.no(at, ['noList', p.each]);
+        } else if (!('show' in p) && whole) r.no(at, ['eachNeedsShow']);
+        else if (p.show) walk(p.show, `${at}.show`, p.each, undefined);
+      } else if ('show' in p && !('each' in p) && whole) r.no(at, ['showNeedsEach']);
+      for (const box of ['row', 'col'] as const) p[box]?.forEach((k, i, all) => k && walk(k, `${at}.${box}[${i}]`, list, i ? all[i - 1] : before));
     }
   }
 
   /** The words around an input are what a person reads as the question */
-  function checkInput(p: Part, at: string, known: (k: string) => void, before: Part | undefined): void {
+  function checkInput(p: Rough<Part>, at: string, known: (k: string) => void, before: Rough<Part> | undefined): void {
     const tied = slotName(p.value);
-    if (p.id === undefined) r.no(at, ['inputNeedsId']);
-    if (!tied) return r.no(at, ['inputNeedsValue']);
+    const whole = isWhole(p);
+    if (!('id' in p) && whole) r.no(at, ['inputNeedsId']);
+    if (!tied) {
+      if (p.value !== undefined || (!('value' in p) && whole)) r.no(at, ['inputNeedsValue']);
+      return;
+    }
     known(tied);
     if (isList(tied)) r.no(at, ['setList', tied]);
     const called = doc.names?.[tied];
     // a box with a single text in it is a label too
-    const [label, ...others] = before ? partsIn(before).flatMap((k) => k.text ?? []) : [];
+    const [label, ...others] = before ? roughIn(before).flatMap((k) => k.text ?? []) : [];
     const asked = [p.input, p.id, tied, p.alt, others.length ? undefined : label, typeof called === 'object' ? called.name : called];
     if (asked.some((s) => s !== undefined && asksForSecret(s))) r.no(at, ['noSecret']);
-  }
-
-  // a menu of the hub's frame opens the first screen of its tab
-  const byMenu = doc.device === 'hub' ? doc.screens.filter((s, i, all) => s.tab && all.findIndex((x) => x.tab === s.tab) === i).map((s) => s.id) : [];
-  unreached(doc, (id) => [...byMenu, ...goesFrom(doc.screens.find((s) => s.id === id))], r);
-
-  function goesFrom(s: Screen | undefined): string[] {
-    return s ? roots(s).flatMap(([p]) => partsIn(p).flatMap((k) => (k.tap ?? []).flatMap((a) => ('go' in a ? [a.go] : [])))) : [];
   }
 }
 
@@ -742,39 +889,50 @@ function checkApp(doc: AppDoc, r: Report): void {
 
 export interface Checked {
   bad: Problem[];
-  /** worth knowing, no reason to refuse it */
+  /** worth knowing, no reason to refuse it — nothing while something is bad */
   warn: Problem[];
+  /** the names of objects that were not sent along, in the order the document uses them — of a document that is refused, those that can be read */
+  missing: string[];
 }
 
 /** Looks at a document and the objects that belong to it — whatever they are: nothing about them is taken for granted */
 export function check(doc: unknown, objects: unknown = []): Checked {
   const r = new Report();
   const looks = checkObjects(objects, r);
+  r.forget();
+  let missing: string[] = [];
   if (!isObject(doc)) r.no('scenario', ['notObject']);
   else if (doc.kind !== 'game' && doc.kind !== 'app') r.no('kind', ['badKind']);
   else {
     const big = tooMuch(doc, MOST.chars);
     if (big) r.no('scenario', big);
-    else shape(doc.kind === 'game' ? GAME : APP)(doc, '', r);
+    else {
+      const d = shape(doc.kind === 'game' ? GAME : APP)(doc, '', r) as Rough<ScenarioDoc>;
+      if (d.kind === 'app') checkApp(d, r);
+      else checkGame(d as Rough<GameDoc>, r);
+      missing = looksOf(d).filter((l) => !looks.has(l));
+      if (!r.bad.length) remarks(doc as unknown as ScenarioDoc, missing, r);
+    }
   }
-  if (!r.bad.length) {
-    const d = doc as unknown as ScenarioDoc;
-    if (d.kind === 'game') checkGame(d, new Set(looks.map((o) => o.name)), r);
-    else checkApp(d, r);
-    if (!d.demo?.length) r.note('demo', ['noDemo']);
-  }
-  return answer(r, 'scenario');
+  return { ...answer(r, 'scenario'), missing };
+}
+
+/** What is worth knowing about a document that is right */
+function remarks(doc: ScenarioDoc, missing: string[], r: Report): void {
+  if (missing.length) r.note('objects', ['notUploaded', missing.join(' · ')]);
+  unreached(doc, doc.kind === 'game' ? fromScene(doc) : fromScreen(doc), r);
+  if (!doc.demo?.length) r.note('demo', ['noDemo']);
 }
 
 /** The objects by themselves, before any document uses them */
-export function checkLooks(objects: unknown): Checked {
+export function checkLooks(objects: unknown): Pick<Checked, 'bad' | 'warn'> {
   const r = new Report();
   checkObjects(objects, r);
   return answer(r, 'objects');
 }
 
 /** The first problems, and how many more there are */
-function answer(r: Report, at: string): Checked {
+function answer(r: Report, at: string): Pick<Checked, 'bad' | 'warn'> {
   const over = r.bad.length - MOST.answers;
-  return { bad: over > 0 ? [...r.bad.slice(0, MOST.answers), { at, note: ['more', over] }] : r.bad, warn: r.warn };
+  return { bad: over > 0 ? [...r.bad.slice(0, MOST.answers), { at, note: ['more', over] }] : r.bad, warn: r.bad.length ? [] : r.warn };
 }

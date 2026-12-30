@@ -19,19 +19,19 @@ export default {
     {
       id: 'SC1',
       name: 'an unknown word is passed over in silence — a typo does nothing and nobody says so',
-      edits: [{ file: C, from: "    unknown(v, at || 'scenario', r, Object.keys(fields));\n", to: '' }],
+      edits: [{ file: C, from: "const odd = keys.some((k) => !place.has(k)) && unknown(v, at || 'scenario', r, fields);", to: 'const odd = false as boolean;' }],
       expect: [TABLE, /a link has no place/],
     },
     {
       id: 'SC2',
       name: 'two words in one step are accepted, and only the first happens',
-      edits: [{ file: C, from: "    if (said.length > 1) return r.no(at, ['oneAtATime', said.join(' · ')]);\n", to: '' }],
+      edits: [{ file: C, from: "    if (said.length > 1) return r.drop(at, ['oneAtATime', said.join(' · ')], v);\n", to: '' }],
       expect: [TABLE],
     },
     {
       id: 'SC3',
       name: 'the rows of a map are not measured',
-      edits: [{ file: C, from: "      if (line.length !== w) r.no(s.id, ['mapRow', y + 1, w, line.length]);\n", to: '' }],
+      edits: [{ file: C, from: "      if (w && row.length !== w) r.no(x.call, ['mapRow', y + 1, w, row.length]);\n", to: '' }],
       expect: [TABLE, /the answers the plan shows/],
     },
     {
@@ -43,19 +43,19 @@ export default {
     {
       id: 'SC5',
       name: 'a locked door may stand open',
-      edits: [{ file: C, from: "      else if (d.needs && !shut(s.id, d.at)) r.no(at, ['lockedButOpen', letterAt(s.id, d.at) ?? '']);\n", to: '' }],
+      edits: [{ file: C, from: "        else if (d.needs && shut(x, d.at) === false) r.no(at, ['lockedButOpen', letterAt(x, d.at) ?? '']);\n", to: '' }],
       expect: [TABLE],
     },
     {
       id: 'SC6',
       name: 'a side may lead into a wall',
-      edits: [{ file: C, from: "  else if (!through.length) r.no(s.id, ['sideBlocked', side, to]);\n", to: '' }],
+      edits: [{ file: C, from: "    if (!through.length) r.no(x.call, ['sideBlocked', side, to]);\n    else if", to: '    if' }],
       expect: [TABLE],
     },
     {
       id: 'SC7',
       name: 'a condition may ask for something nobody can have',
-      edits: [{ file: C, from: "    for (const k of names) if (!carried.has(k)) r.no(at, ['notCarried', k]);", to: '    void names;\n    void at;' }],
+      edits: [{ file: C, from: "if (!carried.has(k) && !r.mentions(k)) r.no(at, ['notCarried', k]);", to: 'void [k, at];' }],
       expect: [TABLE],
     },
     {
@@ -67,7 +67,7 @@ export default {
     {
       id: 'SC9',
       name: 'enemies that a rule puts there are not counted',
-      edits: [{ file: C, from: "new Set([...things, ...put].filter((t) => Object.hasOwn(doc.cast, t.cast) && doc.cast[t.cast].role === 'enemy')", to: "new Set([...things].filter((t) => Object.hasOwn(doc.cast, t.cast) && doc.cast[t.cast].role === 'enemy')" }],
+      edits: [{ file: C, from: 'const foes = new Set([...things, ...put].filter(', to: 'const foes = new Set([...things].filter(' }],
       expect: [/twenty enemies in a scene/],
     },
     {
@@ -75,7 +75,7 @@ export default {
       name: 'an enemy that is put there twice counts twice',
       edits: [
         { file: C, from: 'const foes = new Set([...things, ...put]', to: 'const foes = [...things, ...put]' },
-        { file: C, from: "=== 'enemy').map((t) => t.id));\n    if (foes.size > MOST.foes) r.no(s.id, ['tooManyFoes', MOST.foes, foes.size]);", to: "=== 'enemy').map((t) => t.id);\n    if (foes.length > MOST.foes) r.no(s.id, ['tooManyFoes', MOST.foes, foes.length]);" },
+        { file: C, from: "=== 'enemy').map((t) => t.id));\n    if (foes.size > MOST.foes) r.no(call, ['tooManyFoes', MOST.foes, foes.size]);", to: "=== 'enemy').map((t) => t.id);\n    if (foes.length > MOST.foes) r.no(call, ['tooManyFoes', MOST.foes, foes.length]);" },
       ],
       expect: [/twenty enemies in a scene/],
     },
@@ -124,13 +124,13 @@ export default {
     {
       id: 'SC18',
       name: 'the picture of an object may be an address or a path',
-      edits: [{ file: C, from: '!/^[\\w.-]{1,100}$/.test(v)', to: 'v.length > 100' }],
+      edits: [{ file: C, from: '/^[\\w.-]{1,100}$/.test(v) ? v', to: 'v.length <= 100 ? v' }],
       expect: [TABLE],
     },
     {
       id: 'SC19',
       name: 'a value that is not in data is accepted — the screen shows nothing there',
-      edits: [{ file: C, from: "        if (!has(k) && !mine(k)) r.no(here, ['noValue', k]);", to: '        void k;\n        void here;\n        void mine;' }],
+      edits: [{ file: C, from: "if (!has(k) && dataKnown && !r.mentions(k)) r.no(at, ['noValue', k]);", to: 'void [k, at];' }],
       expect: [TABLE],
     },
     {
@@ -187,13 +187,13 @@ export default {
     {
       id: 'SC31',
       name: 'the first mistake hides all the others',
-      edits: [{ file: C, from: 'if (r.bad.length > before) return;', to: 'if (r.bad.length) return;' }],
-      expect: [/one behind another is told as well/],
+      edits: [{ file: C, from: "      if (d.kind === 'app') checkApp(d, r);", to: "      if (r.bad.length) void d;\n      else if (d.kind === 'app') checkApp(d, r);" }],
+      expect: [/the first answer names them all/, /in three scenes/, /not swallowed by others/],
     },
     {
       id: 'SC32',
       name: 'something may be added to a text — the sum is no number, and the moment can no longer be stored',
-      edits: [{ file: C, from: "            else if (has(k) && !mine(k) && typeof data[k] !== 'number') r.no(here, ['addNeedsNumber', k]);\n", to: '' }],
+      edits: [{ file: C, from: "            else if (has(k) && !mine(k) && typeof data[k] !== 'number') r.no(place, ['addNeedsNumber', k]);\n", to: '' }],
       expect: [TABLE],
     },
     {
@@ -217,7 +217,7 @@ export default {
     {
       id: 'SC36',
       name: 'the letters nobody can walk through may be as long as a book — they are read hundreds of times in every step',
-      edits: [{ file: C, from: 'solid: need(text(MOST.letters)),', to: 'solid: need(text(MOST.chars)),' }],
+      edits: [{ file: C, from: 'v.length > MOST.letters ? r.drop(', to: 'v.length > MOST.chars ? r.drop(' }, { file: C, from: ': text(MOST.letters)(v, at, r))),', to: ': text(MOST.chars)(v, at, r))),' }],
       expect: [TABLE],
     },
     {
@@ -225,6 +225,36 @@ export default {
       name: 'the words in front of a row do not count for the input that the row begins with',
       edits: [{ file: C, from: 'i ? all[i - 1] : before', to: 'all[i - 1]' }],
       expect: [/asks for a password or a code/],
+    },
+    {
+      id: 'SC38',
+      name: 'a name that stands in something unreadable is called missing everywhere else',
+      edits: [{ file: C, from: '    return this.words.has(name);', to: '    return this.words.has(name) && !name;' }],
+      expect: [/is not called missing elsewhere/],
+    },
+    {
+      id: 'SC39',
+      name: 'what cannot be read at all is taken for something that is not there',
+      edits: [{ file: C, from: 'doc.scenes.every((s) => s?.id !== undefined) && ', to: '' }],
+      expect: [/nothing that follows from it/],
+    },
+    {
+      id: 'SC40',
+      name: 'a step that is no step is passed over — what it may have done is called missing',
+      edits: [{ file: C, from: "      r.leave(at, undefined); // a text in the place of a step may have been meant as any of them\n", to: '' }],
+      expect: [/nothing that follows from it/],
+    },
+    {
+      id: 'SC41',
+      name: 'a document that is refused does not say what is still to be drawn',
+      edits: [{ file: C, from: '      missing = looksOf(d).filter(', to: '      if (!r.bad.length) missing = looksOf(d).filter(' }],
+      expect: [/the drawings nobody has made yet/],
+    },
+    {
+      id: 'SC42',
+      name: 'the words of a broken drawing excuse names in the story',
+      edits: [{ file: C, from: '  r.forget();\n', to: '' }],
+      expect: [/a broken drawing does not hide/],
     },
     {
       id: 'SC26',

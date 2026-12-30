@@ -44,7 +44,11 @@ function checkCaller(ws: string, agentId: string, extra: Extra, tool: string): T
   return null;
 }
 
-const refused = (r: Refusal): ToolResult => err(r.error, r.message, r.extra ? snakeKeys<Record<string, unknown>>(r.extra) : undefined);
+function refused(r: Refusal): ToolResult {
+  if (!r.extra) return err(r.error, r.message);
+  const { missingObjects = [], ...extra } = r.extra as { missingObjects?: string[] };
+  return err(r.error, r.message, { ...snakeKeys<Record<string, unknown>>(extra), ...some('missing_objects', missingObjects) });
+}
 
 // ─── what goes out ─────────────────────────────────────────────
 

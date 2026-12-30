@@ -66,13 +66,17 @@ test('② a refusal says where and why; put right, it goes through', async () =>
   doc.scenes[0].map[4] = '#.......#';
   (doc.scenes[1].rules![1].do[0] as Json).sing = 'a song';
   const no = await bad('create_scenario', { from_agent_id: ANN, name: 'mended', scenario: doc });
-  assert.deepEqual([no.error, no.problems], ['scenario_refused', ['scenes.beach.rules[1].do[0]: 모르는 칸 sing — 쓸 수 있는 것: give · count']]);
-  delete (doc.scenes[1].rules![1].do[0] as Json).sing;
-  assert.deepEqual((await bad('create_scenario', { from_agent_id: ANN, name: 'mended', scenario: doc })).problems, ['field: 5째 줄이 10칸이 아니라 9칸']);
+  assert.deepEqual([no.error, no.problems], ['scenario_refused', ['scenes.beach.rules[1].do[0]: 모르는 칸 sing — 쓸 수 있는 것: give · count', 'field: 5째 줄이 10칸이 아니라 9칸']]);
   assert.equal((await bad('get_scenario', { name: 'mended' })).error, 'scenario_not_found', 'something of it was saved');
+  // what is still to be drawn is told right away, and it is what is told once the scenario is saved
+  const drawn = [{ name: 'tree', how: 'pixels', palette: { a: '#114411' }, poses: { idle: [['a']] } }];
+  await good('put_scenario_objects', { from_agent_id: ANN, objects: drawn });
+  const again = await bad('create_scenario', { from_agent_id: ANN, name: 'mended', scenario: doc });
+  assert.ok(no.missing_objects.includes('tree') && !again.missing_objects.includes('tree'));
 
   const { facts } = await create('mended', { ...guideGame(), demo: ['touch shell', 'touch lamp'] }, { note: 'the first try' });
   assert.deepEqual([facts.version, facts.demo.ok, facts.demo.stopped], [1, false, '시연 2번째 줄 touch lamp: 그것이 지금 이 장면에 없다']);
+  assert.deepEqual(again.missing_objects, facts.missing_objects);
   const fixed = await good('update_scenario', { from_agent_id: BEN, name: 'mended', base_version: 1, set: { demo: guideGame().demo }, note: 'the whole way' });
   assert.deepEqual([fixed.facts.version, fixed.facts.demo.ok, fixed.facts.demo.hearts_left], [2, true, 2.5]);
 });
@@ -173,6 +177,8 @@ describe('④ an answer always fits', () => {
     for (let i = 0; i < 900; i++) doc.cast[`extra${i}`] = { look: `a_rather_long_name_of_a_drawing_that_nobody_has_made_${i}` };
     const { facts } = await create('crowd', doc);
     assert.ok(facts.missing_objects.length < 100 && facts.missing_objects_total > 900);
+    const no = await bad('create_scenario', { from_agent_id: ANN, name: 'crowd-2', scenario: { ...doc, title: 7 } });
+    assert.deepEqual([no.problems, no.missing_objects, no.missing_objects_total], [['title: 글이어야 한다'], facts.missing_objects, facts.missing_objects_total]);
     assert.ok((await good('get_scenario', { name: 'crowd', scene: 'field' })).texts[0].length > 500);
   });
 });

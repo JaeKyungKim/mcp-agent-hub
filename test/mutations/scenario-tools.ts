@@ -77,6 +77,18 @@ export default {
       expect: [/the document comes as it was written/],
     },
     {
+      id: 'T11',
+      name: 'a refusal keeps quiet about the objects nobody has drawn',
+      edits: [{ file: S, from: "if (bad.length) return refused('scenario_refused', told(bad), missingIn(used));", to: "if (bad.length) return refused('scenario_refused', told(bad));" }],
+      expect: [/② a refusal says/, /a thousand objects/],
+    },
+    {
+      id: 'T12',
+      name: 'a refusal lists every one of a thousand objects — and is too long to arrive',
+      edits: [{ file: T, from: "...some('missing_objects', missingObjects) });", to: '...{ missing_objects: missingObjects } });' }],
+      expect: [/a thousand objects/],
+    },
+    {
       id: 'R1',
       name: 'the hub puts a Z behind a time of day that an agent wrote',
       tests: REST,
