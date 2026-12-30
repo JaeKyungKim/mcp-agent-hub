@@ -82,6 +82,7 @@ export function PlayGame({ run, looks, calm, onScreen }: { run: GameRun; looks: 
   const { hero } = doc.cast;
   const id = hero.blade === undefined ? undefined : (hero.needs ?? hero.blade);
   const tool = id === undefined ? null : (doc.names?.[id] ?? id);
+  const keys = (doc.use ?? []).map((_, i) => i + 1).join(' · ');
   return (
     <Around
       row={<SceneRow doc={doc} looks={looks} now={st.scene} />}
@@ -102,8 +103,14 @@ export function PlayGame({ run, looks, calm, onScreen }: { run: GameRun; looks: 
         orders={doc.demo?.length ?? 0}
         how={
           <>
-            <span className="pointer-coarse:hidden">{L.keys(tool)}</span>
-            <span className="hidden pointer-coarse:inline">{L.fingers(tool)}</span>
+            <span className="pointer-coarse:hidden">
+              {L.keys(tool)}
+              {keys && ` ${L.keysToUse(keys)}`}
+            </span>
+            <span className="hidden pointer-coarse:inline">
+              {L.fingers(tool)}
+              {keys && ` ${L.fingersToUse}`}
+            </span>
           </>
         }
         onPick={() => box.current?.querySelector<HTMLElement>('[data-stage]')?.focus({ preventScroll: true })}

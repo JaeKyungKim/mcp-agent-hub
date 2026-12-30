@@ -1,8 +1,9 @@
-// A game being played on the Scenarios tab, without a page (../src/components/scenarios/gameRun.ts · gameKeys.ts) · mutations scenario-game.
+// A game being played on the Scenarios tab, without a page (../src/components/scenarios/gameRun.ts · gameKeys.ts · uses.ts) · mutations scenario-game.
 //   ① the demo a person watches is the one the hub played at saving, for every game of the trial and the one with the newer words
 //   ② a person takes over by pressing; what is held down is held down, and one press turns one page of speech
 //   ③ the clock: it stops while something is in front, never jumps after a pause, and starts over the same every time
 //   ④ which key presses belong to the game, and where a finger on the pad points to
+//   ⑤ what can be used: one press is one use, now or never, and its button says how often, how long and what is missing
 import { describe, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,6 +12,8 @@ import { countdowns, firstMoment, newGame, rehearsal, rehearse, type GameDoc, ty
 import { gameKey, keyOf, pointsTo } from '../src/components/scenarios/gameKeys';
 import { GameRun } from '../src/components/scenarios/gameRun';
 import { newSeed } from '../src/components/scenarios/run';
+import { usesOf, wordsOf } from '../src/components/scenarios/uses';
+import { setLang, t } from '../src/i18n';
 import { GAMES } from './scenario-kit';
 
 /** Time, chance and things to use, all in one story */
@@ -132,8 +135,8 @@ describe('② pressing', () => {
   });
 
   test('whoever takes the demo over has a game of their own: nothing comes true by itself any more, and chance begins anew', () => {
-    const doc = room([], { demo: ['miss', 'wait 9'] });
-    const ways: ((run: GameRun) => void)[] = [(run) => run.press('left'), (run) => run.setMode('play')];
+    const doc = room([], { demo: ['miss', 'wait 9'], use: [{ id: 'sing', label: 'Sing', do: [{ give: 'sword' }] }] });
+    const ways: ((run: GameRun) => void)[] = [(run) => run.press('left'), (run) => run.use('sing'), (run) => run.setMode('play')];
     for (const take of ways) {
       const seeds = [41, 42];
       const run = new GameRun(doc, 'demo', false, () => seeds.shift() ?? 0);
@@ -292,20 +295,23 @@ describe('③ the clock', () => {
     assert.equal(told, still + 1);
   });
 
-  test('seconds that are left are told once a second', () => {
-    const run = new GameRun(room([{ on: 'enter', do: [{ wait: 60, show: 'Until dawn', do: [] }] }]), 'play');
+  test('seconds that are left are told once a second: those of a clock and those of a button that rests', () => {
+    const run = new GameRun(room([{ on: 'enter', do: [{ wait: 60, show: 'Until dawn', do: [] }] }], { use: [{ id: 'bell', label: 'Ring', every: 20, do: [{ speed: 5 }] }] }), 'play');
     pass(run, 0.5);
     let told = 0;
     run.subscribe(() => told++);
     pass(run, 5);
     assert.equal(told, 5);
+    run.use('bell');
+    pass(run, 5);
+    assert.ok(told >= 15 && told <= 17, `${told}`);
   });
 });
 
 describe('④ keys and fingers', () => {
   /** An element that stands in the ones named */
   const inside = (...within: string[]) => ({ closest: (sel: string) => (sel.split(', ').some((s) => within.includes(s)) ? {} : null) }) as unknown as Element;
-  const press = (key: string, o: Partial<KeyboardEvent> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, isComposing: false, ...o });
+  const press = (key: string, o: Partial<KeyboardEvent> = {}) => ({ key, code: '', ctrlKey: false, metaKey: false, altKey: false, isComposing: false, ...o });
 
   test('arrows, space and Enter — while nothing else on the page wants them', () => {
     assert.deepEqual(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Enter', 'a', 'toString'].map((key) => keyOf({ key })), ['up', 'down', 'left', 'right', 'act', 'act', null, null]);
@@ -317,10 +323,150 @@ describe('④ keys and fingers', () => {
     for (const o of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { isComposing: true }]) assert.equal(gameKey(press('ArrowUp', o), stage, stage), null);
   });
 
+  test('1 · 2 · 3 as many as there are things to use: by the digit or by the place of its key, unless the number block is switched to arrows', () => {
+    const stage = inside();
+    const digit = (key: string, code: string, uses = 2) => gameKey(press(key, { code }), stage, stage, uses);
+    assert.deepEqual([digit('1', 'Digit1'), digit('2', 'Digit2'), digit('3', 'Digit3'), digit('3', 'Digit3', 3), digit('0', 'Digit0', 3)], [0, 1, null, 2, null]);
+    assert.equal(gameKey(press('1', { code: 'Digit1' }), stage, stage), null, 'nothing to use: the key stays with the page');
+    assert.deepEqual([digit('&', 'Digit1'), digit('Process', 'Digit2'), digit('2', 'Numpad2'), digit('Process', 'Numpad1')], [0, 1, 1, 0]);
+    assert.deepEqual([digit('End', 'Numpad1'), digit('ArrowDown', 'Numpad2'), digit('PageDown', 'Numpad3', 3)], [null, 'down', null]);
+    for (const at of ['input', 'select', 'textarea', 'button', '[role="dialog"]']) assert.equal(gameKey(press('1', { code: 'Digit1' }), inside(at), stage, 3), null, at);
+    assert.equal(gameKey(press('1', { code: 'Digit1', ctrlKey: true }), stage, stage, 3), null);
+  });
+
+  test('a button of the game that has the focus keeps what presses it; the arrows and digits stay with the game', () => {
+    const own = inside('button', '[data-use]');
+    assert.deepEqual([' ', 'Enter', 'ArrowUp', '1'].map((key) => gameKey(press(key), own, inside(), 3)), [null, null, 'up', 0]);
+  });
+
   test('a finger points to the nearer axis, and to nothing in the very middle', () => {
     assert.deepEqual(
       [pointsTo(30, 5, 10), pointsTo(-30, 5, 10), pointsTo(5, -30, 10), pointsTo(5, 30, 10), pointsTo(6, -6, 10)],
       ['right', 'left', 'up', 'down', null],
     );
+  });
+});
+
+describe('⑤ what can be used', () => {
+  const doc = room([{ on: 'touch lamp', once: false, do: [{ say: 'a lamp' }] }], {
+    names: { tea: 'Tea', dust: 'Stardust', sword: 'Sword' },
+    has: { sword: true, tea: 3, dust: 250_000 },
+    demo: ['wait 9'],
+    use: [
+      { id: 'tea', label: 'Drink tea', needs: { tea: 1 }, do: [{ heal: 1 }] },
+      { id: 'bell', label: 'Ring', needs: { sword: true }, every: 2, do: [{ strike: 1 }] },
+      { id: 'dust', label: 'Throw dust', needs: { dust: 1_000_000 }, do: [{ heal: 1 }] },
+    ],
+  });
+  const used = (run: GameRun) => ({ ...run.st.used });
+
+  test('one press is one use, and of two presses within one picture both count', () => {
+    const run = new GameRun(doc, 'play');
+    run.use('tea');
+    pass(run, 1);
+    assert.deepEqual([used(run), run.st.has.tea], [{ tea: 1 }, 2]);
+    run.use('tea');
+    run.use('bell');
+    pass(run, 0.1);
+    assert.deepEqual(used(run), { tea: 2, bell: 1 });
+  });
+
+  test('what cannot be used is not used later either: somebody speaks, the scene changes, it rests, something is missing, a window is in front', () => {
+    const run = new GameRun(doc, 'play', true);
+    run.press('right');
+    while (!run.st.say) run.advance(FRAME);
+    run.release('right');
+    run.use('tea');
+    pass(run, 0.5);
+    run.press('act');
+    pass(run, 0.5);
+    run.release('act');
+    assert.deepEqual([run.st.say, used(run)], [null, {}]);
+    run.st.move = { to: 'room', at: [4, 3], t: 0, secs: 0.45, how: 'fade' };
+    run.use('tea');
+    pass(run, 1);
+    assert.deepEqual([run.st.move, used(run)], [null, {}]);
+    run.use('bell');
+    pass(run, 0.5);
+    run.use('bell');
+    run.use('dust');
+    run.use('nothing');
+    pass(run, 3);
+    run.pause(true);
+    run.use('tea');
+    run.pause(false);
+    pass(run, 0.1);
+    assert.deepEqual(used(run), { bell: 1 });
+  });
+
+  test('a press on what cannot be used leaves the demo alone', () => {
+    const run = new GameRun(doc, 'demo');
+    pass(run, 0.1);
+    run.use('dust');
+    assert.deepEqual([run.mode, run.st.demo], ['demo', true]);
+    run.use('tea');
+    pass(run, 0.1);
+    assert.deepEqual([run.mode, used(run)], ['play', { tea: 1 }]);
+  });
+
+  test('its button: how often there is enough of everything, whole seconds, and faint while it cannot be used — but not because the scene changes', () => {
+    const st = newGame({ ...doc, has: { gold: 7, stone: 9, bell: false } });
+    const [u] = usesOf({ ...doc, use: [{ id: 'forge', label: 'Forge', needs: { gold: 3, stone: 1 }, do: [] }] }, st);
+    assert.deepEqual([u.times, u.ready, u.faint], [2, true, false]);
+    const now = (over: Partial<GameState>) => usesOf(doc, { ...newGame(doc), ...over }).map((x) => [x.times, x.rest, x.ready, x.faint]);
+    assert.deepEqual(now({}), [[3, 0, true, false], [null, 0, true, false], [0, 0, false, true]]);
+    assert.deepEqual(now({ rest: { bell: 1.2 } })[1], [null, 2, false, true]);
+    assert.deepEqual(now({ say: { text: 'a', t: 0 } })[0], [3, 0, false, true]);
+    assert.deepEqual(now({ over: { win: true, text: 'a', t: 0 } })[0], [3, 0, false, true]);
+    assert.deepEqual(now({ move: { to: 'room', at: [4, 3], t: 0, secs: 0.45, how: 'fade' } })[0], [3, 0, false, false]);
+    // a moment that was captured before there was anything to use
+    const before = newGame(doc);
+    for (const k of ['used', 'rest', 'waits'] as const) delete before[k];
+    assert.equal(usesOf(doc, before)[1].ready, true);
+  });
+
+  test('the words on it: how often, how long, what is missing — short where there is little room, all of it for whoever does not see it', async () => {
+    const of = (over: Partial<GameState>, more: Partial<GameDoc> = {}) => {
+      const d = { ...doc, ...more };
+      return usesOf(d, { ...newGame(d), ...over }).map((u) => wordsOf(d, u));
+    };
+    assert.deepEqual(of({}), [
+      { times: '×3', note: '', brief: '×3', all: 'Drink tea, 3번 쓸 수 있음' },
+      { times: '', note: '', brief: '', all: 'Ring' },
+      { times: '×0', note: 'Stardust ×100만 필요', brief: 'Stardust ×100만 필요', all: 'Throw dust, Stardust ×100만 필요' },
+    ]);
+    const [exact] = of({}, { use: [{ id: 'x', label: 'X', needs: { dust: 1_234_567, tea: 9 }, do: [] }] });
+    assert.equal(exact.note, 'Stardust ×1,234,567 · Tea ×9 필요', 'as much as it takes, and not a little less');
+    const has = { sword: false, tea: 1, dust: 0 };
+    assert.deepEqual(of({ has, rest: { tea: 0.4, bell: 1.5 } }).slice(0, 2), [
+      { times: '×1', note: '1초 뒤에 다시', brief: '×1 · 1초', all: 'Drink tea, 1번 쓸 수 있음, 1초 뒤에 다시' },
+      { times: '', note: '2초 뒤에 다시 · Sword 필요', brief: '2초', all: 'Ring, 2초 뒤에 다시, Sword 필요' },
+    ]);
+    await setLang('en');
+    try {
+      assert.deepEqual(of({ has: { ...has, tea: 1 }, rest: { bell: 1.5 } }), [
+        { times: '×1', note: '', brief: '×1', all: 'Drink tea, can be used 1 time' },
+        { times: '', note: 'again in 2 s · needs Sword', brief: '2 s', all: 'Ring, again in 2 s, needs Sword' },
+        { times: '×0', note: 'needs Stardust ×1M', brief: 'needs Stardust ×1M', all: 'Throw dust, needs Stardust ×1M' },
+      ]);
+      // `false`: it works only without that
+      const [u] = of({}, { use: [{ id: 'sneak', label: 'Sneak', needs: { sword: false, tea: 9, dust: 1 }, do: [] }] });
+      assert.equal(u.note, 'needs Tea ×9 · only without Sword');
+    } finally {
+      await setLang('ko');
+    }
+  });
+
+  test('a large count in a few letters, in the units of the language, and never more than there is', async () => {
+    const said = (n: number) => t().scenarios.play.times(n).slice(1);
+    const many = [0, 9_999, 10_000, 19_999, 200_000, 999_999, 1_000_000, 99_999_999, 129_999_999, 1_000_000_000];
+    assert.deepEqual(many.map(said), ['0', '9999', '1만', '1.9만', '20만', '99.9만', '100만', '9999만', '1.2억', '10억']);
+    await setLang('en');
+    try {
+      assert.deepEqual(many.map(said), ['0', '9999', '10K', '19.9K', '200K', '999K', '1M', '99.9M', '129M', '1B']);
+      assert.equal(said(1_299_999), '1.2M');
+    } finally {
+      await setLang('ko');
+    }
   });
 });

@@ -2,6 +2,7 @@
 // pressing, in the very same steps as when the hub played it at saving, so that a demo that came through there comes through here.
 import { countdowns, HZ, newGame, pilot, step, type GameDoc, type GameState, type Input, type Memory } from './engine';
 import { newSeed, Run, type Mode } from './run';
+import { usesOf } from './uses';
 
 /** act = swing the blade, turn a page of speech */
 export type Key = 'up' | 'down' | 'left' | 'right' | 'act';
@@ -30,6 +31,8 @@ export class GameRun extends Run {
   private fresh = false;
   /** the page of speech whose letters a press has brought out at once */
   private whole: GameState['say'] = null;
+  /** what has been pressed to be used: the next step takes it */
+  private readonly wanted: string[] = [];
   private rest = 0;
   private shown = '';
 
@@ -74,10 +77,18 @@ export class GameRun extends Run {
   release(key: Key): void {
     this.held.delete(key);
   }
+  /** A person presses the button of something in `use`, or its key. While it cannot be used — it rests, something is missing, somebody speaks, the
+   *  scene changes — nothing comes of that, not later either, and a demo goes on. */
+  use(id: string): void {
+    if (this.paused || !usesOf(this.doc, this.st).some((u) => u.id === id && u.ready)) return;
+    this.takeOver();
+    this.wanted.push(id);
+  }
   /** The keys of a window that lost the focus never come up */
   releaseAll(): void {
     this.held.clear();
     this.fresh = false;
+    this.wanted.length = 0;
   }
 
   restart(): void {
@@ -162,15 +173,15 @@ export class GameRun extends Run {
     }
     const hit = !say && (this.fresh || down('act'));
     if (hit) this.fresh = false;
-    return { dx: Number(down('right')) - Number(down('left')), dy: Number(down('down')) - Number(down('up')), hit, ok };
+    return { dx: Number(down('right')) - Number(down('left')), dy: Number(down('down')) - Number(down('up')), hit, ok, use: this.wanted.shift() };
   }
 
-  /** The panel beside the game shows a few things only; the page is told when one of them has changed, not sixty times a second. Seconds that are
-   *  left count as whole ones. */
+  /** The panel beside the game and the buttons under it show a few things only; the page is told when one of them has changed, not sixty times a
+   *  second. Seconds that are left count as whole ones. */
   private tellNews(): void {
     const { st } = this;
     const last = st.log.at(-1);
-    const seen = JSON.stringify([st.has, last?.note, countdowns(st)]);
+    const seen = JSON.stringify([st.has, last?.note, usesOf(this.doc, st), countdowns(st)]);
     const now = [st.scene, st.hero.hp, st.hero.max, seen, st.foes.length, last?.t, st.log.length, this.at, this.stuck?.[0], st.say?.text, st.say?.by, st.over?.win].join('|');
     if (now === this.shown) return;
     this.shown = now;

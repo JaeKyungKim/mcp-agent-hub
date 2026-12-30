@@ -2,13 +2,14 @@
 // for a screen reader — JSX, so outside the mutation runner; the playing itself is in scenario-game.test.ts and scenario-app.test.ts.
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { setLang } from '../src/i18n';
 import { lang } from '../src/i18n/state';
 import { AppRun } from '../src/components/scenarios/appRun';
-import { gameStatus, sceneOf } from '../src/components/scenarios/engine';
+import { gameStatus, sceneOf, type GameDoc } from '../src/components/scenarios/engine';
 import { GameRun } from '../src/components/scenarios/gameRun';
 import { Panel, type PanelProps } from '../src/components/scenarios/Panel';
 import type { Looks } from '../src/components/scenarios/looks';
@@ -89,6 +90,46 @@ describe('a running scenario without looking at it', () => {
     await setLang('en');
     assert.deepEqual(names(game(true)), ['Up', 'Left', 'Right', 'Down']);
     await setLang('ko');
+  });
+
+  const NIGHT = JSON.parse(readFileSync(new URL('../../test/fixtures/scenarios/words/night-meadow.json', import.meta.url), 'utf8')).scenario as GameDoc;
+  /** The buttons of the things to use as [name, off, what stands on it] — under the picture, and beside the pad */
+  const uses = (run: GameRun) => {
+    const h = renderToStaticMarkup(createElement(PlayGame, { run, looks, calm: true, onScreen: () => undefined }));
+    const groups = [...h.matchAll(/<div role="group" aria-label="(?:쓸 수 있는 것|Things to use)"[^>]*>(.*?<\/button>)<\/div>/g)].map((m) => m[1]);
+    const buttons = (g: string) => [...g.matchAll(/<button ([^>]*)>(.*?)<\/button>/g)].map((m) => [/aria-label="([^"]*)"/.exec(m[1])?.[1], /aria-disabled="([^"]*)"/.exec(m[1])?.[1], m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()]);
+    return { h, groups, row: buttons(groups[0] ?? ''), pad: buttons(groups[1] ?? '') };
+  };
+
+  test('what the hero can use: under the picture with its key, on a phone beside the pad — named, with what is missing, and never `disabled`', () => {
+    const run = new GameRun(NIGHT, 'play', true);
+    run.st.has.tea = 2;
+    const { h, groups, row, pad } = uses(run);
+    assert.equal(groups.length, 2);
+    assert.deepEqual(row, [
+      ['별차 마시기, 2번 쓸 수 있음', 'false', '1 별차 마시기 ×2'],
+      ['종 울리기, 종 필요', 'true', '2 종 울리기 종 필요'],
+      ['별가루 뿌리기, 별가루 ×100만 필요', 'true', '3 별가루 뿌리기 별가루 ×100만 필요 ×0'],
+    ]);
+    assert.deepEqual(pad.map(([name, off, on]) => [name === row[0][0], off, on]), [[true, 'false', '별차 마시기 ×2'], [false, 'true', '종 울리기 종 필요'], [false, 'true', '별가루 뿌리기 별가루 ×100만 필요']]);
+    assert.ok(groups.every((g) => !/ disabled(?:=|\s|>)/.test(g)), 'a button that is `disabled` loses the focus');
+    assert.match(h, /그림 아래 단추는 1 · 2 · 3 키로도 누릅니다\..*가운데 단추는 적힌 일을 합니다\./);
+    run.st.rest = { bell: 0.6 };
+    assert.deepEqual(uses(run).row[1], ['종 울리기, 1초 뒤에 다시, 종 필요', 'true', '2 종 울리기 1초 뒤에 다시 · 종 필요']);
+  });
+
+  test('in English too, and a game with nothing to use says nothing of it', async () => {
+    const quiet = game(false);
+    assert.ok(!/쓸 수 있는 것|가운데 단추|1 · 2|data-use/.test(quiet));
+    await setLang('en');
+    try {
+      const { h, row } = uses(new GameRun({ ...NIGHT, names: { bell: 'Bell', dust: 'Stardust', tea: 'Star tea' }, use: NIGHT.use!.slice(1).map((u) => ({ ...u, label: u.id })) }, 'play', true));
+      assert.deepEqual(row.map((x) => x[2]), ['1 bell needs Bell', '2 dust needs Stardust ×1M ×0']);
+      assert.match(h, /Use what is under the picture with 1 · 2\./);
+      assert.doesNotMatch(/<p id="scenario-how".*?<\/p>/.exec(h)![0] + JSON.stringify(row), /[가-힣]/);
+    } finally {
+      await setLang('ko');
+    }
   });
 
   test('how it is played, then what the demo came to, in the same place — an order that cannot be carried out says why', () => {

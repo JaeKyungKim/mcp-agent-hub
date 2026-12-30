@@ -1,4 +1,6 @@
 // 한국어 사전 — Scenarios 탭(components/scenarios/*) · 시나리오 안의 글은 에이전트가 쓴 것이라 여기 없다
+import { inUnits } from '../units';
+
 export const scenarios = {
   title: '시나리오',
   loading: '불러오는 중…',
@@ -106,6 +108,17 @@ export const scenarios = {
     go: { up: '위로', down: '아래로', left: '왼쪽으로', right: '오른쪽으로' },
     act: '확인',
     next: '다음',
+    /** the things to use: buttons under the picture, on a phone beside the pad · keys = "1 · 2 · 3" */
+    uses: '쓸 수 있는 것',
+    keysToUse: (keys: string) => `그림 아래 단추는 ${keys} 키로도 누릅니다.`,
+    fingersToUse: '가운데 단추는 적힌 일을 합니다.',
+    /** how many there are, how often something can be used */
+    times: (n: number) => `×${inUnits(n, [1e8, '억'], [1e4, '만'])}`,
+    usable: (n: number) => `${n}번 쓸 수 있음`,
+    /** why it cannot be used now: it rests · something is missing (what = "종" · "별가루 ×100만") · something is carried that must not be */
+    restsFor: (n: number) => `${n}초 뒤에 다시`,
+    needs: (what: string) => `${what} 필요`,
+    without: (what: string) => `${what} 없을 때만`,
   },
   /** 캡처 창 — 저장하기 전에 무엇이 담기는지 */
   capture: {

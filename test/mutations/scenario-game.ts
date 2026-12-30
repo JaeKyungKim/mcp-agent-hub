@@ -1,6 +1,6 @@
 // Playing and drawing a game on the Scenarios tab — the demo a person watches is the one the hub played, whoever takes it over has a game of their
-// own, a press is one press, the clock stands still behind a window and never jumps, less motion is less motion, and nothing is left of a game that
-// was closed.
+// own, a press is one press and a use one use, the clock stands still behind a window and never jumps, less motion is less
+// motion, and nothing is left of a game that was closed.
 import type { MutationBundle } from './types';
 
 const R = 'hub-ui/src/components/scenarios/gameRun.ts';
@@ -9,11 +9,13 @@ const S = 'hub-ui/src/components/scenarios/gameStage.ts';
 const P = 'hub-ui/src/components/scenarios/placing.ts';
 const L = 'hub-ui/src/components/scenarios/looks.ts';
 const RUN = 'hub-ui/src/components/scenarios/run.ts';
+const U = 'hub-ui/src/components/scenarios/uses.ts';
+const N = 'hub-ui/src/i18n/units.ts';
 const GAME = ['hub-ui/test/scenario-game.test.ts'];
 const STAGE = ['hub-ui/test/scenario-stage.test.ts'];
 
 export default {
-  about: 'Scenarios tab — a game being played and drawn: demo, chance, keys, clock, less motion, the bar, speech, leaving',
+  about: 'Scenarios tab — a game being played and drawn: demo, chance, keys, things to use, clock, less motion, the bar, speech, leaving',
   tests: GAME,
   mutations: [
     {
@@ -92,7 +94,7 @@ export default {
     {
       id: 'SG12',
       name: 'the game takes the space bar from a button',
-      edits: [{ file: K, from: '  if (at !== null && at !== stage && at.closest(TAKEN) !== null) return null;\n', to: '' }],
+      edits: [{ file: K, from: '  if (at !== null && at !== stage && !own && at.closest(TAKEN) !== null) return null;\n', to: '' }],
       expect: [/while nothing else on the page wants them/],
     },
     {
@@ -219,6 +221,66 @@ export default {
       name: 'nobody hears that the demo is over, or why it stopped, while something is put off',
       edits: [{ file: R, from: '        this.tellNews();\n        break;\n', to: '        break;\n' }],
       expect: [/nothing that was put off comes by itself/],
+    },
+    {
+      id: 'SG32',
+      name: 'one press uses a thing again and again',
+      edits: [{ file: R, from: 'use: this.wanted.shift()', to: 'use: this.wanted[0]' }],
+      expect: [/one press is one use/],
+    },
+    {
+      id: 'SG33',
+      name: 'a press on what cannot be used takes the demo over',
+      edits: [{ file: R, from: 'u.id === id && u.ready', to: 'u.id === id' }],
+      expect: [/leaves the demo alone/],
+    },
+    {
+      id: 'SG34',
+      name: 'the page does not hear of the seconds that are left',
+      edits: [{ file: R, from: ', usesOf(this.doc, st), countdowns(st)]', to: ']' }],
+      expect: [/told once a second/],
+    },
+    {
+      id: 'SG35',
+      name: 'a button that rests is drawn again sixty times a second',
+      edits: [{ file: U, from: 'rest: Math.ceil(u.rest)', to: 'rest: u.rest' }],
+      expect: [/told once a second/],
+    },
+    {
+      id: 'SG36',
+      name: 'a digit works only where it is typed without Shift and without Korean',
+      edits: [{ file: K, from: /return key === 'End' .*;/, to: 'return code === key ? 1 : 0;' }],
+      expect: [/by the digit or by the place of its key/],
+    },
+    {
+      id: 'SG37',
+      name: 'the game takes digits it has no use for',
+      edits: [{ file: K, from: 'n > 0 && n <= uses', to: 'n > 0 && uses >= 0' }],
+      expect: [/as many as there are things to use/],
+    },
+    {
+      id: 'SG38',
+      name: 'Enter on a button of the game goes to the game',
+      edits: [{ file: K, from: "own && key === 'act' ? null : key", to: 'key' }],
+      expect: [/keeps what presses it/],
+    },
+    {
+      id: 'SG39',
+      name: 'a button promises more uses than there is enough for',
+      edits: [{ file: U, from: 'Math.min(...enough)', to: 'Math.max(...enough)' }],
+      expect: [/how often there is enough of everything/],
+    },
+    {
+      id: 'SG40',
+      name: 'whoever does not see the button is not told what is missing',
+      edits: [{ file: U, from: "L.usable(u.times) : '', rests, why)", to: "L.usable(u.times) : '', rests)" }],
+      expect: [/all of it for whoever does not see it/],
+    },
+    {
+      id: 'SG41',
+      name: 'a large count is rounded up',
+      edits: [{ file: N, from: 'Math.floor(n / (size / 10))', to: 'Math.round(n / (size / 10))' }],
+      expect: [/never more than there is/],
     },
   ],
 } satisfies MutationBundle;

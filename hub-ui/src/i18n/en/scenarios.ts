@@ -1,5 +1,6 @@
 // English dictionary — the Scenarios tab (components/scenarios/*)
 import type { Dict } from '..';
+import { inUnits } from '../units';
 import { pl } from './plural';
 
 export const scenarios: Dict['scenarios'] = {
@@ -101,6 +102,14 @@ export const scenarios: Dict['scenarios'] = {
     go: { up: 'Up', down: 'Down', left: 'Left', right: 'Right' },
     act: 'OK',
     next: 'Next',
+    uses: 'Things to use',
+    keysToUse: (keys) => `Use what is under the picture with ${keys}.`,
+    fingersToUse: 'What you can use is in the middle.',
+    times: (n) => `×${inUnits(n, [1e9, 'B'], [1e6, 'M'], [1e3, 'K'])}`,
+    usable: (n) => `can be used ${n} ${pl(n, 'time', 'times')}`,
+    restsFor: (n) => `again in ${n} s`,
+    needs: (what) => `needs ${what}`,
+    without: (what) => `only without ${what}`,
   },
   capture: {
     title: 'Capture',
