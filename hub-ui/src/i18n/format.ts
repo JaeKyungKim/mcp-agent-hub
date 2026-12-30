@@ -39,3 +39,9 @@ export function fmtTime(x: When): string {
 export function fmtNum(n: number): string {
   return n.toLocaleString(formatLocale());
 }
+
+/** The order of titles in the language of the page. Numbers count as numbers: part 2 of a story comes before part 10. */
+export function byTitle<T extends { title: string }>(): (a: T, b: T) => number {
+  const { compare } = new Intl.Collator(formatLocale(), { numeric: true });
+  return (a, b) => compare(a.title, b.title);
+}

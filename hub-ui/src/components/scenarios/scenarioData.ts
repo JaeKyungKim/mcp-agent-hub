@@ -1,11 +1,10 @@
-// What the Scenarios tab asks the hub (wire.ts). The list and the open scenario follow the change events (usePolledResource); the documents that
-// the pictures of the list are drawn from are read once — a version never changes.
+// What the Scenarios tab asks the hub (wire.ts). The list (useHubScenarios.ts) and the open scenario follow the change events (usePolledResource);
+// the documents that the pictures of the list are drawn from are read once — a version never changes.
 import axios from 'axios';
 import { imageUrl } from '../kanban/kanbanView';
 import type { CaptureReply, CaptureRequest, ScenarioCard, ScenarioDetail } from './wire';
 
 const base = (workspace: string) => `/api/workspaces/${encodeURIComponent(workspace)}/scenarios`;
-export const listUrl = (workspace: string, archived: boolean): string => `${base(workspace)}${archived ? '?archived=1' : ''}`;
 export const scenarioUrl = (workspace: string, name: string, version: number | null): string => `${base(workspace)}/${name}${version === null ? '' : `?version=${version}`}`;
 /** The address of an uploaded PNG in the hub's image store */
 export const hubSheet = imageUrl;

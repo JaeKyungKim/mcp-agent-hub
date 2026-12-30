@@ -1,6 +1,7 @@
 // What the hub and the dashboard tell each other about scenarios (REST). The routes answer with these types and the pages read them,
 // so a change here is a change for both sides.
 //
+//   GET  /scenarios[?archived=1]                          → HubScenarios      every workspace in one list — what the tab and the picker read
 //   GET  /workspaces/:ws/scenarios[?archived=1]           → ScenarioList      archived=1 adds the archived ones, after the others
 //   GET  /workspaces/:ws/scenarios/:name[?version=<n>]    → ScenarioDetail    the newest version unless one is asked for
 //   POST /workspaces/:ws/scenarios/:name/archive          { archived: boolean } → { scenario: ScenarioCard }
@@ -49,6 +50,16 @@ export interface ScenarioList {
   scenarios: ScenarioCard[];
   /** how many are archived, whether or not they are in the list */
   archived: number;
+}
+
+/** A line of the list of every workspace: a name is unique only in its own */
+export interface HubScenarioCard extends ScenarioCard {
+  workspace: string;
+}
+
+/** The same list for the whole hub: in the same order, whatever the workspace */
+export interface HubScenarios extends ScenarioList {
+  scenarios: HubScenarioCard[];
 }
 
 /** A line of the version list */

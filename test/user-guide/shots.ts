@@ -216,6 +216,26 @@ function checkoutScreen(s: { head: string; line: string; hint: string; button: s
     .toBuffer();
 }
 
+/** A small app that the help site's agent wrote as a scenario — the list of scenarios groups two workspaces with it. */
+function refundApp(s: (typeof SAMPLE)['ko']['refund']): Record<string, unknown> {
+  const order = ([what, when]: string[], i: number) => ({
+    id: `order-${i + 1}`,
+    row: [{ col: [{ text: what, bold: true, tone: 'strong' }, { text: when, size: 's', tone: 'muted' }], grow: 1, gap: 4 }, { tag: s.state }],
+    align: 'middle', pad: 16, fill: 'surface', line: true, round: 8, tap: [{ go: 'why' }],
+  });
+  const screen = (id: string, name: string, col: unknown[]) => ({ id, name, body: { col, gap: 14, pad: 20 } });
+  return {
+    kind: 'app', title: s.title, about: s.about, device: 'phone', data: { why: '', sent: false }, start: 'pick',
+    screens: [
+      screen('pick', s.places[0], [{ text: s.head, size: 'xl', bold: true, tone: 'strong' }, { text: s.pick, tone: 'secondary' }, ...s.orders.map(order)]),
+      screen('why', s.places[1], [{ text: s.ask, size: 'l', bold: true, tone: 'strong' }, { id: 'reason', input: s.hint, value: '{why}' }, { id: 'send', button: s.send, look: 'main', dim: { why: '' }, tap: [{ set: { sent: true } }, { go: 'done' }] }]),
+      screen('done', s.places[2], [{ icon: 'check' }, { text: s.done, size: 'l', bold: true, tone: 'good' }, { text: s.next, tone: 'secondary' }]),
+    ],
+    goal: { sent: true },
+    demo: ['tap order-1', `type reason ${s.why}`, 'tap send'],
+  };
+}
+
 /** A daily report of the API agent, in the look a daily gets by itself. Returns its id. */
 async function registerDaily(api: Agent, lang: Lang): Promise<number> {
   const D = SAMPLE[lang].report.daily;
@@ -257,6 +277,8 @@ async function seed(lang: Lang, bearer: string): Promise<number> {
   await api.call('send_message', { workspace: WS, from_agent_id: A, targets: [B, C], type: 'notify', content: S.msg.n2 });
   await qa.call('send_message', { workspace: WS, from_agent_id: C, targets: [A], type: 'question', content: S.msg.q2 });
   await doc.call('send_direct_message', { from_agent_id: doc.id, targets: [A], type: 'question', content: S.msg.dm });
+  // the only scenario that is there from the start: no picture but the list of scenarios shows it (scenarios() below adds the others)
+  await doc.call('create_scenario', { workspace: 'help-site', from_agent_id: doc.id, name: 'refund', scenario: refundApp(S.refund) });
 
   await api.call('set_context', { workspace: WS, key: 'api/orders-paging', owner_id: A, summary: S.context.paging, value: JSON.stringify({ style: 'cursor', limit_max: 100, next: 'next_cursor' }) });
   await api.call('set_context', { workspace: WS, key: 'env/staging', owner_id: A, summary: S.context.staging, value: JSON.stringify({ url: 'https://staging.example.com', deploy: '15:00' }) });
@@ -597,7 +619,7 @@ async function exchange(t: Tab, s: { clientId: string; verifier: string }, ip: s
 
 // ── scenarios ───────────────────────────────────────────────────
 /** The two samples of the dashboard, saved by two agents of the team the way any agent saves a scenario — so the pictures show stored ones,
- *  in the language of the guide. Then the list, the game, its map, the app and a capture. */
+ *  in the language of the guide. Then the list, with the one of the help site below them, the game, its map, the app and a capture. */
 async function scenarios(cdp: Cdp, B: Tab, lang: Lang, api: Agent, web: Agent): Promise<void> {
   const samples = join(REPO, 'src', 'scenarios', 'samples');
   const read = (f: string) => JSON.parse(readFileSync(join(samples, f), 'utf8'));
@@ -627,7 +649,8 @@ async function scenarios(cdp: Cdp, B: Tab, lang: Lang, api: Agent, web: Agent): 
     await sleep(1500);
   };
   await open('', game.scenario.title);
-  await B.shot('scenarios', { height: 560 });
+  await B.waitText(SAMPLE[lang].refund.title);
+  await B.shot('scenarios', { height: 840 });
 
   await open(`/first-quest?ws=${WS}&way=map`, game.scenario.scenes[7].name);
   await B.shot('scenarios-map', { width: 1440, full: 1400, height: 760 });

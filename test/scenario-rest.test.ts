@@ -5,15 +5,19 @@
 //   ③ a person archives and takes out again — and no address writes a scenario
 //   ④ a refusal is { error, message } with its status, in the language of the page
 //   ⑤ who put each object there and where the drawing comes from, as of that version
+//   ⑥ every workspace in one list, each scenario with the name of its own — for whoever is signed in on the dashboard, and nobody else
 import './setup-testdb';
-import { test, before, after } from 'node:test';
+import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { FastifyInstance } from 'fastify';
 import { buildApiApp } from '../src/api/index';
 import { REST_ACCESS } from '../src/auth/access';
+import { createDeviceToken } from '../src/auth/oauth/devices';
+import { createOrResetOwner, newUserId } from '../src/auth/users';
+import { createSession, revokeSession, SESSION_COOKIE } from '../src/auth/web-session';
 import { sqlite } from '../src/db';
 import * as S from '../src/scenarios/store';
-import type { ScenarioDetail, ScenarioList } from '../src/scenarios/wire';
+import type { HubScenarios, ScenarioDetail, ScenarioList } from '../src/scenarios/wire';
 import { guideApp, sample } from './scenario-kit';
 
 const WS = 'rs';
@@ -139,4 +143,81 @@ test('⑤ who put each object there, and where the drawing comes from — as of 
   const { origins } = await version(scenario.version);
   assert.deepEqual([origins[missing.name], origins[redrawn.name], origins[kept.name]], [{ agent: 'rs-p-ben', source }, { agent: 'rs-p-ben', source }, { agent: ANN, source: null }]);
   assert.deepEqual(await version(1), first, 'an earlier version tells who drew it now');
+});
+
+describe('⑥ every workspace in one list', () => {
+  const FAR = 'rs-far';
+  const hub = async (q = '', headers: Record<string, string> = {}) => app.inject({ method: 'GET', url: `/scenarios${q}`, headers });
+  const lines = async (q = '') => (await hub(q)).json<HubScenarios>().scenarios.map((s) => `${s.workspace}/${s.name}`);
+
+  before(async () => {
+    sqlite.prepare('INSERT INTO workspaces (id, name) VALUES (?, ?)').run(FAR, FAR);
+    // whichever of the tests above have run: the station is the last one saved in its workspace
+    const at = S.findVersion(WS, 'station');
+    assert.ok(at.ok);
+    await saved(S.updateScenario({ ws: WS, name: 'station', agent: ANN, base: at.newest, change: { set: { title: 'Last of all' } } }));
+    // the same name as in the other workspace: two scenarios that have nothing to do with each other
+    const doc = guideApp();
+    await saved(S.createScenario({ ws: FAR, name: 'bread', agent: 'rs-far-p-cy', doc: { ...doc, title: 'Far bread', about: CLOCK } }));
+    await saved(S.createScenario({ ws: FAR, name: 'put-away', agent: 'rs-far-p-cy', doc }));
+    assert.equal((await app.inject({ method: 'POST', url: `/workspaces/${FAR}/scenarios/put-away/archive`, payload: { archived: true } })).statusCode, 200);
+  });
+
+  test('all of them, whatever their workspace, the last one saved first — each as in the list of its own', async () => {
+    assert.deepEqual(await lines(), ['rs-far/bread', 'rs/station', 'rs/bread']);
+    const all = (await hub()).json<HubScenarios>();
+    assert.deepEqual([all.archived, all.scenarios[0].about], [1, CLOCK], 'the words of a scenario were changed on their way to the page');
+    for (const ws of [WS, FAR]) {
+      const own = (await app.inject({ method: 'GET', url: `/workspaces/${ws}/scenarios` })).json<ScenarioList>().scenarios;
+      assert.deepEqual(all.scenarios.filter((s) => s.workspace === ws), own.map((s) => ({ workspace: ws, ...s })));
+    }
+  });
+
+  test('the archived ones come last, and only when they are asked for', async () => {
+    assert.deepEqual(await lines('?archived=1'), ['rs-far/bread', 'rs/station', 'rs/bread', 'rs-far/put-away']);
+    await post('/bread/archive', { archived: true });
+    assert.deepEqual([await lines(), await lines('?archived=true')], [['rs-far/bread', 'rs/station'], ['rs-far/bread', 'rs/station', 'rs/bread', 'rs-far/put-away']], 'the last one put away before the others');
+    await post('/bread/archive', { archived: false });
+  });
+
+  test('a page that has it already gets no body — until something is saved or put away, in any workspace', async () => {
+    const tagOf = async (q: string) => String((await hub(q)).headers.etag);
+    const [used, all] = [await tagOf(''), await tagOf('?archived=1')];
+    assert.notEqual(used, all);
+    for (const [q, tag] of [['', used], ['?archived=1', all]]) {
+      const again = await hub(q, { 'if-none-match': tag });
+      assert.deepEqual([again.statusCode, again.body], [304, ''], q);
+    }
+    await saved(S.updateScenario({ ws: FAR, name: 'bread', agent: 'rs-far-p-cy', base: 1, change: { set: { title: 'Fresh' } } }));
+    const next = await hub('', { 'if-none-match': used });
+    assert.deepEqual([next.statusCode, next.json<HubScenarios>().scenarios[0].title], [200, 'Fresh']);
+    const tag = String(next.headers.etag);
+    await post('/station/archive', { archived: true });
+    assert.equal((await hub('', { 'if-none-match': tag })).statusCode, 200);
+    await post('/station/archive', { archived: false });
+  });
+
+  test('without signing in it is closed, and what somebody else has does not open it: a made-up or ended session, the token of an agent', async () => {
+    const gated = await buildApiApp({ loginMode: 'session', hostPolicy: null });
+    try {
+      const LAN = '192.168.1.110';
+      const userId = newUserId();
+      createOrResetOwner({ id: userId, login: 'owner', passwordHash: 'h', totpBox: 'b', totpStep: 0 });
+      const session = createSession(userId, LAN, 'ua');
+      const ended = createSession(userId, LAN, 'ua');
+      assert.ok(revokeSession(ended.id, 'test'));
+      const token = createDeviceToken({ userId, name: 'build', boundIp: LAN }).token;
+      const ask = (headers: Record<string, string>) => gated.inject({ method: 'GET', url: '/scenarios?archived=1', remoteAddress: LAN, headers });
+      const cookie = (t: string) => ({ cookie: `${SESSION_COOKIE}=${t}` });
+      const strangers: [string, Record<string, string>][] = [['nobody', {}], ['a made-up session', cookie('x'.repeat(session.token.length))], ['an ended session', cookie(ended.token)], ['an agent', { authorization: `Bearer ${token}` }]];
+      for (const [who, headers] of strangers) {
+        const r = await ask(headers);
+        assert.deepEqual([r.statusCode, r.json().error, r.headers.etag], [401, 'login_required', undefined], who);
+      }
+      const mine = await ask(cookie(session.token));
+      assert.deepEqual([mine.statusCode, mine.json<HubScenarios>().scenarios.length], [200, 4]);
+    } finally {
+      await gated.close();
+    }
+  });
 });

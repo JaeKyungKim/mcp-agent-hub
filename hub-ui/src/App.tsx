@@ -46,6 +46,7 @@ import { useKanbanReview } from './components/kanban/useKanbanReview';
 import { useHubBoards } from './components/kanban/useHubBoards';
 // Scenarios tab — only the door is here, the page is downloaded when it is opened
 import ScenariosTab from './components/scenarios/ScenariosTab';
+import { useHubScenarios } from './components/scenarios/useHubScenarios';
 import { WorkspacePicker, type PickerChoice } from './nav/WorkspacePicker';
 import { hashForTab } from './nav/menu';
 import NewsPage from './news/NewsPage';
@@ -63,6 +64,7 @@ export default function App() {
     setWorkspaces, setSelectedWorkspace,
     sseStatus, setSseStatus,
     kanbanAll, setKanbanAll,
+    scenariosAll, setScenariosAll,
   } = useHubStore();
 
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +78,8 @@ export default function App() {
   useKanbanReview(selectedWorkspace);
   // 모든 워크스페이스의 보드(칸반 탭에서만) — 고르기 창의 보드 수 · 결정 대기 수와 보드 목록이 같이 쓴다(칸반 기획 4판 M5 · M10)
   const hubBoards = useHubBoards(tab === 'kanban');
+  // the scenarios of every workspace, the same way: the picker counts them, the Scenarios tab lists them
+  const hubScenarios = useHubScenarios(tab === 'scenarios');
   const auth = useAuth();
   // 브랜드 배너 — 노출 방식(결정 ①) · Flow 탭만 · 접기 상태(frame/frameOptions.ts)
   const banner = useBrandBanner(tab);
@@ -178,6 +182,18 @@ export default function App() {
     document.title = pageTitle(tab);
   }, [tab]);
 
+  // A person picks a workspace — in the picker of the top bar, or by the head of a group in the list of scenarios · null = every one
+  const chooseWorkspace = (choice: PickerChoice) => {
+    if (tab === 'kanban' || tab === 'scenarios') {
+      // back to the list: an open board or scenario is of one workspace · "every workspace" leaves the picked one as it is, Flow uses it
+      (tab === 'kanban' ? setKanbanAll : setScenariosAll)(choice === null);
+      if (window.location.hash !== hashForTab(tab)) window.location.hash = hashForTab(tab);
+    }
+    if (choice === null) return;
+    saveLastWorkspace(choice); // 사용자가 고를 때만 기억한다(자동으로 고른 것은 안 쓴다)
+    setSelectedWorkspace(choice);
+  };
+
   // 계정 메뉴 — 넓은 화면 = 위 막대 오른쪽 · 폰 = 더보기 안
   const account = <AccountMenu onOpenDevices={() => setTab('devices')} />;
   const L = t().app;
@@ -187,7 +203,7 @@ export default function App() {
   const screens: Record<Tab, () => ReactNode> = {
     flow: () => <MainPage workspace={selectedWorkspace} data={main} sseStatus={sseStatus} onDate={setMainDate} onOpenTab={(t) => setTab(t)} />,
     kanban: () => <Screen><KanbanPage workspace={selectedWorkspace} all={kanbanAll} hub={hubBoards.data} hubError={hubBoards.error} onBoardsChanged={hubBoards.reload} /></Screen>,
-    scenarios: () => <Screen><ScenariosTab workspace={selectedWorkspace} none={rest === 'ok' && workspaces.length === 0} /></Screen>,
+    scenarios: () => <Screen><ScenariosTab workspace={selectedWorkspace} all={scenariosAll} hub={hubScenarios.data} hubError={hubScenarios.error} none={rest === 'ok' && workspaces.length === 0} onWorkspace={chooseWorkspace} /></Screen>,
     explorer: () => <Screen><ExplorerPage /></Screen>,
     reports: () => <Screen><ReportsPage /></Screen>,
     files: () => <Screen><FilesPage /></Screen>,
@@ -213,23 +229,13 @@ export default function App() {
         scope={
           tab === 'flow' || tab === 'kanban' || tab === 'scenarios' ? (
             <WorkspacePicker
-              mode={tab === 'kanban' ? 'kanban' : 'flow'}
+              mode={tab}
               value={selectedWorkspace}
-              all={kanbanAll}
+              all={tab === 'scenarios' ? scenariosAll : kanbanAll}
               workspaces={workspaces}
               boards={hubBoards.data?.boards ?? null}
-              onPick={(choice: PickerChoice) => {
-                if (tab === 'kanban') {
-                  // 칸반 = 보드 목록으로 돌아간다 · "전체 워크스페이스"는 고른 워크스페이스를 그대로 둔다(Flow 가 쓴다)
-                  setKanbanAll(choice === null);
-                  if (window.location.hash !== hashForTab('kanban')) window.location.hash = hashForTab('kanban');
-                }
-                // a scenario is of one workspace — another workspace means its list
-                if (tab === 'scenarios' && window.location.hash !== hashForTab('scenarios')) window.location.hash = hashForTab('scenarios');
-                if (choice === null) return;
-                saveLastWorkspace(choice); // 사용자가 고를 때만 기억한다(자동으로 고른 것은 안 쓴다)
-                setSelectedWorkspace(choice);
-              }}
+              scenarios={hubScenarios.data?.scenarios ?? null}
+              onPick={chooseWorkspace}
             />
           ) : undefined
         }

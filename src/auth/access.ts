@@ -245,6 +245,7 @@ export const REST_ACCESS: Readonly<Record<string, Access>> = {
   'POST /workspaces/:ws/kanban/boards/:board/archive': { ...ms, note: 'read only from then on · no card may be left in doing or review' },
   'POST /workspaces/:ws/kanban/boards/:board/unarchive': { ...ms, note: 'a person only' },
   // Scenarios — agents write them with their tools, a person runs and archives them
+  'GET /scenarios': { ...ms, note: 'every workspace — the picker counts and the list of the Scenarios tab · agents list one workspace, with their tools' },
   'GET /workspaces/:ws/scenarios': ms,
   'GET /workspaces/:ws/scenarios/:name': { ...ms, note: 'one version with its objects — all it takes to run it' },
   'POST /workspaces/:ws/scenarios/:name/archive': { ...ms, note: 'put away or taken out again — nothing is deleted' },

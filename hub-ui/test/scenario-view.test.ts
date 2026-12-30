@@ -2,14 +2,18 @@
 //   ① addresses: the list, one scenario, its workspace, version and way — there and back; an address that names nothing is the list
 //   ② the words of a list line: the kind, how the demo went, in both languages · the lines of the objects
 //   ③ the scene that stands for a whole game
+//   ④ the list: the workspaces and their scenarios in order, what a search and a kind leave, the numbers in titles, the archived ones apart
+//   ⑤ the page keeps the list while a scenario is open (from its source: effects do not run here)
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { setLang } from '../src/i18n';
 import { tabFromHash } from '../src/nav/menu';
-import { demoText, hashForScenario, kindText, liveliest, objectLines, placeName, ratioOf, scenarioFromHash, type Route } from '../src/components/scenarios/scenarioView';
+import { demoText, hashForScenario, kindText, LIST_VIEW, liveliest, objectLines, placeName, ratioOf, scenarioFromHash, scenarioListing, type ListView, type Route } from '../src/components/scenarios/scenarioView';
 import type { GameDoc, LookObject } from '../src/components/scenarios/engine';
-import { APPS, GAMES, TWELVE } from './scenario-kit';
+import type { HubScenarioCard } from '../src/components/scenarios/wire';
+import { APPS, AT, GAMES, line, TWELVE } from './scenario-kit';
 
 after(() => setLang('ko'));
 
@@ -105,4 +109,63 @@ test('③ the scene that stands for a game — where the most is going on: an en
   assert.equal(liveliest(doc([scene('boxes', ['box', 'box', 'box']), scene('crabs', ['crab', 'crab'])])), 'crabs');
   assert.equal(liveliest(doc([scene('crabs', ['crab', 'crab', 'crab']), scene('lair', ['dragon'])])), 'lair');
   assert.equal(liveliest(doc([scene('a', []), scene('b', [])])), 'a');
+});
+
+describe('④ the list', () => {
+  const [game, app] = [GAMES[0], APPS[0]];
+  const card = (workspace: string, name: string, over: Partial<HubScenarioCard> = {}) => line(over.kind === 'app' ? app : game, { workspace, name, title: name, agent: 'nobody', ...over });
+  /** As the hub sends them: the last one saved first, the archived ones at the end */
+  const HUB = [
+    card('beta', 'dream', { title: '10편 · 꿈', about: 'Under the sea' }),
+    card('alpha', 'orders', { kind: 'app', agent: 'alpha-web-b' }),
+    card('beta', 'dawn', { title: '2편 · 새벽' }),
+    card('beta', 'desk', { title: '1편 · 책상', kind: 'app' }),
+    card('gamma', 'lamp'),
+    card('alpha', 'gone', { archivedAt: AT }),
+    card('delta', 'draft', { archivedAt: AT, kind: 'app' }),
+  ];
+  const list = (view: Partial<ListView> = {}, workspace: string | null = null) => scenarioListing(HUB, workspace, { ...LIST_VIEW, ...view });
+  const groups = (l: ReturnType<typeof list>) => l.groups.map((g) => `${g.workspace}: ${g.scenarios.map((s) => s.name).join(' ')}`);
+  const away = (l: ReturnType<typeof list>) => l.archived.map((s) => s.name);
+
+  test('every workspace: the one with the newest scenario first, its scenarios together, those that are archived apart', () => {
+    const l = list();
+    assert.deepEqual(groups(l), ['beta: dream dawn desk', 'alpha: orders', 'gamma: lamp']);
+    assert.deepEqual([l.total, l.workspaces, l.shown, l.kinds], [5, 3, 5, { all: 5, game: 3, app: 2 }]);
+    assert.deepEqual(away(l), ['gone', 'draft']);
+  });
+
+  test('one workspace: its own only, also of the archived ones', () => {
+    const l = list({}, 'alpha');
+    assert.deepEqual([groups(l), away(l), l.total, l.workspaces], [['alpha: orders'], ['gone'], 1, 1]);
+    assert.deepEqual([groups(list({}, 'delta')), away(list({}, 'delta')), list({}, 'delta').total], [[], ['draft'], 0]);
+  });
+
+  test('a search looks at the title, the name, what it is about, the workspace and the agent — in any case', () => {
+    for (const [query, found] of [['책상', 'desk'], ['DAWN', 'dawn'], [' the sea ', 'dream'], ['gamm', 'lamp'], ['Web-B', 'orders']]) assert.deepEqual(list({ query }).groups.flatMap((g) => g.scenarios.map((s) => s.name)), [found], query);
+    assert.deepEqual([groups(list({ query: 'nowhere' })), list({ query: 'nowhere' }).total], [[], 5]);
+  });
+
+  test('the chips count what the search leaves; a kind takes the others away, archived or not', () => {
+    const l = list({ query: 'beta', kind: 'app' });
+    assert.deepEqual([groups(l), l.kinds, l.shown, l.total], [['beta: desk'], { all: 3, game: 2, app: 1 }, 1, 5]);
+    assert.deepEqual(away(list({ kind: 'game' })), ['gone']);
+    assert.deepEqual(away(list({ query: 'draft' })), ['draft']);
+  });
+
+  test('by title a number counts as a number: part 2 before part 10 — and the workspaces stay where they are', () => {
+    const l = list({ sort: 'title' });
+    assert.deepEqual(groups(l), ['beta: desk dawn dream', 'alpha: orders', 'gamma: lamp']);
+    assert.deepEqual(away(l), ['draft', 'gone']);
+    assert.deepEqual(groups(list({ kind: 'app' })), ['beta: desk', 'alpha: orders'], 'nor does a kind move them: beta still has the newest one');
+  });
+});
+
+test('⑤ the page keeps the list while a scenario is open: what was set over it, what was unfolded, and how far down it was', () => {
+  const page = readFileSync(new URL('../src/components/scenarios/ScenariosPage.tsx', import.meta.url), 'utf8');
+  // the state is the page's own, and the list is hidden, not taken away
+  for (const kept of ['const [view, setView] = useState<ListView>(LIST_VIEW);', 'const [folds, setFolds] = useState<Folds>(']) assert.ok(page.includes(kept), kept);
+  assert.match(page, /\{listed && \(\s*<div\s+ref=\{listBox\}\s+hidden=\{!inList\}/);
+  assert.match(page, /if \(!inList \|\| !listBox\.current\) return;\s+listBox\.current\.scrollTop = listTop\.current;/);
+  assert.match(page, /if \(inList\) listTop\.current = e\.currentTarget\.scrollTop;/);
 });

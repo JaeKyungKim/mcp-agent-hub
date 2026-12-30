@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { rehearse, type AppDoc, type GameDoc, type LookObject, type Part, type ScenarioDoc } from '../src/components/scenarios/engine';
-import type { DemoResult, ScenarioCard } from '../src/components/scenarios/wire';
+import type { DemoResult, HubScenarioCard } from '../src/components/scenarios/wire';
 
 const DIRS = ['../../src/scenarios/samples/', '../../test/fixtures/scenarios/'].map((d) => fileURLToPath(new URL(d, import.meta.url)));
 
@@ -31,7 +31,8 @@ export const demoOf = (doc: ScenarioDoc): DemoResult => {
 
 export const AT = '2026-12-30T04:00:00.000Z';
 /** A line of the list */
-export const line = (s: Written, over: Partial<ScenarioCard> = {}): ScenarioCard => ({
+export const line = (s: Written, over: Partial<HubScenarioCard> = {}): HubScenarioCard => ({
+  workspace: 'shop-app',
   name: s.name,
   kind: s.doc.kind,
   ...(s.doc.kind === 'app' ? { device: s.doc.device ?? 'window' } : {}),

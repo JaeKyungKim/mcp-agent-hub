@@ -1,12 +1,15 @@
 // The Scenarios tab's addresses and list — a link opens the scenario in its own workspace after a reload, a broken one opens the list, a line says
-// truthfully how the demo went, and the picture of a game shows its liveliest scene.
+// truthfully how the demo went, and the picture of a game shows its liveliest scene. The list of every workspace: the newest first, found by whatever
+// a person knows of a scenario, numbers in titles read as numbers, and still there when they come back from one.
 import type { MutationBundle } from './types';
 
 const V = 'hub-ui/src/components/scenarios/scenarioView.ts';
 const C = 'hub-ui/src/live/changes.ts';
+const PAGE = 'hub-ui/src/components/scenarios/ScenariosPage.tsx';
+const FORMAT = 'hub-ui/src/i18n/format.ts';
 
 export default {
-  about: 'Scenarios tab — addresses, the words of a list line, the scene that stands for a game, the table the list follows',
+  about: 'Scenarios tab — addresses, the list of every workspace, the words of its lines, the scene that stands for a game, the table the list follows',
   tests: ['hub-ui/test/scenario-view.test.ts'],
   mutations: [
     {
@@ -63,6 +66,48 @@ export default {
       tests: ['hub-ui/test/live-policy.test.ts'],
       edits: [{ file: C, from: "  'scenarios',\n] as const;", to: '] as const;' }],
       expect: [/WATCHED_TABLES|LIVE_DEPS/],
+    },
+    {
+      id: 'SV10',
+      name: 'the workspaces stand in the order of their names',
+      edits: [{ file: V, from: '.filter((g) => g.scenarios.length > 0);', to: '.filter((g) => g.scenarios.length > 0).sort((a, b) => a.workspace.localeCompare(b.workspace));' }],
+      expect: [/every workspace: the one with the newest scenario first/],
+    },
+    {
+      id: 'SV11',
+      name: 'archived scenarios stand among the others',
+      edits: [{ file: V, from: '(s) => s.archivedAt !== null)', to: '() => false)' }],
+      expect: [/those that are archived apart/],
+    },
+    {
+      id: 'SV12',
+      name: 'the search does not know the workspaces',
+      edits: [{ file: V, from: "s.about ?? '', s.workspace, s.agent]", to: "s.about ?? '', s.agent]" }],
+      expect: [/a search looks at/],
+    },
+    {
+      id: 'SV13',
+      name: 'the chips count only the kind that is picked',
+      edits: [{ file: V, from: '  const left = used.filter(found);', to: '  const left = used.filter((s) => found(s) && ofKind(s));' }],
+      expect: [/the chips count what the search leaves/],
+    },
+    {
+      id: 'SV14',
+      name: 'part 10 of a story comes before part 2',
+      edits: [{ file: FORMAT, from: '{ numeric: true }', to: '{}' }],
+      expect: [/a number counts as a number/],
+    },
+    {
+      id: 'SV15',
+      name: 'the list is thrown away while a scenario is open',
+      edits: [{ file: PAGE, from: '      {listed && (', to: '      {inList && (' }],
+      expect: [/⑤ the page keeps the list/],
+    },
+    {
+      id: 'SV16',
+      name: 'back from a scenario the list starts at its top',
+      edits: [{ file: PAGE, from: '    listBox.current.scrollTop = listTop.current;\n', to: '' }],
+      expect: [/⑤ the page keeps the list/],
     },
   ],
 } satisfies MutationBundle;

@@ -1,7 +1,7 @@
 // 대시보드 순서 · 고르기(11-07 소유자 후속 둘 — "에이전트 리스트 온라인이 위로" · "항상 test-workspace 가 처음으로 나온다") —
 // 시험 hub-ui/test/main-view.test.ts(sortAgents) · hub-ui/test/workspace-pick.test.ts(pickWorkspace · 저장소 · App 배선).
 // 지키는 것: online 먼저 · 그 안에서 최근 활동부터 · 같은 시각 = id · online 아닌 것 모두 아래 / 기억 › 최근 활동(lastMessageAt › lastSeen) ›
-//   첫 번째 · 기억이 목록에 있어야 · 저장소가 막혀도 던지지 않음 · 저장은 드롭다운에서만 · 목록 첫 번째를 바로 고르지 않음.
+//   첫 번째 · 기억이 목록에 있어야 · 저장소가 막혀도 던지지 않음 · 저장은 사람이 고를 때만 · 목록 첫 번째를 바로 고르지 않음 · Scenarios 탭은 전체부터.
 // 목록 그려 보기(hub-ui/test/main-page.test.tsx "online 이 위로")는 JSX 라 이 실행기 밖.
 // 돌리기 = npm run mutate -- dashboard-pick
 import type { MutationBundle } from './types';
@@ -9,6 +9,7 @@ import type { MutationBundle } from './types';
 const VIEW = 'hub-ui/src/components/main/mainView.ts';
 const PICK = 'hub-ui/src/live/workspacePick.ts';
 const APP = 'hub-ui/src/App.tsx';
+const STORE = 'hub-ui/src/store/useHubStore.ts';
 
 export default {
   about: '대시보드 순서 · 고르기 — 에이전트 online 먼저 · 최근 활동부터 / 워크스페이스 기억 › 최근 활동 › 첫 번째',
@@ -88,9 +89,9 @@ export default {
     },
     {
       id: 'W8',
-      name: '고르기 창에서 골라도 기억하지 않는다',
-      edits: [{ file: APP, from: '                saveLastWorkspace(choice); // 사용자가 고를 때만 기억한다(자동으로 고른 것은 안 쓴다)\n', to: '' }],
-      expect: [/저장은 고르기 창에서 고를 때만/],
+      name: '사람이 골라도 기억하지 않는다',
+      edits: [{ file: APP, from: '    saveLastWorkspace(choice); // 사용자가 고를 때만 기억한다(자동으로 고른 것은 안 쓴다)\n', to: '' }],
+      expect: [/저장은 사람이 고를 때만/],
     },
     {
       id: 'W9',
@@ -103,6 +104,12 @@ export default {
         },
       ],
       expect: [/목록 첫 번째를 바로 고르지 않는다/],
+    },
+    {
+      id: 'W10',
+      name: 'the Scenarios tab starts with the picked workspace, which may have no scenario at all',
+      edits: [{ file: STORE, from: 'loadFlag(SCENARIOS_ALL_KEY, true)', to: 'loadFlag(SCENARIOS_ALL_KEY, false)' }],
+      expect: [/a browser that has not picked yet/],
     },
   ],
 } satisfies MutationBundle;

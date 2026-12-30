@@ -106,7 +106,8 @@ export const LIVE_DEPS = {
   kanban: ['kanban_cards', 'kanban_boards'],
   // the boards of every workspace (GET /kanban/boards — the picker counts and the board list · plan v4 step 2d) · no change token
   'kanban/boards': ['kanban_boards', 'kanban_cards'],
-  // the Scenarios tab — the list and one scenario (GET /workspaces/:ws/scenarios…) · versions never change, a new one touches the scenario's row
+  // the Scenarios tab — the list of every workspace and the open scenario (GET /scenarios · GET /workspaces/:ws/scenarios/:name) · versions never
+  // change, a new one touches the scenario's row
   scenarios: ['scenarios'],
   threads: ['messages', 'message_targets'],
   history: ['messages', 'message_targets', 'agents', 'entries', 'reports', 'report_status', 'shared_context', 'hub_files', 'hub_file_versions'],

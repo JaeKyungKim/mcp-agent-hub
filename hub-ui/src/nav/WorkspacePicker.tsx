@@ -1,13 +1,14 @@
-// Workspace picker — the button in the top bar of the Flow and Kanban tabs (kanban plan v4 · M10), in place of the select:
-// a search, the workspaces by name and — on the Kanban tab — each workspace's open boards and cards waiting for a person,
-// an "every workspace" row and the workspaces without a board folded under one line. On a phone the list is a sheet from
-// the bottom. Keys: type to search · ↑ ↓ · Enter picks · Esc closes. Rows and folding come from workspacePickerView.ts.
+// Workspace picker — the button in the top bar of the Flow, Kanban and Scenarios tabs (kanban plan v4 · M10), in place of the
+// select: a search and the workspaces by name. The Kanban tab adds each workspace's open boards and cards waiting for a person, the
+// Scenarios tab its scenarios; both have an "every workspace" row and fold the workspaces without any under one line. On a phone
+// the list is a sheet from the bottom. Keys: type to search · ↑ ↓ · Enter picks · Esc closes. Rows and folding come from
+// workspacePickerView.ts.
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { t } from '../i18n';
 import { CONTROL } from '../frame/frameStyle';
-import { moveActive, pickerOptions, pickerRows, splitRows, totalsOf, type PickerBoard, type PickerMode, type PickerRow } from './workspacePickerView';
+import { countAll, countIn, moveActive, pickerOptions, pickerRows, splitRows, totalsOf, type PickerBoard, type PickerMode, type PickerRow, type PickerScenario } from './workspacePickerView';
 
-/** null = every workspace (Kanban tab only) */
+/** null = every workspace (not on the Flow tab) */
 export type PickerChoice = string | null;
 
 export function WorkspacePicker({
@@ -16,14 +17,18 @@ export function WorkspacePicker({
   all,
   workspaces,
   boards,
+  scenarios = null,
   onPick,
 }: {
   mode: PickerMode;
   value: string | null;
-  /** the Kanban tab shows every workspace */
+  /** the tab shows every workspace */
   all: boolean;
   workspaces: readonly string[];
+  /** what the Kanban tab counts */
   boards: readonly PickerBoard[] | null;
+  /** what the Scenarios tab counts · null = not here yet */
+  scenarios?: readonly PickerScenario[] | null;
   onPick: (choice: PickerChoice) => void;
 }) {
   const L = t().app.picker;
@@ -34,8 +39,8 @@ export function WorkspacePicker({
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const rows = useMemo(() => pickerRows(workspaces, mode === 'kanban' ? boards : null), [workspaces, boards, mode]);
-  const everything = mode === 'kanban' && all;
+  const rows = useMemo(() => pickerRows(workspaces, mode === 'kanban' ? boards : null, mode === 'scenarios' ? scenarios : null), [workspaces, boards, scenarios, mode]);
+  const everything = mode !== 'flow' && all;
   const current = everything ? L.all : (value ?? L.none);
 
   useEffect(() => {
@@ -68,8 +73,11 @@ export function WorkspacePicker({
     }
   };
 
+  // The Scenarios tab starts with "every workspace", which is longer than most names: its button gives way where the bar has no room for it
+  // (a tablet held upright). On the other two tabs it stays as it was.
+  const gives = mode === 'scenarios';
   return (
-    <div ref={root} className="relative min-w-0">
+    <div ref={root} className={`relative min-w-0${gives ? ' shrink-[9999]' : ''}`}>
       <button
         type="button"
         aria-haspopup="listbox"
@@ -82,7 +90,7 @@ export function WorkspacePicker({
           setActive(-1);
           setOpen((o) => !o);
         }}
-        className={`${CONTROL} gap-1.5 bg-frame-raised border border-control-line rounded-md px-2 text-frame-primary min-w-0 max-w-[40vw]`}
+        className={`${CONTROL} gap-1.5 bg-frame-raised border border-control-line rounded-md px-2 text-frame-primary min-w-0 ${gives ? 'max-w-[min(40vw,100%)]' : 'max-w-[40vw]'}`}
       >
         <span className="hidden over960:inline text-frame-muted font-normal">{L.label}</span>
         <span className="truncate">{current}</span>
@@ -166,7 +174,7 @@ export function PickerList({
   const sum = totalsOf(rows);
   const option = (row: PickerRow | null, i: number) => {
     const chosen = row === null ? all : !all && row.id === value;
-    const boards = row ? row.boards : sum.boards;
+    const count = row ? countIn(row, mode) : countAll(rows, mode);
     const review = row ? row.review : sum.review;
     return (
       <li
@@ -183,7 +191,7 @@ export function PickerList({
         }`}
       >
         <span className="truncate flex-1">{row ? row.id : L.all}</span>
-        {mode === 'kanban' && <span className="text-[11px] text-gray-400 tabular-nums whitespace-nowrap">{L.boards(boards)}</span>}
+        {count !== undefined && <span className="text-[11px] text-gray-400 tabular-nums whitespace-nowrap">{mode === 'kanban' ? L.boards(count) : L.scenarios(count)}</span>}
         {mode === 'kanban' && review > 0 && (
           <span className="text-[11px] px-1.5 rounded-full bg-amber-500 text-black font-bold tabular-nums whitespace-nowrap">{L.review(review)}</span>
         )}
@@ -201,7 +209,7 @@ export function PickerList({
             onClick={onUnfold}
             className="w-full text-left px-3 py-2 sm:py-1.5 text-xs text-gray-400 hover:bg-gray-800"
           >
-            {L.folded(folded.length)} ▸
+            {mode === 'kanban' ? L.folded(folded.length) : L.foldedScenarios(folded.length)} ▸
           </button>
         </li>
       )}

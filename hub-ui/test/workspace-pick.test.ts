@@ -1,11 +1,12 @@
 // 워크스페이스 기본 선택(11-07 소유자 "항상 test-workspace 가 처음으로 나온다 — 마지막 선택을 기억하거나 최근에 사용된 데이터 기준으로").
 //   ① 이 브라우저에서 마지막으로 고른 것(목록에 아직 있으면) ② 가장 최근 활동(summary 의 lastMessageAt · 없으면 lastSeen) ③ 목록 첫 번째
-//   저장소는 읽기 · 쓰기 모두 막혀도 던지지 않는다 · 저장은 사용자가 드롭다운에서 고를 때만(App.tsx 배선 — 소스로 본다: 효과 · 이벤트는 SSR 이 안 돈다)
+//   저장소는 읽기 · 쓰기 모두 막혀도 던지지 않는다 · 저장은 사용자가 고를 때만(App.tsx 배선 — 소스로 본다: 효과 · 이벤트는 SSR 이 안 돈다)
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { chooseInitialWorkspace, LAST_WS_KEY, loadLastWorkspace, pickWorkspace, saveLastWorkspace, type WorkspaceActivity } from '../src/live/workspacePick';
+import { useHubStore } from '../src/store/useHubStore';
 
 const IDS = ['test-workspace', 'mcp_hub', 'team_a', 'team_b'];
 const act = (id: string, lastMessageAt: string | null, lastSeen: string | null = null): WorkspaceActivity => ({ id, lastMessageAt, lastSeen });
@@ -108,10 +109,23 @@ describe('⛔ App 배선 — 효과 · 이벤트는 SSR 이 안 돌린다(소스
     assert.match(app, /chooseInitialWorkspace\(ids, \{ remembered: loadLastWorkspace\(\), summary: fetchWorkspaceActivity \}\)/);
     assert.ok(!/setSelectedWorkspace\(ids\[0\]\)/.test(app), '옛 동작(목록 첫 번째)이 남았다');
   });
-  test('저장은 고르기 창에서 고를 때만 — 자동으로 고른 것은 안 쓴다', () => {
-    const at = app.indexOf('onPick={(choice: PickerChoice) => {');
-    assert.ok(at > 0, '고르기 창 onPick 을 못 찾았다');
-    assert.match(app.slice(at, at + 800), /saveLastWorkspace\(choice\);/);
-    assert.equal((app.match(/saveLastWorkspace\(/g) ?? []).length, 1, '저장하는 자리는 하나(고르기 창)');
+  test('저장은 사람이 고를 때만(고르기 창 · 시나리오 목록의 묶음 머리) — 자동으로 고른 것은 안 쓴다', () => {
+    const at = app.indexOf('const chooseWorkspace = (choice: PickerChoice) => {');
+    assert.ok(at > 0, '고르는 함수 chooseWorkspace 를 못 찾았다');
+    assert.match(app.slice(at, at + 900), /saveLastWorkspace\(choice\);/);
+    assert.equal((app.match(/saveLastWorkspace\(/g) ?? []).length, 1, '저장하는 자리는 하나');
+    assert.match(app, /<WorkspacePicker[^>]*\n\s+onPick=\{chooseWorkspace\}/);
+    assert.match(app, /<ScenariosTab [^\n]*onWorkspace=\{chooseWorkspace\}/);
+  });
+  test('picking leads back to the list of the tab, and "every workspace" is kept for each of the two tabs by itself', () => {
+    const at = app.indexOf('const chooseWorkspace = (choice: PickerChoice) => {');
+    const body = app.slice(at, app.indexOf('\n  };\n', at));
+    assert.match(body, /\(tab === 'kanban' \? setKanbanAll : setScenariosAll\)\(choice === null\);/);
+    assert.match(body, /if \(window\.location\.hash !== hashForTab\(tab\)\) window\.location\.hash = hashForTab\(tab\);/);
+    assert.match(app, /all=\{tab === 'scenarios' \? scenariosAll : kanbanAll\}/);
+  });
+  test('a browser that has not picked yet: the Scenarios tab starts with every workspace, the Kanban tab with the one that is picked', () => {
+    const { scenariosAll, kanbanAll } = useHubStore.getState();
+    assert.deepEqual([scenariosAll, kanbanAll], [true, false]);
   });
 });

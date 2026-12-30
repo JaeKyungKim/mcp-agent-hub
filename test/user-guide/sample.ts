@@ -85,6 +85,21 @@ const ko = {
     kafka: ['주문 이벤트 전달 후보', '지금 양에서는 과할 수 있다.'],
   },
   search: '장바구니',
+  refund: {
+    title: '환불 신청',
+    about: '주문을 고르고 까닭을 적어 환불을 신청하는 폰 화면',
+    head: '환불',
+    pick: '환불할 주문을 고르세요',
+    orders: [['머그컵 2개', '12월 14일 · 18,000원'], ['원두 500g', '12월 9일 · 21,000원']],
+    state: '배송 완료',
+    ask: '왜 환불하나요?',
+    hint: '까닭을 적어 주세요',
+    why: '손잡이에 금이 갔어요',
+    send: '환불 신청',
+    done: '신청을 받았습니다',
+    next: '사흘 안에 답을 드립니다',
+    places: ['주문 고르기', '까닭 적기', '신청 끝'],
+  },
   kanban: {
     paging: {
       title: '주문 목록 커서 페이징',
@@ -198,6 +213,21 @@ const en: typeof ko = {
     kafka: ['Candidate for order events', 'May be too much for our volume today.'],
   },
   search: 'cart',
+  refund: {
+    title: 'Asking for a refund',
+    about: 'Pick an order, say why and ask for a refund, on a phone',
+    head: 'Refunds',
+    pick: 'Which order do you want to return?',
+    orders: [['2 mugs', 'Dec 14 · $18.00'], ['Coffee beans, 500 g', 'Dec 9 · $21.00']],
+    state: 'Delivered',
+    ask: 'Why do you return it?',
+    hint: 'Tell us what is wrong',
+    why: 'The handle has a crack',
+    send: 'Ask for a refund',
+    done: 'We have your request',
+    next: 'You hear from us within three days',
+    places: ['Pick an order', 'Say why', 'Done'],
+  },
   kanban: {
     paging: {
       title: 'Cursor paging for the order list',

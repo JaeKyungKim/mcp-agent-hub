@@ -16,6 +16,9 @@ export const selectField = `${input} h-11 px-3 text-[15px]`;
 
 /** A row of choices that stays on top while the list scrolls · -mt-px = no hairline between it and the block above on a scaled screen */
 export const stickyRow = 'sticky top-0 z-10 -mt-px flex gap-1.5 px-4 md:px-6 pt-[3px] pb-3.5 overflow-x-auto bg-frame-surface border-b border-frame-line';
+/** The head of a workspace in a list of every workspace: a button as wide as its group. It stays below stickyRow while the group scrolls. */
+export const groupHead = `group w-full min-h-11 flex items-center gap-2 text-left text-[15px] font-semibold text-frame-strong ${FRAME_FOCUS}`;
+export const underStickyRow = 'sticky top-[61px]';
 /** One choice of the row · hot = something in it waits for a person */
 export function choice(on: boolean, hot: boolean): string {
   const line = on ? 'border-accent font-semibold' : hot ? 'border-notice-line' : 'border-frame-line hover:border-frame-muted';

@@ -55,6 +55,18 @@ describe('drawn', () => {
     assert.ok(!h.includes('보드 ') && !h.includes('전체 워크스페이스'));
     assert.ok(h.includes('data-picker-row="zeta"'));
   });
+  test('Scenarios list — every workspace first with the sum, how many each has, the others folded', () => {
+    const scenarios = ['orchard', 'mcp_hub', 'orchard'].map((workspace) => ({ workspace, archivedAt: null }));
+    const h = list({ mode: 'scenarios', rows: pickerRows(WS, null, scenarios), all: true });
+    assert.deepEqual([...h.matchAll(/data-picker-row="([^"]*)"[^>]*><span[^>]*>([^<]*)<\/span><span[^>]*>([^<]*)</g)].map((m) => [m[1], m[2], m[3]]), [
+      ['', '전체 워크스페이스', '3편'],
+      ['mcp_hub', 'mcp_hub', '1편'],
+      ['orchard', 'orchard', '2편'],
+    ]);
+    assert.ok(h.includes('시나리오 없는 워크스페이스 2') && !h.includes('보드'));
+    const early = list({ mode: 'scenarios', rows: pickerRows(WS, null, null) });
+    assert.ok(early.includes('data-picker-row="zeta"') && !early.includes('편<') && !early.includes('없는 워크스페이스'), 'not counted yet');
+  });
   test('a search with no match says so', () => {
     assert.ok(list({ query: 'nothing-like-it' }).includes('맞는 워크스페이스가 없습니다'));
   });
@@ -62,6 +74,8 @@ describe('drawn', () => {
     const h = renderToStaticMarkup(createElement(WorkspacePicker, { mode: 'kanban', value: 'mcp_hub', all: true, workspaces: WS, boards: BOARDS, onPick: noop }));
     assert.ok(h.includes('aria-haspopup="listbox"') && h.includes('aria-expanded="false"'));
     assert.ok(h.includes('전체 워크스페이스'));
+    const scenarios = renderToStaticMarkup(createElement(WorkspacePicker, { mode: 'scenarios', value: 'mcp_hub', all: true, workspaces: WS, boards: null, scenarios: [], onPick: noop }));
+    assert.ok(scenarios.includes('전체 워크스페이스') && !scenarios.includes('mcp_hub'));
     const flow = renderToStaticMarkup(createElement(WorkspacePicker, { mode: 'flow', value: 'mcp_hub', all: true, workspaces: WS, boards: null, onPick: noop }));
     assert.ok(flow.includes('mcp_hub') && !flow.includes('전체 워크스페이스'), 'Flow ignores "every workspace"');
   });

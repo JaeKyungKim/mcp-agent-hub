@@ -6,7 +6,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { workspaceExists } from '../../files/store';
 import { withLang } from '../../i18n';
 import { saveCapture, tooLarge } from '../../scenarios/captures';
-import { findVersion, listScenarios, scenarioDetail, setArchived, type Refusal } from '../../scenarios/store';
+import { findVersion, hubScenarios, listScenarios, scenarioDetail, setArchived, type Refusal } from '../../scenarios/store';
 import { CAPTURE_MAX_BYTES } from '../../scenarios/wire';
 import { clientIpOf } from '../../util/client-ip';
 import { log } from '../../util/log';
@@ -27,11 +27,21 @@ const asWritten = (reply: FastifyReply, body: object) => {
   return JSON.stringify(body);
 };
 
+type ListQuery = { archived?: string };
+const withArchived = (q: ListQuery): boolean => q.archived === '1' || q.archived === 'true';
+
 export function registerScenarioRoutes(app: FastifyInstance) {
-  // The list — `archived=1` adds the archived ones
-  app.get<{ Params: { ws: string }; Querystring: { archived?: string } }>('/workspaces/:ws/scenarios', async (req, reply) => {
+  // The list of every workspace — `archived=1` adds the archived ones
+  app.get<{ Querystring: ListQuery }>('/scenarios', async (req, reply) => {
+    const archived = withArchived(req.query);
+    if (notModified(req, reply, `hub-scenarios:${archived ? 'all' : 'used'}`, ['scenarios'])) return '';
+    return asWritten(reply, hubScenarios({ archived }));
+  });
+
+  // The list of one workspace
+  app.get<{ Params: { ws: string }; Querystring: ListQuery }>('/workspaces/:ws/scenarios', async (req, reply) => {
     const { ws } = req.params;
-    const archived = req.query.archived === '1' || req.query.archived === 'true';
+    const archived = withArchived(req.query);
     if (workspaceExists(ws) && notModified(req, reply, `scenarios:${ws}:${archived ? 'all' : 'used'}`, ['scenarios'])) return '';
     const r = listScenarios(ws, { archived });
     if (!r.ok) return refusal(reply, r);

@@ -1,9 +1,10 @@
 // Workspace picker — pure (../src/nav/workspacePickerView.ts · kanban plan v4 M10): one row per workspace with its open
-// boards and cards to decide, a search shows every match, the Kanban tab folds the workspaces without a board, ↑ ↓ wrap.
+// boards and cards to decide, or on the Scenarios tab with its scenarios, a search shows every match, both tabs fold the
+// workspaces without any, ↑ ↓ wrap.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { moveActive, pickerRows, splitRows, totalsOf, type PickerBoard } from '../src/nav/workspacePickerView';
+import { countAll, countIn, moveActive, pickerOptions, pickerRows, splitRows, totalsOf, type PickerBoard, type PickerScenario } from '../src/nav/workspacePickerView';
 
 const board = (workspace: string, review = 0, stalledCount = 0, archived = false): PickerBoard => ({ workspace, archived, counts: { review }, stalledCount });
 const WS = ['zeta', 'alpha', 'mcp_hub', 'orchard'];
@@ -47,3 +48,28 @@ describe('search and folding', () => {
   });
 });
 
+
+describe('the Scenarios tab', () => {
+  const of = (workspace: string, archivedAt: string | null = null): PickerScenario => ({ workspace, archivedAt });
+  const SCENARIOS = [of('orchard'), of('mcp_hub'), of('orchard'), of('alpha', '2026-12-30T04:00:00.000Z'), of('new-one')];
+  const rows = pickerRows(WS, null, SCENARIOS);
+  test('each workspace says how many scenarios it has — not the archived ones; one the list does not have yet gets a row', () => {
+    assert.deepEqual(rows.map((r) => [r.id, countIn(r, 'scenarios')]), [['alpha', 0], ['mcp_hub', 1], ['new-one', 1], ['orchard', 2], ['zeta', 0]]);
+    assert.equal(countAll(rows, 'scenarios'), 4);
+  });
+  test('those without any fold, "every workspace" comes first; a search shows every match', () => {
+    assert.deepEqual(pickerOptions(rows, '', 'scenarios', false).map((r) => r?.id ?? '*'), ['*', 'mcp_hub', 'new-one', 'orchard']);
+    assert.deepEqual(splitRows(rows, '', 'scenarios').folded.map((r) => r.id), ['alpha', 'zeta']);
+    assert.deepEqual(pickerOptions(rows, 'z', 'scenarios', false).map((r) => r?.id), ['zeta']);
+  });
+  test('while they have not been counted nothing is said to be empty', () => {
+    const early = pickerRows(WS, null, null);
+    assert.deepEqual([splitRows(early, '', 'scenarios').shown.length, splitRows(early, '', 'scenarios').folded.length], [WS.length, 0]);
+    assert.deepEqual([countIn(early[0], 'scenarios'), countAll(early, 'scenarios')], [undefined, undefined]);
+  });
+  test('Flow counts nothing, and Kanban its boards', () => {
+    assert.deepEqual([countIn(rows[1], 'flow'), countAll(rows, 'flow')], [undefined, undefined]);
+    const kanban = pickerRows(WS, BOARDS);
+    assert.deepEqual([countIn(kanban[1], 'kanban'), countAll(kanban, 'kanban')], [2, 3]);
+  });
+});

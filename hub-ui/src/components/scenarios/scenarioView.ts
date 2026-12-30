@@ -1,9 +1,12 @@
-// Scenarios tab — what can be worked out without a page: addresses, the words of a list line and the scene that stands for a whole game. Pure (test/scenario-view.test.ts · mutations scenario-view).
+// Scenarios tab — what can be worked out without a page: addresses, which scenarios the list shows and in which order, the words of a list line and
+// the scene that stands for a whole game. Pure (test/scenario-view.test.ts · mutations scenario-view).
 import { t } from '../../i18n';
+import { byTitle } from '../../i18n/format';
 import { lang } from '../../i18n/state';
 import { hashForTab } from '../../nav/menu';
+import { byWorkspace } from '../kanban/kanbanView';
 import { tell, type AppDoc, type GameDoc, type LogLine, type LookObject, type Part, type ScenarioDoc } from './engine';
-import { SCENARIO_NAME, type DemoResult, type ScenarioCard } from './wire';
+import { SCENARIO_NAME, type DemoResult, type HubScenarioCard, type ScenarioCard } from './wire';
 
 /** Three ways to look at one document: play it, the map of its scenes, the drawings it uses */
 export const WAYS = ['run', 'map', 'objects'] as const;
@@ -39,6 +42,61 @@ export function scenarioFromHash(hash: string): Route | null {
   const version = /^[1-9]\d{0,8}$/.test(q.get('version') ?? '') ? Number(q.get('version')) : null;
   return { name: m[1], workspace: q.get('ws') || null, version, way: WAYS.find((w) => w === q.get('way')) ?? 'run' };
 }
+
+// ─── the list ─────────────────────────────
+
+/** The chips over the list */
+export const KIND_PICKS = ['all', 'game', 'app'] as const;
+export type KindPick = (typeof KIND_PICKS)[number];
+export const LIST_SORTS = ['recent', 'title'] as const;
+export type ListSort = (typeof LIST_SORTS)[number];
+
+/** What a person has set over the list */
+export interface ListView {
+  query: string;
+  kind: KindPick;
+  sort: ListSort;
+}
+export const LIST_VIEW: ListView = { query: '', kind: 'all', sort: 'recent' };
+
+export interface Listing {
+  /** scenarios in use before anything is left out, and how many workspaces they are in */
+  total: number;
+  workspaces: number;
+  shown: number;
+  /** how many of each kind the search leaves */
+  kinds: Record<KindPick, number>;
+  groups: { workspace: string; scenarios: HubScenarioCard[] }[];
+  archived: HubScenarioCard[];
+}
+
+/**
+ * The list a person sees, of one workspace or of every one (null). The hub sends the last one saved first, so the first group is the workspace with
+ * the newest scenario — and the groups stay in that order whatever is searched for and however the scenarios inside them are ordered.
+ */
+export function scenarioListing(all: readonly HubScenarioCard[], workspace: string | null, view: ListView): Listing {
+  const { groups, archived } = byWorkspace(all, workspace, (s) => s.archivedAt !== null);
+  const q = view.query.trim().toLowerCase();
+  const found = (s: HubScenarioCard) => !q || [s.title, s.name, s.about ?? '', s.workspace, s.agent].some((x) => x.toLowerCase().includes(q));
+  const ofKind = (s: HubScenarioCard) => view.kind === 'all' || s.kind === view.kind;
+  const picked = (list: readonly HubScenarioCard[]) => {
+    const shown = list.filter((s) => found(s) && ofKind(s));
+    return view.sort === 'title' ? shown.sort(byTitle()) : shown;
+  };
+  const used = groups.flatMap((g) => g.items);
+  const left = used.filter(found);
+  const shown = groups.map((g) => ({ workspace: g.workspace, scenarios: picked(g.items) })).filter((g) => g.scenarios.length > 0);
+  return {
+    total: used.length,
+    workspaces: groups.length,
+    shown: shown.reduce((n, g) => n + g.scenarios.length, 0),
+    kinds: { all: left.length, game: left.filter((s) => s.kind === 'game').length, app: left.filter((s) => s.kind === 'app').length },
+    groups: shown,
+    archived: picked(archived),
+  };
+}
+
+// ─── a line of the list ─────────────────────────────
 
 /** "Game" · "Web app · hub frame" */
 export function kindText(s: Pick<ScenarioCard, 'kind' | 'device'>): string {

@@ -152,7 +152,7 @@ describe('⛔ 배선 게이트 — 화면이 실제로 구독하는가 (5초 폴
     'reports/ReportCardList.tsx': '../src/components/reports/ReportCardList.tsx',
     'tech/TechPage.tsx': '../src/components/tech/TechPage.tsx',
     'files/FilesPage.tsx': '../src/components/files/FilesPage.tsx',
-    'scenarios/ScenariosPage.tsx': '../src/components/scenarios/ScenariosPage.tsx',
+    'scenarios/useHubScenarios.ts': '../src/components/scenarios/useHubScenarios.ts',
     'scenarios/ScenarioScreen.tsx': '../src/components/scenarios/ScenarioScreen.tsx',
   };
 

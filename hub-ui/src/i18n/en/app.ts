@@ -16,6 +16,8 @@ export const app: Dict['app'] = {
     boards: (n) => `${n} board${n === 1 ? '' : 's'}`,
     review: (n) => `${n} to decide`,
     folded: (n) => `${n} workspace${n === 1 ? '' : 's'} without a board`,
+    scenarios: (n) => `${n} scenario${n === 1 ? '' : 's'}`,
+    foldedScenarios: (n) => `${n} workspace${n === 1 ? '' : 's'} without a scenario`,
     noMatch: 'No workspace matches',
     list: 'Workspaces',
   },

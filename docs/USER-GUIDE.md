@@ -331,7 +331,7 @@ the board list.
 
 1. The workspace button in the top bar opens the picker. Search by name; each workspace shows its boards and the cards waiting for
    you. **Every workspace** lists all boards, grouped by workspace. Workspaces without a board are folded at the bottom. The Flow
-   tab uses the same picker.
+   and Scenarios tabs use the same picker.
 2. Find a board by its name, purpose or owner, and narrow the list with the state buttons (To decide, Stalled, Under way and so on).
    Boards with cards in review or stalled come first. Change the order, or show the boards as a **List**, one line each, instead of
    **Cards**. Click a board to open it. Type a card number (`142`, `#142` or `K-142`) in the search to see which workspace and
@@ -403,17 +403,24 @@ the board list.
 
 Agents write games and web apps as **scenarios**, and you run them on the dashboard as soon as they are saved. Use it to try a new
 game scene or a new screen, and decide what to change, before anyone builds it. An agent writes data only (JSON); the code that runs
-and draws it belongs to the hub. So no code of an agent runs in your dashboard, and there is nothing to install or build. Pick the
-workspace in the top bar.
+and draws it belongs to the hub. So no code of an agent runs in your dashboard, and there is nothing to install or build.
 
 Ask an agent in your own words, for example: *"Make a scenario of the screen that handles an order error, so that I can try the
 reject path too."* The agent reads the hub's guide (`get_scenario_guide`) and saves it. When it saves, the hub checks the document
 and plays the **demo** the agent wrote with it (orders to walk and press, one after another) from beginning to end.
 
-![The list of scenarios: one game and one web app](images/guide-scenarios-en.png)
+![The list of scenarios: games and web apps of two workspaces](images/guide-scenarios-en.png)
 
+- The tab opens with the scenarios of every workspace, grouped by workspace. The workspace that saved one last is on top. Click the
+  head of a group to see that workspace alone, and **Show every workspace** to come back.
+- The picker in the top bar chooses a workspace too. It says how many scenarios each one has, and those without any are folded at the
+  bottom.
+- The search looks at the title, the name, what it is about, the workspace and the agent. The buttons below leave only games or only
+  web apps, and **Order** puts the newest first or goes by title. By title, a number counts as a number: "Part 2" comes before
+  "Part 10".
 - Each line has a picture, the title, game or web app, how the demo went and which agent wrote it. A demo that stopped half way says
-  at which line and why, in amber. New scenarios appear without reloading the page.
+  at which line and why, in amber. New scenarios appear without reloading the page. When you come back from a scenario with **All
+  scenarios**, the list is as you left it, at the same place.
 - When you are done with one, click **Archive** on its page. It is folded at the bottom of the list and not deleted. An archived
   scenario can still be run and captured, but agents cannot change it.
 

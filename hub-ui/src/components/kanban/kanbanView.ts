@@ -382,22 +382,32 @@ export const boardName = (b: Pick<BoardInfo, 'name' | 'isDefault'>): string =>
 /** 'user' = a person (a board made on the dashboard) */
 export const ownerName = (owner: string): string => (owner === 'user' ? t().kanban.boards.ownerUser : owner);
 
+/**
+ * The list of a tab that shows one workspace or every one (null): grouped by workspace, in the order the hub sends — the group
+ * whose first item comes first is the first — and the archived ones apart. Boards here, scenarios on their own tab.
+ */
+export function byWorkspace<T extends { workspace: string }>(
+  all: readonly T[],
+  workspace: string | null,
+  isArchived: (item: T) => boolean,
+): { groups: { workspace: string; items: T[] }[]; archived: T[] } {
+  const groups = new Map<string, T[]>();
+  const archived: T[] = [];
+  for (const item of all) {
+    if (workspace !== null && item.workspace !== workspace) continue;
+    if (isArchived(item)) archived.push(item);
+    else groups.set(item.workspace, [...(groups.get(item.workspace) ?? []), item]);
+  }
+  return { groups: [...groups].map(([ws, items]) => ({ workspace: ws, items })), archived };
+}
+
 /** Boards of the list: one workspace or every workspace (grouped, in the server's order), archived ones apart. */
 export function boardGroups(
   boards: readonly BoardSummary[],
   workspace: string | null,
 ): { groups: { workspace: string; boards: BoardSummary[] }[]; archived: BoardSummary[] } {
-  const scoped = workspace === null ? boards : boards.filter((b) => b.workspace === workspace);
-  const groups = new Map<string, BoardSummary[]>();
-  const archived: BoardSummary[] = [];
-  for (const b of scoped) {
-    if (b.archived) {
-      archived.push(b);
-      continue;
-    }
-    groups.set(b.workspace, [...(groups.get(b.workspace) ?? []), b]);
-  }
-  return { groups: [...groups].map(([ws, list]) => ({ workspace: ws, boards: list })), archived };
+  const { groups, archived } = byWorkspace(boards, workspace, (b) => b.archived);
+  return { groups: groups.map((g) => ({ workspace: g.workspace, boards: g.items })), archived };
 }
 
 /** Lanes of the progress bar, finished first. Dropped cards are not in the progress, so they are not in the bar. */

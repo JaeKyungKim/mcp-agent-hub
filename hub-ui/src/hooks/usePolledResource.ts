@@ -21,7 +21,8 @@ import { t } from '../i18n';
 // never wipes the last-good data). Returns { data, error, reload } — data is null until the first success.
 // Callers that need to reshape/sort the body do so on the returned `data` (e.g. via useMemo).
 export function usePolledResource<T>(
-  url: string,
+  /** null = not now — nothing is asked for, and what came last stays */
+  url: string | null,
   opts: {
     /** 안전망 주기(기본 = pollPolicy.ts 의 SAFETY_NET_MS · 60초) */
     intervalMs?: number;
@@ -41,6 +42,7 @@ export function usePolledResource<T>(
   const handle = useRef<LiveResource | null>(null);
 
   useEffect(() => {
+    if (url === null) return;
     const h = startLiveResource<T>({
       url,
       intervalMs,

@@ -1,19 +1,21 @@
-// The list of scenarios — a picture, the title, game or web app, how the demo went, who wrote it. New ones appear by themselves (the page
-// follows the change events). Archived ones and the two samples of the dashboard are folded; with nothing else to show the samples are open.
+// The list of scenarios — of every workspace, grouped, or of the one that is picked: a picture, the title, game or web app, how the demo went, who
+// wrote it. The head of a group leads to that workspace alone. A search, chips by kind and the order stand on top, as over the boards of the Kanban
+// tab; what they leave is worked out in scenarioView.ts. New ones appear by themselves (useHubScenarios.ts follows the change events). Archived ones
+// and the two samples of the dashboard are folded; with nothing else to show the samples are open.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../../i18n';
 import { fmtDateTime } from '../../i18n/format';
 import { FRAME_FOCUS } from '../../frame/frameStyle';
 import { Glyph } from '../kanban/kanbanIcons';
-import { tag } from '../kanban/kanbanStyle';
+import { btnLine, btnQuiet, choice, groupHead, searchField, selectField, stickyRow, tag, underStickyRow } from '../kanban/kanbanStyle';
 import { shortAgent } from '../kanban/kanbanView';
 import type { LookObject, ScenarioDoc } from './engine';
 import { SAMPLES, sampleDemo, sampleSheet } from './samples';
 import { hubSheet, versionOf } from './scenarioData';
-import { demoText, hashForScenario, kindText, liveliest } from './scenarioView';
+import { demoText, hashForScenario, KIND_PICKS, kindText, LIST_SORTS, LIST_VIEW, liveliest, scenarioListing, type Listing, type ListSort, type ListView } from './scenarioView';
 import { PlaceStill } from './PlaceStill';
 import { useLooks } from './useLooks';
-import type { DemoResult, ScenarioCard, ScenarioList } from './wire';
+import type { DemoResult, HubScenarioCard, HubScenarios } from './wire';
 
 /** Width by height of a picture in the list */
 const RATIO = 16 / 11;
@@ -24,52 +26,145 @@ export interface Folds {
   samples: boolean;
 }
 
-/** The list — pure but for its pictures (tests draw it). `workspace` null = the hub has none yet. */
-export function ScenarioListView({ workspace, list, folds, onFolds }: { workspace: string | null; list: ScenarioList | null; folds: Folds; onFolds: (f: Folds) => void }) {
+export interface ListProps {
+  /** every workspace, the archived ones too */
+  hub: HubScenarios;
+  /** null = every workspace, grouped */
+  workspace: string | null;
+  /** the hub has no workspace at all */
+  none?: boolean;
+  view: ListView;
+  onView: (v: ListView) => void;
+  folds: Folds;
+  onFolds: (f: Folds) => void;
+  /** one workspace alone, or every one again (null) */
+  onWorkspace: (choice: string | null) => void;
+}
+
+/** The list — pure but for its pictures (tests draw it) */
+export function ScenarioListView({ hub, workspace, none = false, view, onView, folds, onFolds, onWorkspace }: ListProps) {
   const L = t().scenarios.list;
-  const live = list?.scenarios.filter((s) => s.archivedAt === null) ?? [];
-  const old = list?.scenarios.filter((s) => s.archivedAt !== null) ?? [];
-  const nothing = workspace === null || (list !== null && live.length === 0);
+  const title = useRef<HTMLHeadingElement>(null);
+  const list = scenarioListing(hub.scenarios, workspace, view);
+  const nothing = list.total === 0;
+  // the button that was pressed is not in the new list: the keyboard goes on from the title
+  const goTo = (choice: string | null) => {
+    onWorkspace(choice);
+    title.current?.focus({ preventScroll: true });
+  };
   return (
-    <section aria-label={t().scenarios.title} className="px-4 md:px-6 pt-5 pb-10 flex flex-col gap-6">
-      <div>
+    <section aria-label={t().scenarios.title}>
+      <div className="bg-frame-surface px-4 md:px-6 pt-5 pb-[17px]">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h2 className="text-2xl md:text-[28px] leading-tight font-bold text-frame-strong">{t().scenarios.title}</h2>
-          {list && (
-            <p role="status" className="text-sm text-frame-muted tabular-nums">
-              {L.count(live.length)}
-            </p>
+          <h2 ref={title} tabIndex={-1} className="text-2xl md:text-[28px] leading-tight font-bold text-frame-strong outline-none">
+            {t().scenarios.title}
+          </h2>
+          <p role="status" className="text-sm text-frame-muted tabular-nums">
+            {list.shown < list.total ? L.countOf(list.shown, list.total) : workspace === null && !nothing ? L.countAll(list.workspaces, list.total) : L.count(list.total)}
+          </p>
+          {workspace !== null && (
+            <button type="button" onClick={() => goTo(null)} className={`${btnQuiet} -my-3 -ml-3 md:ml-auto`}>
+              {L.everyWorkspace}
+            </button>
           )}
         </div>
         <p className="mt-1.5 text-[15px] text-frame-secondary break-keep">{L.lead}</p>
       </div>
-      {live.length > 0 && <Lines scenarios={live} workspace={workspace} />}
-      {nothing && <p className="max-w-[72ch] rounded-md border border-frame-line bg-frame-surface p-4 text-[15px] leading-6 text-frame-secondary break-keep">{workspace === null ? L.noWorkspace : L.empty}</p>}
+      {hub.scenarios.some((s) => workspace === null || s.workspace === workspace) && <Tools list={list} view={view} onView={onView} />}
 
-      {(list?.archived ?? 0) > 0 && (
-        <Fold label={L.archived(list?.archived ?? 0)} open={folds.archived} onToggle={() => onFolds({ ...folds, archived: !folds.archived })}>
-          {old.length > 0 ? <Lines scenarios={old} workspace={workspace} /> : <p className="text-sm text-frame-muted">{t().scenarios.loading}</p>}
+      <div className="@container/list px-4 md:px-6 pt-3 pb-10 flex flex-col gap-6">
+        {workspace !== null
+          ? list.groups.map((g) => <Lines key={g.workspace} scenarios={g.scenarios} />)
+          : list.groups.length > 0 && (
+              <div className={`grid gap-x-4 gap-y-6 items-start ${columns(MOST_COLUMNS)}`}>
+                {list.groups.map((g) => (
+                  <section key={g.workspace} aria-label={g.workspace} data-group={g.workspace} className={`min-w-0 ${spans(g.scenarios.length)}`}>
+                    <h3 className={`z-[5] bg-frame-base ${underStickyRow}`}>
+                      <button type="button" onClick={() => goTo(g.workspace)} className={groupHead}>
+                        <span className="truncate">{g.workspace}</span>
+                        <span className="flex-none font-medium text-frame-muted tabular-nums">{L.count(g.scenarios.length)}</span>
+                        <span className="ml-auto flex-none inline-flex items-center gap-1 text-[13px] font-normal text-frame-muted group-hover:text-frame-strong">
+                          {L.only}
+                          <Glyph name="back" className="rotate-180" />
+                        </span>
+                      </button>
+                    </h3>
+                    <Lines scenarios={g.scenarios} across={g.scenarios.length} />
+                  </section>
+                ))}
+              </div>
+            )}
+        {nothing ? (
+          <p className="max-w-[72ch] rounded-md border border-frame-line bg-frame-surface p-4 text-[15px] leading-6 text-frame-secondary break-keep">{none ? L.noWorkspace : workspace === null ? L.emptyAll : L.empty}</p>
+        ) : (
+          list.shown === 0 && (
+            <p className="flex flex-wrap items-center gap-3 text-[15px] text-frame-muted">
+              {L.noMatch}
+              <button type="button" onClick={() => onView({ ...LIST_VIEW, sort: view.sort })} className={btnLine}>
+                {L.clear}
+              </button>
+            </p>
+          )
+        )}
+
+        {list.archived.length > 0 && (
+          <Fold label={L.archived(list.archived.length)} open={folds.archived} onToggle={() => onFolds({ ...folds, archived: !folds.archived })}>
+            <Lines scenarios={list.archived} named={workspace === null} />
+          </Fold>
+        )}
+        <Fold label={L.samples(SAMPLES.length)} open={nothing || folds.samples} onToggle={nothing ? undefined : () => onFolds({ ...folds, samples: !folds.samples })}>
+          <p className="text-sm text-frame-muted break-keep">{L.samplesNote}</p>
+          <Cards>
+            {SAMPLES.map((s) => (
+              <Card
+                key={s.name}
+                name={s.name}
+                href={hashForScenario(s.name)}
+                kind={kindText({ kind: s.doc.kind, device: s.doc.kind === 'app' ? s.doc.device : undefined })}
+                title={s.doc.title}
+                sizes={sizesOf(s.doc, s.objects.length)}
+                demo={sampleDemo(s)}
+                by={L.sampleBy}
+                picture={<Picture doc={s.doc} objects={s.objects} sheetUrl={sampleSheet} />}
+              />
+            ))}
+          </Cards>
         </Fold>
-      )}
-      <Fold label={L.samples(SAMPLES.length)} open={nothing || folds.samples} onToggle={nothing ? undefined : () => onFolds({ ...folds, samples: !folds.samples })}>
-        <p className="text-sm text-frame-muted break-keep">{L.samplesNote}</p>
-        <Cards>
-          {SAMPLES.map((s) => (
-            <Card
-              key={s.name}
-              name={s.name}
-              href={hashForScenario(s.name)}
-              kind={kindText({ kind: s.doc.kind, device: s.doc.kind === 'app' ? s.doc.device : undefined })}
-              title={s.doc.title}
-              sizes={sizesOf(s.doc, s.objects.length)}
-              demo={sampleDemo(s)}
-              by={L.sampleBy}
-              picture={<Picture doc={s.doc} objects={s.objects} sheetUrl={sampleSheet} />}
-            />
-          ))}
-        </Cards>
-      </Fold>
+      </div>
     </section>
+  );
+}
+
+/** A search, the order, and the chips — which stay on top while the list scrolls */
+function Tools({ list, view, onView }: { list: Listing; view: ListView; onView: (v: ListView) => void }) {
+  const L = t().scenarios.list;
+  return (
+    <>
+      <div className="-mt-px bg-frame-surface px-4 md:px-6 pb-3.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
+        <span className="relative flex-[1_1_16rem] md:max-w-[360px]">
+          <Glyph name="search" className="absolute left-3.5 top-3.5 text-frame-muted" />
+          <input type="search" aria-label={L.search} placeholder={L.searchHint} value={view.query} onChange={(e) => onView({ ...view, query: e.target.value })} className={searchField} />
+        </span>
+        <label className="flex items-center gap-2.5 text-sm text-frame-muted">
+          {L.sort}
+          <select value={view.sort} onChange={(e) => onView({ ...view, sort: e.target.value as ListSort })} className={selectField}>
+            {LIST_SORTS.map((s) => (
+              <option key={s} value={s}>
+                {L.sorts[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div role="group" aria-label={L.kindLabel} className={stickyRow}>
+        {KIND_PICKS.map((k) => (
+          <button key={k} type="button" data-kind={k} aria-pressed={view.kind === k} onClick={() => onView({ ...view, kind: k })} className={choice(view.kind === k, false)}>
+            {L.kinds[k]}
+            <span className="tabular-nums font-normal text-frame-muted">{list.kinds[k]}</span>
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -96,25 +191,36 @@ function Fold({ label, open, onToggle, children }: { label: string; open: boolea
   );
 }
 
-const Cards = ({ children }: { children: ReactNode }) => <ul className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,30rem),1fr))]">{children}</ul>;
+/** As many columns as have room for lines of 30rem with 1rem between them. A group is as wide as it has lines, so that small groups stand beside
+ *  each other. Measured by the browser and not by a script: a list that is shown again stands as it did, and so does its scroll position. */
+const COLUMNS = ['grid-cols-[minmax(0,1fr)]', '@min-[61rem]/list:grid-cols-2', '@min-[92rem]/list:grid-cols-3', '@min-[123rem]/list:grid-cols-4'];
+const SPANS = ['', '@min-[61rem]/list:col-span-2', '@min-[92rem]/list:col-span-3', '@min-[123rem]/list:col-span-4'];
+const MOST_COLUMNS = COLUMNS.length;
+const columns = (most: number): string => COLUMNS.slice(0, most).join(' ');
+const spans = (lines: number): string => SPANS.slice(0, lines).join(' ');
 
-function Lines({ scenarios, workspace }: { scenarios: readonly ScenarioCard[]; workspace: string | null }) {
+const Cards = ({ across = MOST_COLUMNS, children }: { across?: number; children: ReactNode }) => <ul className={`grid gap-4 ${columns(across)}`}>{children}</ul>;
+
+/** `across` = no more lines than this beside each other · `named` = each says which workspace it is of */
+function Lines({ scenarios, across, named = false }: { scenarios: readonly HubScenarioCard[]; across?: number; named?: boolean }) {
   const L = t().scenarios.list;
   return (
-    <Cards>
+    <Cards across={across}>
       {scenarios.map((s) => (
         <Card
-          key={s.name}
+          key={`${s.workspace}/${s.name}`}
           name={s.name}
-          href={hashForScenario(s.name, { workspace })}
+          workspace={s.workspace}
+          named={named}
+          href={hashForScenario(s.name, { workspace: s.workspace })}
           kind={kindText(s)}
           title={s.title}
           sizes={`${s.kind === 'game' ? `${L.scenes(s.places)} · ${L.objects(s.objects)}` : L.screens(s.places)} · ${t().scenarios.version(s.version)}`}
           demo={s.demo}
-          by={shortAgent(s.agent, workspace ?? '')}
+          by={shortAgent(s.agent, s.workspace)}
           at={s.updatedAt}
           archived={s.archivedAt !== null}
-          picture={workspace !== null && <StoredPicture workspace={workspace} name={s.name} version={s.version} />}
+          picture={<StoredPicture workspace={s.workspace} name={s.name} version={s.version} />}
         />
       ))}
     </Cards>
@@ -123,6 +229,8 @@ function Lines({ scenarios, workspace }: { scenarios: readonly ScenarioCard[]; w
 
 function Card({
   name,
+  workspace,
+  named,
   href,
   kind,
   title,
@@ -134,6 +242,9 @@ function Card({
   picture,
 }: {
   name: string;
+  /** absent = one of the samples */
+  workspace?: string;
+  named?: boolean;
   href: string;
   kind: string;
   title: string;
@@ -151,8 +262,9 @@ function Card({
       <a
         href={href}
         data-scenario={name}
-        aria-label={L.open(title)}
-        className={`group h-full rounded-md border border-frame-raised bg-frame-surface overflow-hidden grid grid-cols-[minmax(0,1fr)] sm:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] hover:bg-frame-raised hover:border-control-line ${archived ? 'opacity-75' : ''} ${FRAME_FOCUS}`}
+        data-workspace={workspace}
+        aria-label={L.open(named ? `${title} — ${workspace}` : title)}
+        className={`group h-full scroll-mt-28 rounded-md border border-frame-raised bg-frame-surface overflow-hidden grid grid-cols-[minmax(0,1fr)] sm:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] hover:bg-frame-raised hover:border-control-line ${archived ? 'opacity-75' : ''} ${FRAME_FOCUS}`}
       >
         <span aria-hidden="true" className="block bg-frame-base" style={{ aspectRatio: RATIO }}>
           {picture}
@@ -162,7 +274,10 @@ function Card({
             <span className={tag}>{kind}</span>
             {archived && <span className={tag}>{L.archivedTag}</span>}
           </span>
-          <span className="text-lg leading-snug font-bold text-frame-strong break-keep wrap-anywhere">{title}</span>
+          <span className="text-lg leading-snug font-bold text-frame-strong break-keep wrap-anywhere">
+            {title}
+            {named && <span className="block text-[13px] leading-5 font-normal text-frame-muted">{workspace}</span>}
+          </span>
           <span className="text-frame-secondary tabular-nums">{sizes}</span>
           <DemoLine {...went} />
           <span className="text-frame-muted wrap-anywhere">

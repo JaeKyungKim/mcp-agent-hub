@@ -1,13 +1,14 @@
 // The scenario tools, the dashboard's addresses and the guides (src/tools/scenarios.ts · src/api/routes/scenarios.ts · src/scenarios/guide-*.ts).
 // Guards: only an agent of the workspace writes, under its own name · an answer always fits and its pieces make up the whole · where a demo
-//   stopped is told · what an agent wrote reaches the page unchanged · a page is never told "nothing new" about something else · the two
-//   languages of the guides teach the same.
+//   stopped is told · what an agent wrote reaches the page unchanged · a page is never told "nothing new" about something else · the list of every
+//   workspace is for whoever is signed in, and each scenario in it says where it is · the two languages of the guides teach the same.
 import type { MutationBundle } from './types';
 
 const T = 'src/tools/scenarios.ts';
 const R = 'src/api/routes/scenarios.ts';
 const S = 'src/scenarios/store.ts';
 const EN = 'src/scenarios/guide-en.ts';
+const ACCESS = 'src/auth/access.ts';
 const REST = ['test/scenario-rest.test.ts'];
 const GUIDE = ['test/scenario-guide.test.ts'];
 
@@ -86,7 +87,7 @@ export default {
       id: 'R2',
       name: 'the list with the archived ones has the same tag as the list without',
       tests: REST,
-      edits: [{ file: R, from: "${archived ? 'all' : 'used'}", to: 'all' }],
+      edits: [{ file: R, from: "`scenarios:${ws}:${archived ? 'all' : 'used'}`", to: '`scenarios:${ws}:all`' }],
       expect: [/② a page that has it already/],
     },
     {
@@ -116,6 +117,27 @@ export default {
       tests: REST,
       edits: [{ file: S, from: '{ agent: r.agent, source: r.source }', to: '{ agent: r.agent, source: null }' }],
       expect: [/⑤ who put each object there/],
+    },
+    {
+      id: 'R7',
+      name: 'the list of every workspace has one tag, with the archived ones and without',
+      tests: REST,
+      edits: [{ file: R, from: "`hub-scenarios:${archived ? 'all' : 'used'}`", to: "'hub-scenarios'" }],
+      expect: [/until something is saved or put away, in any workspace/],
+    },
+    {
+      id: 'R8',
+      name: 'a scenario in the list of every workspace does not say where it is',
+      tests: REST,
+      edits: [{ file: S, from: '({ workspace: r.workspace, ...cardOf(r) })', to: "({ workspace: '', ...cardOf(r) })" }],
+      expect: [/all of them, whatever their workspace/],
+    },
+    {
+      id: 'R9',
+      name: 'the list of every workspace is open without signing in',
+      tests: REST,
+      edits: [{ file: ACCESS, from: "'GET /scenarios': { ...ms,", to: "'GET /scenarios': { ...m," }],
+      expect: [/without signing in it is closed/],
     },
     {
       id: 'G1',

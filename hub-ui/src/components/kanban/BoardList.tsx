@@ -9,7 +9,7 @@ import { useWidth } from '../../hooks/useWidth';
 import { BoardFormDialog } from './Boards';
 import { CardHit } from './CardHit';
 import { Glyph } from './kanbanIcons';
-import { btnLine, choice, personTag, searchField, selectField, stickyRow, tag } from './kanbanStyle';
+import { btnLine, choice, groupHead, personTag, searchField, selectField, stickyRow, tag, underStickyRow } from './kanbanStyle';
 import {
   BOARD_PICKS,
   BOARD_SORTS,
@@ -180,12 +180,12 @@ export function BoardListView({
               return (
                 <div key={g.workspace} data-group={g.workspace} style={{ gridColumn: `span ${span}` }}>
                   {workspace === null && (
-                    <h3 className={`z-[5] bg-frame-base ${onView ? 'sticky top-[61px]' : ''}`}>
+                    <h3 className={`z-[5] bg-frame-base ${onView ? underStickyRow : ''}`}>
                       <button
                         type="button"
                         aria-expanded={!shut}
                         onClick={() => fold(g.workspace)}
-                        className={`group w-full min-h-11 flex items-center gap-2 text-left text-[15px] font-semibold text-frame-strong ${FRAME_FOCUS}`}
+                        className={groupHead}
                       >
                         <Glyph name="down" className={`text-frame-muted group-hover:text-frame-strong ${shut ? '-rotate-90' : ''}`} />
                         <span className="truncate">{g.workspace}</span>

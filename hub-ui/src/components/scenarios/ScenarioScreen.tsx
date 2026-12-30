@@ -92,7 +92,7 @@ export function StoredScreen({ workspace, route }: { workspace: string; route: R
       version={shown.number}
       head={{
         tags: archived ? [t().scenarios.list.archivedTag] : [],
-        by: shortAgent(shown.agent, workspace),
+        by: `${workspace} · ${shortAgent(shown.agent, workspace)}`,
         note: shown.note,
         at: shown.createdAt,
         versions: (

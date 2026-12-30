@@ -5,7 +5,7 @@
 // ⛔ Every write is one immediate transaction. A review plays for up to a few seconds while the hub goes on answering others, so what a save
 //    was judged by — the name is free, the base version is the newest one — is looked at again inside the transaction.
 import { isDeepStrictEqual } from 'node:util';
-import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
 import { db } from '../db';
 import { reportImages, scenarioObjects, scenarios, scenarioVersions } from '../db/schema';
 import { workspaceExists } from '../files/store';
@@ -14,7 +14,7 @@ import { applyChange, type Change } from './change';
 import { check, checkLooks, looksOf, MOST, placesOf, tellProblem, type LookObject, type Problem, type Review, type ScenarioDoc } from './engine';
 import { no, type Refusal } from './refusal';
 import { reviewInTurns } from './review-in-turns';
-import { SCENARIO_NAME, type DemoResult, type ScenarioCard, type ScenarioDetail, type ScenarioList, type VersionLine } from './wire';
+import { SCENARIO_NAME, type DemoResult, type HubScenarios, type ScenarioCard, type ScenarioDetail, type ScenarioList, type VersionLine } from './wire';
 
 export type { Refusal } from './refusal';
 
@@ -62,6 +62,7 @@ const rowOf = (tx: Reader, ws: string, name: string) =>
 const cardRows = (tx: Reader) =>
   tx
     .select({
+      workspace: scenarios.workspaceId,
       name: scenarios.name,
       kind: scenarios.kind,
       device: scenarioVersions.device,
@@ -104,15 +105,24 @@ const cardByName = (tx: Reader, ws: string, name: string): ScenarioCard | null =
   return r ? cardOf(r) : null;
 };
 
-/** The scenarios of a workspace, the last one saved first; the archived ones after them, when asked for */
+/** What a list holds and in which order: the last one saved first; the archived ones after them, when asked for */
+function listed(which: SQL | undefined, withArchived = false) {
+  const all = cardRows(db).where(which).orderBy(desc(scenarios.updatedAt), desc(scenarios.id)).all();
+  const put = all.filter((r) => r.archivedAt !== null).sort((a, b) => String(b.archivedAt).localeCompare(String(a.archivedAt)));
+  return { rows: [...all.filter((r) => r.archivedAt === null), ...(withArchived ? put : [])], archived: put.length };
+}
+
+/** The scenarios of a workspace */
 export function listScenarios(ws: string, o: { archived?: boolean } = {}): ({ ok: true } & ScenarioList) | Refusal {
   if (!workspaceExists(ws)) return noWorkspace(ws);
-  const all = cardRows(db)
-    .where(eq(scenarios.workspaceId, ws))
-    .orderBy(desc(scenarios.updatedAt), desc(scenarios.id))
-    .all();
-  const put = all.filter((r) => r.archivedAt !== null).sort((a, b) => String(b.archivedAt).localeCompare(String(a.archivedAt)));
-  return { ok: true, scenarios: [...all.filter((r) => r.archivedAt === null), ...(o.archived ? put : [])].map(cardOf), archived: put.length };
+  const { rows, archived } = listed(eq(scenarios.workspaceId, ws), o.archived);
+  return { ok: true, scenarios: rows.map(cardOf), archived };
+}
+
+/** The scenarios of every workspace, each saying which one it is of — for the person's dashboard; the tools of agents ask for one workspace */
+export function hubScenarios(o: { archived?: boolean } = {}): HubScenarios {
+  const { rows, archived } = listed(undefined, o.archived);
+  return { scenarios: rows.map((r) => ({ workspace: r.workspace, ...cardOf(r) })), archived };
 }
 
 /** The rows of the objects a version is drawn with, exactly those versions of them, in the order the document names them */
