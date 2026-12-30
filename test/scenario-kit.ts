@@ -4,15 +4,16 @@ import { join } from 'node:path';
 import { GAME_GUIDE_KO, APP_GUIDE_KO } from '../src/scenarios/guide-ko';
 import type { AppDoc, GameDoc, LookObject, Rule, Scene, ScenarioDoc } from '../src/scenarios/engine';
 
-const DIR = join(__dirname, 'fixtures', 'scenarios');
+/** The two written by hand come with the hub (an empty one shows them); the ten written by models are only for the tests */
+const DIRS = [join(__dirname, '..', 'src', 'scenarios', 'samples'), join(__dirname, 'fixtures', 'scenarios')];
 
 /** The twelve scenarios of the trial, as they were written: two by hand (our-*), ten by models that had read nothing but the guide */
-export const SAMPLES = readdirSync(DIR)
+export const SAMPLES = DIRS.flatMap((d) => readdirSync(d))
   .filter((f) => f.endsWith('.json'))
   .map((f) => f.replace(/\.json$/, ''))
   .sort();
 
-export const sampleText = (name: string): string => readFileSync(join(DIR, `${name}.json`), 'utf8');
+export const sampleText = (name: string): string => readFileSync(join(DIRS[name.startsWith('our-') ? 0 : 1], `${name}.json`), 'utf8');
 export const sample = (name: string): { scenario: ScenarioDoc; objects: LookObject[] } => JSON.parse(sampleText(name));
 
 /** The whole example inside a guide — without the remarks behind the lines */

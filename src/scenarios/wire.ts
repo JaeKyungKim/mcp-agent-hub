@@ -1,0 +1,91 @@
+// What the hub and the dashboard tell each other about scenarios (REST). The routes answer with these types and the pages read them,
+// so a change here is a change for both sides.
+//
+//   GET  /workspaces/:ws/scenarios[?archived=1]           → ScenarioList      archived=1 adds the archived ones, after the others
+//   GET  /workspaces/:ws/scenarios/:name[?version=<n>]    → ScenarioDetail    the newest version unless one is asked for
+//   POST /workspaces/:ws/scenarios/:name/archive          { archived: boolean } → { scenario: ScenarioCard }
+//   POST /workspaces/:ws/scenarios/:name/captures         CaptureRequest → 201 CaptureReply
+//
+// A refusal is { error, message } with its status: scenario_not_found · version_not_found (404), invalid_capture (400), capture_too_large (413).
+// These are a person's addresses. An agent writes and reads through its tools; both call the same functions of ./store.
+import type { AppState, GameState, LookObject, Note, ScenarioDoc } from './engine';
+
+/** Unique in a workspace, part of the address: small letters, digits and "-", 2 to 60 of them, a letter or digit at both ends */
+export const SCENARIO_NAME = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])$/;
+
+/** How the demo went when the hub played it at saving — the engine's Rehearsal without its log */
+export type DemoResult = { seen: string[]; secs: number } & (
+  | { ok: true; hearts?: number; taps?: number }
+  | { ok: false; at: number; cmd: string | null; why: Note }
+);
+
+/** One line of the list. Everything about the content is that of the newest version. */
+export interface ScenarioCard {
+  name: string;
+  kind: 'game' | 'app';
+  /** an app's frame */
+  device?: 'hub' | 'phone' | 'window';
+  title: string;
+  about?: string;
+  version: number;
+  /** who wrote the newest version */
+  agent: string;
+  /** how many scenes or screens it has, and how many objects it uses */
+  places: number;
+  objects: number;
+  /** null = it has no demo */
+  demo: DemoResult | null;
+  createdAt: string;
+  updatedAt: string;
+  archivedAt: string | null;
+}
+
+export interface ScenarioList {
+  /** newest change first */
+  scenarios: ScenarioCard[];
+  /** how many are archived, whether or not they are in the list */
+  archived: number;
+}
+
+/** A line of the version list */
+export interface VersionLine {
+  number: number;
+  agent: string;
+  note: string | null;
+  createdAt: string;
+  /** null = no demo */
+  demoOk: boolean | null;
+}
+
+export interface ScenarioDetail {
+  scenario: ScenarioCard;
+  version: Omit<VersionLine, 'demoOk'> & {
+    doc: ScenarioDoc;
+    /** the objects this version uses, as they were when it was saved */
+    objects: LookObject[];
+    /** the names nobody has drawn yet — shown as a box with the name in it */
+    missing: string[];
+    demo: DemoResult | null;
+  };
+  /** newest first */
+  versions: VersionLine[];
+}
+
+/** The moment a person captured. What they typed into an app is in `state`, so the page shows it before it is sent. */
+export interface CaptureRequest {
+  version: number;
+  /** the scene or screen */
+  place: string;
+  state: GameState | AppState;
+  /** a PNG in base64, without the "data:" in front — null where the browser cannot make one; the moment is kept all the same */
+  png: string | null;
+}
+
+export interface CaptureReply {
+  /** the number a person tells the agent: a hub file, the picture or else the moment as JSON */
+  fileId: string;
+  fileName: string;
+  version: number;
+  place: string;
+  createdAt: string;
+}

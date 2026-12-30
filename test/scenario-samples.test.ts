@@ -1,4 +1,4 @@
-// The twelve scenarios of the trial (test/fixtures/scenarios) play to the end as they were written — two by hand, ten by models that had read
+// The twelve scenarios of the trial (./scenario-kit.ts) play to the end as they were written — two by hand, ten by models that had read
 // nothing but the guide. They are what agents really write: a change of the engine or the checker that breaks one of them breaks theirs.
 //   ① accepted without a remark, played through every scene, and with the result they have always had
 //   ② the other way through our app: a refusal with typed words
