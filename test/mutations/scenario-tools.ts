@@ -167,7 +167,7 @@ export default {
       id: 'R8',
       name: 'a scenario in the list of every workspace does not say where it is',
       tests: REST,
-      edits: [{ file: S, from: '({ workspace: r.workspace, ...cardOf(r) })', to: "({ workspace: '', ...cardOf(r) })" }],
+      edits: [{ file: S, from: '({ workspace: rows[i].workspace, ...card })', to: '({ workspace: rows[i] && \'\', ...card })' }],
       expect: [/all of them, whatever their workspace/],
     },
     {

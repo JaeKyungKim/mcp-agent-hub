@@ -32,12 +32,19 @@ export interface Chance<Step> {
   else?: Step[];
 }
 
+/** A story told in several scenarios: what they are called together, and which of them this one is. Nothing is carried over from one to the next. */
+export interface Series {
+  name: string;
+  part: number;
+}
+
 // ─── a game ─────────────────────────────────────────────
 
 export interface GameDoc {
   kind: 'game';
   title: string;
   about?: string;
+  series?: Series;
   /** cells across and down — the same for every scene, and always one whole screen */
   size: Cell;
   /** letter on the maps → the object that draws it */
@@ -270,6 +277,7 @@ export interface AppDoc {
   kind: 'app';
   title: string;
   about?: string;
+  series?: Series;
   /** hub = the hub draws its own frame around it · phone = 390 wide · window = nothing around it (also when left out) */
   device?: (typeof DEVICES)[number];
   workspace?: string;

@@ -104,6 +104,7 @@ const cardFacts = (c: ScenarioCard): Record<string, unknown> => ({
   device: c.device,
   title: c.title,
   about: c.about,
+  series: c.series,
   version: c.version,
   agent: c.agent,
   scenes: c.places,
@@ -224,7 +225,7 @@ export function registerListScenarios(server: McpServer) {
     {
       title: 'List Scenarios',
       description:
-        '워크스페이스의 시나리오 목록입니다 — 이름 · 종류(game · app) · 제목 · 지금 판과 그것을 쓴 에이전트 · 장면(웹앱은 화면) 수 · 오브젝트 수 · 시연 결과(demo · 없으면 null · 중간에 멈췄으면 stopped 에 어디서 왜). ' +
+        '워크스페이스의 시나리오 목록입니다 — 이름 · 종류(game · app) · 제목 · 묶음(series — 여러 편으로 나눈 이야기의 이름과 몇째 편인지) · 지금 판과 그것을 쓴 에이전트 · 장면(웹앱은 화면) 수 · 오브젝트 수 · 시연 결과(demo · 없으면 null · 중간에 멈췄으면 stopped 에 어디서 왜). ' +
         '마지막에 저장한 것부터 오고, 보관한 것은 include_archived 일 때만 맨 뒤에 옵니다. 자료는 get_scenario 가 줍니다.',
       inputSchema: {
         workspace: z.string().describe(WS),
@@ -284,6 +285,7 @@ export function registerGetScenario(server: McpServer) {
         name,
         kind: v.doc.kind,
         version: versionFacts(v),
+        ...(v.doc.series && { series: v.doc.series }),
         demo: demoFacts(v.demo),
         scenes: places.map((p) => (p.name ? `${p.id} (${p.name})` : p.id)),
         ...(used.length ? { objects: inLine(used, 200) } : {}),
@@ -340,7 +342,8 @@ export function registerListScenarioObjects(server: McpServer) {
 
 const SAVE_NOTE =
   '저장하기 전에 허브가 자료를 검사하고(틀리면 scenario_refused · problems 에 어디가 왜 틀렸는지) 시연을 처음부터 끝까지 해 봅니다. ' +
-  '시연이 중간에 멈춰도 저장되고 demo.stopped 에 어디서 왜 멈췄는지, demo.moment 에 그때의 장면과 상태가 옵니다. 아직 아무도 그리지 않은 오브젝트(missing_objects)는 이름표를 단 네모로 보입니다. ' +
+  '시연이 중간에 멈춰도 저장되고 demo.stopped 에 어디서 왜 멈췄는지, demo.moment 에 그때의 장면과 상태가 옵니다. 아직 아무도 그리지 않은 오브젝트는 이름표를 단 네모로 보입니다(missing_objects — 거절할 때도 옵니다). ' +
+  '틀린 것은 아니지만 알아 둘 것은 warnings 에 옵니다 — 시연이 한 번도 누르거나 닿지 않은 것, 바탕에 묻혀 안 보이는 글. ' +
   '응답 = 첫 덩어리(JSON) + 보이는 모습 — 게임은 장면 그림 한 장(picture 에 그림 속 장면의 이름을 줄마다), 웹앱은 화면마다 보이는 글과 누를 것의 목록(글).';
 
 /** What was saved, what is worth knowing about it, and what it looks like now. `written` = what the agent sent. */

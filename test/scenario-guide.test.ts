@@ -22,7 +22,7 @@ test('① the examples are whole scenarios that can be saved as they stand', () 
     assert.deepEqual([r.ok, r.bad], [true, []]);
     assert.ok(r.demo?.ok, r.demo && !r.demo.ok ? E.tellStop(r.demo) : 'no demo');
     assert.equal(r.demo.seen.length, E.placesOf(doc).length);
-    assert.deepEqual(r.warn.map((p) => p.note[0]).filter((c) => !['notUploaded', 'onlyNamed'].includes(c)), [], 'nobody has drawn anything for them, and that is all there is to say');
+    assert.deepEqual(r.warn.map((p) => p.note[0]).filter((c) => !['notUploaded', 'onlyNamed', 'neverPressed'].includes(c)), [], 'nobody has drawn anything for them, and a short demo does not press every button');
   }
 });
 
@@ -50,6 +50,8 @@ describe('② nothing is left out', () => {
     assert.match(KO.game, new RegExp(` ${E.MOST_SECS / 60}분을 넘을 수 없다`));
     assert.match(KO.game, new RegExp(`${E.MOST.points}×${E.MOST.points} 점까지, 자세마다 ${E.MOST.frames}장까지`));
     assert.match(KO.app, new RegExp(`${lines}줄까지`));
+    for (const [guide, places] of [[KO.game, '장면'], [KO.app, '화면']]) assert.match(guide, new RegExp(`한 편은 ${places} ${E.MOST.places}개, 자료 ${E.MOST.chars}자까지`));
+    for (const [guide, places] of [[EN.game, 'scenes'], [EN.app, 'screens']]) assert.match(guide, new RegExp(`at most ${E.MOST.places} ${places} and ${E.MOST.chars} characters`));
     assert.match(EN.game, new RegExp(`to ${E.MOST.across}×${E.MOST.down}`));
     assert.match(EN.game, new RegExp(`At most ${E.MOST.foes} enemies`));
     assert.match(EN.game, new RegExp(`more than ${E.MOST_SECS / 60} minutes`));

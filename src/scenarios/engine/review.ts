@@ -1,6 +1,7 @@
 // The whole answer to a scenario that is about to be saved: the checks, then the demo played from beginning to end.
+import { pressedIn } from './app';
 import { check, type Checked, type Problem } from './check';
-import { placesOf } from './map';
+import { partsIn, placesOf } from './map';
 import { firstMoment, rehearsal, type Player, type Rehearsal } from './rehearse';
 import { tell, type Lang } from './words';
 import type { AppState, GameState, ScenarioDoc } from './types';
@@ -27,8 +28,35 @@ export function startReview(doc: unknown, objects: unknown = []): Player<Review>
     const { bad, warn } = found;
     if (!demo.ok && demo.why[0] === 'demoTooLong') return { ok: false, ...found, bad: [...bad, { at: 'demo', note: demo.why }], demo, end };
     const missed = placesOf(d).filter((s) => !demo.seen.includes(s.id));
-    return { ok: true, ...found, warn: demo.ok && missed.length ? [...warn, { at: 'demo', note: ['notShown', missed.map((s) => s.id).join(', ')] }] : warn, demo, end };
+    const shown: Problem[] = missed.length ? [{ at: 'demo', note: ['notShown', missed.map((s) => s.id).join(', ')] }] : [];
+    return { ok: true, ...found, warn: demo.ok ? [...warn, ...shown, ...passedBy(d, end)] : warn, demo, end };
   };
+}
+
+/** So many names are written out of what a demo has passed by */
+const MOST_PASSED = 30;
+
+/** What can be pressed, touched or used and the demo never did, by screen or scene: nobody has seen yet whether it works */
+function passedBy(doc: ScenarioDoc, end: GameState | AppState): Problem[] {
+  const all: { at: string; code: 'neverPressed' | 'neverTouched' | 'neverUsed'; ids: string[] }[] = [];
+  const add = (at: string, code: (typeof all)[number]['code'], ids: (string | undefined)[], met: (id: string) => boolean) =>
+    all.push({ at, code, ids: [...new Set(ids)].filter((id): id is string => id !== undefined && !met(id)) });
+  if (doc.kind === 'game') {
+    const { count, used = {} } = end as GameState;
+    for (const s of doc.scenes) add(s.id, 'neverTouched', (s.rules ?? []).map((r) => /^touch (.+)$/.exec(r.on)?.[1]), (id) => (count[s.id]?.[id] ?? 0) > 0);
+    add('use', 'neverUsed', (doc.use ?? []).map((u) => u.id), (id) => Object.hasOwn(used, id));
+  } else {
+    const met = pressedIn(end as AppState);
+    for (const s of doc.screens) add(s.id, 'neverPressed', [s.body, ...(s.foot ? [s.foot] : []), ...(s.over ?? [])].flatMap(partsIn).map((p) => (p.tap ? p.id : undefined)), (id) => met.has(`${s.id} ${id}`));
+  }
+  let room = MOST_PASSED;
+  const named = all.flatMap(({ at, code, ids }): Problem[] => {
+    const some = ids.slice(0, room);
+    room -= some.length;
+    return some.length ? [{ at, note: [code, some.join(' · ')] }] : [];
+  });
+  const more = all.reduce((n, { ids }) => n + ids.length, 0) - MOST_PASSED;
+  return more > 0 ? [...named, { at: 'demo', note: ['passedMore', more] }] : named;
 }
 
 export function review(doc: unknown, objects: unknown = []): Review {

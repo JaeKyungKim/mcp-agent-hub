@@ -7,6 +7,7 @@
 //   ⑤ nobody sees the scenarios and objects of another workspace
 //   ⑥ objects: their versions, whose they are, where they come from, and the PNG behind a sheet
 //   ⑦ the page hears of every save and every move into or out of the archive
+//   ⑧ the parts of one story: read from the document, once for every version
 import './setup-testdb';
 import { describe, test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -330,4 +331,33 @@ test('⑦ the page hears of every save and every move into or out of the archive
   assert.equal(gen(), from + 2, 'a refusal is no news');
   good(S.setArchived(WS, 'heard', true));
   assert.equal(gen(), from + 3);
+});
+
+test('⑧ the parts of one story: every list says which it is, as of the newest version, and reads a document only once', async () => {
+  const part = (n: number, name = 'The coast') => ({ name, part: n });
+  assert.deepEqual(good(await create('coast-1', { ...guideGame(), series: part(1) })).scenario.series, part(1));
+  good(await create('coast-2', { ...guideApp(), series: part(2) }));
+  good(await create('inland', { ...guideApp(), about: 'not one of the "series"' }));
+  const names = ['coast-1', 'coast-2', 'inland'];
+  /** what the list says, and how often it has looked into documents for it */
+  const listed = () => {
+    const prepare = sqlite.prepare;
+    const read: string[] = [];
+    sqlite.prepare = ((text: string) => (/json_extract\(doc/.test(text) && read.push(text), prepare.call(sqlite, text))) as typeof sqlite.prepare;
+    try {
+      const { scenarios } = good(S.listScenarios(WS));
+      return [names.map((n) => scenarios.find((s) => s.name === n)?.series), read.length];
+    } finally {
+      sqlite.prepare = prepare;
+    }
+  };
+  // what was written in a transaction is read again after it: it could have been taken back
+  assert.deepEqual([listed(), listed()], [[[part(1), part(2), undefined], 1], [[part(1), part(2), undefined], 0]]);
+
+  good(await update('coast-2', 1, { change: { set: { series: part(3, 'Two coasts') } } }));
+  good(await update('coast-1', 1, { change: { set: { series: null } } }));
+  assert.deepEqual([listed(), listed()], [[[undefined, part(3, 'Two coasts'), undefined], 1], [[undefined, part(3, 'Two coasts'), undefined], 0]]);
+  assert.deepEqual(S.hubScenarios().scenarios.filter((s) => s.series).map((s) => [s.workspace, s.name, s.series]), [[WS, 'coast-2', part(3, 'Two coasts')]]);
+  const old = detail('coast-1', 1);
+  assert.deepEqual([old.version.doc.series, 'series' in old.scenario], [part(1), false], 'the head is about the newest version, the document is the one of then');
 });

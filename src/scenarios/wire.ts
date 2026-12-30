@@ -9,7 +9,7 @@
 //
 // A refusal is { error, message } with its status: scenario_not_found · version_not_found (404), invalid_capture (400), capture_too_large (413).
 // These are a person's addresses. An agent writes and reads through its tools; both call the same functions of ./store.
-import type { AppState, GameState, LookObject, Note, ScenarioDoc } from './engine';
+import type { AppState, GameState, LookObject, Note, ScenarioDoc, Series } from './engine';
 
 /** Unique in a workspace, part of the address: small letters, digits and "-", 2 to 60 of them, a letter or digit at both ends */
 export const SCENARIO_NAME = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])$/;
@@ -32,6 +32,8 @@ export interface ScenarioCard {
   device?: 'hub' | 'phone' | 'window';
   title: string;
   about?: string;
+  /** one of several scenarios that belong together: the name they share, and which of them it is */
+  series?: Series;
   version: number;
   /** who wrote the newest version */
   agent: string;

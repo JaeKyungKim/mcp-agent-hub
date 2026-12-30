@@ -44,7 +44,8 @@ describe('① as they were written', () => {
       const { scenario, objects } = sample(name);
       const before = JSON.stringify([scenario, objects]);
       const r = E.review(scenario, objects);
-      assert.deepEqual([r.ok, r.bad.map((p) => E.tellProblem(p)), r.warn.map((p) => E.tellProblem(p))], [true, [], []]);
+      // what a demo has never pressed is not wrong: six of the twelve leave something out
+      assert.deepEqual([r.ok, r.bad.map((p) => E.tellProblem(p)), r.warn.filter((p) => !p.note[0].startsWith('never')).map((p) => E.tellProblem(p))], [true, [], []]);
       assert.equal(JSON.stringify([scenario, objects]), before, 'the review changed the document');
       assert.ok(r.demo?.ok, r.demo && !r.demo.ok ? E.tellStop(r.demo, 'en') : 'no demo');
       assert.deepEqual([...r.demo.seen].sort(), E.placesOf(scenario).map((s) => s.id).sort());
@@ -148,11 +149,11 @@ describe('⑤ every new word', () => {
   const keysOf = (v: unknown): string[] =>
     Array.isArray(v) ? v.flatMap(keysOf) : typeof v === 'object' && v !== null ? Object.entries(v).flatMap(([k, x]) => [k, ...(k === 'demo' ? (x as string[]).map((c) => `${c.split(' ')[0]}:`) : keysOf(x))]) : [];
   const NEW: Record<string, string[]> = {
-    game: ['wait', 'show', 'if', 'unless', 'lose', 'chance', 'else', 'use', 'label', 'needs', 'every', 'strike', 'speed', 'wait:', 'miss:', 'use:'],
-    app: ['wait', 'if', 'unless', 'chance', 'else', 'picked', 'number', 'pins', 'at', 'glide', 'wait:', 'miss:'],
+    game: ['series', 'part', 'wait', 'show', 'if', 'unless', 'lose', 'chance', 'else', 'use', 'label', 'needs', 'every', 'strike', 'speed', 'wait:', 'miss:', 'use:'],
+    app: ['series', 'part', 'wait', 'if', 'unless', 'chance', 'else', 'picked', 'number', 'pins', 'at', 'glide', 'wait:', 'miss:'],
   };
   /** secs, hearts or taps, places seen · what is said about it: the lake is still a box with a name on it */
-  const RESULTS: Record<string, [number, number, number, string[]]> = { 'lake-boats': [20.3, 7, 2, ['onlyNamed']], 'night-meadow': [21.3, 4, 2, []] };
+  const RESULTS: Record<string, [number, number, number, string[]]> = { 'lake-boats': [20.3, 7, 2, ['onlyNamed', 'neverPressed']], 'night-meadow': [21.3, 4, 2, []] };
 
   for (const name of WORDS)
     test(name, () => {

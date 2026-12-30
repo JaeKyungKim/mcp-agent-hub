@@ -7,17 +7,13 @@ export const MOST_WAITS = 40;
 type Holder<S> = { do?: (S | undefined)[]; else?: (S | undefined)[] };
 
 /** Every step with those inside it, in the order they are written. A step that could not be read is left out. */
-export function everyStep<S extends object>(steps: readonly (S | undefined)[] | undefined): S[] {
-  const all: S[] = [];
-  const walk = (some: readonly (S | undefined)[] | undefined): void => {
-    for (const s of some ?? []) {
-      if (!s) continue;
-      all.push(s);
-      walk((s as Holder<S>).do);
-      walk((s as Holder<S>).else);
-    }
-  };
-  walk(steps);
+export function everyStep<S extends object>(steps: readonly (S | undefined)[] | undefined, all: S[] = []): S[] {
+  for (const s of steps ?? []) {
+    if (!s) continue;
+    all.push(s);
+    everyStep((s as Holder<S>).do, all);
+    everyStep((s as Holder<S>).else, all);
+  }
   return all;
 }
 

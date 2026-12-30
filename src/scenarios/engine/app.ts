@@ -131,6 +131,11 @@ function goTo(doc: AppDoc, st: AppState, id: string): void {
 
 export type Outcome = { ok: true } | { ok: false; why: Note };
 
+/** What has been pressed in an app that is being worked: "<screen> <part>", a repeated part once for all its items. For the hub, which tells what a
+ *  demo has never pressed (./review). No part of the moment: it changes nothing. */
+const pressed = new WeakMap<AppState, Set<string>>();
+export const pressedIn = (st: AppState): ReadonlySet<string> => pressed.get(st) ?? new Set();
+
 /** Presses the part called `id`, or a menu of the hub's frame ("nav-kanban"). `spot` = where, on a picture: in its middle unless it is said. */
 export function tap(doc: AppDoc, st: AppState, id: string, spot: Readonly<Spot> = [50, 50]): Outcome {
   const v = see(doc, st);
@@ -141,6 +146,7 @@ export function tap(doc: AppDoc, st: AppState, id: string, spot: Readonly<Spot> 
   st.taps += 1;
   st.toast = null;
   if (menu) goTo(doc, st, menu.id);
+  if (hit?.part.id !== undefined) pressed.set(st, (pressed.get(st) ?? new Set()).add(`${v.screen.id} ${hit.part.id}`));
   if (hit) act(doc, st, hit.part.tap ?? [], { ...(hit.item && { item: hit.item }), ...(hit.part.image !== undefined && { at: [pressedAt(spot[0]), pressedAt(spot[1])] }) });
   judge(st);
   return { ok: true };

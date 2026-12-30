@@ -169,7 +169,7 @@ export default {
     {
       id: 'SC25',
       name: 'a scene that the demo never shows is not mentioned',
-      edits: [{ file: R, from: 'warn: demo.ok && missed.length ? [', to: 'warn: demo.ok && missed.length > 99 ? [' }],
+      edits: [{ file: R, from: 'const shown: Problem[] = missed.length ? [', to: 'const shown: Problem[] = missed.length > 99 ? [' }],
       expect: [TABLE],
     },
     {
@@ -193,7 +193,7 @@ export default {
     {
       id: 'SC32',
       name: 'something may be added to a text — the sum is no number, and the moment can no longer be stored',
-      edits: [{ file: C, from: "            else if (has(k) && !mine(k) && typeof data[k] !== 'number') r.no(place, ['addNeedsNumber', k]);\n", to: '' }],
+      edits: [{ file: C, from: "            else if (has(k) && !mine(k, list) && typeof data[k] !== 'number') r.no(place, ['addNeedsNumber', k]);\n", to: '' }],
       expect: [TABLE],
     },
     {
@@ -259,7 +259,7 @@ export default {
     {
       id: 'SC43',
       name: 'nobody looks into what happens when a chance fails',
-      edits: [{ file: 'src/scenarios/engine/steps.ts', from: '      walk((s as Holder<S>).else);\n', to: '' }],
+      edits: [{ file: 'src/scenarios/engine/steps.ts', from: '    everyStep((s as Holder<S>).else, all);\n', to: '' }],
       expect: [/whoever goes through a document looks inside every step/],
     },
     {
@@ -313,7 +313,7 @@ export default {
     {
       id: 'SC52',
       name: 'any part may ask where the picture was pressed',
-      edits: [{ file: C, from: "else if (!pressed && whole) r.no(place, ['onlyOnImage', all]);", to: 'else if (!pressed && whole) r.leave(place, all);' }],
+      edits: [{ file: C, from: "else if (!spots) r.no(place, ['onlyOnImage', all]);", to: 'else if (!spots) r.leave(place, all);' }],
       expect: [/each answer says where and why/],
     },
     {
@@ -346,6 +346,24 @@ export default {
       edits: [{ file: 'src/scenarios/engine/tones.ts', from: "  notice: ['#382420', 0.0221],", to: "  notice: ['#382420', 0.3221]," }],
       expect: [/^notice$/],
       tests: ['test/scenario-tones.test.ts'],
+    },
+    {
+      id: 'SC58',
+      name: 'nobody hears of the buttons a demo has never pressed',
+      edits: [{ file: 'src/scenarios/engine/review.ts', from: '...warn, ...shown, ...passedBy(d, end)]', to: '...warn, ...shown, ...passedBy(d, end).slice(99)]' }],
+      expect: [/⑧ what the demo has passed by/],
+    },
+    {
+      id: 'SC59',
+      name: 'a button counts as pressed when one of the same name was pressed on another screen',
+      edits: [{ file: 'src/scenarios/engine/review.ts', from: '(id) => met.has(`${s.id} ${id}`)', to: '(id) => [...met].some((k) => k.endsWith(` ${id}`))' }],
+      expect: [/every part that can be pressed and never was/],
+    },
+    {
+      id: 'SC60',
+      name: 'a list of a thousand buttons is written out',
+      edits: [{ file: 'src/scenarios/engine/review.ts', from: 'const MOST_PASSED = 30;', to: 'const MOST_PASSED = 3000;' }],
+      expect: [/thirty names are written out/],
     },
     {
       id: 'SC26',

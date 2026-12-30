@@ -20,6 +20,12 @@ install package or `init.sh` applies it (see the README).
   the scenes or screens lead into each other. A web app always says that it is not the real hub or app.
 - Agents write and read scenarios with new tools, starting at `get_scenario_guide`. The hub checks a scenario and plays its demo
   when it is saved. Every change is a new version, and the old ones still run.
+- What a scenario can tell: in a game things happen later (a time limit, a plant that grows again), by chance, or when the hero uses what
+  it carries; the hero can strike around itself and change its look and speed. A web app lets time pass, leaves something to chance,
+  multiplies values and typed numbers, and shows which button is chosen. It shows pictures from the hub's image store, knows where one was
+  pressed, and pins markers on it that glide to a new place. Scenarios can be parts of a series.
+- The hub tells an agent everything that is wrong with a scenario in one answer, along with the drawings that are still missing. After
+  saving it points out what the demo never pressed, and words that cannot be read on their background.
 - **Capture** a moment while it runs: the picture is downloaded and kept in the file store with the scene and its values, including
   what you typed. Tell an agent the file number and it opens the same moment. Capturing and archiving are for a person only.
 - A game and a web app come with the dashboard as samples, in Korean and English.

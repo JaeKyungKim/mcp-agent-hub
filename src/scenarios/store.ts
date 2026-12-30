@@ -11,7 +11,7 @@ import { scenarioObjects, scenarios, scenarioVersions } from '../db/schema';
 import { workspaceExists } from '../files/store';
 import { currentLang, tr } from '../i18n';
 import { applyChange, type Change } from './change';
-import { check, checkLooks, MOST, placesOf, tellProblem, type LookObject, type Problem, type Review, type ScenarioDoc } from './engine';
+import { check, checkLooks, MOST, placesOf, tellProblem, type LookObject, type Problem, type Review, type ScenarioDoc, type Series } from './engine';
 import { pictureMissing, picturesHere, sizesOf } from './pictures';
 import { no, type Refusal } from './refusal';
 import { reviewInTurns } from './review-in-turns';
@@ -65,6 +65,7 @@ const cardRows = (tx: Reader) =>
   tx
     .select({
       workspace: scenarios.workspaceId,
+      versionId: scenarioVersions.id,
       name: scenarios.name,
       kind: scenarios.kind,
       device: scenarioVersions.device,
@@ -84,12 +85,42 @@ const cardRows = (tx: Reader) =>
 
 const demoOf = (json: string | null): DemoResult | null => (json === null ? null : (JSON.parse(json) as DemoResult));
 
-const cardOf = (r: NonNullable<ReturnType<ReturnType<typeof cardRows>['get']>>): ScenarioCard => ({
+type CardRow = NonNullable<ReturnType<ReturnType<typeof cardRows>['get']>>;
+
+/** What each of these versions says about the series it belongs to. It stands in the document only, and a version never changes: a list of a
+ *  hundred scenarios reads a hundred documents once and not every time. What a transaction has written may still be taken back, so what is read
+ *  inside of one is not kept. */
+const seriesRead = new Map<number, Series | null>();
+function seriesIn(tx: Reader, versions: number[]): Map<number, Series | null> {
+  const found = new Map<number, Series | null>();
+  const todo = versions.filter((id) => {
+    const had = seriesRead.get(id);
+    if (had !== undefined) found.set(id, had);
+    return had === undefined;
+  });
+  if (!todo.length) return found;
+  const rows = tx.all<{ id: number; series: string | null }>(
+    sql`SELECT id, CASE WHEN instr(doc, '"series"') > 0 THEN json_extract(doc, '$.series') END AS series FROM scenario_versions WHERE id IN (SELECT value FROM json_each(${JSON.stringify(todo)}))`,
+  );
+  for (const r of rows) {
+    const series = r.series === null ? null : (JSON.parse(r.series) as Series);
+    found.set(r.id, series);
+    if (tx === db) seriesRead.set(r.id, series);
+  }
+  return found;
+}
+const cardsOf = (tx: Reader, rows: CardRow[]): ScenarioCard[] => {
+  const series = seriesIn(tx, rows.map((r) => r.versionId));
+  return rows.map((r) => cardOf(r, series.get(r.versionId) ?? null));
+};
+
+const cardOf = (r: CardRow, series: Series | null): ScenarioCard => ({
   name: r.name,
   kind: r.kind as ScenarioCard['kind'],
   ...(r.device === null ? {} : { device: r.device as ScenarioCard['device'] }),
   title: r.title,
   ...(r.about === null ? {} : { about: r.about }),
+  ...(series === null ? {} : { series }),
   version: r.version,
   agent: r.agent,
   places: r.places,
@@ -104,7 +135,7 @@ const cardByName = (tx: Reader, ws: string, name: string): ScenarioCard | null =
   const r = cardRows(tx)
     .where(and(eq(scenarios.workspaceId, ws), eq(scenarios.name, name)))
     .get();
-  return r ? cardOf(r) : null;
+  return r ? cardsOf(tx, [r])[0] : null;
 };
 
 /** What a list holds and in which order: the last one saved first; the archived ones after them, when asked for */
@@ -118,13 +149,13 @@ function listed(which: SQL | undefined, withArchived = false) {
 export function listScenarios(ws: string, o: { archived?: boolean } = {}): ({ ok: true } & ScenarioList) | Refusal {
   if (!workspaceExists(ws)) return noWorkspace(ws);
   const { rows, archived } = listed(eq(scenarios.workspaceId, ws), o.archived);
-  return { ok: true, scenarios: rows.map(cardOf), archived };
+  return { ok: true, scenarios: cardsOf(db, rows), archived };
 }
 
 /** The scenarios of every workspace, each saying which one it is of — for the person's dashboard; the tools of agents ask for one workspace */
 export function hubScenarios(o: { archived?: boolean } = {}): HubScenarios {
   const { rows, archived } = listed(undefined, o.archived);
-  return { scenarios: rows.map((r) => ({ workspace: r.workspace, ...cardOf(r) })), archived };
+  return { scenarios: cardsOf(db, rows).map((card, i) => ({ workspace: rows[i].workspace, ...card })), archived };
 }
 
 /** The rows of the objects a version is drawn with, exactly those versions of them, in the order the document names them */

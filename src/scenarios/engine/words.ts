@@ -185,6 +185,10 @@ const KO = {
   // ── the demo as a whole ──
   noDemo: () => '없다 — 시연을 보여 줄 수 없다',
   notShown: (ids: string) => `시연이 지나지 않는 장면: ${ids}`,
+  neverPressed: (ids: string) => `시연이 한 번도 누르지 않아 되는지 보지 못한 것: ${ids}`,
+  neverTouched: (ids: string) => `시연이 한 번도 닿지 않아 되는지 보지 못한 것: ${ids}`,
+  neverUsed: (ids: string) => `시연이 한 번도 쓰지 않아 되는지 보지 못한 것: ${ids}`,
+  passedMore: (n: number) => `시연이 지나친 것이 ${n}개 더 있다`,
 };
 
 type Words = typeof KO;
@@ -352,6 +356,10 @@ const EN: Words = {
 
   noDemo: () => 'there is none — nothing can be shown by itself',
   notShown: (ids) => `the demo does not pass through: ${ids}`,
+  neverPressed: (ids) => `never pressed in the demo, so nobody has seen whether it works: ${ids}`,
+  neverTouched: (ids) => `never touched in the demo, so nobody has seen whether it works: ${ids}`,
+  neverUsed: (ids) => `never used in the demo, so nobody has seen whether it works: ${ids}`,
+  passedMore: (n) => `the demo has passed by ${n} more`,
 };
 
 const WORDS: Record<Lang, Words> = { ko: KO, en: EN };

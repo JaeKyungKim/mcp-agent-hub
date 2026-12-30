@@ -127,9 +127,18 @@ describe('③ one scene is read, changed and sent back', () => {
     const doc = guideApp();
     doc.data = { ...doc.data, memo: ['ghp', 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8'].join('_') };
     const { facts } = await create('with-a-key', doc);
-    assert.deepEqual(facts.warnings.map((w: Json) => [w.code, w.kind, w.path]), [['secret_shape', 'github_token', 'scenario.data.memo']]);
+    assert.deepEqual(facts.warnings.map((w: Json) => [w.code, w.kind, w.path ?? w.at]), [['secret_shape', 'github_token', 'scenario.data.memo'], ['neverPressed', undefined, 'shop']]);
     assert.ok(!JSON.stringify(facts).includes('a1B2c3D4'), 'the key itself is not repeated');
   });
+});
+
+test('③ one part of a longer story says which: when it is saved, in the list, and when it is read', async () => {
+  const series = { name: 'The coast', part: 2 };
+  const { facts } = await create('coast', { ...guideApp(), series });
+  assert.deepEqual(facts.series, series);
+  const { scenarios } = (await good('list_scenarios', {})).facts;
+  assert.deepEqual([scenarios.find((s: Json) => s.name === 'coast').series, 'series' in scenarios.find((s: Json) => s.name === 'mended')], [series, false]);
+  assert.deepEqual((await good('get_scenario', { name: 'coast', scene: 'shop' })).facts.series, series);
 });
 
 describe('④ an answer always fits', () => {

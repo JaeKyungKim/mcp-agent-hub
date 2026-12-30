@@ -6,6 +6,7 @@
 //   ⑤ both languages say everything
 //   ⑥ every mistake in one answer — and none that is only the consequence of another
 //   ⑦ a web app: words that sink into what lies under them · the pictures it shows, and what is only a box with a name
+//   ⑧ what the demo has never pressed, touched or used
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -39,7 +40,10 @@ const TABLE: Broken[] = [
   { game: (d) => delete d.title, bad: ['title: 없다(꼭 있어야 한다)'] },
   { game: (d) => (d.title = 7), bad: ['title: 글이어야 한다'] },
   { game: (d) => (d.title = 'x'.repeat(101)), bad: ['title: 글은 100자까지다 — 101자'] },
-  { game: (d) => (d.sound = 'bell'), bad: ['scenario: 모르는 칸 sound — 쓸 수 있는 것: kind · title · about · demo · size · tiles · solid · names · cast · has · use · start · scenes · goal'] },
+  { game: (d) => (d.sound = 'bell'), bad: ['scenario: 모르는 칸 sound — 쓸 수 있는 것: kind · title · about · series · demo · size · tiles · solid · names · cast · has · use · start · scenes · goal'] },
+  { game: (d) => (d.series = 'The coast'), bad: ['series: 객체여야 한다'] },
+  { game: (d) => (d.series = { name: ' ', part: 0 }), bad: ['series.name: 없다(꼭 있어야 한다)', 'series.part: 1에서 999 사이의 정수여야 한다'] },
+  { app: (d) => (d.series = { name: 'x'.repeat(61) }), bad: ['series.name: 글은 60자까지다 — 61자', 'series.part: 없다(꼭 있어야 한다)'] },
   { game: (d) => (d.scenes[0].thing = []), bad: ['scenes.field: 모르는 칸 thing — 쓸 수 있는 것: id · name · about · map · doors · sides · things · rules'] },
   { game: (d) => (d.size = [30, 7]), bad: ['size[0]: 8에서 24 사이의 정수여야 한다'] },
   { game: (d) => (d.size = 'big'), bad: ['size: 칸은 [가로, 세로] 정수 둘이어야 한다'] },
@@ -244,7 +248,7 @@ describe('① every way to break it has its answer', () => {
     const codes = E.CODES.filter((c) => src.includes(`['${c}'`) || new RegExp(`\\? '${c}'|: '${c}'[,\\]]`).test(src));
     assert.ok(codes.length > 60, `only ${codes.length} codes were found in the source`);
     const given = new Set<string>(TABLE.flatMap((b) => [...run(b).r.bad, ...run(b).r.warn]).map((p) => p.note[0]));
-    const elsewhere = ['tooLong', 'tooDeep', 'more', 'tooManyFoes', 'demoTooLong', 'noLink', 'outside', 'noSecret'];
+    const elsewhere = ['tooLong', 'tooDeep', 'more', 'tooManyFoes', 'demoTooLong', 'noLink', 'outside', 'noSecret', 'neverPressed', 'neverTouched', 'neverUsed', 'passedMore'];
     assert.deepEqual(codes.filter((c) => !given.has(c) && !elsewhere.includes(c)), []);
   });
 });
@@ -608,8 +612,8 @@ describe('⑥ every mistake in one answer', () => {
   test('a name in something that could not be read is not called missing elsewhere', () => {
     const cases: [E.ScenarioDoc, (d: Loose) => void, string[]][] = [
       [guideGame(), (d) => (d.scenes[0].thing = d.scenes[0].things.splice(1)), ['scenes.field: 모르는 칸 thing — 쓸 수 있는 것: id · name · about · map · doors · sides · things · rules']],
-      [guideGame(), (d) => delete Object.assign(d, { hass: d.has }).has, ['scenario: 모르는 칸 hass — 쓸 수 있는 것: kind · title · about · demo · size · tiles · solid · names · cast · has · use · start · scenes · goal']],
-      [guideApp(), (d) => delete Object.assign(d, { values: d.data }).data, ['scenario: 모르는 칸 values — 쓸 수 있는 것: kind · title · about · demo · device · workspace · data · names · badges · start · screens · goal']],
+      [guideGame(), (d) => delete Object.assign(d, { hass: d.has }).has, ['scenario: 모르는 칸 hass — 쓸 수 있는 것: kind · title · about · series · demo · size · tiles · solid · names · cast · has · use · start · scenes · goal']],
+      [guideApp(), (d) => delete Object.assign(d, { values: d.data }).data, ['scenario: 모르는 칸 values — 쓸 수 있는 것: kind · title · about · series · demo · device · workspace · data · names · badges · start · screens · goal']],
       [guideApp(), (d) => (shop(d)[0].row[2] = { button: 'x', on_tap: [], dim: { count: 0 } }), ['screens.shop.body.col[0].row[2]: 모르는 칸 on_tap']],
     ];
     for (const [doc, change, want] of cases) {
@@ -754,5 +758,48 @@ describe('⑦ a web app: what a person will see of it', () => {
     assert.deepEqual(warned(doc, 'onlyNamed'), [[`${c}x · a plan`]]);
     assert.deepEqual(E.check({ ...doc, title: 7 }).pictures.length, 4, 'a document that is refused says so as well');
     assert.deepEqual(warned(app([{ image: a }]), 'onlyNamed'), []);
+  });
+});
+
+// ─── ⑧ ─────────────────────────────────────────────
+
+describe('⑧ what the demo has passed by', () => {
+  const passed = (doc: E.ScenarioDoc) => E.review(doc).warn.filter((w) => /^(?:never|passed)/.test(w.note[0])).map((w) => [w.at, ...w.note]);
+
+  test('a web app: every part that can be pressed and never was, screen by screen — a repeated one counts once, the same name elsewhere for itself', () => {
+    const tap = [{ toast: 'x' }];
+    const doc: AppDoc = {
+      kind: 'app',
+      title: 'a',
+      data: { l: [{ n: 1 }, { n: 2 }], open: false },
+      start: 'one',
+      screens: [
+        { id: 'one', body: { col: [{ id: 'next', button: 'next', tap: [{ go: 'two' }] }, { each: 'l', show: { id: 'card', button: '{n}', tap } }, { image: 'map', pins: [{ at: [1, 1], id: 'pin', gap: 5, tap }, { at: [2, 2], id: 'pin-b', gap: 5, tap }] }, { text: 'not a button' }] }, over: [{ if: { open: true }, id: 'window', button: 'ok', tap }] },
+        { id: 'two', body: { id: 'next', button: 'next', tap: [{ go: 'one' }] }, foot: { id: 'foot', button: 'foot', tap } },
+      ],
+      demo: ['tap card-2', 'tap pin', 'tap next'],
+    };
+    assert.deepEqual(passed(doc), [['one', 'neverPressed', 'pin-b · window'], ['two', 'neverPressed', 'next · foot']]);
+    assert.deepEqual(passed({ ...doc, demo: ['tap card-2', 'tap nothing'] }), [], 'a demo that stopped has not come to the end');
+    assert.deepEqual(passed({ ...doc, demo: [] }), [], 'without a demo that is what is said');
+  });
+
+  test('a game: what a rule waits for, scene by scene, and what the hero can use', () => {
+    const doc = guideGame();
+    assert.deepEqual(passed(doc), []);
+    doc.scenes[0].things?.push({ cast: 'lamp', id: 'post', at: [2, 5] });
+    doc.scenes[0].rules?.push({ on: 'touch post', do: [] }, { on: 'touch post', if: { shell: 1 }, do: [] });
+    doc.use = [{ id: 'a', label: 'a', do: [] }, { id: 'b', label: 'b', do: [] }];
+    doc.demo = ['use b', ...(doc.demo ?? [])];
+    assert.deepEqual(passed(doc), [['field', 'neverTouched', 'post'], ['use', 'neverUsed', 'a']]);
+  });
+
+  test('thirty names are written out, and the others are counted', () => {
+    const screen = (id: string, n: number): E.Screen => ({ id, body: { col: Array.from({ length: n }, (_, i) => ({ id: `${id}${i}`, button: 'x', tap: [{ go: 'b' }] })) } });
+    const doc: AppDoc = { kind: 'app', title: 'a', start: 'a', screens: [screen('a', 21), screen('b', 40), screen('c', 5)], demo: ['tap a0'] };
+    const all = passed(doc);
+    assert.deepEqual(all.map((w) => [w[0], w[1], String(w[2]).split(' · ').length]), [['a', 'neverPressed', 20], ['b', 'neverPressed', 10], ['demo', 'passedMore', 1]]);
+    assert.equal(all[2][2], 35);
+    assert.deepEqual(E.review(doc).demo && 'pressed' in (E.review(doc).demo as object), false, 'it is not part of what is stored of a demo');
   });
 });

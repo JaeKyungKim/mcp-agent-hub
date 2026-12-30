@@ -167,7 +167,7 @@ describe('the two samples in English', () => {
     for (const s of [game, app]) {
       const en = reworded(s, english);
       const r = review(en.scenario, en.objects);
-      assert.deepEqual([r.ok, r.bad.map((p) => tellProblem(p, 'en')), r.warn.map((p) => tellProblem(p, 'en'))], [true, [], []]);
+      assert.deepEqual([r.ok, r.bad.map((p) => tellProblem(p, 'en')), r.warn.filter((p) => p.note[0] !== 'neverPressed').map((p) => tellProblem(p, 'en'))], [true, [], []]);
       assert.ok(r.demo?.ok);
       const ko = rehearse(s.scenario as unknown as ScenarioDoc);
       assert.deepEqual([r.demo.secs, r.demo.log.length, r.demo.seen], [ko.secs, ko.log.length, ko.seen]);

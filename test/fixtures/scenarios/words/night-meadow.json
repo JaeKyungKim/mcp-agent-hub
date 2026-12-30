@@ -3,6 +3,10 @@
   "kind": "game",
   "title": "새벽이 오기 전에",
   "about": "별꽃을 우물에 띄워 종을 얻고, 새벽이 오기 전에 헛간의 안개를 걷는다",
+  "series": {
+   "name": "여름밤 이야기",
+   "part": 1
+  },
   "size": [12, 8],
   "tiles": {
    ".": "moon-grass",

@@ -1,7 +1,7 @@
 // Where scenarios are kept (src/scenarios/store.ts · change.ts · drizzle/0055).
 // Guards: nobody overwrites a version they have not seen, also when both save at the same time · an old version keeps the objects it was saved
 //   with · versions and objects are append-only in the database · workspaces do not see each other · a drawing of another agent is replaced only
-//   on purpose · the PNG behind a sheet exists and holds its cells · the dashboard hears of every save.
+//   on purpose · the PNG behind a sheet exists and holds its cells · the dashboard hears of every save · which part of a series a scenario is.
 import type { MutationBundle } from './types';
 
 const S = 'src/scenarios/store.ts';
@@ -140,6 +140,18 @@ export default {
       name: 'the dashboard hears of new scenarios only, not of new versions',
       edits: [{ file: SQL, from: '`write_gen_scenarios_au` AFTER UPDATE ON `scenarios` BEGIN', to: '`write_gen_scenarios_au` AFTER UPDATE OF `name` ON `scenarios` BEGIN' }],
       expect: [/⑦ the page hears/],
+    },
+    {
+      id: 'S21',
+      name: 'the list reads every document every time it is asked for',
+      edits: [{ file: S, from: '    if (tx === db) seriesRead.set(r.id, series);\n', to: '' }],
+      expect: [/⑧ the parts of one story/],
+    },
+    {
+      id: 'S22',
+      name: 'what a transaction wrote is kept in memory, though it may be taken back',
+      edits: [{ file: S, from: '    if (tx === db) seriesRead.set(r.id, series);\n', to: '    seriesRead.set(r.id, series);\n' }],
+      expect: [/⑧ the parts of one story/],
     },
   ],
 } satisfies MutationBundle;
