@@ -8,7 +8,7 @@ import { fileNameOf, fits, forXml, jsonOf, momentOf, requestOf, svgAddress, type
 import { newApp, tap, type, type AppDoc } from '../src/components/scenarios/engine';
 import { GameRun } from '../src/components/scenarios/gameRun';
 import { CAPTURE_MAX_BYTES } from '../src/components/scenarios/wire';
-import { APPS, GAMES, screenWith } from './scenario-kit';
+import { APPS, BOATS, GAMES, screenWith } from './scenario-kit';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 const form = (more: Partial<AppDoc> = {}): AppDoc =>
@@ -46,7 +46,7 @@ describe('a moment', () => {
 
   test('loses nothing on its way to the hub, at any step of any demo', () => {
     let seen = 0;
-    for (const { name, doc } of APPS) {
+    for (const { name, doc } of [...APPS, { name: 'lake-boats', doc: BOATS }]) {
       const run = new AppRun(doc, 'demo');
       for (; ; run.next()) {
         assert.deepEqual(lost(run.st, momentOf(run.st, null).state), [], name);
@@ -100,6 +100,12 @@ describe('the texts that go along', () => {
     type(doc, st, 'memo-1', 'two of them');
     assert.equal(st.data.why, '');
     assert.deepEqual(typedTexts(doc, st), [{ hint: 'Why', text: 'The limit is missing' }, { hint: 'Memo', text: 'two of them' }]);
+    // … also where an input is pinned on a picture, by itself or in a box
+    const map = screenWith([{ image: 'map', pins: [{ at: [1, 1], id: 'on', input: 'Note', value: '{on}' }, { at: [2, 2], row: [{ id: 'in', input: 'Name', value: '{in}' }] }] }], { data: { on: '', in: '' } });
+    const at = newApp(map);
+    type(map, at, 'on', 'here');
+    type(map, at, 'in', 'Kim');
+    assert.deepEqual(typedTexts(map, at), [{ hint: 'Note', text: 'here' }, { hint: 'Name', text: 'Kim' }]);
     // typed once more: named once
     type(doc, st, 'why', 'The limit is missing');
     assert.equal(typedTexts(doc, st).length, 2);

@@ -148,7 +148,7 @@ export const objectLines = (objects: readonly LookObject[], missing: readonly st
 export const logLines = (log: readonly LogLine[]): { when: string; text: string }[] =>
   log.map((l, i) => ({ when: l.t === undefined ? String(i + 1) : t().scenarios.panel.secs(l.t.toFixed(1)), text: tell(l.note, lang()) }));
 
-const partsIn = (p: Part): Part[] => [p, ...[...(p.row ?? p.col ?? []), ...(p.show ? [p.show] : [])].flatMap(partsIn)];
+const partsIn = (p: Part): Part[] => [p, ...[...(p.row ?? p.col ?? p.pins ?? []), ...(p.show ? [p.show] : [])].flatMap(partsIn)];
 /** Every part of an app, whether or not it is shown now */
 export const partsOf = (doc: AppDoc): Part[] => doc.screens.flatMap((s) => [s.body, ...(s.foot ? [s.foot] : []), ...(s.over ?? [])].flatMap(partsIn));
 export const hasInput = (doc: AppDoc): boolean => partsOf(doc).some((p) => p.input !== undefined);

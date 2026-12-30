@@ -1,5 +1,6 @@
 // Playing and laying out an app on the Scenarios tab — the demo is the hub's own, also in its time; a press takes it over, and from there on the time
-// is the real one; the layout is what the words mean on a desk and on a phone; and nothing an agent wrote becomes HTML.
+// is the real one; the layout is what the words mean on a desk and on a phone; what stands on a picture stays at its place; and nothing an agent
+// wrote becomes HTML.
 import type { MutationBundle } from './types';
 
 const R = 'hub-ui/src/components/scenarios/appRun.ts';
@@ -7,9 +8,10 @@ const RUN = 'hub-ui/src/components/scenarios/run.ts';
 const S = 'hub-ui/src/components/scenarios/appStyle.ts';
 const V = 'hub-ui/src/components/scenarios/scenarioView.ts';
 const D = 'hub-ui/src/components/scenarios/AppView.tsx';
+const G = 'hub-ui/src/components/scenarios/appGlide.ts';
 
 export default {
-  about: 'Scenarios tab — an app being played and laid out: demo, taking over, its time, rows and columns on a phone, no HTML from an agent',
+  about: 'Scenarios tab — an app being played and laid out: demo, taking over, its time, rows and columns on a phone, places on a picture, no HTML from an agent',
   tests: ['hub-ui/test/scenario-app.test.ts'],
   mutations: [
     {
@@ -75,7 +77,7 @@ export default {
     {
       id: 'SA11',
       name: 'a wide part keeps its width on a phone and sticks out',
-      edits: [{ file: S, from: 'if (narrow && (p.w ?? 0) > WIDE_PART) {', to: 'if (narrow && (p.w ?? 0) > 9999) {' }],
+      edits: [{ file: S, from: 's.at === undefined && (p.w ?? 0) > WIDE_PART', to: 's.at === undefined && (p.w ?? 0) > 9999' }],
       expect: [/takes the whole width of a phone/],
     },
     {
@@ -227,6 +229,78 @@ export default {
       name: 'every person has the same luck',
       edits: [{ file: RUN, from: 'Math.floor(Math.random() * 0x7ffffffe)', to: '6' }],
       expect: [/a person has luck of their own/],
+    },
+    {
+      id: 'SA37',
+      name: 'a pin stands where a point across is taken for one down',
+      edits: [{ file: S, from: 'const [x, y] = s.at ?? [50, 50];\n  const place', to: 'const [y, x] = s.at ?? [50, 50];\n  const place' }],
+      expect: [/a pin stands with its middle at its place/],
+    },
+    {
+      id: 'SA38',
+      name: 'an empty space stays as large as it was when the picture gets smaller',
+      edits: [{ file: S, from: 'if (!across || wide === undefined) return place;', to: 'if (across || wide === undefined) return place;' }],
+      expect: [/shrink along with the picture/],
+    },
+    {
+      id: 'SA39',
+      name: 'words get smaller with the picture until nobody can read them',
+      edits: [{ file: S, from: ': isSpace(s) ? [w ?? gap, h ?? gap] : [];', to: ': [w ?? gap, h ?? gap];' }],
+      expect: [/shrink along with the picture, words do not/],
+    },
+    {
+      id: 'SA40',
+      name: 'a pin at the edge makes the app scroll sideways',
+      edits: [{ file: S, from: 'height: 100%; contain: layout; }', to: 'height: 100%; }' }],
+      expect: [/a pin stands with its middle at its place/],
+    },
+    {
+      id: 'SA41',
+      name: 'a key presses the corner of a picture',
+      edits: [{ file: S, from: '  e.detail === 0 ? undefined : [', to: '  [' }],
+      expect: [/where a picture was pressed/],
+    },
+    {
+      id: 'SA42',
+      name: 'on a small picture another place is pressed than was meant',
+      edits: [{ file: S, from: '((e.clientX - on.left) / on.width) * 100', to: '(e.clientX - on.left)' }],
+      expect: [/where a picture was pressed/],
+    },
+    {
+      id: 'SA43',
+      name: 'a picture has no place until it has come, and then everything below it jumps',
+      edits: [{ file: S, from: 'p.image !== undefined && uploaded && !(p.grow && p.h !== undefined)', to: 'p.image !== undefined && uploaded && p.h === -1' }],
+      expect: [/has its place before it has come/],
+    },
+    {
+      id: 'SA44',
+      name: 'the one that has been chosen has no edge',
+      edits: [{ file: S, from: '  if (s.picked) css.boxShadow = ring(p);\n', to: '  void ring;\n' }],
+      expect: [/has an edge of its own/],
+    },
+    {
+      id: 'SA45',
+      name: 'the edge of the chosen one takes room of its own',
+      edits: [{ file: S, from: '  if (s.picked) css.boxShadow = ring(p);\n', to: '  if (s.picked) css.boxShadow = ring(p);\n  if (s.picked) css.border = `2px solid ${tone(\'accent\')}`;\n' }],
+      expect: [/and nothing moves/],
+    },
+    {
+      id: 'SA46',
+      name: 'what is sent somewhere else on the way jumps to where it was going first',
+      edits: [{ file: G, from: 'const from = seenAt(el, last);', to: 'const from = last;' }],
+      expect: [/sent on half way it starts where it is seen/],
+    },
+    {
+      id: 'SA47',
+      name: 'who wants less motion sees it glide',
+      edits: [{ file: G, from: '  if (secs > 0) ways.set', to: '  ways.set' }],
+      expect: [/it is there at once/],
+    },
+    {
+      id: 'SA48',
+      name: 'every drawing makes a pin anew, so nothing ever glides',
+      edits: [{ file: D, from: '<Pin key={`${numberOf(c.data)}-${keyOf(k)}`}', to: '<Pin key={`${numberOf({})}-${keyOf(k)}`}' }],
+      expect: [/keeps its element/],
     },
   ],
 } satisfies MutationBundle;

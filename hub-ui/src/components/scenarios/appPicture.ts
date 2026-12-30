@@ -15,11 +15,18 @@ function bringAlong(from: HTMLElement, to: HTMLElement): void {
     const copy = b[i];
     copy.removeAttribute('data-aim');
     if (el instanceof HTMLInputElement) copy.setAttribute('value', el.value);
+    // a pin that is on its way stands in the picture where it was seen
+    if (el.classList.contains('pin')) {
+      const { left, top } = getComputedStyle(el);
+      Object.assign(copy.style, { left, top });
+    }
     if (el.scrollTop || el.scrollLeft || el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth) {
       if (/auto|scroll/.test(getComputedStyle(el).overflow)) copy.style.overflow = 'hidden';
       if (el.scrollTop || el.scrollLeft) for (const kid of copy.children) if (kid instanceof HTMLElement) kid.style.transform = `translate(${-el.scrollLeft}px, ${-el.scrollTop}px)`;
     }
   });
+  // where the demo is about to press is no part of the app
+  for (const mark of to.querySelectorAll('[data-spot]')) mark.remove();
 }
 
 /** Inside an SVG nothing is fetched: a picture brings its points along. One that has not come yet is left out. */

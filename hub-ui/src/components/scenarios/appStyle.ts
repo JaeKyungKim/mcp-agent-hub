@@ -3,7 +3,7 @@
 // mutations scenario-app).
 import type { CSSProperties } from 'react';
 import { imageUrl } from '../kanban/kanbanView';
-import type { Part, Seen, Tone } from './engine';
+import type { Part, Seen, Spot, Tone } from './engine';
 
 const TONE: Record<Tone, string> = {
   base: 'frame-base',
@@ -49,11 +49,34 @@ export const stacks = (s: Seen, narrow: boolean): boolean => narrow && s.part.ro
  *  picture still to come: a box that says the name. */
 export const pictureOf = (name = ''): string | null => (/^img_[0-9a-f]{24}$/.test(name) ? imageUrl(name) : null);
 
+/** Points across and down */
+export type Size = readonly [width: number, height: number];
+/** The box that says the name of a picture, unless it was told how large to be */
+export const NAME_BOX: Size = [160, 100];
+
+/** How large a picture is where there is room for it: what the agent wrote and, for what it did not, how large the picture was uploaded. Of one
+ *  that is not known only what was written. */
+export function fullSize(s: Seen, uploaded?: Size): [width?: number, height?: number] {
+  const { w, h } = s.part;
+  if (pictureOf(s.text) === null) return [w ?? NAME_BOX[0], h ?? NAME_BOX[1]];
+  if (!uploaded) return [w, h];
+  const wide = w ?? (h === undefined ? uploaded[0] : (h * uploaded[0]) / uploaded[1]);
+  return [wide, h ?? (wide * uploaded[1]) / uploaded[0]];
+}
+
 /** Something in it can be pressed or typed into */
 export const holdsControls = (s: Seen): boolean => s.kids.some((k) => k.part.tap !== undefined || k.part.input !== undefined || k.part.button !== undefined || holdsControls(k));
 
-/** Everything about a part that is place and size. `inCol` = it stands in a column, where a part fills the width unless it is told otherwise. */
-export function layOut(s: Seen, narrow: boolean, inCol: boolean): CSSProperties {
+/** A gap by itself: an empty space, and with a tap a place to press */
+export const isSpace = (s: Seen): boolean => s.part.gap !== undefined && s.text === undefined && !isBox(s.part) && s.part.icon === undefined && s.part.meter === undefined;
+
+/** Around the one that has been chosen, without moving anything: inside its edge — or outside, where there is no edge but the words themselves */
+const ring = (p: Part): string =>
+  p.text !== undefined || p.icon !== undefined || p.image !== undefined ? `0 0 0 2px ${tone('accent')}` : `inset 0 0 0 2px ${tone('accent')}, inset 0 0 0 3px ${tone('base')}`;
+
+/** Everything about a part that is place and size. `inCol` = it stands in a column, where a part fills the width unless it is told otherwise.
+ *  `uploaded` = how large the picture is that it shows: its place is there before the picture has come. */
+export function layOut(s: Seen, narrow: boolean, inCol: boolean, uploaded?: Size): CSSProperties {
   const p = s.part;
   const room = (n: number) => (narrow ? Math.min(n, PHONE_ROOM) : n);
   const box = isBox(p);
@@ -68,18 +91,18 @@ export function layOut(s: Seen, narrow: boolean, inCol: boolean): CSSProperties 
       css.alignItems = p.align === 'middle' ? 'center' : p.align === 'fill' ? 'stretch' : 'flex-start';
       if (narrow) css.flexWrap = 'wrap';
     }
-  } else if (p.gap !== undefined && s.text === undefined && p.icon === undefined && p.meter === undefined) {
-    // a gap by itself is an empty space
-    css.width = room(p.gap);
-    css.height = room(p.gap);
+  } else if (isSpace(s)) {
+    css.width = room(p.gap ?? 0);
+    css.height = room(p.gap ?? 0);
   }
   if (p.pad !== undefined) css.padding = Array.isArray(p.pad) ? `${room(p.pad[0])}px ${room(p.pad[1])}px` : room(p.pad);
   if (p.fill) css.background = tone(p.fill);
   if (p.line) css.border = `1px solid ${tone(p.line === true ? 'line' : p.line)}`;
   if (p.round) css.borderRadius = p.round;
+  if (s.picked) css.boxShadow = ring(p);
 
   const small = p.button !== undefined || p.tag !== undefined;
-  if (narrow && (p.w ?? 0) > WIDE_PART) {
+  if (narrow && s.at === undefined && (p.w ?? 0) > WIDE_PART) {
     css.width = 'auto';
     css.alignSelf = 'stretch';
     css.flex = 'none';
@@ -91,15 +114,43 @@ export function layOut(s: Seen, narrow: boolean, inCol: boolean): CSSProperties 
     // where there is less room a picture gets smaller, not narrower
     css.aspectRatio = `${p.w} / ${p.h}`;
     css.height = 'auto';
+    if (!p.grow) css.minHeight = 0; // not as high as the picture would be by its own proportion
+  } else if (p.image !== undefined && uploaded && !(p.grow && p.h !== undefined)) {
+    // what the agent left open comes from the picture, before it has come itself
+    const [across, down] = uploaded;
+    css.aspectRatio = `auto ${across} / ${down}`;
+    css.height = p.h !== undefined && !narrow ? p.h : 'auto';
+    if (css.height === 'auto' && p.w === undefined && !p.grow && !(inCol && p.stretch)) {
+      const [above, beside] = [p.pad ?? 0].flat().map((n) => 2 * room(n) + (p.line ? 2 : 0));
+      css.width = (p.h === undefined ? across : ((p.h - above) * across) / down) + (beside ?? above);
+    }
   } else if (p.h !== undefined) css[box || small ? 'minHeight' : 'height'] = p.h;
   if (p.grow) {
     css.flex = narrow && box ? '1 1 auto' : `${p.grow} 1 0`;
     css.minWidth = 0;
-  } else if (p.w === undefined && p.text === undefined && !narrow) css.flexShrink = 0;
+  } else if (p.w === undefined && p.text === undefined && (!narrow || p.image !== undefined)) css.flexShrink = 0;
   if (inCol && (small || p.image !== undefined) && !p.grow && p.w === undefined) css.alignSelf = 'flex-start';
   if (p.stretch) css.alignSelf = 'stretch';
   return css;
 }
+
+// ─── on a picture ─────────────────────────────
+
+/** Where a pin stands: its middle at its place. An empty space and a picture are measured in points of the picture below, which is `across` points
+ *  wide where there is room for it: where that one gets smaller, so do they. Words keep their size. */
+export function pinned(s: Seen, across?: number, uploaded?: Size): CSSProperties {
+  const [x, y] = s.at ?? [50, 50];
+  const place = { left: `${x}%`, top: `${y}%` };
+  const { image, w, h, gap } = s.part;
+  const [wide, high] = image !== undefined ? fullSize(s, uploaded) : isSpace(s) ? [w ?? gap, h ?? gap] : [];
+  if (!across || wide === undefined) return place;
+  return { ...place, width: `${(wide / across) * 100}%`, maxWidth: 'none', ...(high === undefined ? {} : { aspectRatio: `${wide} / ${high}` }) };
+}
+
+/** Where on a picture somebody pressed, in hundredths from its left and its top — the engine keeps it inside. Nothing when it was neither a finger nor
+ *  a mouse: a key, and a screen reader, press the middle. */
+export const spotOf = (e: Pick<MouseEvent, 'detail' | 'clientX' | 'clientY'>, on: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>): Spot | undefined =>
+  e.detail === 0 ? undefined : [((e.clientX - on.left) / on.width) * 100, ((e.clientY - on.top) / on.height) * 100];
 
 /** The app's own styles. They stand in a shadow tree, so nothing of the dashboard reaches in and nothing of an app reaches out. */
 export const APP_CSS = `
@@ -112,6 +163,7 @@ export const APP_CSS = `
 .app .button { color: ${tone('strong')}; }
 .app .button.main { background: ${tone('action')}; border-color: ${tone('action')}; color: ${tone('onAction')}; }
 .button.ghost { background: transparent; border-color: transparent; }
+.app .button.picked:not(.main) { border-color: ${tone('accent')}; background: color-mix(in srgb, ${tone('accent')} 22%, ${tone('raised')}); }
 .button:hover { filter: brightness(1.12); }
 .tag { display: inline-block; padding: 0 8px; border: 1px solid ${tone('line')}; border-radius: 4px; background: ${tone('raised')}; color: ${tone('secondary')}; font-size: 13px; line-height: 22px; white-space: nowrap; }
 .tag.warn { background: ${tone('notice')}; border-color: ${tone('noticeLine')}; color: ${tone('noticeText')}; }
@@ -119,6 +171,14 @@ export const APP_CSS = `
 .icon svg { width: 1em; height: 1em; }
 .image { display: grid; place-items: center; padding: 4px; border: 1px solid ${tone('line')}; border-radius: 4px; background: ${tone('raised')}; color: ${tone('secondary')}; font-size: 13px; text-align: center; overflow: hidden; }
 .picture { display: block; height: auto; }
+/* a picture that can be pressed, or has something pinned on it. What hangs over its edge is seen, but nobody has to scroll for it (contain). */
+.pinboard { display: block; }
+.sheet { position: relative; width: 100%; height: 100%; contain: layout; }
+.sheet > .picture, .sheet > .image { width: 100%; height: 100%; }
+.pin { position: absolute; display: grid; width: max-content; max-width: 100%; transform: translate(-50%, -50%); }
+.pin.scaled > * { width: 100% !important; height: 100% !important; aspect-ratio: auto !important; }
+.pinboard.dim .pin .dim { opacity: 1; }
+.spot { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; border: 3px solid ${tone('accent')}; border-radius: 50%; background: radial-gradient(${tone('accent')} 0 2.5px, transparent 3px); box-shadow: 0 0 0 2px ${tone('base')}, inset 0 0 0 2px ${tone('base')}; pointer-events: none; }
 .meter { display: flex; gap: 2px; }
 .meter i { border-radius: 4px; }
 .input { min-width: 0; height: 40px; padding: 0 12px; border: 1px solid ${tone('control')}; border-radius: 5px; background: ${tone('base')}; color: ${tone('primary')}; font: inherit; }

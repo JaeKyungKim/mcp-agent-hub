@@ -3,6 +3,7 @@
 import type { MutationBundle } from './types';
 
 const C = 'hub-ui/src/components/scenarios/capture.ts';
+const V = 'hub-ui/src/components/scenarios/scenarioView.ts';
 
 export default {
   about: 'Scenarios tab — a captured moment: the copy, the texts that go along, the request, the file name, page elements as a picture',
@@ -91,6 +92,12 @@ export default {
       name: 'the letters of a capture are counted instead of its bytes',
       edits: [{ file: C, from: 'new TextEncoder().encode(JSON.stringify(r)).length', to: 'JSON.stringify(r).length' }],
       expect: [/more than the hub takes/],
+    },
+    {
+      id: 'CP15',
+      name: 'what was typed into an input on a picture is called by its id',
+      edits: [{ file: V, from: '(p.row ?? p.col ?? p.pins ?? [])', to: '(p.row ?? p.col ?? [])' }],
+      expect: [/what was typed, with the words of its input/],
     },
   ],
 } satisfies MutationBundle;

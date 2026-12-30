@@ -2,7 +2,7 @@
 // wrote it. The head of a group leads to that workspace alone. A search, chips by kind and the order stand on top, as over the boards of the Kanban
 // tab; what they leave is worked out in scenarioView.ts. New ones appear by themselves (useHubScenarios.ts follows the change events). Archived ones
 // and the two samples of the dashboard are folded; with nothing else to show the samples are open.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '../../i18n';
 import { fmtDateTime } from '../../i18n/format';
 import { FRAME_FOCUS } from '../../frame/frameStyle';
@@ -10,6 +10,7 @@ import { Glyph } from '../kanban/kanbanIcons';
 import { btnLine, btnQuiet, choice, groupHead, searchField, selectField, stickyRow, tag, underStickyRow } from '../kanban/kanbanStyle';
 import { shortAgent } from '../kanban/kanbanView';
 import type { LookObject, ScenarioDoc } from './engine';
+import { Extras, NO_EXTRAS } from './extras';
 import { SAMPLES, sampleDemo, sampleSheet } from './samples';
 import { hubSheet, versionOf } from './scenarioData';
 import { demoText, hashForScenario, KIND_PICKS, kindText, LIST_SORTS, LIST_VIEW, liveliest, scenarioListing, type Listing, type ListSort, type ListView } from './scenarioView';
@@ -295,16 +296,21 @@ export function DemoLine({ ok, text }: ReturnType<typeof demoText>) {
   return <span className={`break-keep wrap-anywhere ${ok ? 'text-success' : ok === false ? 'text-notice-text' : 'text-frame-muted'}`}>{text}</span>;
 }
 
-function Picture({ doc, objects, sheetUrl }: { doc: ScenarioDoc; objects: readonly LookObject[]; sheetUrl: (image: string) => string }) {
+function Picture({ doc, objects, pictures = NO_EXTRAS.pictures, sheetUrl }: { doc: ScenarioDoc; objects: readonly LookObject[]; pictures?: Extras['pictures']; sheetUrl: (image: string) => string }) {
   const looks = useLooks(doc.kind === 'game' ? objects : null, sheetUrl);
-  return <PlaceStill doc={doc} looks={looks} place={doc.kind === 'game' ? liveliest(doc) : doc.start} ratio={RATIO} zoom={2} />;
+  const extras = useMemo(() => ({ ...NO_EXTRAS, pictures }), [pictures]);
+  return (
+    <Extras value={extras}>
+      <PlaceStill doc={doc} looks={looks} place={doc.kind === 'game' ? liveliest(doc) : doc.start} ratio={RATIO} zoom={2} />
+    </Extras>
+  );
 }
 
 /** The picture of a stored scenario — its document is asked for when the line comes near the screen */
 function StoredPicture({ workspace, name, version }: { workspace: string; name: string; version: number }) {
   const box = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(false);
-  const [got, setGot] = useState<{ doc: ScenarioDoc; objects: LookObject[] } | null>(null);
+  const [got, setGot] = useState<{ doc: ScenarioDoc; objects: LookObject[]; pictures: Extras['pictures'] } | null>(null);
   useEffect(() => {
     if (near || !box.current) return;
     const seen = new IntersectionObserver((all) => all.some((e) => e.isIntersecting) && setNear(true), { rootMargin: '400px' });
@@ -316,7 +322,7 @@ function StoredPicture({ workspace, name, version }: { workspace: string; name: 
     let alive = true;
     versionOf(workspace, name, version).then(
       (d) => {
-        if (alive) setGot({ doc: d.version.doc, objects: d.version.objects });
+        if (alive) setGot(d.version);
       },
       () => undefined, // no picture — the words of the line stand on their own
     );
@@ -326,7 +332,7 @@ function StoredPicture({ workspace, name, version }: { workspace: string; name: 
   }, [near, workspace, name, version]);
   return (
     <span ref={box} className="block w-full h-full">
-      {got && <Picture doc={got.doc} objects={got.objects} sheetUrl={hubSheet} />}
+      {got && <Picture doc={got.doc} objects={got.objects} pictures={got.pictures} sheetUrl={hubSheet} />}
     </span>
   );
 }

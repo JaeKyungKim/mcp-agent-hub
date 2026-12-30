@@ -1,15 +1,16 @@
-// Playing and laying out an app on the Scenarios tab (../src/components/scenarios/appRun.ts · appStyle.ts): the demo a person watches is the one
-// the hub played, also in its time; a press takes it over, and then the time is the real one; the few words an agent lays a screen out with come
-// out as meant — on a phone too — and nothing of the tab turns what an agent wrote into HTML. Pure (mutations scenario-app). The drawing itself:
-// scenario-app-view.test.tsx.
+// Playing and laying out an app on the Scenarios tab (../src/components/scenarios/appRun.ts · appStyle.ts · appGlide.ts): the demo a person watches is
+// the one the hub played, also in its time; a press takes it over, and then the time is the real one; the few words an agent lays a screen out with
+// come out as meant — on a phone too — and what stands on a picture stays at its place; nothing of the tab turns what an agent wrote into HTML.
+// Pure (mutations scenario-app). The drawing itself: scenario-app-view.test.tsx.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { glide, seenAt } from '../src/components/scenarios/appGlide';
 import { AppRun, type Clock } from '../src/components/scenarios/appRun';
-import { APP_CSS, holdsControls, layOut, pictureOf, sizeOf, stacks, TOKENS, tone } from '../src/components/scenarios/appStyle';
-import { APP_SECS, appStatus, firstMoment, newApp, ORDER_SECS, rehearsal, rehearse, see, type AppDoc, type AppState, type Part, type Seen } from '../src/components/scenarios/engine';
+import { APP_CSS, fullSize, holdsControls, layOut, pictureOf, pinned, sizeOf, spotOf, stacks, TOKENS, tone, type Size } from '../src/components/scenarios/appStyle';
+import { APP_SECS, appStatus, firstMoment, newApp, ORDER_SECS, rehearsal, rehearse, see, type AppDoc, type AppState, type Part, type Seen, type Spot } from '../src/components/scenarios/engine';
 import { newSeed } from '../src/components/scenarios/run';
 import { hasInput, partsOf } from '../src/components/scenarios/scenarioView';
 import { TONES } from '../../src/scenarios/engine/types';
@@ -398,6 +399,42 @@ describe('from the words of an agent to a layout', () => {
     for (const name of [undefined, '', 'The new logo', 'https://a.example/x.png', '//a.example/x.png', 'data:image/png;base64,AA', '../auth/me', `${ID}/../../auth/me`, `x${ID}`, ` ${ID}`, `${ID}\n`, ID.toUpperCase(), 'img_0123']) assert.equal(pictureOf(name), null, name);
   });
 
+  test('a picture has its place before it has come: what the agent left open is taken from how large it was uploaded', () => {
+    const [id, big]: [string, Size] = ['img_0123456789abcdef01234567', [1200, 800]];
+    const css = (p: Part, narrow = false, inCol = true) => {
+      const c = layOut(seen({ image: id, ...p }), narrow, inCol, big);
+      return [c.width, c.height, c.aspectRatio];
+    };
+    assert.deepEqual(css({ w: 300 }), [300, 'auto', 'auto 1200 / 800'], 'its own proportion');
+    assert.deepEqual(css({}), [1200, 'auto', 'auto 1200 / 800'], 'its own size');
+    assert.deepEqual(css({ h: 200 }), [undefined, 200, 'auto 1200 / 800']);
+    assert.deepEqual(css({ h: 200 }, true), [300, 'auto', 'auto 1200 / 800'], 'on a phone it gets smaller, not narrower');
+    assert.deepEqual(css({ w: 300, h: 100 }), [300, 'auto', '300 / 100'], 'what the agent wrote stays');
+    assert.deepEqual(css({ pad: [4, 10], line: true }), [1222, 'auto', 'auto 1200 / 800'], 'the frame is around it');
+    // where the room decides, the room decides
+    assert.deepEqual(css({ grow: 1 }), [undefined, 'auto', 'auto 1200 / 800']);
+    assert.deepEqual(css({ grow: 1, h: 90 }), [undefined, 90, undefined]);
+    assert.deepEqual([css({ stretch: true }), css({ stretch: true }, false, false)], [[undefined, 'auto', 'auto 1200 / 800'], [1200, 'auto', 'auto 1200 / 800']]);
+    assert.deepEqual(layOut(seen({ image: 'to come', w: 300 }), false, true, undefined).aspectRatio, undefined);
+  });
+
+  test('the one that has been chosen has an edge of its own, and nothing moves', () => {
+    const p: Part = { id: 'a', button: 'a', tap: [], picked: { on: true } };
+    const at = (part: Part, on: boolean) => {
+      const doc = screenWith([part], { data: { on } });
+      return layOut(see(doc, newApp(doc)).body!.kids[0], false, false);
+    };
+    for (const part of [p, { ...p, button: undefined, tag: 'a' }, { ...p, button: undefined, row: [a], line: true as const, pad: 10 }, { ...p, button: undefined, text: 'a' }, { ...p, button: undefined, image: 'a' }] as Part[]) {
+      const { boxShadow, ...rest } = at(part, true);
+      assert.match(String(boxShadow), new RegExp(`0 0 0 2px ${tone('accent').replace(/[()]/g, '\\$&')}`));
+      assert.deepEqual(at(part, false), rest);
+    }
+    // words, an icon and a picture have no edge that something could be inside of
+    assert.deepEqual([p, { ...p, button: undefined, text: 'a' }].map((x) => String(at(x as Part, true).boxShadow).startsWith('inset')), [true, false]);
+    // and not by its edge alone
+    assert.match(APP_CSS, /\.button\.picked[^{]*\{ border-color: [^;]+; background: /);
+  });
+
   test('in a column a button is as wide as its words, unless it was told to grow or how wide to be', () => {
     const b: Part = { id: 'b', button: 'b', tap: [] };
     assert.equal(desk(b, true).alignSelf, 'flex-start');
@@ -418,6 +455,40 @@ describe('from the words of an agent to a layout', () => {
   test('a gap by itself is an empty space, sizes have names or are a number', () => {
     assert.deepEqual([desk({ gap: 30 }).width, desk({ gap: 30 }).height, phone({ gap: 30 }).height], [30, 30, 24]);
     assert.deepEqual([{ text: 'a' }, { text: 'a', size: 's' }, { text: 'a', size: 'xl' }, { text: 'a', size: 40 }].map((p) => sizeOf(p as Part)), [15, 13, 26, 40]);
+  });
+
+  test('on a picture a pin stands with its middle at its place; an empty space and a picture shrink along with the picture, words do not', () => {
+    const pin = (p: Part): Seen => see(screenWith([{ image: 'map', w: 640, pins: [p] }]), newApp(screenWith([]))).body!.kids[0].kids[0];
+    const space = pin({ at: [78, 24], gap: 0, w: 128, h: 80, id: 'island', tap: [] });
+    assert.deepEqual(pinned(space, 640), { left: '78%', top: '24%', width: '20%', maxWidth: 'none', aspectRatio: '128 / 80' });
+    assert.deepEqual(pinned(pin({ at: [0, 100], gap: 32 }), 640), { left: '0%', top: '100%', width: '5%', maxWidth: 'none', aspectRatio: '32 / 32' });
+    const id = 'img_0123456789abcdef01234567';
+    assert.deepEqual([{ image: id, w: 64, h: 40 }, { image: id, w: 64 }, { image: id, h: 40 }, { image: id }, { image: 'to come' }].map((p) => {
+      const css = pinned(pin({ at: [1, 2], ...p }), 640, p.image === id ? [320, 200] : undefined);
+      return [css.width, css.aspectRatio];
+    }), [['10%', '64 / 40'], ['10%', '64 / 40'], ['10%', '64 / 40'], ['50%', '320 / 200'], ['25%', '160 / 100']]);
+    assert.deepEqual([pinned(pin({ at: [1, 2], image: id, w: 64 }), 640).width, pinned(pin({ at: [1, 2], image: id, w: 64 }), 640).aspectRatio], ['10%', undefined], 'nobody knows how high it is');
+    for (const p of [{ text: 'a' }, { tag: 'a', w: 90 }, { icon: 'close' }, { row: [a], w: 90 }, { button: 'b', id: 'b', tap: [] }] as Part[]) assert.deepEqual(pinned(pin({ at: [5, 6], ...p }), 640), { left: '5%', top: '6%' });
+    assert.deepEqual(pinned(space), { left: '78%', top: '24%' }, 'below it is a picture nobody knows the size of');
+    // a wide one with words keeps its width on a phone: there it hangs on a picture and does not stand in a column
+    assert.deepEqual([phone({ row: [a], w: 200 }).width, layOut(pin({ at: [5, 6], row: [a], w: 200 }), true, false).width], ['auto', 200]);
+    assert.match(APP_CSS, /\.pin \{ position: absolute; [^}]*width: max-content; [^}]*transform: translate\(-50%, -50%\)/);
+    assert.match(APP_CSS, /\.pin\.scaled > \* \{ width: 100% !important; height: 100% !important/);
+    assert.match(APP_CSS, /\.sheet \{ position: relative; [^}]*contain: layout/, 'what hangs over the edge gives nobody something to scroll');
+  });
+
+  test('how large a picture is with all the room it wants', () => {
+    const size = (p: Part, up?: Size) => fullSize(seen(p), up);
+    const id = 'img_0123456789abcdef01234567';
+    assert.deepEqual([{ w: 300, h: 100 }, { w: 300 }, { h: 100 }, {}].map((p) => size({ image: id, ...p }, [600, 400])), [[300, 100], [300, 200], [150, 100], [600, 400]]);
+    assert.deepEqual([size({ image: id, w: 300 }), size({ image: 'to come' }), size({ image: 'to come', w: 300 })], [[300, undefined], [160, 100], [300, 100]]);
+  });
+
+  test('where a picture was pressed is told in hundredths of it, however small it is; a key and a screen reader say nothing', () => {
+    const on = { left: 100, top: 50, width: 200, height: 125 };
+    assert.deepEqual(spotOf({ detail: 1, clientX: 150, clientY: 100 }, on), [25, 40]);
+    assert.deepEqual(spotOf({ detail: 2, clientX: 100, clientY: 175 }, on), [0, 100]);
+    assert.equal(spotOf({ detail: 0, clientX: 0, clientY: 0 }, on), undefined);
   });
 
   test('something that can be pressed inside makes a part a group — a list line with a button of its own', () => {
@@ -445,9 +516,62 @@ describe('from the words of an agent to a layout', () => {
   });
 });
 
+/** A file of the tab without its remarks */
+const code = (f: string) => readFileSync(`${SRC}components/scenarios/${f}`, 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
+
+describe('what glides', () => {
+  /** An element that only writes down what it was told, and how far the last of it has come */
+  const mover = () => {
+    const sent: { frames: unknown; ms: unknown; off: boolean }[] = [];
+    const on = { share: 0 as number | null };
+    const el = {
+      animate: (frames: unknown, ms: unknown) => {
+        const one = { frames, ms, off: false };
+        sent.push(one);
+        return { effect: { getComputedTiming: () => ({ progress: one.off ? null : on.share }) }, cancel: () => (one.off = true) };
+      },
+    } as unknown as HTMLElement;
+    return { el, sent, on };
+  };
+  const [pier, bay, far]: Spot[] = [[10, 80], [50, 40], [90, 40]];
+
+  test('it goes from its last place to the new one in as many seconds as it says — and nowhere when that is the same', () => {
+    const { el, sent } = mover();
+    glide(el, pier, pier, 3);
+    assert.equal(sent.length, 0);
+    glide(el, pier, bay, 3);
+    assert.deepEqual(sent, [{ frames: [{ left: '10%', top: '80%' }, { left: '50%', top: '40%' }], ms: 3000, off: false }]);
+  });
+
+  test('sent on half way it starts where it is seen, and takes all of its seconds — also back to where it came from', () => {
+    for (const to of [far, pier]) {
+      const { el, sent, on } = mover();
+      glide(el, pier, bay, 3);
+      on.share = 0.25;
+      assert.deepEqual(seenAt(el, bay), [20, 70]);
+      glide(el, bay, to, 3);
+      assert.deepEqual([sent[0].off, sent[1].frames, sent[1].ms], [true, [{ left: '20%', top: '70%' }, { left: `${to[0]}%`, top: `${to[1]}%` }], 3000]);
+    }
+  });
+
+  test('a pin keeps its element from one drawing to the next — and gets another one when the app begins anew, or it would glide back to the start', () => {
+    assert.match(code('AppView.tsx'), /<Pin key=\{`\$\{numberOf\(c\.data\)\}-\$\{keyOf\(k\)\}`\}/);
+  });
+
+  test('once it has arrived it starts from there; without seconds — nothing said, or less motion — it is there at once', () => {
+    const { el, sent, on } = mover();
+    glide(el, pier, bay, 3);
+    on.share = null;
+    glide(el, bay, far, 2);
+    assert.deepEqual([sent[1].frames, sent[1].ms], [[{ left: '50%', top: '40%' }, { left: '90%', top: '40%' }], 2000]);
+    on.share = 0.5;
+    glide(el, far, pier);
+    assert.deepEqual([sent.length, sent[1].off, seenAt(el, pier)], [2, true, pier]);
+  });
+});
+
 describe('what an agent wrote is never HTML', () => {
   const files = readdirSync(`${SRC}components/scenarios`).filter((f) => /\.tsx?$/.test(f));
-  const code = (f: string) => readFileSync(`${SRC}components/scenarios/${f}`, 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
 
   test('no file of the tab has a way to turn a text into elements or into a program', () => {
     assert.ok(files.length > 25);
@@ -458,6 +582,7 @@ describe('what an agent wrote is never HTML', () => {
     const view = code('AppView.tsx');
     assert.doesNotMatch(view, /<(a|form|iframe|object|embed|link|script|video|audio|source)[\s/>]|\b(href|action|formAction|srcDoc|srcSet|target)=/);
     assert.deepEqual([view.match(/<img\b/g)?.length, view.match(/\bsrc=/g)?.length], [1, 1]);
-    assert.match(view, /const src = pictureOf\(s\.text\);\s+return src === null \? box : <Picture [^>]*\bsrc=\{src\}/);
+    assert.deepEqual([view.match(/\bsrc = /g)?.length, view.match(/const src = pictureOf\(s\.text\);/g)?.length], [1, 1]);
+    assert.match(view, /<img [^>]*\bsrc=\{src\}/);
   });
 });

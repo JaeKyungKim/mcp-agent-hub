@@ -9,13 +9,15 @@ import { setLang } from '../src/i18n';
 import { AppPlay } from '../src/components/scenarios/AppPlay';
 import { AppRun } from '../src/components/scenarios/appRun';
 import { AppView } from '../src/components/scenarios/AppView';
-import { newApp, reach, see, tap, type AppDoc, type AppState } from '../src/components/scenarios/engine';
-import { APPS, screenWith } from './scenario-kit';
+import { newApp, reach, see, tap, type AppDoc, type AppState, type Part, type Spot } from '../src/components/scenarios/engine';
+import { Extras, NO_EXTRAS } from '../src/components/scenarios/extras';
+import { APPS, BOATS, screenWith } from './scenario-kit';
 
 after(() => setLang('ko'));
 
 const hands = { onTap: () => undefined, onType: () => undefined };
-const draw = (doc: AppDoc, st: AppState = newApp(doc), over: { narrow?: boolean; aim?: string } = {}) => renderToStaticMarkup(createElement(AppView, { doc, st, view: see(doc, st), narrow: false, hands, ...over }));
+const draw = (doc: AppDoc, st: AppState = newApp(doc), over: { narrow?: boolean; aim?: string; aimAt?: Spot | null } = {}, pictures: Extras['pictures'] = {}) =>
+  renderToStaticMarkup(createElement(Extras, { value: { ...NO_EXTRAS, pictures } }, createElement(AppView, { doc, st, view: see(doc, st), narrow: false, hands, ...over })));
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
 const tagsOf = (h: string) => new Set([...h.replace(/<style>[\s\S]*?<\/style>/g, '').matchAll(/<([a-zA-Z][\w-]*)/g)].map((m) => m[1]));
 const el = (h: string, id: string) => new RegExp(`<\\w+[^>]* data-id="${id}"[^>]*>`).exec(h)?.[0] ?? '';
@@ -25,12 +27,14 @@ const OURS = new Set(['div', 'span', 'button', 'input', 'h3', 'b', 'i', 'svg', '
 describe('an app on the page', () => {
   test('every moment of every demo is drawn: each part the engine shows, in its words, from page elements that lead nowhere', () => {
     let moments = 0;
-    for (const { name, doc } of APPS) {
+    for (const { name, doc } of [...APPS, { name: 'lake-boats', doc: BOATS }]) {
       const run = new AppRun(doc, 'demo');
       for (;;) {
         for (const narrow of [false, true]) {
-          const h = draw(doc, run.st, { narrow, aim: run.aim ?? undefined });
+          // the pictures are looked at in the next tests · React says beforehand which ones it will ask for, but not in a browser
+          const h = draw(doc, run.st, { narrow, aim: run.aim ?? undefined, aimAt: run.aimAt }).replace(/<(?:img|link rel="preload")[^>]*>/g, '');
           for (const s of reach(see(doc, run.st))) {
+            if (s.text?.startsWith('img_')) continue;
             if (s.text !== undefined) assert.ok(h.includes(esc(s.text)), `${name}: ${s.text}`);
             if (s.id !== undefined) assert.ok(el(h, s.id), `${name}: ${s.id}`);
           }
@@ -93,8 +97,88 @@ describe('an app on the page', () => {
     assert.match(el(h, 'close'), /^<button type="button"[^>]*aria-label="닫기"/);
   });
 
+  const PICTURE = 'img_0123456789abcdef01234567';
+  const styleOf = (tag: string) => / style="([^"]*)"/.exec(tag)?.[1] ?? '';
+
+  test('what is pinned on a picture stands in one box with it, the later ones over the earlier — each at its place', () => {
+    const pins: Part[] = [
+      { each: 'piers', show: { at: ['{x}', 20], id: 'pier', tag: '{name}', tap: [{ toast: 'a' }] } },
+      { at: [78, 24], gap: 0, w: 64, h: 90, id: 'island', tap: [{ toast: 'b' }] },
+      { at: [1, 2], gap: 9 },
+      { at: [50, 50], text: 'boat', glide: 3 },
+    ];
+    const doc = (map: Part) => screenWith([{ id: 'map', alt: 'The lake', w: 640, h: 400, tap: [{ toast: 'c' }], pins, ...map }], { data: { piers: [{ x: 12, name: 'south' }, { x: 30, name: 'north' }] } });
+    for (const map of [{ image: 'Map of the lake' }, { image: PICTURE }]) {
+      const h = draw(doc(map));
+      assert.match(el(h, 'map'), /^<div [^>]*role="group" tabindex="0"[^>]*aria-label="The lake"/, 'it holds something to press, so it is a group');
+      const board = h.slice(h.indexOf('data-id="map"'));
+      assert.match(board, map.image === PICTURE ? /class="sheet"><img src="[^"]*" alt="The lake" class="picture"/ : /class="sheet"><span role="img" aria-label="The lake" class="image">Map of the lake<\/span>/);
+      assert.deepEqual([...board.matchAll(/<div class="(pin[^"]*)" style="([^"]*)">/g)].map((m) => [m[1], m[2]]), [
+        ['pin', 'left:12%;top:20%'],
+        ['pin', 'left:30%;top:20%'],
+        ['pin scaled', 'left:78%;top:24%;width:10%;max-width:none;aspect-ratio:64 / 90'],
+        ['pin scaled', 'left:1%;top:2%;width:1.40625%;max-width:none;aspect-ratio:9 / 9'],
+        ['pin', 'left:50%;top:50%'],
+      ]);
+      assert.match(el(h, 'pier-2'), /role="button" tabindex="0"/);
+      assert.match(el(h, 'island'), /role="button" tabindex="0"[^>]*aria-label="island"/, 'nobody can see an empty space, so it is said');
+      assert.equal(board.match(/<span aria-hidden="true"/g)?.length, 1, 'without a tap it is nothing to a screen reader');
+    }
+    // with nothing in it to press the picture is a button
+    assert.match(el(draw(screenWith([{ id: 'map', image: PICTURE, tap: [{ toast: 'a' }], pins: [{ at: [1, 1], text: 'x' }] }])), 'map'), /role="button" tabindex="0"/);
+  });
+
+  test('where the demo is about to press a picture there is a mark, on that picture only', () => {
+    const doc = screenWith([{ id: 'a', image: 'A', tap: [{ toast: 'a' }] }, { id: 'b', image: 'B', tap: [{ toast: 'b' }] }, { id: 'c', button: 'C', tap: [{ toast: 'c' }] }]);
+    const marks = (aim: string, aimAt: Spot | null) => {
+      const h = draw(doc, undefined, { aim, aimAt });
+      return [...h.matchAll(/<i data-spot="" class="spot" style="([^"]*)"/g)].map((m) => `${/data-id="(\w)"(?![\s\S]*data-id="\w")/.exec(h.slice(0, m.index))?.[1]} ${m[1]}`);
+    };
+    assert.deepEqual([marks('b', [40, 60.5]), marks('b', null), marks('c', [1, 2])], [['b left:40%;top:60.5%'], [], []]);
+    assert.match(el(draw(doc, undefined, { aim: 'b', aimAt: [40, 60] }), 'b'), /data-aim=""/);
+  });
+
+  test('the room for a picture is there before it is — as large as it was uploaded, unless the agent said otherwise', () => {
+    const doc = screenWith([{ image: PICTURE, w: 300 }, { image: PICTURE }, { id: 'map', image: PICTURE, w: 300, tap: [{ toast: 'a' }] }]);
+    const h = draw(doc, undefined, {}, { [PICTURE]: [1200, 800] });
+    const [narrow, own] = [...h.matchAll(/<img [^>]*>/g)].map((m) => styleOf(m[0]));
+    assert.match(narrow, /width:300px;[^"]*aspect-ratio:auto 1200 \/ 800;height:auto/);
+    assert.match(own, /width:1200px;[^"]*aspect-ratio:auto 1200 \/ 800|aspect-ratio:auto 1200 \/ 800;[^"]*width:1200px/);
+    assert.match(styleOf(el(h, 'map')), /width:300px;[^"]*aspect-ratio:auto 1200 \/ 800/);
+    assert.doesNotMatch(draw(doc).replace(/<style>[\s\S]*?<\/style>/, ''), /aspect-ratio/, 'a picture nobody knows anything about');
+  });
+
+  test('the one that has been chosen says so: a button is pressed, a group is the current one', () => {
+    const doc = screenWith(
+      [
+        { id: 'a', button: 'A', picked: { boat: 'a' }, tap: [{ toast: 'x' }] },
+        { id: 'b', button: 'B', picked: { boat: 'b' }, tap: [{ toast: 'x' }] },
+        { id: 'plain', button: 'C', tap: [{ toast: 'x' }] },
+        { each: 'cards', show: { id: 'card', col: [{ text: '{name}' }, { id: 'in', button: 'in', tap: [{ toast: 'x' }] }], picked: { on: true }, tap: [{ toast: 'x' }] } },
+        { id: 'row', row: [{ text: 'words only' }], picked: { boat: 'a' }, tap: [{ toast: 'x' }] },
+      ],
+      { data: { boat: 'a', cards: [{ name: 'one', on: false }, { name: 'two', on: true }] } },
+    );
+    const h = draw(doc);
+    assert.deepEqual(['a', 'b', 'plain', 'card-1', 'card-2', 'row'].map((id) => [/aria-pressed="(\w+)"/.exec(el(h, id))?.[1], /aria-current="(\w+)"/.exec(el(h, id))?.[1]]), [
+      ['true', undefined],
+      ['false', undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+      [undefined, 'true'],
+      ['true', undefined],
+    ]);
+    assert.match(el(h, 'a'), /class="button picked"/);
+    assert.deepEqual(['a', 'b', 'card-1', 'card-2'].map((id) => /box-shadow/.test(el(h, id))), [true, false, false, true]);
+  });
+
+  test('an input for numbers brings the keys for numbers on a phone, any other the letters', () => {
+    const h = draw(screenWith([{ id: 'n', input: 'hours', value: '{n}', number: true }, { id: 't', input: 'name', value: '{n}' }], { data: { n: '' } }));
+    assert.deepEqual([/inputmode="(\w+)"/i.exec(el(h, 'n'))?.[1], /inputmode/i.test(el(h, 't')), /type="text"/.test(el(h, 'n'))], ['decimal', false, true]);
+  });
+
   test('the number of a picture in the hub is that picture, any other name is a box that says it', () => {
-    const ID = 'img_0123456789abcdef01234567';
+    const ID = PICTURE;
     const h = draw(
       screenWith(
         [
@@ -105,8 +189,8 @@ describe('an app on the page', () => {
         { data: { which: ID } },
       ),
     );
-    assert.match(el(h, 'map'), new RegExp(`^<img [^>]*src="/api/images/${ID}" alt="Ground floor"`));
-    assert.match(el(h, 'map'), /role="button" tabindex="0"/);
+    assert.match(el(h, 'map'), /^<div [^>]*role="button" tabindex="0"/);
+    assert.match(h, new RegExp(`data-id="map"[^>]*><div class="sheet"><img src="/api/images/${ID}" alt="Ground floor"`));
     assert.match(el(h, 'now'), new RegExp(`^<img [^>]*src="/api/images/${ID}" alt=""`));
     assert.match(h, /<span data-id="later" role="img" aria-label="The new logo"[^>]*>The new logo<\/span>/);
   });

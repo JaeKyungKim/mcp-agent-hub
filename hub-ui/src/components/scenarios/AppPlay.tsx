@@ -25,14 +25,14 @@ export function AppPlay({ run }: { run: AppRun }) {
     return () => run.watch(false);
   }, [run, hidden]);
 
-  const hands: Hands = useMemo(() => ({ onTap: (id) => run.tap(id), onType: (id, text) => run.type(id, text) }), [run]);
+  const hands: Hands = useMemo(() => ({ onTap: (id, at) => run.tap(id, at), onType: (id, text) => run.type(id, text) }), [run]);
   return (
     <div ref={box} data-frame="" className={`w-full mx-auto rounded-md border-2 border-control-line overflow-clip ${phone ? 'max-w-[394px]' : ''}`}>
       <NotReal hub={doc.device === 'hub'} />
       {/* on a desk the controls under it are in the window too · on a phone held sideways it is not higher than the window */}
       <div className="h-[clamp(min(26rem,100dvh-8rem),100dvh-19rem,46rem)] md:h-[clamp(min(26rem,100dvh-8rem),100dvh-22.5rem,46rem)]">
         <ShadowBox style={{ height: '100%' }}>
-          <AppView doc={doc} st={st} view={see(doc, st)} narrow={phone || width <= NARROW} hands={hands} aim={run.aim} follow={run.mode === 'play'} />
+          <AppView doc={doc} st={st} view={see(doc, st)} narrow={phone || width <= NARROW} hands={hands} aim={run.aim} aimAt={run.aimAt} follow={run.mode === 'play'} still={run.paused || hidden} />
         </ShadowBox>
       </div>
     </div>

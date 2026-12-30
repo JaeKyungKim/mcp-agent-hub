@@ -1,6 +1,6 @@
 // One scenario of the Scenarios tab: what it is and who wrote it, its versions, and the scenario itself. A person runs it, captures a moment and
 // archives it — there is nothing here to change it with. A change is a new version, and an agent writes that.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { t } from '../../i18n';
 import { fmtDateTime } from '../../i18n/format';
@@ -16,6 +16,7 @@ import { AppRun } from './appRun';
 import { momentOf, type Moment } from './capture';
 import { CaptureDialog } from './CaptureDialog';
 import type { LookObject, ScenarioDoc } from './engine';
+import { Extras, NO_EXTRAS } from './extras';
 import { GameRun } from './gameRun';
 import type { GameScreen } from './gameScreen';
 import { ObjectList } from './ObjectList';
@@ -40,6 +41,8 @@ interface Shown {
   /** where an object came from · `note` = said once for all of them */
   from: (object: string) => string | null;
   note?: string;
+  /** how large the pictures of an app were uploaded */
+  pictures?: Extras['pictures'];
 }
 const NONE: readonly string[] = [];
 
@@ -88,7 +91,7 @@ export function StoredScreen({ workspace, route }: { workspace: string; route: R
   return (
     <Opened
       key={shown.number}
-      shown={{ doc: shown.doc, objects: shown.objects, sheetUrl: hubSheet, demo: shown.demo, missing: shown.missing, from }}
+      shown={{ doc: shown.doc, objects: shown.objects, sheetUrl: hubSheet, demo: shown.demo, missing: shown.missing, from, pictures: shown.pictures }}
       route={{ ...route, workspace }}
       version={shown.number}
       head={{
@@ -221,7 +224,8 @@ function Ways({ route }: { route: Route }) {
 
 /** An open scenario. What is being played stays as it is while a person looks at the map or the objects. */
 function Opened({ shown, route, version, head, children }: { shown: Shown; route: Route; /** null = a sample, which the hub does not have */ version: number | null; head: HeadProps; /** between the head and the scenario */ children?: ReactNode }) {
-  const { doc, objects, sheetUrl } = shown;
+  const { doc, objects, sheetUrl, pictures = NO_EXTRAS.pictures } = shown;
+  const extras = useMemo(() => ({ pictures }), [pictures]);
   const looks = useLooks(doc.kind === 'game' ? objects : null, sheetUrl);
   const calm = useReducedMotion();
   // it begins with its demo — unless the person wants less motion, then nothing moves before they press something
@@ -248,31 +252,33 @@ function Opened({ shown, route, version, head, children }: { shown: Shown; route
     run.pause(false);
   };
   return (
-    <div ref={page}>
-      <Head
-        {...head}
-        doc={doc}
-        demo={shown.demo}
-        tools={
-          <>
-            <Ways route={route} />
-            <button type="button" disabled={!running} onClick={() => void capture()} className={btnMain}>
-              {t().scenarios.capture.title}
-            </button>
-          </>
-        }
-      />
-      {children}
-      {moment && <CaptureDialog doc={doc} moment={moment} name={route.name} version={version} workspace={route.workspace} onClose={close} />}
-      {route.way === 'map' ? (
-        <SceneMap doc={doc} looks={looks} />
-      ) : route.way === 'objects' ? (
-        <ObjectList objects={objects} missing={shown.missing} looks={looks} from={shown.from} note={shown.note} />
-      ) : run instanceof GameRun ? (
-        <PlayGame run={run} looks={looks} calm={calm} onScreen={setScreen} />
-      ) : (
-        <PlayApp run={run} />
-      )}
-    </div>
+    <Extras value={extras}>
+      <div ref={page}>
+        <Head
+          {...head}
+          doc={doc}
+          demo={shown.demo}
+          tools={
+            <>
+              <Ways route={route} />
+              <button type="button" disabled={!running} onClick={() => void capture()} className={btnMain}>
+                {t().scenarios.capture.title}
+              </button>
+            </>
+          }
+        />
+        {children}
+        {moment && <CaptureDialog doc={doc} moment={moment} name={route.name} version={version} workspace={route.workspace} onClose={close} />}
+        {route.way === 'map' ? (
+          <SceneMap doc={doc} looks={looks} />
+        ) : route.way === 'objects' ? (
+          <ObjectList objects={objects} missing={shown.missing} looks={looks} from={shown.from} note={shown.note} />
+        ) : run instanceof GameRun ? (
+          <PlayGame run={run} looks={looks} calm={calm} onScreen={setScreen} />
+        ) : (
+          <PlayApp run={run} />
+        )}
+      </div>
+    </Extras>
   );
 }
