@@ -41,8 +41,9 @@ export const MOST = {
   drawn: 50_000,
   /** values that one tap changes */
   writes: 200,
-  /** points across and down of one drawing */
+  /** points across and down of one drawing, and how many drawings one pose has */
   points: 64,
+  frames: 60,
   /** answers in one go, and how many mistakes are looked for before the checker gives up */
   answers: 40,
   mistakes: 500,
@@ -407,7 +408,7 @@ const color: Check = (v, at, r) => {
   if (typeof v !== 'string' || !/^#[0-9a-f]{6}$/i.test(v)) r.no(at, ['notColor']);
 };
 const poses = (frame: Check): Check => {
-  const frames = record(name, (v, at, r) => (Array.isArray(v) && !v.length ? r.no(at, ['emptyList']) : list(frame, 60)(v, at, r)));
+  const frames = record(name, (v, at, r) => (Array.isArray(v) && !v.length ? r.no(at, ['emptyList']) : list(frame, MOST.frames)(v, at, r)));
   return (v, at, r) => (isObject(v) && !Object.keys(v).length ? r.no(at, ['emptyPoses']) : frames(v, at, r));
 };
 const PIXELS = { ...OBJECT_HEAD, palette: need(record(letter, color)), poses: need(poses(list((v, at, r) => (typeof v === 'string' ? undefined : r.no(at, ['notText'])), MOST.points))) };

@@ -69,6 +69,8 @@ Draw one for every name used in tiles · look, throws and blade of the cast · l
 { "name": "key", "label": "key", "how": "pixels", "palette": { "k": "#1a1b2e", "y": "#f9d24f" }, "fps": 6, "poses": { "idle": [ ["................", ... 16 rows of 16 letters] ] } }
 The hero can have down · up · left · right in poses. Something of size 2 takes up 2×2 cells and is drawn with 32×32 (also when it is no enemy). What is thrown may be 8×8.
 To use a PNG, write "how": "sheet", "image": "the number of the uploaded image", "cell": [16, 16], "poses": { "idle": [[0, 0]] }: which cells of it. Put several drawings on one picture.
+One drawing, written in letters or a cell of a PNG, has at most ${MOST.points}×${MOST.points} points, and a pose at most ${MOST.frames} drawings. A drawing more than 16 points wide is fitted into the cells it takes up (one cell, or 2×2 with size 2), so it shows more detail than 16×16. What a 3D tool renders can be used as well: make it this small and upload it as a PNG with a transparent background.
+A map cell with its ground painted in (a rock on grass, say) belongs on that ground only. On sand, a square of grass is left around the rock. On another ground, put an object with a transparent background into things, with "solid": true in its cast when nobody can walk through it.
 
 Outside addresses are not possible anywhere. The hub finds all mistakes and answers where and why.
 

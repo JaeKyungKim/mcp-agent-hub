@@ -3,11 +3,13 @@
 //   ② every word the checker knows is explained, and every limit is the engine's own
 //   ③ what the guide says about the order of rules is what happens
 //   ④ the two languages teach the same: the same example but for the words a person reads, and as many paragraphs
+//   ⑤ what the guide says about the size of a drawing is what the checker takes and what the hub draws
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../src/scenarios/engine';
-import type { GameDoc, Input } from '../src/scenarios/engine';
-import { example, guideGame, GUIDES } from './scenario-kit';
+import type { GameDoc, Input, LookObject } from '../src/scenarios/engine';
+import { blank, drawMoment, fromLetters, type Picture } from '../src/scenarios/still';
+import { example, guideGame, GUIDES, room } from './scenario-kit';
 
 const { ko: KO, en: EN } = GUIDES;
 const ALL = [KO.game, KO.app, EN.game, EN.app];
@@ -44,10 +46,12 @@ describe('② nothing is left out', () => {
     assert.match(KO.game, new RegExp(`${E.MOST.across}×${E.MOST.down} 까지`));
     assert.match(KO.game, new RegExp(`적은 ${E.MOST.foes}까지`));
     assert.match(KO.game, new RegExp(` ${E.MOST_SECS / 60}분을 넘을 수 없다`));
+    assert.match(KO.game, new RegExp(`${E.MOST.points}×${E.MOST.points} 점까지, 자세마다 ${E.MOST.frames}장까지`));
     assert.match(KO.app, new RegExp(`${lines}줄까지`));
     assert.match(EN.game, new RegExp(`to ${E.MOST.across}×${E.MOST.down}`));
     assert.match(EN.game, new RegExp(`At most ${E.MOST.foes} enemies`));
     assert.match(EN.game, new RegExp(`more than ${E.MOST_SECS / 60} minutes`));
+    assert.match(EN.game, new RegExp(`at most ${E.MOST.points}×${E.MOST.points} points, and a pose at most ${E.MOST.frames} drawings`));
     assert.match(EN.app, new RegExp(`At most ${lines} lines`));
   });
 
@@ -93,5 +97,33 @@ describe('④ the two languages teach the same', () => {
   test('neither has a paragraph the other has not', () => {
     const outline = (g: string) => g.split('\n').map((l) => /^(?:#+ |- |\{ "name")/.exec(l)?.[0] ?? (l.trim() ? 'text' : ''));
     for (const kind of ['game', 'app'] as const) assert.deepEqual(outline(EN[kind]), outline(KO[kind]), kind);
+  });
+});
+
+describe('⑤ the size of a drawing', () => {
+  const { points, frames } = E.MOST;
+  const letters = (w: number, h: number, n = 1): LookObject => ({ name: 'rock', how: 'pixels', palette: { r: '#ff0000' }, poses: { idle: Array.from({ length: n }, () => Array<string>(h).fill('r'.repeat(w))) } });
+  const cells = (w: number, h: number, n = 1): LookObject => ({ name: 'rock', how: 'sheet', image: 'img_a', cell: [w, h], poses: { idle: Array.from({ length: n }, (_, i): [number, number] => [i, 0]) } });
+
+  test('as large as it says and as many as it says, in letters and from a PNG — and not one more', () => {
+    for (const make of [letters, cells]) {
+      for (const fits of [make(points, points), make(4, 4, frames)]) assert.deepEqual(E.checkLooks([fits]).bad, []);
+      for (const over of [make(points + 1, points), make(points, points + 1), make(4, 4, frames + 1)]) assert.equal(E.checkLooks([over]).bad.length, 1);
+    }
+  });
+
+  test('more than 16 points wide it is fitted into the cells it takes up, one or 2×2 — what is no wider keeps its size', () => {
+    /** how many cells the red of it covers, across and down, when a cell is drawn 64 points wide */
+    const covers = (w: number, h: number, size: 1 | 2): number[] => {
+      const doc = room([], { things: [{ cast: 'rock', at: [4, 2] }] }, { tiles: {}, solid: '', cast: { hero: { look: 'nothing' }, rock: { look: 'rock', size } } });
+      const looks = new Map<string, Record<string, Picture>>([['nothing', { idle: fromLetters(['.'], {}) }], ['rock', { idle: fromLetters(Array<string>(h).fill('r'.repeat(w)), { r: '#ff0000' }) }]]);
+      const to = blank(doc.size[0] * 64, doc.size[1] * 64);
+      drawMoment(to, 0, 0, 64, doc, E.newGame(doc), looks);
+      const red = (x: number, y: number) => to.rgba[(y * to.w + x) * 4] === 255;
+      const [xs, ys] = [Array.from({ length: to.w }, (_, x) => x), Array.from({ length: to.h }, (_, y) => y)];
+      return [xs.filter((x) => ys.some((y) => red(x, y))).length / 64, ys.filter((y) => xs.some((x) => red(x, y))).length / 64];
+    };
+    assert.deepEqual([covers(8, 8, 1), covers(16, 16, 1), covers(32, 32, 1), covers(64, 64, 1)], [[0.5, 0.5], [1, 1], [1, 1], [1, 1]]);
+    assert.deepEqual([covers(32, 32, 2), covers(64, 64, 2)], [[2, 2], [2, 2]]);
   });
 });

@@ -160,5 +160,12 @@ export default {
       edits: [{ file: EN, from: ' · flies true = passes over solid cells as well', to: '' }, { file: EN, from: ' · nowrap (stays on one line)', to: '' }],
       expect: [/every word a document can use/],
     },
+    {
+      id: 'G4',
+      name: 'the English guide takes 16×16 for the largest drawing there can be',
+      tests: GUIDE,
+      edits: [{ file: EN, from: 'at most ${MOST.points}×${MOST.points} points', to: 'at most 16×16 points' }],
+      expect: [/the limits are the numbers/],
+    },
   ],
 } satisfies MutationBundle;
