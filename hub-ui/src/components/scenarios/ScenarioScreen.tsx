@@ -4,12 +4,16 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../../i18n';
 import { fmtDateTime } from '../../i18n/format';
 import { usePolledResource } from '../../hooks/usePolledResource';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { LIVE_DEPS } from '../../live/changes';
 import { hashForTab } from '../../nav/menu';
 import { Glyph } from '../kanban/kanbanIcons';
-import { btnLine, btnQuiet, selectField, tag } from '../kanban/kanbanStyle';
+import { btnLine, btnQuiet, tag } from '../kanban/kanbanStyle';
 import { serverMessage, shortAgent } from '../kanban/kanbanView';
 import { startOf, type LookObject, type ScenarioDoc } from './engine';
+import { GameRun } from './gameRun';
+import type { GameScreen } from './gameScreen';
+import { PlayGame } from './Play';
 import { SAMPLES, sampleDemo, sampleSheet } from './samples';
 import { hubSheet, scenarioUrl, setArchived } from './scenarioData';
 import { DemoLine } from './ScenarioList';
@@ -76,20 +80,21 @@ export function StoredScreen({ workspace, route }: { workspace: string; route: R
         tags={archived ? [t().scenarios.list.archivedTag] : []}
         by={shortAgent(shown.agent, workspace)}
         note={shown.note}
+        at={shown.createdAt}
         versions={
-          <select
-            aria-label={L.versions}
-            value={shown.number}
-            onChange={(e) => goTo(Number(e.target.value))}
-            className={`${selectField} min-w-0 max-w-[20rem]`}
-          >
-            {data.versions.map((v) => (
-              <option key={v.number} value={v.number}>
-                {t().scenarios.version(v.number)} · {fmtDateTime(v.createdAt)}
-                {v.note ? ` · ${v.note}` : ''}
-              </option>
-            ))}
-          </select>
+          // the number alone, and the whole line of each version in the menu that opens
+          <span className={`${tag} relative inline-flex items-center gap-1 border border-control-line text-frame-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent`}>
+            {t().scenarios.version(shown.number)}
+            <Glyph name="down" />
+            <select aria-label={L.versions} value={shown.number} onChange={(e) => goTo(Number(e.target.value))} className="absolute -inset-y-2.5 inset-x-0 opacity-0 cursor-pointer text-sm bg-frame-base text-frame-primary">
+              {data.versions.map((v) => (
+                <option key={v.number} value={v.number}>
+                  {t().scenarios.version(v.number)} · {fmtDateTime(v.createdAt)}
+                  {v.note ? ` · ${v.note}` : ''}
+                </option>
+              ))}
+            </select>
+          </span>
         }
         actions={
           <button type="button" disabled={busy} onClick={() => void archive()} className={btnQuiet}>
@@ -141,6 +146,7 @@ function Head({
   demo,
   tags,
   by,
+  at,
   note,
   versions,
   actions,
@@ -149,6 +155,7 @@ function Head({
   demo: DemoResult | null;
   tags: string[];
   by?: string;
+  at?: string;
   note?: string | null;
   versions?: ReactNode;
   actions?: ReactNode;
@@ -160,7 +167,6 @@ function Head({
       <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
         <Back />
         <span className="flex-1" />
-        {versions}
         {actions}
       </div>
       <div className="min-w-0">
@@ -170,13 +176,19 @@ function Head({
         {doc.about && <p className="mt-1.5 max-w-[80ch] text-[15px] leading-6 text-frame-secondary break-keep wrap-anywhere">{doc.about}</p>}
         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-frame-muted">
           <span className={tag}>{kindText({ kind: doc.kind, device: doc.kind === 'app' ? doc.device : undefined })}</span>
+          {versions}
           {tags.map((x) => (
             <span key={x} className={tag}>
               {x}
             </span>
           ))}
           <DemoLine {...demoText(demo)} />
-          {by && <span className="wrap-anywhere">{by}</span>}
+          {by && (
+            <span className="wrap-anywhere">
+              {by}
+              {at && <span className="tabular-nums"> · {fmtDateTime(at)}</span>}
+            </span>
+          )}
         </p>
         {note && <p className="mt-1.5 text-sm text-frame-secondary break-keep wrap-anywhere">{note}</p>}
       </div>
@@ -186,6 +198,11 @@ function Head({
 
 function Body({ doc, objects, sheetUrl }: Shown) {
   const looks = useLooks(doc.kind === 'game' ? objects : null, sheetUrl);
+  const calm = useReducedMotion();
+  // it begins with its demo — unless the person wants less motion, then nothing moves before they press something
+  const [run] = useState(() => (doc.kind === 'game' ? new GameRun(doc, calm ? 'play' : 'demo', calm) : null));
+  const [, setScreen] = useState<GameScreen | null>(null);
+  if (run) return <PlayGame run={run} looks={looks} calm={calm} onScreen={setScreen} />;
   return (
     <div className="px-4 md:px-6 pb-10">
       <PlaceStill doc={doc} looks={looks} place={startOf(doc)} ratio={16 / 11} zoom={3} />

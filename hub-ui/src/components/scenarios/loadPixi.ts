@@ -14,3 +14,5 @@ export function once<T>(get: () => Promise<T>): () => Promise<T> {
 }
 
 export const loadPixi = once(() => import('./pixi'));
+/** What ./pixi hands out — other files take their types from here */
+export type Pixi = Awaited<ReturnType<typeof loadPixi>>;

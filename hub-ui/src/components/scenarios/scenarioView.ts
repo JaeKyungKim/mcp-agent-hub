@@ -2,7 +2,7 @@
 import { t } from '../../i18n';
 import { lang } from '../../i18n/state';
 import { hashForTab } from '../../nav/menu';
-import { tell, type GameDoc, type ScenarioDoc } from './engine';
+import { tell, type GameDoc, type LogLine, type ScenarioDoc } from './engine';
 import { SCENARIO_NAME, type DemoResult, type ScenarioCard } from './wire';
 
 /** Three ways to look at one document: play it, the map of its scenes, the drawings it uses */
@@ -67,3 +67,7 @@ export function liveliest(doc: GameDoc): string {
   );
   return doc.scenes[busy.indexOf(Math.max(...busy))].id;
 }
+
+/** What happened, oldest first: a time in a game, a number in an app */
+export const logLines = (log: readonly LogLine[]): { when: string; text: string }[] =>
+  log.map((l, i) => ({ when: l.t === undefined ? String(i + 1) : t().scenarios.panel.secs(l.t.toFixed(1)), text: tell(l.note, lang()) }));

@@ -45,6 +45,40 @@ export const scenarios = {
     older: (n: number, now: number) => `${n}판을 보고 있습니다. 지금 판은 ${now}판입니다.`,
     openNewest: '지금 판 열기',
   },
+  /** 실행 — 시연 · 직접 해보기 · 게임 화면 */
+  play: {
+    who: '누가 하나',
+    demo: '시연 보기',
+    self: '직접 해보기',
+    again: '처음부터',
+    demoOver: '시연이 끝났습니다. 처음부터 다시 보거나 직접 해 볼 수 있습니다.',
+    stuck: (why: string) => `시연이 여기서 멈췄습니다 — ${why}`,
+    /** 어떻게 하나 — 키보드 · 손가락 · tool = 휘두르는 것의 이름(없는 게임도 있다) */
+    keys: (tool: string | null) => (tool ? `방향키로 걷고 스페이스로 휘두릅니다(${tool}). 말도 스페이스로 넘깁니다.` : '방향키로 걷고, 다가가면 말을 겁니다. 말은 스페이스로 넘깁니다.'),
+    fingers: (tool: string | null) => (tool ? `방향 단추로 걷고 둥근 단추로 휘두릅니다(${tool}). 말도 둥근 단추로 넘깁니다.` : '방향 단추로 걷고, 다가가면 말을 겁니다. 말은 둥근 단추로 넘깁니다.'),
+    stage: (title: string) => `게임 화면 — ${title}`,
+    loading: '게임을 준비하는 중…',
+    failed: '게임을 그리지 못했습니다.',
+    won: '끝까지 갔습니다',
+    lost: '쓰러졌습니다',
+    tryAgain: '처음부터 다시 해 보세요',
+    /** 폰의 방향 단추 */
+    pad: '방향',
+    go: { up: '위로', down: '아래로', left: '왼쪽으로', right: '오른쪽으로' },
+    act: '확인',
+    next: '다음',
+  },
+  /** 실행 화면 옆 칸 */
+  panel: {
+    title: '지금 상태',
+    scene: '지금 장면',
+    screen: '지금 화면',
+    status: '상태',
+    orders: '시연 차례',
+    log: '일어난 일',
+    nothing: '아직 없습니다.',
+    secs: (n: string) => `${n}초`,
+  },
   /** 허브가 그려 주는 웹앱의 틀 */
   frame: {
     menu: '시나리오 속 메뉴',
