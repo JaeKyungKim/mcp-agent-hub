@@ -96,7 +96,7 @@ function Contents({ doc, moment, version }: Pick<CaptureViewProps, 'doc' | 'mome
         <dl className="mt-1 divide-y divide-frame-raised">
           {[{ key: ':place', name: doc.kind === 'game' ? L.scene : L.screen, value: `${placeName(doc, moment.place)}${version === null ? '' : ` · ${t().scenarios.version(version)}`}` }, ...values, { key: ':log', name: L.log, value: L.lines(moment.state.log.length) }].map((v) => (
             <div key={v.key} className="flex justify-between gap-4 py-1">
-              <dt className="min-w-0 text-frame-muted wrap-anywhere">{v.name}</dt>
+              <dt className="flex-none max-w-1/2 text-frame-muted wrap-anywhere">{v.name}</dt>
               <dd className="min-w-0 text-right font-semibold text-frame-strong tabular-nums wrap-anywhere line-clamp-3">{v.value}</dd>
             </div>
           ))}
@@ -168,6 +168,8 @@ export function CaptureDialog({ doc, moment, name, version, workspace, onClose }
     const before = document.activeElement;
     if (el && !el.open) el.showModal();
     el?.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true });
+    // the browser went to the first thing that takes the focus; on a small phone that is below the picture
+    if (el) el.scrollTop = 0;
     return () => {
       if (before instanceof HTMLElement) before.focus({ preventScroll: true });
     };

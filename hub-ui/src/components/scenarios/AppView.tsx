@@ -78,7 +78,8 @@ function PartView({ seen: s, inCol = false, ...c }: Common & { seen: Seen; inCol
   if (p.text !== undefined) {
     const size = sizeOf(p);
     const words = { ...style, fontSize: size, lineHeight: `${Math.round(size * 1.5)}px`, fontWeight: p.bold ? 700 : 400, color: tone(p.tone ?? 'primary') };
-    const As = p.size === 'xl' && !taps ? 'h3' : 'span';
+    // the largest letters are a headline — unless they are a number, which is only large
+    const As = p.size === 'xl' && !taps && /\p{L}/u.test(s.text ?? '') ? 'h3' : 'span';
     return (
       <As {...mark} {...asButton} className={classes('text', p.nowrap && 'nowrap', ...look)} style={words}>
         {s.text}

@@ -42,7 +42,7 @@ export function Panel({ kind, now, status, orders, at, log }: PanelProps) {
           <dl className="mt-1 divide-y divide-frame-raised text-sm">
             {status.map((s) => (
               <div key={s.key} className="flex justify-between gap-4 py-1">
-                <dt className="min-w-0 text-frame-muted wrap-anywhere">{s.name}</dt>
+                <dt className="flex-none max-w-1/2 text-frame-muted wrap-anywhere">{s.name}</dt>
                 <dd className="min-w-0 text-right font-semibold text-frame-strong tabular-nums wrap-anywhere line-clamp-3">{s.value}</dd>
               </div>
             ))}
@@ -52,7 +52,7 @@ export function Panel({ kind, now, status, orders, at, log }: PanelProps) {
       {orders.length > 0 && (
         <section>
           <h3 className={H3}>{L.orders}</h3>
-          <ol className="mt-1.5 flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
+          <ol aria-label={L.orders} className="mt-1.5 flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
             {orders.map((o, i) => {
               const is = at === null ? 'ahead' : i < at ? 'past' : i === at ? 'now' : 'ahead';
               return (
@@ -73,7 +73,7 @@ export function Panel({ kind, now, status, orders, at, log }: PanelProps) {
         <h3 className={H3}>{L.log}</h3>
         {log.length === 0 && <p className="mt-1 text-sm text-frame-muted">{L.nothing}</p>}
         {/* newest first, so that the last thing is seen without scrolling · read out as it comes */}
-        <ol role="log" className="mt-1 max-h-64 overflow-y-auto divide-y divide-frame-raised text-sm">
+        <ol role="log" aria-label={L.log} className="mt-1 max-h-64 overflow-y-auto divide-y divide-frame-raised text-sm">
           {log
             .slice(-LAST)
             .reverse()

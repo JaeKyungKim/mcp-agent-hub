@@ -119,6 +119,8 @@ export const APP_CSS = `
 .dim:hover { filter: none; }
 .narrow .button, .narrow .tag { white-space: normal; overflow-wrap: anywhere; }
 .narrow .button { min-height: 44px; }
+/* a phone zooms into an input with smaller letters */
+.narrow .input { height: 44px; font-size: 16px; }
 :focus-visible { outline: 2px solid ${tone('accent')}; outline-offset: 2px; }
 [data-aim] { outline: 2px solid ${tone('accent')}; outline-offset: 3px; }
 .top { flex: none; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 18px; border-bottom: 1px solid ${tone('line')}; white-space: nowrap; overflow: hidden; }
@@ -150,5 +152,4 @@ button.item { cursor: pointer; }
 .narrow .window { width: 100%; }
 .toast { position: absolute; left: 50%; bottom: 46px; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); padding: 10px 18px; border: 1px solid ${tone('good')}; border-radius: 8px; background: ${tone('raised')}; color: ${tone('strong')}; font-weight: 700; transform: translateX(-50%); pointer-events: none; }
 .toast .icon { color: ${tone('good')}; font-size: 20px; flex: none; }
-.gone { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 `;

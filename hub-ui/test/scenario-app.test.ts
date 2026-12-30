@@ -164,6 +164,13 @@ describe('from the words of an agent to a layout', () => {
     assert.deepEqual([{ row: [a] }, { row: [{ col: [b] }] }, { row: [{ id: 'i', input: 'i', value: '{i}' }] }, { row: [{ id: 't', text: 't', tap: [] }] }].map((p) => holdsControls(seen(p as Part))), [false, true, true, true]);
   });
 
+  test('on a phone a finger finds what it presses, and typing does not make the page jump', () => {
+    const rule = (name: string) => new RegExp(`^${name.replace(/\./g, '\\.')} \\{([^}]*)\\}`, 'm').exec(APP_CSS)?.[1] ?? '';
+    // a phone enlarges the whole page for an input whose letters are smaller than 16 points
+    assert.match(rule('.narrow .input'), /height: 44px; font-size: 16px/);
+    for (const part of ['.narrow .button', '.narrow .item']) assert.ok(Number(/min-height: (\d+)px/.exec(rule(part))?.[1]) >= 44, part);
+  });
+
   test('every colour is one of the hub’s own, and a picture of an app knows all it needs', () => {
     const css = readFileSync(`${SRC}index.css`, 'utf8');
     for (const t of TONES) {

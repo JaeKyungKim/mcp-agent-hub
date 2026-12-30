@@ -115,6 +115,12 @@ export default {
       expect: [/one of the hub’s own/],
     },
     {
+      id: 'SA20',
+      name: 'a phone zooms into the inputs of an app',
+      edits: [{ file: S, from: '.narrow .input { height: 44px; font-size: 16px; }', to: '.narrow .input { height: 44px; }' }],
+      expect: [/typing does not make the page jump/],
+    },
+    {
       id: 'SA18',
       name: 'the words of an agent are put into the page as HTML',
       edits: [{ file: D, from: "className={classes('tag', p.look, ...look)} style={style}>\n        {s.text}\n      </span>", to: "className={classes('tag', p.look, ...look)} style={style} dangerouslySetInnerHTML={{ __html: s.text ?? '' }} />" }],

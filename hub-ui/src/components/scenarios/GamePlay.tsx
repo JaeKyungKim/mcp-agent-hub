@@ -91,8 +91,8 @@ export function GamePlay({ run, looks, calm, onScreen }: { run: GameRun; looks: 
           }
         }}
         className={`relative rounded-md overflow-hidden border border-frame-line bg-frame-base ${FRAME_FOCUS}`}
-        // as wide as there is room, and never higher than the window
-        style={{ width: `min(100%, max(18rem, calc((100dvh - 19rem) * ${size.width / size.height})))`, aspectRatio: `${size.width} / ${size.height}` }}
+        // as wide as there is room, and never higher than the window · on a phone held sideways it has the window for itself
+        style={{ width: `min(100%, max(18rem, calc(max(100dvh - 19rem, min(100dvh - 5rem, 22rem)) * ${size.width / size.height})))`, aspectRatio: `${size.width} / ${size.height}` }}
       >
         <div ref={host} className="w-full h-full" />
         {state !== 'ready' && (

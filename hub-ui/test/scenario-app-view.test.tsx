@@ -93,6 +93,12 @@ describe('an app on the page', () => {
     assert.match(el(h, 'close'), /^<button type="button"[^>]*aria-label="닫기"/);
   });
 
+  test('the largest letters are a headline for a screen reader, a large number is not', () => {
+    const h = draw(screenWith([{ text: 'Orders', size: 'xl' }, { text: '31 / 31', size: 'xl' }, { id: 'a', text: 'Open', size: 'xl', tap: [{ toast: 'x' }] }, { text: 'small' }]));
+    assert.deepEqual([...h.matchAll(/<h3[^>]*>([^<]*)<\/h3>/g)].map((m) => m[1]), ['Orders']);
+    assert.match(h, /<span[^>]*>31 \/ 31<\/span>/);
+  });
+
   test('an input says what goes in it, and asks the browser and password managers to keep out', () => {
     const doc = screenWith([{ id: 'who', input: '이름', value: '{who}' }, { id: 'no', input: '못 적음', value: '{who}', dim: { who: 'Kim' } }], { data: { who: 'Kim' } });
     const h = draw(doc);

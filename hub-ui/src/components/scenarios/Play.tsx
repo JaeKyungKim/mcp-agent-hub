@@ -16,6 +16,8 @@ import { SceneRow } from './SceneRow';
 import { segment, segments } from './scenarioStyle';
 import { hasInput, logLines } from './scenarioView';
 
+const WORDS = 'flex-[1_1_14rem] text-sm leading-[22px] break-keep wrap-anywhere';
+
 /** Demo or oneself, from the beginning, and how it is done */
 function Controls({ run, orders, how, onPick }: { run: Run; orders: number; how: ReactNode; /** a button was pressed — the focus goes back to the scenario */ onPick: () => void }) {
   const L = t().scenarios.play;
@@ -45,10 +47,11 @@ function Controls({ run, orders, how, onPick }: { run: Run; orders: number; how:
       >
         {L.again}
       </button>
-      <p id="scenario-how" className="flex-[1_1_14rem] text-sm leading-[22px] text-frame-muted break-keep">
+      {/* what the demo came to stands where the instructions were, next to the buttons it speaks of */}
+      <p id="scenario-how" className={state ? 'sr-only' : `${WORDS} text-frame-muted`}>
         {how}
       </p>
-      <p role="status" className={`basis-full text-sm break-keep ${run.stuck ? 'text-notice-text' : 'text-frame-secondary'} ${state ? '' : 'sr-only'}`}>
+      <p role="status" className={state ? `${WORDS} ${run.stuck ? 'text-notice-text' : 'text-frame-primary'}` : 'sr-only'}>
         {state}
       </p>
     </div>
