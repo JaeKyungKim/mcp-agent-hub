@@ -1,5 +1,6 @@
-// Playing and drawing a game on the Scenarios tab — the demo a person watches is the one the hub played, a press is one press, the clock stands
-// still behind a window and never jumps, less motion is less motion, and nothing is left of a game that was closed.
+// Playing and drawing a game on the Scenarios tab — the demo a person watches is the one the hub played, whoever takes it over has a game of their
+// own, a press is one press, the clock stands still behind a window and never jumps, less motion is less motion, and nothing is left of a game that
+// was closed.
 import type { MutationBundle } from './types';
 
 const R = 'hub-ui/src/components/scenarios/gameRun.ts';
@@ -12,7 +13,7 @@ const GAME = ['hub-ui/test/scenario-game.test.ts'];
 const STAGE = ['hub-ui/test/scenario-stage.test.ts'];
 
 export default {
-  about: 'Scenarios tab — a game being played and drawn: demo, keys, clock, less motion, the bar, speech, leaving',
+  about: 'Scenarios tab — a game being played and drawn: demo, chance, keys, clock, less motion, the bar, speech, leaving',
   tests: GAME,
   mutations: [
     {
@@ -37,7 +38,7 @@ export default {
     {
       id: 'SG4',
       name: 'a key press does not take the demo over',
-      edits: [{ file: R, from: "      this.mode = 'play';\n      this.changed();\n    }\n    if (key", to: '      this.changed();\n    }\n    if (key' }],
+      edits: [{ file: R, from: '  press(key: Key): void {\n    this.takeOver();\n', to: '  press(key: Key): void {\n' }],
       expect: [/any key takes the demo over/],
     },
     {
@@ -61,7 +62,7 @@ export default {
     {
       id: 'SG8',
       name: 'the game runs on behind the capture window',
-      edits: [{ file: R, from: 'if (this.paused || ', to: 'if (' }],
+      edits: [{ file: R, from: 'if (this.paused || this.still)', to: 'if (this.still)' }],
       expect: [/stands still while something is in front/],
     },
     {
@@ -176,6 +177,48 @@ export default {
       tests: STAGE,
       edits: [{ file: L, from: 'if (l && frames?.length) return frames[still', to: 'if (frames?.length || !l) return (frames ?? [draw("", 1)])[still' }],
       expect: [/a box with its name stands there|a drawing: the pose/],
+    },
+    {
+      id: 'SG26',
+      name: 'the demo on the page is left to chance',
+      edits: [{ file: R, from: 'newGame(this.doc, SEED, true)', to: 'newGame(this.doc, SEED)' }],
+      expect: [/night-meadow: comes to its end as it did/],
+    },
+    {
+      id: 'SG27',
+      name: 'a person gets the same game every time',
+      edits: [{ file: R, from: 'newGame(this.doc, this.seed())', to: 'newGame(this.doc, SEED)' }],
+      expect: [/begins every game with another seed/],
+    },
+    {
+      id: 'SG28',
+      name: 'everything still comes true for whoever has taken the demo over',
+      edits: [{ file: R, from: '    this.st.demo = false;\n', to: '' }],
+      expect: [/a game of their own/],
+    },
+    {
+      id: 'SG29',
+      name: 'chance does not begin anew when the demo is taken over',
+      edits: [{ file: R, from: '    this.st.seed = this.seed();\n', to: '' }],
+      expect: [/a game of their own/],
+    },
+    {
+      id: 'SG30',
+      name: '"Try it yourself" leaves the game a demo',
+      edits: [{ file: R, from: "    if (mode === 'play') this.takeOver();\n    else super.setMode(mode);", to: '    super.setMode(mode);' }],
+      expect: [/a game of their own/],
+    },
+    {
+      id: 'SG31',
+      name: 'a time limit runs out on somebody who reads that the demo is over',
+      edits: [{ file: R, from: "over.t > END : this.mode === 'demo' && this.demoOver && !say && !move && Boolean(waits?.length)", to: 'over.t > END : !waits && Boolean(say && move)' }],
+      expect: [/nothing that was put off comes by itself/],
+    },
+    {
+      id: 'SG50',
+      name: 'nobody hears that the demo is over, or why it stopped, while something is put off',
+      edits: [{ file: R, from: '        this.tellNews();\n        break;\n', to: '        break;\n' }],
+      expect: [/nothing that was put off comes by itself/],
     },
   ],
 } satisfies MutationBundle;

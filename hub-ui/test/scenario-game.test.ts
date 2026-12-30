@@ -1,15 +1,20 @@
 // A game being played on the Scenarios tab, without a page (../src/components/scenarios/gameRun.ts · gameKeys.ts) · mutations scenario-game.
-//   ① the demo a person watches is the one the hub played at saving, for every game of the trial
+//   ① the demo a person watches is the one the hub played at saving, for every game of the trial and the one with the newer words
 //   ② a person takes over by pressing; what is held down is held down, and one press turns one page of speech
 //   ③ the clock: it stops while something is in front, never jumps after a pause, and starts over the same every time
 //   ④ which key presses belong to the game, and where a finger on the pad points to
-import { describe, test } from 'node:test';
+import { describe, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
-import { rehearse, type GameDoc, type Rule } from '../src/components/scenarios/engine';
+import { countdowns, firstMoment, newGame, rehearsal, rehearse, type GameDoc, type GameState, type Rehearsal, type Rule } from '../src/components/scenarios/engine';
 import { gameKey, keyOf, pointsTo } from '../src/components/scenarios/gameKeys';
 import { GameRun } from '../src/components/scenarios/gameRun';
+import { newSeed } from '../src/components/scenarios/run';
 import { GAMES } from './scenario-kit';
+
+/** Time, chance and things to use, all in one story */
+const NIGHT = JSON.parse(readFileSync(new URL('../../test/fixtures/scenarios/words/night-meadow.json', import.meta.url), 'utf8')).scenario as GameDoc;
 
 const FRAME = 1 / 60;
 const pass = (run: GameRun, secs: number) => {
@@ -30,21 +35,29 @@ const room = (rules: Rule[], more: Partial<GameDoc> = {}): GameDoc => ({
   ...more,
 });
 
+/** A moment without the time that speech took: the hub reads it faster than a person does */
+const bare = (st: GameState) => ({ ...st, t: 0, fx: [], log: st.log.map((l) => ({ ...l, t: 0 })), over: st.over && { ...st.over, t: 0 } });
+
 describe('① the demo', () => {
-  for (const { name, doc } of GAMES)
-    test(`${name}: comes to its end as it did when the hub played it`, () => {
+  for (const { name, doc } of [...GAMES, { name: 'night-meadow', doc: NIGHT }])
+    test(`${name}: comes to its end as it did when the hub played it — the same moment, after as many steps`, () => {
       const run = new GameRun(doc, 'demo');
-      const hub = rehearse(doc);
-      for (let i = 0; i < 60 * 300 && !run.demoOver; i++) run.advance(FRAME);
-      assert.equal(hub.ok, true);
-      assert.equal(run.stuck, null);
-      assert.equal(run.st.over?.win, true);
-      assert.deepEqual(run.st.seen, hub.seen);
-      assert.equal(run.st.hero.hp, hub.ok ? hub.hearts : -1);
-      assert.deepEqual(
-        run.st.log.map((l) => l.note),
-        hub.log.map((l) => l.note),
-      );
+      let own = 0;
+      for (let i = 0; i < 60 * 300 && !run.demoOver; i++) {
+        if (!run.st.say) own += 1;
+        run.advance(FRAME);
+      }
+      const st = firstMoment(doc) as GameState;
+      const play = rehearsal(doc, 7, st);
+      let hub: Rehearsal | null = null;
+      let steps = 0;
+      while (!hub) {
+        const { say, t } = st;
+        hub = play(1);
+        if (!say && st.t > t) steps += 1;
+      }
+      assert.deepEqual([hub.ok, run.stuck, run.st.over?.win, own], [true, null, true, steps]);
+      assert.deepEqual(bare(run.st), bare(st));
     });
 
   test('in the very same steps: finishing an order takes no time, as at the hub — a step more for each, and the enemies stand elsewhere', () => {
@@ -76,6 +89,32 @@ describe('① the demo', () => {
   test('without orders a person plays from the start', () => {
     assert.equal(new GameRun(room([]), 'demo').mode, 'play');
   });
+
+  test('once it is over nothing that was put off comes by itself: a time limit runs on for the person who takes over', () => {
+    const doc = room([{ on: 'enter', do: [{ wait: 3, show: 'Until dawn', do: [{ lose: 'The sun is up' }] }] }], { demo: ['wait 1'] });
+    const run = new GameRun(doc, 'demo');
+    let heard: unknown;
+    run.subscribe(() => (heard = [run.demoOver, run.at, run.stuck]));
+    pass(run, 10);
+    assert.deepEqual([run.demoOver, run.st.over, countdowns(run.st)], [true, null, [{ text: 'Until dawn', secs: 2 }]]);
+    assert.deepEqual(heard, [true, 1, null], 'the page has been told');
+    const hub = firstMoment(doc) as GameState;
+    assert.ok(rehearsal(doc, 7, hub)(1000)?.ok);
+    assert.deepEqual(run.st, hub, 'the very moment the hub has seen');
+    assert.equal(run.advance(FRAME), false, 'there is nothing new to draw');
+    run.press('left');
+    pass(run, 3);
+    assert.equal(run.st.over?.text, 'The sun is up');
+    // the same where an order cannot be carried out: the page hears why
+    const lost = new GameRun({ ...doc, demo: ['wait 1', 'door nowhere'] }, 'demo');
+    lost.subscribe(() => (heard = [lost.demoOver, lost.at, lost.stuck]));
+    pass(lost, 10);
+    assert.deepEqual([heard, countdowns(lost.st)[0].secs], [[true, 1, ['noDoor']], 2]);
+    // where nothing is put off the scene goes on as it always has
+    const old = new GameRun(room([], { demo: ['wait 1'] }), 'demo');
+    pass(old, 3);
+    assert.ok(old.demoOver && Math.abs(old.st.t - 3) < 0.05, `${old.st.t}`);
+  });
 });
 
 describe('② pressing', () => {
@@ -90,6 +129,46 @@ describe('② pressing', () => {
     assert.ok(run.st.hero.x < x && run.st.hero.x > x - 1);
     run.setMode('demo');
     assert.deepEqual([run.mode, run.at, run.st.hero.x], ['demo', 0, 4.5]);
+  });
+
+  test('whoever takes the demo over has a game of their own: nothing comes true by itself any more, and chance begins anew', () => {
+    const doc = room([], { demo: ['miss', 'wait 9'] });
+    const ways: ((run: GameRun) => void)[] = [(run) => run.press('left'), (run) => run.setMode('play')];
+    for (const take of ways) {
+      const seeds = [41, 42];
+      const run = new GameRun(doc, 'demo', false, () => seeds.shift() ?? 0);
+      pass(run, 0.1);
+      assert.deepEqual([run.st.demo, run.st.miss, seeds.length], [true, 1, 2]);
+      take(run);
+      assert.deepEqual([run.mode, run.st.demo, run.st.miss, run.st.seed], ['play', false, 0, 41]);
+      take(run);
+      run.press('right');
+      assert.equal(run.st.seed, 41, 'it is taken over once');
+    }
+  });
+
+  test('a person begins every game with another seed, the demo always with that of the hub', () => {
+    let n = 100;
+    const run = new GameRun(NIGHT, 'play', false, () => (n += 1));
+    assert.deepEqual([run.st.demo, run.st.seed], [false, 101]);
+    run.restart();
+    assert.deepEqual([run.st.demo, run.st.seed], [false, 102]);
+    for (const again of [() => run.setMode('demo'), () => run.restart()]) {
+      again();
+      assert.deepEqual(run.st, newGame(NIGHT, 7, true));
+    }
+    assert.equal(n, 102, 'the demo asks for none');
+  });
+
+  test('a seed is a whole number the engine can begin with, and hardly ever the same', () => {
+    const all = Array.from({ length: 200 }, newSeed);
+    assert.ok(new Set(all).size > 190);
+    for (const random of [0, 1 - 2 ** -53]) {
+      const m = mock.method(Math, 'random', () => random);
+      const seed = newSeed();
+      m.mock.restore();
+      assert.ok(Number.isInteger(seed) && seed > 0 && seed < 2 ** 32, `${seed}`);
+    }
   });
 
   test('a direction is walked for as long as it is held', () => {
@@ -178,7 +257,7 @@ describe('③ the clock', () => {
   });
 
   test('starting over gives the first moment again, in the same mode', () => {
-    const run = new GameRun(GAMES[0].doc, 'play');
+    const run = new GameRun(GAMES[0].doc, 'play', false, () => 7);
     const first = JSON.stringify(run.st);
     run.press('right');
     pass(run, 2);
@@ -211,6 +290,15 @@ describe('③ the clock', () => {
     off();
     run.restart();
     assert.equal(told, still + 1);
+  });
+
+  test('seconds that are left are told once a second', () => {
+    const run = new GameRun(room([{ on: 'enter', do: [{ wait: 60, show: 'Until dawn', do: [] }] }]), 'play');
+    pass(run, 0.5);
+    let told = 0;
+    run.subscribe(() => told++);
+    pass(run, 5);
+    assert.equal(told, 5);
   });
 });
 

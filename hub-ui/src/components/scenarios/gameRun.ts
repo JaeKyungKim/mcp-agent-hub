@@ -1,7 +1,7 @@
 // A game being played: turns the clock and what is held down into steps of the engine, sixty a second. In a demo the engine's pilot does the
 // pressing, in the very same steps as when the hub played it at saving, so that a demo that came through there comes through here.
-import { HZ, newGame, pilot, step, type GameDoc, type GameState, type Input, type Memory } from './engine';
-import { Run, type Mode } from './run';
+import { countdowns, HZ, newGame, pilot, step, type GameDoc, type GameState, type Input, type Memory } from './engine';
+import { newSeed, Run, type Mode } from './run';
 
 /** act = swing the blade, turn a page of speech */
 export type Key = 'up' | 'down' | 'left' | 'right' | 'act';
@@ -23,6 +23,8 @@ export class GameRun extends Run {
   st: GameState;
   private calm: boolean;
   private memory: Memory = {};
+  /** what a person's game begins with, a new one every time */
+  private readonly seed: () => number;
   private readonly held = new Set<Key>();
   /** `act` was pressed and nothing has answered to it yet */
   private fresh = false;
@@ -31,11 +33,31 @@ export class GameRun extends Run {
   private rest = 0;
   private shown = '';
 
-  constructor(doc: GameDoc, mode: Mode, calm = false) {
+  constructor(doc: GameDoc, mode: Mode, calm = false, seed = newSeed) {
     super(doc.demo, mode);
     this.doc = doc;
     this.calm = calm;
-    this.st = newGame(doc, SEED);
+    this.seed = seed;
+    this.st = this.first();
+  }
+
+  /** The demo is the one the hub played: nothing in it is left to chance. A person never gets the same game twice. */
+  private first(): GameState {
+    return this.mode === 'demo' ? newGame(this.doc, SEED, true) : newGame(this.doc, this.seed());
+  }
+
+  /** From here on it is a person's game: what is left to chance may go wrong */
+  private takeOver(): void {
+    if (this.mode === 'play') return;
+    this.mode = 'play';
+    this.st.demo = false;
+    this.st.miss = 0;
+    this.st.seed = this.seed();
+    this.changed();
+  }
+  override setMode(mode: Mode): void {
+    if (mode === 'play') this.takeOver();
+    else super.setMode(mode);
   }
 
   /** Less motion: speech appears whole, not letter by letter */
@@ -45,10 +67,7 @@ export class GameRun extends Run {
 
   /** A person presses: the demo is theirs from here on */
   press(key: Key): void {
-    if (this.mode === 'demo') {
-      this.mode = 'play';
-      this.changed();
-    }
+    this.takeOver();
     if (key === 'act' && !this.held.has(key)) this.fresh = true;
     this.held.add(key);
   }
@@ -62,7 +81,7 @@ export class GameRun extends Run {
   }
 
   restart(): void {
-    this.st = newGame(this.doc, SEED);
+    this.st = this.first();
     this.memory = {};
     this.releaseAll();
     this.rest = 0;
@@ -81,13 +100,26 @@ export class GameRun extends Run {
     return this.calm || this.whole === say ? say.text.length : Math.min(say.text.length, Math.floor(say.t * LETTERS));
   }
 
+  /** Nothing moves any more: the story has been told, or the demo is over while something is still put off. The hub looked no further than the last
+   *  order, and a time limit is not to run out on somebody who only reads that the demo is over. It goes on for the person who takes over. */
+  private get still(): boolean {
+    const { over, say, move, waits } = this.st;
+    return over ? over.t > END : this.mode === 'demo' && this.demoOver && !say && !move && Boolean(waits?.length);
+  }
+
   /** Plays on by this much of the clock. True when there is something new to draw. */
   advance(secs: number): boolean {
-    if (this.paused || (this.st.over && this.st.over.t > END)) return false;
+    if (this.paused || this.still) return false;
     this.rest += Math.min(secs, MOST_AT_ONCE);
     let stepped = false;
     while (this.rest >= 1 / HZ - EARLY) {
-      step(this.doc, this.st, this.mode === 'demo' ? this.piloted() : this.pressed());
+      const input = this.mode === 'demo' ? this.piloted() : this.pressed();
+      if (this.still) {
+        // the pilot has just found that no order is left, or that one cannot be carried out
+        this.tellNews();
+        break;
+      }
+      step(this.doc, this.st, input);
       this.rest -= 1 / HZ;
       stepped = true;
     }
@@ -133,11 +165,13 @@ export class GameRun extends Run {
     return { dx: Number(down('right')) - Number(down('left')), dy: Number(down('down')) - Number(down('up')), hit, ok };
   }
 
-  /** The panel beside the game shows a few things only; the page is told when one of them has changed, not sixty times a second */
+  /** The panel beside the game shows a few things only; the page is told when one of them has changed, not sixty times a second. Seconds that are
+   *  left count as whole ones. */
   private tellNews(): void {
     const { st } = this;
     const last = st.log.at(-1);
-    const now = [st.scene, st.hero.hp, st.hero.max, JSON.stringify(st.has), st.foes.length, last?.t, last && JSON.stringify(last.note), st.log.length, this.at, this.stuck?.[0], st.say?.text, st.say?.by, st.over?.win].join('|');
+    const seen = JSON.stringify([st.has, last?.note, countdowns(st)]);
+    const now = [st.scene, st.hero.hp, st.hero.max, seen, st.foes.length, last?.t, st.log.length, this.at, this.stuck?.[0], st.say?.text, st.say?.by, st.over?.win].join('|');
     if (now === this.shown) return;
     this.shown = now;
     this.changed();

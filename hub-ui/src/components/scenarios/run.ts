@@ -6,6 +6,9 @@ import type { Note } from './engine';
 /** demo = the orders the agent wrote down are carried out one after another · play = a person does it */
 export type Mode = 'demo' | 'play';
 
+/** What is left to chance begins with another number whenever a person plays. The only place that makes one: a test puts its own there. */
+export const newSeed = (): number => 1 + Math.floor(Math.random() * 0x7ffffffe);
+
 export abstract class Run {
   mode: Mode;
   /** the order of the demo that is being carried out, counted from 0 */
