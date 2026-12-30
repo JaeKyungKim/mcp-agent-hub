@@ -248,6 +248,7 @@ export const REST_ACCESS: Readonly<Record<string, Access>> = {
   'GET /workspaces/:ws/scenarios': ms,
   'GET /workspaces/:ws/scenarios/:name': { ...ms, note: 'one version with its objects — all it takes to run it' },
   'POST /workspaces/:ws/scenarios/:name/archive': { ...ms, note: 'put away or taken out again — nothing is deleted' },
+  'POST /workspaces/:ws/scenarios/:name/captures': { ...ms, note: 'a moment as one hub file — with what the person typed' },
   'PUT /workspaces/:ws/reports/status': {
     ...ms,
     note: '대시보드(사용자)의 상태 바꾸기 — 확정·종료를 정하는 유일한 입구 · 사람 세션 · ip·ua 를 로그에 남긴다',

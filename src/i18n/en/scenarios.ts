@@ -55,6 +55,23 @@ export const scenarios: Msgs = {
     "objects is empty.",
   "다른 에이전트가 올린 오브젝트와 이름이 같습니다 — 하나도 저장하지 않았습니다. 다른 그림이면 다른 이름을 쓰고, 그 그림을 고치는 것이면 replace 에 이름을 적습니다: {0}":
     "Another agent put objects under these names — none was saved. A different drawing takes a different name; to change that drawing, write its name in replace: {0}",
+  // src/scenarios/captures.ts
+  "캡처가 너무 큽니다 — 그림과 상태를 합쳐 {0}MB, 상태는 글자 {1}자까지입니다.":
+    "The capture is too large — {0} MB for the picture and the state together, {1} characters for the state.",
+  "본문은 { version, place, state, png } 입니다 — version 은 판 번호입니다.":
+    "The body is { version, place, state, png } — version is the number of a version.",
+  "place 는 이 판에 있는 장면(웹앱은 화면)의 id 입니다.":
+    "place is the id of a scene (screen of an app) of this version.",
+  "png 는 base64 로 적은 PNG 이거나 null 입니다.":
+    "png is a PNG in base64, or null.",
+  "state 가 그 장면의 순간이 아닙니다.":
+    "state is not a moment of that scene.",
+  "png 를 그림으로 읽을 수 없습니다 — {0}":
+    "png cannot be read as a picture — {0}",
+  "사람이 대시보드에서 캡처했습니다 — 시나리오 {0} · {1}판 · 장면 {2}. 그 순간의 장면과 상태 = get_scenario(capture=\"{3}\")":
+    "Captured by a person on the dashboard — scenario {0} · version {1} · scene {2}. The scene and the state at that moment = get_scenario(capture=\"{3}\")",
+  "워크스페이스 {0} 에 캡처 \"{1}\" 가 없습니다 — 사람이 지웠거나, 캡처가 아닌 파일입니다(파일은 request_file_download).":
+    "Workspace {0} has no capture \"{1}\" — a person has deleted it, or it is a file but not a capture (request_file_download opens a file).",
   // src/scenarios/outline.ts · shown.ts
   "[글 → id] 누를 수 있다 · <안내 글 = 적힌 글 → id> 적을 수 있다 · ~ 지금은 흐려서 쓸 수 없다 · (글) 꼬리표나 그림 · | 오른쪽 옆 칸":
     "[words → id] can be pressed · <hint = typed text → id> can be typed into · ~ faint now, cannot be used · (words) a tag or a picture · | the column to the right",
@@ -75,6 +92,12 @@ export const scenarios: Msgs = {
   "{0}(창 {1})":
     "{0} (window {1})",
   // src/tools/scenarios.ts
+  "캡처 {0} 는 이 시나리오가 아니라 \"{1}\" 의 것입니다.":
+    "Capture {0} is not of this scenario but of \"{1}\".",
+  "그때의 화면":
+    "the screen at that moment",
+  "name(시나리오 이름)이나 capture(캡처의 파일 번호) 가운데 하나를 적습니다.":
+    "Write one of name (of the scenario) and capture (the file number of a capture).",
   "보이는 모습을 만들지 못했습니다(허브 로그에 까닭이 있습니다) — 자료에는 문제가 없습니다.":
     "What it looks like could not be made (the hub log says why) — nothing is wrong with the document.",
   "{0} 를 JSON 으로 읽을 수 없습니다 — {1}":

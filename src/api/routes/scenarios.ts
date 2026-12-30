@@ -1,14 +1,17 @@
 // Scenarios REST — the dashboard's side (src/scenarios/wire.ts says what each address takes and answers). Same functions as the agents' tools
 // (src/scenarios/store.ts); the session gate and CSRF come from src/auth/gate.ts (access rows). Handlers only parse, call and set the status.
 //
-// A person lists, runs and archives. There is no address that writes a scenario: that is an agent's, with its tools.
+// A person lists, runs, captures and archives. There is no address that writes a scenario: that is an agent's, with its tools.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { workspaceExists } from '../../files/store';
+import { withLang } from '../../i18n';
+import { MAX_CAPTURE_BYTES, saveCapture, tooLarge } from '../../scenarios/captures';
 import { findVersion, listScenarios, scenarioDetail, setArchived, type Refusal } from '../../scenarios/store';
 import { clientIpOf } from '../../util/client-ip';
 import { log } from '../../util/log';
 import { EV } from '../../util/log-events';
 import { notModified } from '../change-token';
+import { requestLang } from '../req-lang';
 
 const whoOf = (req: FastifyRequest) => `ip=${clientIpOf(req)}, ua=${String(req.headers['user-agent'] ?? '').slice(0, 120)}`;
 
@@ -56,4 +59,26 @@ export function registerScenarioRoutes(app: FastifyInstance) {
     log(EV.scenarios.archived, { ws, name, what: r.scenario.archivedAt === null ? 'taken out of the archive' : 'archived', who: whoOf(req) });
     return asWritten(reply, { scenario: r.scenario });
   });
+
+  // A person captures the moment they see. Its picture comes in the body, so this address alone takes a large one.
+  app.post<{ Params: { ws: string; name: string } }>(
+    '/workspaces/:ws/scenarios/:name/captures',
+    {
+      bodyLimit: MAX_CAPTURE_BYTES,
+      // cut off while it was read — everything else goes on to the hub's own handler
+      errorHandler: (err, req, reply) => {
+        if (err.code !== 'FST_ERR_CTP_BODY_TOO_LARGE') return reply.send(err);
+        return withLang(requestLang(req), () => reply.send(refusal(reply, tooLarge())));
+      },
+    },
+    async (req, reply) => {
+      const { ws, name } = req.params;
+      const r = await saveCapture(ws, name, req.body);
+      if (!r.ok) return refusal(reply, r);
+      const { fileId, fileName, version, place } = r.reply;
+      log(EV.scenarios.captured, { ws, name, version, place, id: fileId, file: fileName, size: r.size, who: whoOf(req) });
+      reply.status(201);
+      return asWritten(reply, r.reply);
+    },
+  );
 }

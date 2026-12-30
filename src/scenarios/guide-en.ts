@@ -77,6 +77,7 @@ Outside addresses are not possible anywhere. The hub finds all mistakes and answ
 - Save the first version with create_scenario. When it is refused, put right what problems says and send it again. After saving, demo.stopped says where and why the demo stopped.
 - One picture of the scenes comes with the answer, each the way it looks when one has just walked in. See whether the maps and the objects look the way they should, and put right what does not. After a change only the scenes come that look different from the version before. To see them again, call get_scenario with look: true.
 - To change it, send update_scenario the base_version and only the scenes that changed. The earlier versions stay. A new version is drawn with the newest version of the objects, so when only an object changed, make a new version without scenes.
+- A person plays it on the dashboard, captures what should change and tells you a file number (f_...). Written in capture of get_scenario, it gives the picture, the scene and the state of that moment.
 `;
 
 export const APP_GUIDE_EN = `# How to write an app scenario
@@ -133,4 +134,5 @@ Write the screens of an app that can be clicked through as JSON. No code. There 
 - Save the first version with create_scenario. When it is refused, put right what problems says and send it again. After saving, demo.stopped says where and why the demo stopped.
 - The words and the things to press on each screen come with the answer. [Order → yes] can be pressed with tap yes, and a ~ in front means that it is faint now. When the demo stopped, the screen at that moment comes first. After a change only the screens come that look different from the version before. To see them again, call get_scenario with look: true.
 - To change it, send update_scenario the base_version and only the screens that changed. The earlier versions stay.
+- A person clicks through it on the dashboard, captures what should change and tells you a file number (f_...). Written in capture of get_scenario, it gives the picture, the screen and the values of that moment, with what the person typed.
 `;

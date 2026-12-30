@@ -1237,5 +1237,12 @@ export const EV = {
       'Scenarios',
       (f) => `${f.ws}/${f.name} ${f.what} (${f.who})`,
     ),
+    // id = the hub file · who as above
+    captured: event<{ ws: V; name: V; version: V; place: V; id: V; file: V; size: V; who: V }>(
+      'scenarios.captured',
+      'info',
+      'Scenarios',
+      (f) => `${f.ws}/${f.name} v${f.version} captured: ${f.place} → ${f.id} (${f.file}, ${f.size}B, ${f.who})`,
+    ),
   },
 } as const;

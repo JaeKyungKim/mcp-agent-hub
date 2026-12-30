@@ -38,7 +38,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { and, desc, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { agents, deviceTokens, hubFiles, hubFileVersions, hubFileTokens, oauthFamilies, workspaces } from '../db/schema';
+import { agents, deviceTokens, hubFiles, hubFileVersions, hubFileTokens, oauthFamilies, scenarioCaptures, workspaces } from '../db/schema';
 import { inLineage } from '../agents/lineage';
 import { familyLive } from '../auth/oauth/store';
 import { deviceTokenEnded } from '../auth/oauth/devices';
@@ -574,6 +574,57 @@ export function createFileUpload(
   };
 }
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * A file out of bytes the hub has already — a moment a person captured in a scenario (src/scenarios/captures.ts). No address is handed out: its
+ * version 1 is ready at once. `also` writes what belongs to the file, in the same transaction: both are there or neither.
+ * As with an upload the bytes reach their place on the disk first, and are taken away again when the rest does not work out.
+ */
+export async function keepFile(
+  opts: { workspace: string; name: string; scope: Scope; by: string; note: (fileId: string) => string; bytes: Buffer },
+  cfg: FilesConfig,
+  also: (tx: Tx, fileId: string) => void,
+  now = Date.now(),
+): Promise<{ ok: true; fileId: string; name: string } | Refusal> {
+  const { workspace, name, scope, by, bytes } = opts;
+  const size = bytes.length;
+  if (size > cfg.maxBytes) return refuse(413, 'file_too_large', tr`파일당 상한(${cfg.maxBytes}B)을 넘었습니다.`, { max_bytes: cfg.maxBytes });
+  const [fileId, versionId] = [newFileId(), newVersionId()];
+  const part = partPath(cfg, versionId);
+  try {
+    await fs.promises.mkdir(path.join(cfg.dir, 'tmp'), { recursive: true });
+    await fs.promises.writeFile(part, bytes, { flag: 'wx' });
+    await fs.promises.rename(part, bytesPath(cfg, versionId));
+  } catch (e) {
+    removeQuietly(part);
+    return writeFailed({ id: versionId }, 'write', e);
+  }
+  const at = iso(now);
+  // null = everything is written · still undefined at the end = it was thrown out of the transaction
+  let full: Refusal | null | undefined;
+  try {
+    full = db.transaction(
+      (tx): Refusal | null => {
+        const st = storageOf(workspace, cfg);
+        const [wsLeft, hubLeft] = [Math.max(0, st.workspaceLimit - st.workspaceUsed), Math.max(0, st.hubLimit - st.hubUsed)];
+        if (size > wsLeft) return storageFullRefusal('workspace', wsLeft);
+        if (size > hubLeft) return storageFullRefusal('hub', hubLeft);
+        tx.insert(hubFiles).values({ id: fileId, workspaceId: workspace, name, scope, ownerAgentId: by, createdBy: by, status: 'active', createdAt: at }).run();
+        tx.insert(hubFileVersions)
+          .values({ id: versionId, fileId, version: 1, status: 'ready', size, sha256: createHash('sha256').update(bytes).digest('hex'), note: opts.note(fileId), uploadedBy: by, createdAt: at, completedAt: at })
+          .run();
+        also(tx, fileId);
+        return null;
+      },
+      { behavior: 'immediate' },
+    );
+  } finally {
+    if (full !== null) discardBytes(cfg, versionId);
+  }
+  return full ?? { ok: true, fileId, name };
+}
+
 /** 기존 파일의 새 판 자리(pending) + 1회용 업로드 토큰. 바탕 판 검사는 호출자가 이미 했다(끝날 때 다시 본다). */
 export function createVersionUpload(
   opts: {
@@ -924,7 +975,7 @@ export function storageFullRefusal(scope: 'workspace' | 'hub', left: number): Re
  * 500 storage_write_failed — 허브가 받은 바이트를 디스크에 못 썼다(조각 열기 · 쓰기 · 최종 자리로 옮기기 · 폴더 만들기 · 리포트 #2211 파일-6).
  * 클라이언트 쪽 끊김(400 upload_interrupted "다시 보내세요")과 가른다 — 허브 쪽 문제라 다시 보내도 같을 수 있다. 까닭(errno)은 로그에만.
  */
-function writeFailed(version: VersionRow, step: string, e: unknown): Refusal {
+function writeFailed(version: Pick<VersionRow, 'id'>, step: string, e: unknown): Refusal {
   const code = (e as NodeJS.ErrnoException | undefined)?.code ?? '-';
   log(EV.files.writeFailed, { versionId: version.id, step, code, message: errorMessage(e) }, { err: e });
   return {
@@ -1153,8 +1204,11 @@ export function discardBytes(cfg: FilesConfig, versionId: string): void {
 // ⛔ 에이전트 툴에서 부르지 마라 — 소유자 결정(2026-10-01): 삭제·소유자 변경은 사용자만. 라우트의 문 =
 //    사람 세션(src/auth/access.ts) · 툴 쪽엔 삭제가 없다(test/files.test.ts 의 게이트가 고정한다).
 
+/** A captured moment of a scenario holds what a person typed, so it goes with the file they delete (drizzle/0055 · src/scenarios/captures.ts) */
+const forgetCapture = (tx: Tx, fileId: string): void => void tx.delete(scenarioCaptures).where(eq(scenarioCaptures.fileId, fileId)).run();
+
 function invalidateTokens(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  tx: Tx,
   versionIds: string[],
   now: number,
 ): void {
@@ -1213,6 +1267,8 @@ export function adminDeleteVersion(
           .run();
         ids.push(...pendingIds);
       }
+      // the captured one is version 1; an agent may have put others on top of it
+      if (version === 1) forgetCapture(tx, file.id);
       invalidateTokens(tx, ids, now);
     },
     { behavior: 'immediate' },
@@ -1249,6 +1305,7 @@ export function adminDeleteFile(
         .set({ status: 'failed' })
         .where(and(eq(hubFileVersions.fileId, file.id), eq(hubFileVersions.status, 'pending')))
         .run();
+      forgetCapture(tx, file.id);
       invalidateTokens(
         tx,
         rows.map((r) => r.id),

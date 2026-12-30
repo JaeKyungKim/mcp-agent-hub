@@ -858,10 +858,11 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
     },
   },
   get_scenario: {
-    description: "Reads the document of one version of a scenario — by default the whole of the newest version, with version an earlier one, with scene only one scene (screen of an app). The answer = a first block (JSON · about the version · the list of scenes · the objects it uses and their versions · how the demo went · the latest versions) + a second block (the document itself as JSON text). When the text exceeds the response limit, only its beginning is sent and text.next_offset is given (offset continues). With look, the second block is what it looks like instead of the document — for a game one picture of its scenes, for an app the words and the things to press on each screen. To change it, version.number of the answer is the base_version of update_scenario.",
+    description: "Reads the document of one version of a scenario — by default the whole of the newest version, with version an earlier one, with scene only one scene (screen of an app). The answer = a first block (JSON · about the version · the list of scenes · the objects it uses and their versions · how the demo went · the latest versions) + a second block (the document itself as JSON text). When the text exceeds the response limit, only its beginning is sent and text.next_offset is given (offset continues). With look, the second block is what it looks like instead of the document — for a game one picture of its scenes, for an app the words and the things to press on each screen. With the file number (f_...) of a capture that a person made on the dashboard and told in capture, it opens that moment — the picture, the document of the scene and the state (values and places). To change it, version.number of the answer is the base_version of update_scenario.",
     args: {
       workspace: "Workspace ID",
-      name: "Name of the scenario (name from list_scenarios)",
+      name: "Name of the scenario (name from list_scenarios) · may be left out with capture",
+      capture: "File number of a capture (f_...) — it settles the version and the scene (version · scene · look are not used)",
       version: "Version number (the newest when left out)",
       scene: "Only this scene (screen of an app) — its id",
       look: "What it looks like instead of the document (default false) — with scene, only that scene, larger",

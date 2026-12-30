@@ -2,17 +2,20 @@
 // Logic = src/scenarios/store.ts, the same functions the dashboard's addresses call; this file checks the caller, names arguments in snake_case
 // and shapes the answer. A document goes out as a text of its own, behind the facts: inside their JSON every quote of it would be escaped.
 //
-// ⛔ No tool captures, archives or deletes a scenario: the first two are a person's, on the dashboard, and nothing is ever deleted.
+// ⛔ No tool captures, archives or deletes a scenario: the first two are a person's, on the dashboard, and nothing is ever deleted. An agent
+//    opens what a person has captured.
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { touchAgent } from '../agents/liveness';
 import { currentLang, tr } from '../i18n';
-import { appStatus, gameStatus, placesOf, tell, tellProblem, tellStop, type AppState, type GameState, type ScenarioDoc } from '../scenarios/engine';
+import { openCapture } from '../scenarios/captures';
+import { appStatus, gameStatus, placesOf, tell, tellProblem, tellStop, type AppDoc, type AppState, type GameState, type ScenarioDoc } from '../scenarios/engine';
 import { APP_GUIDE_EN, GAME_GUIDE_EN } from '../scenarios/guide-en';
 import { APP_GUIDE_KO, GAME_GUIDE_KO } from '../scenarios/guide-ko';
 import { jsonText } from '../scenarios/json-text';
+import { howToRead, outline } from '../scenarios/outline';
 import { show, type ShowOptions, type Version } from '../scenarios/shown';
-import { createScenario, listObjects, listScenarios, NOTE_LIMIT, objectsAt, putObjects, SOURCE_LIMIT, updateScenario, versionLines, versionOf, type Refusal, type Saved } from '../scenarios/store';
+import { createScenario, listObjects, listScenarios, NOTE_LIMIT, objectsAt, putObjects, SOURCE_LIMIT, updateScenario, versionLines, versionOf, type Refusal, type Saved, type VersionFull } from '../scenarios/store';
 import type { DemoResult, ScenarioCard } from '../scenarios/wire';
 import { errorMessage, log } from '../util/log';
 import { EV } from '../util/log-events';
@@ -119,6 +122,35 @@ function rowsThatFit<T>(rows: T[], build: (rows: T[]) => object): ToolResult {
   return ok(build(rows.slice(0, k)));
 }
 
+const versionFacts = (v: VersionFull): Record<string, unknown> => ({ number: v.number, newest: v.newest, agent: v.agent, note: v.note, created_at: v.createdAt });
+
+/** What a person captured: the moment in a few words, the scene and the state as they are written, and the picture */
+async function captureAnswer(ws: string, id: string, name: string | undefined, offset = 0): Promise<ToolResult> {
+  const c = await openCapture(ws, id);
+  if (!c.ok) return refused(c);
+  if (name !== undefined && name !== c.name) return err('capture_not_found', tr`캡처 ${id} 는 이 시나리오가 아니라 "${c.name}" 의 것입니다.`, { name: c.name });
+  const v = versionOf(ws, c.name, c.version);
+  if (!v.ok) return refused(v);
+  const { doc } = v;
+  const { log: _told, ...state } = c.state;
+  const words = doc.kind === 'app' ? [howToRead(), `# ${tr`그때의 화면`}`, outline(doc as AppDoc, c.state as AppState)] : [];
+  const full = [...words, `# scene ${c.place}`, jsonText(placesOf(doc).find((p) => p.id === c.place)), '# state', jsonText(state)].join('\n');
+  // with the first part only; a game that came without one is drawn by the hub
+  let blocks: Block[] = [];
+  if (offset === 0) {
+    if (c.png) blocks = [{ type: 'image', data: c.png.toString('base64'), mimeType: 'image/png' }];
+    else if (doc.kind === 'game') ({ blocks } = await looks({ doc, objects: objectsAt(ws, v.used) }, { only: '', stopped: c.state }, { ws, name: c.name, version: v.number }));
+  }
+  const facts = {
+    name: c.name,
+    kind: doc.kind,
+    version: versionFacts(v),
+    capture: { file_id: id, file_name: c.fileName, captured_at: c.createdAt, picture: c.png ? 'captured' : blocks.length ? 'drawn by the hub' : null, ...momentFacts(doc, c.state) },
+  };
+  const answer = withText((text) => ({ ...facts, text: { what: `scene ${c.place} · state`, ...text } }), full, offset);
+  return { content: [...answer.content, ...blocks] };
+}
+
 // ─── what comes in ─────────────────────────────────────────────
 
 /** Some clients send a large value as a text with JSON in it: both are taken */
@@ -216,17 +248,21 @@ export function registerGetScenario(server: McpServer) {
         '응답 = 첫 덩어리(JSON · 판 정보 · 장면 목록 · 쓴 오브젝트와 그 판 · 시연 결과 · 최근 판들) + 둘째 덩어리(자료 그대로의 JSON 글). ' +
         '글이 응답 한도를 넘으면 앞부분만 싣고 text.next_offset 을 줍니다(offset 으로 이어 받기). ' +
         'look 이면 둘째 덩어리가 자료 대신 보이는 모습입니다 — 게임은 장면 그림 한 장, 웹앱은 화면마다 보이는 글과 누를 것의 목록. ' +
+        '사람이 대시보드에서 캡처하고 알려 준 파일 번호(f_...)를 capture 에 적으면 그 순간을 엽니다 — 그때의 그림 · 장면의 자료 · 상태(가진 값과 자리). ' +
         '고칠 때는 응답의 version.number 를 update_scenario 의 base_version 에 적습니다.',
       inputSchema: {
         workspace: z.string().describe(WS),
-        name: z.string().describe(NAME),
+        name: z.string().optional().describe(`${NAME} · capture 를 적으면 비워도 됩니다`),
+        capture: z.string().optional().describe('캡처의 파일 번호(f_...) — 판과 장면은 캡처가 정합니다(version · scene · look 은 쓰지 않음)'),
         version: z.number().int().positive().optional().describe('판 번호(없으면 지금 판)'),
         scene: z.string().optional().describe('이 장면(웹앱은 화면)만 — 장면의 id'),
         look: z.boolean().optional().describe('자료 대신 보이는 모습(기본 false) — scene 과 함께면 그 장면만 크게'),
         offset: z.number().int().min(0).optional().describe(OFFSET),
       },
     },
-    async ({ workspace, name, version, scene, look, offset }) => {
+    async ({ workspace, name, capture, version, scene, look, offset }) => {
+      if (capture !== undefined) return captureAnswer(workspace, capture, name, offset);
+      if (name === undefined) return err('name_required', tr`name(시나리오 이름)이나 capture(캡처의 파일 번호) 가운데 하나를 적습니다.`);
       const v = versionOf(workspace, name, version);
       if (!v.ok) return refused(v);
       const places = placesOf(v.doc);
@@ -237,7 +273,7 @@ export function registerGetScenario(server: McpServer) {
       const facts = {
         name,
         kind: v.doc.kind,
-        version: { number: v.number, newest: v.newest, agent: v.agent, note: v.note, created_at: v.createdAt },
+        version: versionFacts(v),
         demo: demoFacts(v.demo),
         scenes: places.map((p) => (p.name ? `${p.id} (${p.name})` : p.id)),
         ...(used.length ? { objects: inLine(used, 200) } : {}),
