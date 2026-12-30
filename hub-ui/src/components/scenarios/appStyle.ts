@@ -2,6 +2,7 @@
 // position or a style, and picks colours by name — the names are the hub's own tokens (index.css). Pure (test/scenario-app.test.ts ·
 // mutations scenario-app).
 import type { CSSProperties } from 'react';
+import { imageUrl } from '../kanban/kanbanView';
 import type { Part, Seen, Tone } from './engine';
 
 const TONE: Record<Tone, string> = {
@@ -44,6 +45,10 @@ const roomy = (kids: readonly Seen[]): boolean => kids.some((k) => (k.part.w ?? 
 /** The row is laid out as a column: on a phone, when it holds wide columns */
 export const stacks = (s: Seen, narrow: boolean): boolean => narrow && s.part.row !== undefined && (s.part.align === 'fill' || roomy(s.kids));
 
+/** The address of a picture that is named by its number in the hub's image store — the only address an app can have. Any other name is a
+ *  picture still to come: a box that says the name. */
+export const pictureOf = (name = ''): string | null => (/^img_[0-9a-f]{24}$/.test(name) ? imageUrl(name) : null);
+
 /** Something in it can be pressed or typed into */
 export const holdsControls = (s: Seen): boolean => s.kids.some((k) => k.part.tap !== undefined || k.part.input !== undefined || k.part.button !== undefined || holdsControls(k));
 
@@ -82,12 +87,16 @@ export function layOut(s: Seen, narrow: boolean, inCol: boolean): CSSProperties 
     css.width = p.w;
     css.flex = 'none';
   }
-  if (p.h !== undefined) css[box || small ? 'minHeight' : 'height'] = p.h;
+  if (p.image !== undefined && p.w !== undefined && p.h !== undefined) {
+    // where there is less room a picture gets smaller, not narrower
+    css.aspectRatio = `${p.w} / ${p.h}`;
+    css.height = 'auto';
+  } else if (p.h !== undefined) css[box || small ? 'minHeight' : 'height'] = p.h;
   if (p.grow) {
     css.flex = narrow && box ? '1 1 auto' : `${p.grow} 1 0`;
     css.minWidth = 0;
   } else if (p.w === undefined && p.text === undefined && !narrow) css.flexShrink = 0;
-  if (inCol && small && !p.grow && p.w === undefined) css.alignSelf = 'flex-start';
+  if (inCol && (small || p.image !== undefined) && !p.grow && p.w === undefined) css.alignSelf = 'flex-start';
   if (p.stretch) css.alignSelf = 'stretch';
   return css;
 }
@@ -109,6 +118,7 @@ export const APP_CSS = `
 .icon { display: inline-block; padding: 0; border: 0; background: none; line-height: 0; }
 .icon svg { width: 1em; height: 1em; }
 .image { display: grid; place-items: center; padding: 4px; border: 1px solid ${tone('line')}; border-radius: 4px; background: ${tone('raised')}; color: ${tone('secondary')}; font-size: 13px; text-align: center; overflow: hidden; }
+.picture { display: block; height: auto; }
 .meter { display: flex; gap: 2px; }
 .meter i { border-radius: 4px; }
 .input { min-width: 0; height: 40px; padding: 0 12px; border: 1px solid ${tone('control')}; border-radius: 5px; background: ${tone('base')}; color: ${tone('primary')}; font: inherit; }

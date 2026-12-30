@@ -93,7 +93,7 @@ export default {
     {
       id: 'SA14',
       name: 'a button in a column is as wide as the column',
-      edits: [{ file: S, from: "  if (inCol && small && !p.grow && p.w === undefined) css.alignSelf = 'flex-start';\n", to: '' }],
+      edits: [{ file: S, from: "  if (inCol && (small || p.image !== undefined) && !p.grow && p.w === undefined) css.alignSelf = 'flex-start';\n", to: '' }],
       expect: [/as wide as its words/],
     },
     {
@@ -121,6 +121,18 @@ export default {
       expect: [/typing does not make the page jump/],
     },
     {
+      id: 'SA21',
+      name: 'a picture is squeezed where there is less room',
+      edits: [{ file: S, from: "    css.aspectRatio = `${p.w} / ${p.h}`;\n    css.height = 'auto';", to: '    css.height = p.h;' }],
+      expect: [/gets smaller, not narrower/],
+    },
+    {
+      id: 'SA22',
+      name: 'whatever begins like a number of a picture becomes an address',
+      edits: [{ file: S, from: '(/^img_[0-9a-f]{24}$/.test(name)', to: '(/^img_[0-9a-f]{24}/.test(name)' }],
+      expect: [/the only address an app can have/],
+    },
+    {
       id: 'SA18',
       name: 'the words of an agent are put into the page as HTML',
       edits: [{ file: D, from: "className={classes('tag', p.look, ...look)} style={style}>\n        {s.text}\n      </span>", to: "className={classes('tag', p.look, ...look)} style={style} dangerouslySetInnerHTML={{ __html: s.text ?? '' }} />" }],
@@ -130,7 +142,13 @@ export default {
       id: 'SA19',
       name: 'a part of an app can be a link',
       edits: [{ file: D, from: '      <span {...mark} {...asButton} className={classes(\'tag\'', to: '      <a href={s.text} {...mark} {...asButton} className={classes(\'tag\'' }],
-      expect: [/without a single element that has an address/],
+      expect: [/without an element that has an address/],
+    },
+    {
+      id: 'SA23',
+      name: 'whatever an agent wrote is the address of a picture',
+      edits: [{ file: D, from: 'src={src} alt', to: 'src={s.text} alt' }],
+      expect: [/without an element that has an address/],
     },
   ],
 } satisfies MutationBundle;

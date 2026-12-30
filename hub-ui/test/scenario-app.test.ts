@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { AppRun, orderOf } from '../src/components/scenarios/appRun';
-import { APP_CSS, holdsControls, layOut, sizeOf, stacks, TOKENS, tone } from '../src/components/scenarios/appStyle';
+import { APP_CSS, holdsControls, layOut, pictureOf, sizeOf, stacks, TOKENS, tone } from '../src/components/scenarios/appStyle';
 import { newApp, rehearse, see, type AppDoc, type Part, type Seen } from '../src/components/scenarios/engine';
 import { hasInput, partsOf } from '../src/components/scenarios/scenarioView';
 import { TONES } from '../../src/scenarios/engine/types';
@@ -137,6 +137,18 @@ describe('from the words of an agent to a layout', () => {
     for (const p of [{ image: 'i' }, { meter: [['n', 'good']] }] as Part[]) assert.deepEqual([desk({ ...p, h: 50 }).minHeight, desk({ ...p, h: 50 }).height], [undefined, 50]);
   });
 
+  test('a picture that has less room than it was given gets smaller, not narrower', () => {
+    for (const css of [desk({ image: 'i', w: 640, h: 320 }), phone({ image: 'i', w: 640, h: 320 })]) assert.deepEqual([css.aspectRatio, css.height, css.maxWidth], ['640 / 320', 'auto', '100%']);
+    assert.deepEqual([desk({ image: 'i', w: 640 }).width, desk({ image: 'i', w: 640 }).height], [640, undefined], 'its own proportion');
+    assert.equal(desk({ image: 'i' }, true).alignSelf, 'flex-start', 'a small one is not blown up to the width of its column');
+  });
+
+  test('the only address an app can have is that of a picture in the hub', () => {
+    const ID = 'img_0123456789abcdef01234567';
+    assert.equal(pictureOf(ID), `/api/images/${ID}`);
+    for (const name of [undefined, '', 'The new logo', 'https://a.example/x.png', '//a.example/x.png', 'data:image/png;base64,AA', '../auth/me', `${ID}/../../auth/me`, `x${ID}`, ` ${ID}`, `${ID}\n`, ID.toUpperCase(), 'img_0123']) assert.equal(pictureOf(name), null, name);
+  });
+
   test('in a column a button is as wide as its words, unless it was told to grow or how wide to be', () => {
     const b: Part = { id: 'b', button: 'b', tap: [] };
     assert.equal(desk(b, true).alignSelf, 'flex-start');
@@ -193,7 +205,10 @@ describe('what an agent wrote is never HTML', () => {
     for (const f of files) assert.doesNotMatch(code(f), /dangerouslySetInnerHTML|(inner|outer)HTML|insertAdjacentHTML|createContextualFragment|DOMParser|document\.write|HTMLText|\.svg\(|\beval\(|new Function/, f);
   });
 
-  test('an app is drawn without a single element that has an address', () => {
-    assert.doesNotMatch(code('AppView.tsx'), /<(a|form|img|iframe|object|embed|link|script|video|audio)[\s/>]|\b(href|src|action|formAction|srcDoc|target)=/);
+  test('an app is drawn without an element that has an address, but for the pictures of the hub', () => {
+    const view = code('AppView.tsx');
+    assert.doesNotMatch(view, /<(a|form|iframe|object|embed|link|script|video|audio|source)[\s/>]|\b(href|action|formAction|srcDoc|srcSet|target)=/);
+    assert.deepEqual([view.match(/<img\b/g)?.length, view.match(/\bsrc=/g)?.length], [1, 1]);
+    assert.match(view, /const src = pictureOf\(s\.text\);\s+return src === null \? box : <Picture [^>]*\bsrc=\{src\}/);
   });
 });

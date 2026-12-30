@@ -93,6 +93,24 @@ describe('an app on the page', () => {
     assert.match(el(h, 'close'), /^<button type="button"[^>]*aria-label="닫기"/);
   });
 
+  test('the number of a picture in the hub is that picture, any other name is a box that says it', () => {
+    const ID = 'img_0123456789abcdef01234567';
+    const h = draw(
+      screenWith(
+        [
+          { id: 'map', image: ID, alt: 'Ground floor', w: 640, tap: [{ toast: 'a' }] },
+          { id: 'now', image: '{which}', h: 200 },
+          { id: 'later', image: 'The new logo', w: 300 },
+        ],
+        { data: { which: ID } },
+      ),
+    );
+    assert.match(el(h, 'map'), new RegExp(`^<img [^>]*src="/api/images/${ID}" alt="Ground floor"`));
+    assert.match(el(h, 'map'), /role="button" tabindex="0"/);
+    assert.match(el(h, 'now'), new RegExp(`^<img [^>]*src="/api/images/${ID}" alt=""`));
+    assert.match(h, /<span data-id="later" role="img" aria-label="The new logo"[^>]*>The new logo<\/span>/);
+  });
+
   test('the largest letters are a headline for a screen reader, a large number is not', () => {
     const h = draw(screenWith([{ text: 'Orders', size: 'xl' }, { text: '31 / 31', size: 'xl' }, { id: 'a', text: 'Open', size: 'xl', tap: [{ toast: 'x' }] }, { text: 'small' }]));
     assert.deepEqual([...h.matchAll(/<h3[^>]*>([^<]*)<\/h3>/g)].map((m) => m[1]), ['Orders']);

@@ -1,13 +1,13 @@
 // Draws an app: ordinary page elements for what the engine says is on the screen now (`see`). Nothing is decided here — which parts are there,
 // what their words are, what can be pressed. What an agent wrote is only ever a text node or an attribute, never HTML, and there is no part with
-// an address in it, so a press can lead nowhere but into the scenario (`hands`).
+// an address in it, so a press can lead nowhere but into the scenario (`hands`). A picture is named by its number in the hub's image store.
 //
 // Drawn into a shadow tree (ShadowBox.tsx) with its own styles (appStyle.ts).
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ImgHTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { t } from '../../i18n';
 import { NavIcon } from '../../nav/icons';
 import { Glyph } from '../kanban/kanbanIcons';
-import { APP_CSS, holdsControls, isBox, layOut, sizeOf, tone } from './appStyle';
+import { APP_CSS, holdsControls, isBox, layOut, pictureOf, sizeOf, tone } from './appStyle';
 import { HUB_TABS, MOST_CHARS, type AppDoc, type AppState, type Icon, type Seen, type View } from './engine';
 
 export interface Hands {
@@ -40,6 +40,12 @@ function AppIcon({ name }: { name: Icon }) {
   return name === 'close' || name === 'check' ? <Glyph name={name} /> : <NavIcon name={name} />;
 }
 const iconName = (name: Icon): string => (name === 'close' || name === 'check' ? t().scenarios.frame[name] : t().nav.label[name]);
+
+/** One that does not load leaves the box that a picture still to come has */
+function Picture({ box, ...img }: ImgHTMLAttributes<HTMLImageElement> & { box: ReactNode }) {
+  const [lost, setLost] = useState(false);
+  return lost ? box : <img {...img} draggable={false} onError={() => setLost(true)} />;
+}
 
 function PartView({ seen: s, inCol = false, ...c }: Common & { seen: Seen; inCol?: boolean }) {
   const p = s.part;
@@ -110,12 +116,15 @@ function PartView({ seen: s, inCol = false, ...c }: Common & { seen: Seen; inCol
       </span>
     );
   }
-  if (p.image !== undefined)
-    return (
+  if (p.image !== undefined) {
+    const box = (
       <span {...mark} role="img" aria-label={p.alt ?? s.text} {...asButton} className={classes('image', ...look)} style={{ width: 160, height: 100, ...style }}>
         {s.text}
       </span>
     );
+    const src = pictureOf(s.text);
+    return src === null ? box : <Picture key={src} box={box} {...mark} {...asButton} src={src} alt={p.alt ?? ''} className={classes('picture', ...look)} style={style} />;
+  }
   if (p.meter !== undefined) {
     const value = (name: string) => Number(s.row && Object.hasOwn(s.row, name) ? s.row[name] : c.data[name]) || 0;
     return (

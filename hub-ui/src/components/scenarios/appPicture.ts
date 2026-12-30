@@ -22,12 +22,27 @@ function bringAlong(from: HTMLElement, to: HTMLElement): void {
   });
 }
 
+/** Inside an SVG nothing is fetched: a picture brings its points along. One that has not come yet is left out. */
+function bringPictures(from: HTMLElement, to: HTMLElement): void {
+  const [a, b] = [from, to].map((el) => [...el.querySelectorAll('img')]);
+  a.forEach((img, i) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.offsetWidth * SCALE);
+    canvas.height = Math.round(img.offsetHeight * SCALE);
+    b[i].removeAttribute('src');
+    if (!img.naturalWidth || !canvas.width || !canvas.height) return;
+    canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+    b[i].src = canvas.toDataURL('image/png');
+  });
+}
+
 /** A PNG ("data:" address) of the app element inside its shadow tree, or null. The copy is taken at once; what happens after the call is not in it. */
 export async function appPicture(app: HTMLElement): Promise<string | null> {
   try {
     const { offsetWidth: width, offsetHeight: height } = app;
     const copy = app.cloneNode(true) as HTMLElement;
     bringAlong(app, copy);
+    bringPictures(app, copy);
     copy.style.width = `${width}px`;
     copy.style.height = `${height}px`;
     const picture = new Image();
