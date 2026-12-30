@@ -5,8 +5,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { workspaceExists } from '../../files/store';
 import { withLang } from '../../i18n';
-import { MAX_CAPTURE_BYTES, saveCapture, tooLarge } from '../../scenarios/captures';
+import { saveCapture, tooLarge } from '../../scenarios/captures';
 import { findVersion, listScenarios, scenarioDetail, setArchived, type Refusal } from '../../scenarios/store';
+import { CAPTURE_MAX_BYTES } from '../../scenarios/wire';
 import { clientIpOf } from '../../util/client-ip';
 import { log } from '../../util/log';
 import { EV } from '../../util/log-events';
@@ -64,7 +65,8 @@ export function registerScenarioRoutes(app: FastifyInstance) {
   app.post<{ Params: { ws: string; name: string } }>(
     '/workspaces/:ws/scenarios/:name/captures',
     {
-      bodyLimit: MAX_CAPTURE_BYTES,
+      // the picture as base64: at most 3 MB of it are left once the hub has written it anew (./images.ts)
+      bodyLimit: CAPTURE_MAX_BYTES,
       // cut off while it was read — everything else goes on to the hub's own handler
       errorHandler: (err, req, reply) => {
         if (err.code !== 'FST_ERR_CTP_BODY_TOO_LARGE') return reply.send(err);

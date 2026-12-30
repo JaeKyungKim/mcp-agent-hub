@@ -3,7 +3,7 @@
 // and appPicture.ts, the window is CaptureDialog.tsx.
 import type { AppDoc, AppState, GameState } from './engine';
 import { partsOf, SAMPLE } from './scenarioView';
-import type { CaptureRequest } from './wire';
+import { CAPTURE_MAX_BYTES, type CaptureRequest } from './wire';
 
 export interface Moment {
   /** the scene or screen */
@@ -40,6 +40,9 @@ export function typedTexts(doc: AppDoc, st: AppState): { hint: string; text: str
 
 /** What the hub is sent. The picture without the "data:image/png;base64," in front. */
 export const requestOf = (m: Moment, version: number): CaptureRequest => ({ version, place: m.place, state: m.state, png: m.picture === null ? null : m.picture.slice(m.picture.indexOf(',') + 1) });
+
+/** Whether the hub takes this much — asked before it is sent (CAPTURE_MAX_BYTES says why) */
+export const fits = (r: CaptureRequest): boolean => new TextEncoder().encode(JSON.stringify(r)).length <= CAPTURE_MAX_BYTES;
 
 /** The name of the downloaded file — what the hub calls its own copy */
 export const fileNameOf = (name: string, version: number | null, m: Moment): string =>

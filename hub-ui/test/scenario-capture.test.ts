@@ -4,9 +4,10 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { AppRun } from '../src/components/scenarios/appRun';
-import { fileNameOf, forXml, jsonOf, momentOf, requestOf, svgAddress, typedTexts } from '../src/components/scenarios/capture';
+import { fileNameOf, fits, forXml, jsonOf, momentOf, requestOf, svgAddress, typedTexts } from '../src/components/scenarios/capture';
 import { newApp, tap, type, type AppDoc } from '../src/components/scenarios/engine';
 import { GameRun } from '../src/components/scenarios/gameRun';
+import { CAPTURE_MAX_BYTES } from '../src/components/scenarios/wire';
 import { APPS, GAMES, screenWith } from './scenario-kit';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
@@ -69,6 +70,15 @@ describe('a moment', () => {
     const st = newApp(form());
     assert.deepEqual(requestOf(momentOf(st, PNG), 3), { version: 3, place: 'home', state: st, png: 'iVBORw0KGgo=' });
     assert.deepEqual(requestOf(momentOf(st, null), 3), { version: 3, place: 'home', state: st, png: null });
+  });
+
+  test('what is more than the hub takes is known before it is sent — in bytes, as it travels', () => {
+    const state = newApp(form());
+    const rest = JSON.stringify({ version: 3, place: 'home', state, png: '' }).length;
+    const holds = (png: string) => fits({ version: 3, place: 'home', state, png });
+    assert.equal(holds('A'.repeat(CAPTURE_MAX_BYTES - rest)), true);
+    assert.equal(holds('A'.repeat(CAPTURE_MAX_BYTES - rest + 1)), false);
+    assert.equal(holds('가'.repeat(CAPTURE_MAX_BYTES / 2)), false, 'a Korean letter is three bytes');
   });
 
   test('is downloaded under the name the hub gives its own copy; without a picture the file is the moment itself', () => {

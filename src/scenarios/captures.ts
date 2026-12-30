@@ -15,16 +15,14 @@ import { outline } from './outline';
 import { no, type Refusal } from './refusal';
 import { blank, drawMoment, POINTS } from './still';
 import { versionOf } from './store';
-import type { CaptureReply } from './wire';
+import { CAPTURE_MAX_BYTES, type CaptureReply } from './wire';
 
-/** One request: a picture as base64 (at most 3 MB once the hub has written it anew, src/api/routes/images.ts) and the state */
-export const MAX_CAPTURE_BYTES = 8 * 1024 * 1024;
 /** Letters of a state. An ordinary one has a few thousand; lists that were filled to the brim have more. */
 const MAX_STATE = 1_000_000;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const invalid = (why: string) => no(400, 'invalid_capture', why);
-export const tooLarge = () => no(413, 'capture_too_large', tr`캡처가 너무 큽니다 — 그림과 상태를 합쳐 ${MAX_CAPTURE_BYTES / 1024 / 1024}MB, 상태는 글자 ${MAX_STATE}자까지입니다.`);
+export const tooLarge = () => no(413, 'capture_too_large', tr`캡처가 너무 큽니다 — 그림과 상태를 합쳐 ${CAPTURE_MAX_BYTES / 1024 / 1024}MB, 상태는 글자 ${MAX_STATE}자까지입니다.`);
 
 type Kind = 'number' | 'string' | 'list' | 'object' | 'string or null' | 'object or null';
 /** What a moment consists of. A field the engine gets one day has to be written down here too: the types see to it. */

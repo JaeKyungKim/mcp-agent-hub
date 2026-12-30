@@ -5,7 +5,7 @@ import { t } from '../../i18n';
 import { lang } from '../../i18n/state';
 import { btnLine, btnMain, btnQuiet } from '../kanban/kanbanStyle';
 import { serverMessage } from '../kanban/kanbanView';
-import { fileNameOf, jsonOf, requestOf, typedTexts, type Moment } from './capture';
+import { fileNameOf, fits, jsonOf, requestOf, typedTexts, type Moment } from './capture';
 import { appStatus, gameStatus, type AppState, type GameState, type ScenarioDoc, type StatusLine } from './engine';
 import { sendCapture } from './scenarioData';
 import { hasInput, placeName } from './scenarioView';
@@ -182,12 +182,15 @@ export function CaptureDialog({ doc, moment, name, version, workspace, onClose }
     if (!fetched.current) download(fileNameOf(name, version, moment), moment, jsonOf(name, version, moment));
     fetched.current = true;
     if (version === null || workspace === null) return setStage({ at: 'downloaded', fileName });
+    const L = t().scenarios.capture;
+    const request = requestOf(m, version);
+    if (!fits(request)) return setStage({ at: 'failed', why: L.tooLarge, tooLarge: true });
     setStage({ at: 'saving' });
     try {
-      setStage({ at: 'saved', reply: await sendCapture(workspace, name, requestOf(m, version)) });
+      setStage({ at: 'saved', reply: await sendCapture(workspace, name, request) });
     } catch (e) {
       const tooLarge = (e as { response?: { status?: number } } | null)?.response?.status === 413;
-      setStage({ at: 'failed', why: tooLarge ? t().scenarios.capture.tooLarge : serverMessage(e, t().scenarios.capture.failed), tooLarge });
+      setStage({ at: 'failed', why: tooLarge ? L.tooLarge : serverMessage(e, L.failed), tooLarge });
     }
   };
   return (

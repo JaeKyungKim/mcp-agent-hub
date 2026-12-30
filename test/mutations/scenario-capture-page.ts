@@ -80,5 +80,17 @@ export default {
       edits: [{ file: C, from: 'viewBox="0 0 ${width} ${height}"', to: 'viewBox="0 0 ${n(width)} ${n(height)}"' }],
       expect: [/the size on the page and the size of the picture/],
     },
+    {
+      id: 'CP13',
+      name: 'what the hub does not take is sent all the same',
+      edits: [{ file: C, from: '.length <= CAPTURE_MAX_BYTES;', to: '.length <= Infinity;' }],
+      expect: [/more than the hub takes/],
+    },
+    {
+      id: 'CP14',
+      name: 'the letters of a capture are counted instead of its bytes',
+      edits: [{ file: C, from: 'new TextEncoder().encode(JSON.stringify(r)).length', to: 'JSON.stringify(r).length' }],
+      expect: [/more than the hub takes/],
+    },
   ],
 } satisfies MutationBundle;

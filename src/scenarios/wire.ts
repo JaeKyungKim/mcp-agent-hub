@@ -13,6 +13,10 @@ import type { AppState, GameState, LookObject, Note, ScenarioDoc } from './engin
 /** Unique in a workspace, part of the address: small letters, digits and "-", 2 to 60 of them, a letter or digit at both ends */
 export const SCENARIO_NAME = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])$/;
 
+/** The most a capture may weigh as it is sent: picture and state together. The page looks before it sends — where the hub stops reading halfway, a
+ *  browser gets a broken connection and not capture_too_large. */
+export const CAPTURE_MAX_BYTES = 8 * 1024 * 1024;
+
 /** How the demo went when the hub played it at saving — the engine's Rehearsal without its log */
 export type DemoResult = { seen: string[]; secs: number } & (
   | { ok: true; hearts?: number; taps?: number }
