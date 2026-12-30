@@ -842,7 +842,7 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
     },
   },
   get_scenario_guide: {
-    description: "Gives the guide for writing a scenario. A scenario = a 2D game or the screens of an app that an agent writes as data (JSON) and a person runs right away on the dashboard's Scenarios tab (no code is written). It is for clicking through a new screen or a game scene before it is built, to decide what to change. There is one guide for each kind, with every word that can be used, a small example that can be saved as it stands, and how to write the demo. The answer = a first block (JSON · for a game, the names of the objects this workspace already has and the command that uploads a PNG) + a second block (the text of the guide).",
+    description: "Gives the guide for writing a scenario. A scenario = a 2D game or the screens of an app that an agent writes as data (JSON) and a person runs right away on the dashboard's Scenarios tab (no code is written). It is for clicking through a new screen or a game scene before it is built, to decide what to change. There is one guide for each kind, with every word that can be used, small examples that can be saved as they stand, and how to write the demo. The answer = a first block (JSON · for a game the names of the objects this workspace already has · the command that uploads a picture) + a second block (the text of the guide).",
     args: {
       workspace: "Workspace ID",
       kind: "game = a 2D game seen from above · app = screens of an app to click through",

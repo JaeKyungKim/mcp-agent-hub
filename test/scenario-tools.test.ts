@@ -1,21 +1,23 @@
 // The scenario tools as an agent meets them (src/tools/scenarios.ts): a real MCP client on the hub's own list of tools, with every layer around
 // them — unknown arguments, the size of an answer, who may write.
-//   ① whoever has read nothing but the guide can save the example in it, in both languages
+//   ① whoever has read nothing but the guide can save the examples in it, in both languages
 //   ② a refusal says where and why, and what is put right goes through
 //   ③ one scene is read, changed and sent back
 //   ④ an answer always fits: long documents and long lists come in pieces that make up the whole
 //   ⑤ only an agent of the workspace writes, under its own name — and nobody archives, captures or deletes with a tool
 //   ⑥ objects: put, found, read back, and whose they are
+//   ⑦ a web app that shows a picture of the hub: what an agent, who cannot see the page, is told of it
 import './setup-testdb';
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { sqlite } from '../src/db';
 import { setHubLangForTest } from '../src/i18n/lang';
 import { pinSessionAgent } from '../src/mcp/session-identity';
 import { placesOf, type AppDoc, type GameDoc, type Scene } from '../src/scenarios/engine';
 import { registerAllTools } from '../src/tools/registry';
 import { callsIn, connect, type Answer, type Json } from './scenario-client';
-import { example, guideApp, guideGame, sample } from './scenario-kit';
+import { examples, guideApp, guideGame, sample } from './scenario-kit';
 
 const WS = 'tl';
 const [ANN, BEN] = ['tl-p-ann', 'tl-p-ben'];
@@ -30,21 +32,23 @@ after(close);
 
 describe('① the guide is enough', () => {
   for (const lang of ['ko', 'en'] as const)
-    test(`${lang}: the example of each guide is saved as it stands, and its demo goes through`, async () => {
+    test(`${lang}: the examples of each guide are saved as they stand, and their demos go through`, async () => {
       const back = setHubLangForTest(lang);
       const c = await connect(); // the texts of the tools are made once for each language
       try {
         for (const kind of ['game', 'app']) {
           const guide = await call('get_scenario_guide', { kind }, c);
           assert.deepEqual([guide.facts.kind, guide.texts.length], [kind, 1]);
-          const doc = example(guide.texts[0]);
-          const saved = await call('create_scenario', { from_agent_id: ANN, name: `guide-${kind}-${lang}`, scenario: doc }, c);
-          assert.equal(saved.isError, false, JSON.stringify(saved.facts));
-          const { name, version, demo, scenes, missing_objects } = saved.facts;
-          assert.deepEqual([name, version, demo.ok, demo.seen], [`guide-${kind}-${lang}`, 1, true, placesOf(doc).map((p) => p.id).join(' · ')]);
-          assert.equal(scenes, placesOf(doc).length);
-          assert.equal((missing_objects ?? []).length > 0, kind === 'game', 'nobody has drawn the objects of the game yet');
-          assert.equal(/[가-힣]/.test(JSON.stringify([guide.facts, guide.texts, saved.facts])), lang === 'ko');
+          for (const [i, doc] of examples(guide.texts[0]).entries()) {
+            const called = `guide-${kind}-${lang}-${i + 1}`;
+            const saved = await call('create_scenario', { from_agent_id: ANN, name: called, scenario: doc }, c);
+            assert.equal(saved.isError, false, JSON.stringify(saved.facts));
+            const { name, version, demo, scenes, missing_objects } = saved.facts;
+            assert.deepEqual([name, version, demo.ok, demo.seen], [called, 1, true, placesOf(doc).map((p) => p.id).join(' · ')]);
+            assert.equal(scenes, placesOf(doc).length);
+            assert.equal((missing_objects ?? []).length > 0, kind === 'game', 'nobody has drawn the objects of the game yet');
+            assert.equal(/[가-힣]/.test(JSON.stringify([guide.facts, guide.texts, saved.facts, saved.texts])), lang === 'ko');
+          }
         }
       } finally {
         await c.close();
@@ -57,7 +61,9 @@ describe('① the guide is enough', () => {
     const { facts } = await good('get_scenario_guide', { kind: 'game' });
     assert.match(facts.objects_here, /(?:^| · )moon \(달\)(?: · |$)/);
     assert.match(facts.image_upload, /hub-script-token.*--data-binary @\S+ "[^"]+\/images"/);
-    assert.deepEqual((await good('get_scenario_guide', { kind: 'app' })).facts, { kind: 'app' });
+    const app = (await good('get_scenario_guide', { kind: 'app' })).facts;
+    assert.deepEqual(Object.keys(app), ['kind', 'image_upload']);
+    assert.match(app.image_upload, /"[^"]+\/images" — 그림을 보이려면 응답의 image_id 를 부품의 image 에 적습니다/);
   });
 });
 
@@ -263,5 +269,48 @@ describe('⑥ objects', () => {
       offset = r.facts.text.next_offset;
     }
     assert.deepEqual(JSON.parse(text), [big]);
+  });
+});
+
+describe('⑦ a picture in a web app', () => {
+  const [yard, lost] = ['d', 'e'].map((x) => `img_${x.repeat(24)}`);
+  const doc = (more: Json = {}): Json => ({
+    kind: 'app',
+    title: 'The yard',
+    data: { x: 0, y: 0, state: 'waiting' },
+    start: 'map',
+    screens: [{ id: 'map', body: { col: [
+      { id: 'yard', image: yard, alt: 'The yard', tap: [{ set: { x: '{@x}', y: '{@y}' } }, { wait: 3, do: [{ set: { state: 'there' } }] }], pins: [{ at: ['{x}', '{y}'], tag: 'Robot' }] },
+      { text: '{state}' },
+      ...(more.parts ?? []),
+    ] } }],
+    demo: more.demo ?? ['tap yard 40 60', 'wait 3'],
+    goal: { state: 'there' },
+  });
+  before(() => {
+    sqlite.prepare("INSERT INTO report_images (id, sha256, mime, width, height, byte_size, bytes) VALUES (?, ?, 'image/png', 832, 672, 1, x'00')").run(yard, yard);
+  });
+
+  test('its number, its size, what it shows and what is pinned on it are in the words of the screen', async () => {
+    const { facts, texts } = await create('yard', doc());
+    assert.deepEqual([facts.demo.ok, facts.demo.secs, facts.warnings], [true, 4.6, undefined]);
+    assert.ok(texts[0].includes(`[(${yard} 832×672 — The yard) → yard]\n@ 0,0 (Robot)\nwaiting`), texts[0]);
+    assert.deepEqual((await good('get_scenario', { name: 'yard' })).facts.pictures, [`${yard} 832x672`]);
+    assert.equal('pictures' in (await good('get_scenario', { name: 'library' })).facts, false);
+  });
+
+  test('one that nobody has uploaded is refused, with everything else that is wrong; a name is a box, and that is said', async () => {
+    const no = await bad('create_scenario', { from_agent_id: ANN, name: 'yard-2', scenario: { ...doc({ parts: [{ image: lost }, { text: '{nobody}' }] }) } });
+    assert.deepEqual(no.problems, ['screens.map.body.col[3]: data 에 없는 값 "nobody" — 처음 값을 data 에 적는다', `screens.map.body.col[2].image: 허브에 없는 이미지 "${lost}" — 먼저 POST /images 로 올리고 받은 image_id 를 적는다`]);
+    const only = await bad('create_scenario', { from_agent_id: ANN, name: 'yard-2', scenario: doc({ parts: [{ image: lost }] }) });
+    assert.deepEqual([only.error, only.problems.length], ['scenario_refused', 1]);
+    const { facts } = await create('yard-2', doc({ parts: [{ image: 'The hall' }, { fill: 'notice', col: [{ text: 'Mind the step', tone: 'notice' }] }] }));
+    assert.deepEqual(facts.warnings.map((w: Json) => [w.code, w.at]), [['onlyNamed', 'image'], ['hardToRead', 'map']]);
+    assert.match(facts.warnings[1].message, /"Mind the step"의 색 notice, 바탕 notice\. 이 바탕에는 noticeText/);
+  });
+
+  test('where a demo stopped, what still waits is told', async () => {
+    const { facts } = await create('yard-3', doc({ demo: ['tap yard', 'wait 1', 'tap yard', 'tap gate'] }));
+    assert.deepEqual([facts.demo.stopped, facts.demo.moment.waiting], ['시연 4번째 줄 tap gate: 지금 화면(map)에 누를 수 있는 "gate"이(가) 없다', '2개 · 다음 것은 2초 뒤']);
   });
 });

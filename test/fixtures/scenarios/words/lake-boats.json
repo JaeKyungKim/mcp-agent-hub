@@ -1,0 +1,362 @@
+{
+ "scenario": {
+  "kind": "app",
+  "title": "호수에 배 띄우기",
+  "about": "선착장에서 배를 골라 호수의 한 곳으로 보낸다",
+  "data": {
+   "boat": "",
+   "fee": 0,
+   "hours": "",
+   "member": 0.9,
+   "paid": 0,
+   "x": 12,
+   "y": 80,
+   "goalX": 50,
+   "goalY": 50,
+   "moving": false,
+   "state": "선착장에 있음",
+   "photo": "img_5e0f3a9c71d24b86a0c4e9d2",
+   "piers": [
+    {
+     "name": "남쪽 선착장",
+     "px": 12,
+     "py": 80
+    },
+    {
+     "name": "북쪽 선착장",
+     "px": 30,
+     "py": 12
+    }
+   ],
+   "trips": []
+  },
+  "names": {
+   "state": "배",
+   "paid": "낸 돈",
+   "trips": "다녀온 곳"
+  },
+  "start": "lake",
+  "screens": [
+   {
+    "id": "lake",
+    "name": "호수",
+    "about": "갈 곳을 누르고 배와 시간을 고른다",
+    "body": {
+     "col": [
+      {
+       "row": [
+        {
+         "text": "호수에 배 띄우기",
+         "size": "xl",
+         "bold": true,
+         "tone": "strong"
+        },
+        {
+         "gap": 1,
+         "grow": 1
+        },
+        {
+         "tag": "{state}"
+        }
+       ],
+       "align": "middle"
+      },
+      {
+       "id": "map",
+       "image": "호수 지도",
+       "alt": "위에서 본 호수",
+       "w": 640,
+       "h": 400,
+       "tap": [
+        {
+         "set": {
+          "goalX": "{@x}",
+          "goalY": "{@y}"
+         }
+        }
+       ],
+       "pins": [
+        {
+         "each": "piers",
+         "show": {
+          "at": [
+           "{px}",
+           "{py}"
+          ],
+          "id": "pier",
+          "tag": "{name}",
+          "tap": [
+           {
+            "set": {
+             "goalX": "{px}",
+             "goalY": "{py}"
+            }
+           }
+          ]
+         }
+        },
+        {
+         "at": [
+          78,
+          24
+         ],
+         "gap": 0,
+         "w": 130,
+         "h": 90,
+         "id": "island",
+         "tap": [
+          {
+           "toast": "섬에는 배를 댈 수 없습니다"
+          }
+         ]
+        },
+        {
+         "at": [
+          "{goalX}",
+          "{goalY}"
+         ],
+         "icon": "close",
+         "tone": "action",
+         "unless": {
+          "moving": true
+         }
+        },
+        {
+         "at": [
+          "{x}",
+          "{y}"
+         ],
+         "glide": 3,
+         "row": [
+          {
+           "icon": "flow",
+           "size": 16
+          },
+          {
+           "text": "배",
+           "size": "s"
+          }
+         ],
+         "gap": 4,
+         "pad": [
+          2,
+          8
+         ],
+         "fill": "surface",
+         "line": true,
+         "round": 6,
+         "align": "middle"
+        }
+       ]
+      },
+      {
+       "row": [
+        {
+         "id": "rowing",
+         "button": "노 젓는 배 4,000원",
+         "picked": {
+          "boat": "rowing"
+         },
+         "tap": [
+          {
+           "set": {
+            "boat": "rowing",
+            "fee": 4000
+           }
+          }
+         ]
+        },
+        {
+         "id": "sail",
+         "button": "돛단배 9,000원",
+         "picked": {
+          "boat": "sail"
+         },
+         "tap": [
+          {
+           "set": {
+            "boat": "sail",
+            "fee": 9000
+           }
+          }
+         ]
+        },
+        {
+         "id": "hours",
+         "input": "몇 시간",
+         "value": "{hours}",
+         "number": true,
+         "w": 120
+        }
+       ],
+       "gap": 8,
+       "align": "middle"
+      },
+      {
+       "id": "go",
+       "button": "출발",
+       "look": "main",
+       "dim": [
+        {
+         "boat": ""
+        },
+        {
+         "hours": ""
+        },
+        {
+         "moving": true
+        }
+       ],
+       "tap": [
+        {
+         "set": {
+          "x": "{goalX}",
+          "y": "{goalY}",
+          "moving": true,
+          "state": "가는 중"
+         }
+        },
+        {
+         "add": {
+          "paid": "{fee}*{hours}*{member}"
+         }
+        },
+        {
+         "wait": 3,
+         "do": [
+          {
+           "set": {
+            "moving": false
+           }
+          },
+          {
+           "chance": 0.7,
+           "do": [
+            {
+             "set": {
+              "state": "도착"
+             }
+            },
+            {
+             "add": {
+              "trips": {
+               "what": "{hours}시간",
+               "x": "{x}",
+               "y": "{y}"
+              }
+             }
+            },
+            {
+             "toast": "도착했습니다"
+            },
+            {
+             "wait": 1.5,
+             "if": {
+              "state": "도착"
+             },
+             "do": [
+              {
+               "go": "ticket"
+              }
+             ]
+            }
+           ],
+           "else": [
+            {
+             "set": {
+              "state": "바람에 밀려 돌아옴",
+              "x": 12,
+              "y": 80
+             }
+            },
+            {
+             "add": {
+              "paid": "-{fee}*{hours}*{member}"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "낸 돈 {paid:,}원 · 회원은 10% 싸다",
+       "tone": "muted",
+       "size": "s"
+      }
+     ],
+     "gap": 14,
+     "pad": 24
+    }
+   },
+   {
+    "id": "ticket",
+    "name": "다녀온 곳",
+    "about": "배가 닿으면 저절로 넘어온다",
+    "body": {
+     "col": [
+      {
+       "image": "{photo}",
+       "alt": "배에서 본 호수",
+       "w": 320
+      },
+      {
+       "each": "trips",
+       "show": {
+        "row": [
+         {
+          "icon": "check",
+          "tone": "good"
+         },
+         {
+          "text": "{what} · 가로 {x} 세로 {y}"
+         }
+        ],
+        "gap": 8,
+        "align": "middle"
+       }
+      },
+      {
+       "id": "again",
+       "button": "한 번 더",
+       "tap": [
+        {
+         "set": {
+          "boat": "",
+          "hours": "",
+          "state": "선착장에 있음"
+         }
+        },
+        {
+         "go": "lake"
+        }
+       ]
+      }
+     ],
+     "gap": 14,
+     "pad": 24
+    }
+   }
+  ],
+  "goal": {
+   "trips": 1,
+   "paid": 16200
+  },
+  "demo": [
+   "tap map 64 35.5",
+   "tap sail",
+   "type hours 2",
+   "miss",
+   "tap go",
+   "wait 3",
+   "tap island",
+   "tap pier-2",
+   "tap go",
+   "wait 3",
+   "wait 1.5",
+   "tap again"
+  ]
+ },
+ "objects": []
+}

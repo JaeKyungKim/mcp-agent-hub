@@ -30,9 +30,9 @@ try {
     for (const r of s.rows) {
       const where = r.refVersions.length
         ? `판 ${r.refVersions.length}개가 가리킴(최신본 ${r.latestRefVersions.length}개)${r.latestRefVersions.length ? '' : ' — 옛 판만'}: #${r.refVersions.join(' #')}`
-        : r.cards.length || r.objects.length ? '가리키는 판 없음' : '고아(가리키는 판 · 카드 · 시나리오 오브젝트 없음)';
+        : r.cards.length || r.objects.length || r.apps.length ? '가리키는 판 없음' : '고아(가리키는 판 · 카드 · 시나리오 없음)';
       const mention = r.mentionedIn.length ? ` · 글에만 적힌 판 #${r.mentionedIn.join(' #')}` : '';
-      console.log(`  ${r.id} ${r.byteSize}B ${r.mime} ${r.width}x${r.height} ws=${r.workspaceId ?? '-'} ${r.createdAt ?? '-'} — ${where}${r.cards.length ? ` · 칸반 카드 ${r.cards.map((c) => `K-${c}`).join(' ')}` : ''}${r.objects.length ? ` · 시나리오 오브젝트 ${r.objects.length}개` : ''}${mention}`);
+      console.log(`  ${r.id} ${r.byteSize}B ${r.mime} ${r.width}x${r.height} ws=${r.workspaceId ?? '-'} ${r.createdAt ?? '-'} — ${where}${r.cards.length ? ` · 칸반 카드 ${r.cards.map((c) => `K-${c}`).join(' ')}` : ''}${r.objects.length ? ` · 시나리오 오브젝트 ${r.objects.length}개` : ''}${r.apps.length ? ` · 웹앱 시나리오 ${r.apps.length}개` : ''}${mention}`);
     }
     console.log('');
     console.log(`고아 ${s.orphans.length}장${s.orphans.length ? ': ' + s.orphans.join(' ') : ''}`);

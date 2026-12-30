@@ -1,7 +1,8 @@
 // The scenario engine (src/scenarios/engine · review-in-turns.ts) — test/scenario-engine.test.ts · scenario-samples.test.ts · hub-ui/test/scenario-engine.test.ts
 // Guards: the same input gives the same result everywhere · the order of rules, once, and what stays after leaving · take · look · doors, sides, enemies ·
 //   lists, faint buttons, the bottom row, commas, copied texts · the review that lets other work in between · one engine for the hub and the dashboard ·
-//   what comes later, chance, using what is carried, strike, the hero's look and speed · no game can keep the hub busy
+//   what comes later, chance, using what is carried, strike, the hero's look and speed · no game can keep the hub busy ·
+//   an app: time that goes by, multiplying, choosing, numbers only, a place on a picture and what is pinned there
 // Run = npm run mutate -- scenario-engine
 import type { MutationBundle } from './types';
 
@@ -12,6 +13,7 @@ const P = 'src/scenarios/engine/pilot.ts';
 const R = 'src/scenarios/engine/rehearse.ts';
 const T = 'src/scenarios/review-in-turns.ts';
 const C = 'src/scenarios/engine/chance.ts';
+const M = 'src/scenarios/engine/map.ts';
 
 export default {
   about: 'The scenario engine — the same result everywhere, the rules of a game and an app, one code for the hub and the dashboard',
@@ -154,7 +156,7 @@ export default {
     {
       id: 'SE23',
       name: 'a tap inside an item changes the app instead of the item',
-      edits: [{ file: A, from: '(row && Object.hasOwn(row, k) ? row : st.data);\n    if (', to: 'st.data;\n    if (' }],
+      edits: [{ file: A, from: '(row && Object.hasOwn(row, k) ? row : st.data);\n  for (', to: 'st.data;\n  for (' }],
       expect: [/a list is drawn once for every item/],
     },
     {
@@ -202,7 +204,7 @@ export default {
     {
       id: 'SE31',
       name: 'a copied number becomes a text',
-      edits: [{ file: V, from: "  if (one.length === 1 && one[0][0] === v && !one[0][2]) return plain(get(one[0][1])) ?? '';\n", to: '' }],
+      edits: [{ file: V, from: "  if (one.length === 1 && one[0][0] === v && !one[0][2]) return plain(get(one[0][1])) ?? (isSpot(one[0][1]) ? v : '');\n", to: '' }],
       expect: [/set copies another value/],
     },
     {
@@ -257,7 +259,7 @@ export default {
     {
       id: 'SE42',
       name: 'adding to a text that someone typed gives something that is no number',
-      edits: [{ file: V, from: '(Number.isFinite(n) ? n : 0) + b', to: 'n + b' }],
+      edits: [{ file: V, from: '  return Number.isFinite(n) ? n : 0;', to: '  return n;' }],
       expect: [/has commas, \{price\} does not/],
     },
     {
@@ -360,7 +362,7 @@ export default {
       id: 'SE59',
       name: 'a strike tells the rules at once that the scene is clear — a rule that strikes then never ends',
       edits: [{ file: G, from: '  if (felled(doc, st)) st.clear = true;', to: "  if (felled(doc, st)) fire(doc, st, 'clear');" }],
-      expect: [/no game can keep the hub busy/],
+      expect: [/can keep the hub busy/],
     },
     {
       id: 'SE60',
@@ -390,7 +392,7 @@ export default {
       id: 'SE64',
       name: 'the hub plays rules that call each other for as long as the demo may last',
       edits: [{ file: R, from: "      if (now.late > MOST_LATE) return stop(['tooMuchLater', MOST_LATE]);\n", to: '' }],
-      expect: [/no game can keep the hub busy/],
+      expect: [/can keep the hub busy/],
     },
     {
       id: 'SE65',
@@ -428,6 +430,78 @@ export default {
       edits: [{ file: G, from: '  const waits = st.waits ?? [];\n', to: '  const waits = st.waits as NonNullable<GameState[\'waits\']>;\n' }],
       expect: [/a moment that was captured then goes on/],
       tests: ['test/scenario-samples.test.ts'],
+    },
+    {
+      id: 'SE71',
+      name: 'time in an app adds up differently when it is cut into pieces',
+      edits: [{ file: A, from: 'const ms = (secs: number): number => Math.round(secs * 1000) / 1000;', to: 'const ms = (secs: number): number => secs;' }],
+      expect: [/in one piece or in many/],
+    },
+    {
+      id: 'SE72',
+      name: 'of two things that are due together the one that was put off last happens first',
+      edits: [{ file: A, from: 'const w = st.waits?.find((x) => x.left <= 0);', to: 'const w = st.waits?.filter((x) => x.left <= 0).at(-1);' }],
+      expect: [/in one piece or in many/],
+    },
+    {
+      id: 'SE73',
+      name: 'what comes later has forgotten which item was pressed',
+      edits: [{ file: A, from: ', ...(item && { item }), ...(at && { at }) });', to: ', ...(at && { at }) });' }, { file: A, from: 'const { item, at } = by;', to: 'const { at } = by;' }],
+      expect: [/also when somebody types, and when it is about the item/],
+    },
+    {
+      id: 'SE74',
+      name: 'what comes later has forgotten where the picture was pressed',
+      edits: [{ file: A, from: ', ...(item && { item }), ...(at && { at }) });', to: ', ...(item && { item }) });' }, { file: A, from: 'const { item, at } = by;', to: 'const { item } = by;' }],
+      expect: [/the tap of an image knows where it was pressed/],
+    },
+    {
+      id: 'SE75',
+      name: 'a typed text does not stop what waits for something else',
+      edits: [{ file: A, from: "  log(st, { id, note: ['typed', kept] });\n  judge(st);\n", to: "  log(st, { id, note: ['typed', kept] });\n" }],
+      expect: [/also when somebody types/],
+    },
+    {
+      id: 'SE76',
+      name: 'a product is added with all its digits',
+      edits: [{ file: V, from: 'const size = all.length > 1 ?', to: 'const size = all.length > 4 ?' }],
+      expect: [/add multiplies what stands in a text/],
+    },
+    {
+      id: 'SE77',
+      name: 'a value that is multiplied by itself grows until it is no number any more',
+      edits: [{ file: V, from: 'within(Math.abs(n), 0, MOST_PRODUCT) * 100', to: 'Math.abs(n) * 100' }],
+      expect: [/add multiplies what stands in a text|multiplied by itself/],
+    },
+    {
+      id: 'SE78',
+      name: 'a stored text with {@x} in it loses these letters',
+      edits: [{ file: V, from: "String(v ?? (isSpot(name) ? whole : ''))", to: "String(v ?? (isSpot(name) ? whole.slice(9) : ''))" }],
+      expect: [/anywhere else \{@x\} stays/],
+    },
+    {
+      id: 'SE79',
+      name: 'a pin stands beside its picture',
+      edits: [{ file: V, from: "within(numberOf(typeof v === 'string' ? worth(v, get) : v), 0, 100)", to: "numberOf(typeof v === 'string' ? worth(v, get) : v)" }],
+      expect: [/pins are ordinary parts with a place/],
+    },
+    {
+      id: 'SE80',
+      name: 'an input for numbers keeps every letter',
+      edits: [{ file: A, from: '(hit.part.number ? onlyNumber(text) : text)', to: '(hit.part.number ? onlyNumber(text) && text : text)' }],
+      expect: [/an input for numbers keeps what belongs to one/],
+    },
+    {
+      id: 'SE81',
+      name: 'a wait in the demo of an app counts for nothing',
+      edits: [{ file: R, from: '        waited += o.secs;\n', to: '' }],
+      expect: [/in a demo time goes by with/],
+    },
+    {
+      id: 'SE82',
+      name: 'a screen that only a later step leads to is not on the map',
+      edits: [{ file: M, from: "for (const e of everyStep(p.tap)) if ('go' in e)", to: "for (const e of everyStep(p.tap).slice(0, p.tap?.length)) if ('go' in e)" }],
+      expect: [/a pin counts like any other part/],
     },
     {
       id: 'SE37',

@@ -16,13 +16,13 @@ const ALL = [KO.game, KO.app, EN.game, EN.app];
 
 test('① the examples are whole scenarios that can be saved as they stand', () => {
   // one example shows how a scenario is built, another what the newer words are for
-  assert.deepEqual([KO.game, EN.game].map((g) => examples(g).length), [2, 2]);
+  assert.deepEqual(ALL.map((g) => examples(g).length), [2, 2, 2, 2]);
   for (const doc of ALL.flatMap(examples)) {
     const r = E.review(doc);
     assert.deepEqual([r.ok, r.bad], [true, []]);
     assert.ok(r.demo?.ok, r.demo && !r.demo.ok ? E.tellStop(r.demo) : 'no demo');
     assert.equal(r.demo.seen.length, E.placesOf(doc).length);
-    assert.deepEqual(r.warn.map((p) => p.note[0]).filter((c) => c !== 'notUploaded'), []);
+    assert.deepEqual(r.warn.map((p) => p.note[0]).filter((c) => !['notUploaded', 'onlyNamed'].includes(c)), [], 'nobody has drawn anything for them, and that is all there is to say');
   }
 });
 
@@ -39,7 +39,7 @@ describe('② nothing is left out', () => {
   });
 
   test('every name to choose from: colours, icons, menus, frames, sizes, ways to move, orders of the demo', () => {
-    for (const w of [...E.TONES, ...E.ICONS, ...E.HUB_TABS, ...E.DEVICES, 's', 'm', 'l', 'xl', 'middle', 'fill', 'main', 'plain', 'ghost', 'warn', 'tap', 'type']) assert.ok(has(KO.app, w) && has(EN.app, w), w);
+    for (const w of [...E.TONES, ...E.ICONS, ...E.HUB_TABS, ...E.DEVICES, 's', 'm', 'l', 'xl', 'middle', 'fill', 'main', 'plain', 'ghost', 'warn', 'tap', 'type', 'wait', 'miss', '@x', '@y']) assert.ok(has(KO.app, w) && has(EN.app, w), w);
     for (const w of ['wander', 'chase', 'pace', 'still', 'enemy', 'enter', 'clear', 'touch', 'door', 'leave', 'fight', 'use', 'miss', 'wait', 'north', 'south', 'east', 'west', 'up', 'down', 'left', 'right', 'pixels', 'sheet', 'palette', 'poses', 'fps', 'label', 'image', 'cell']) assert.ok(has(KO.game, w) && has(EN.game, w), w);
   });
 
@@ -75,6 +75,20 @@ describe('② nothing is left out', () => {
     assert.match(KO.game, /개수는 10억까지다/);
     assert.match(EN.game, /up to a billion/);
     assert.equal(E.MOST_HELD, 1e9);
+  });
+
+  test('which colour is for words and which for the ground is what the hub itself goes by', () => {
+    const listed = (guide: string, line: RegExp): string[][] => {
+      const [, words, ground] = line.exec(guide) ?? [];
+      return [words, ground].map((l) => (l ?? '').split(' · ').map((t) => /^\w+/.exec(t)?.[0] ?? ''));
+    };
+    for (const [guide, line] of [[KO.app, /글과 아이콘의 색\(tone\): (.*?)\. 바탕의 색.*?: (.*?)\. /], [EN.app, /words and icons \(tone\): (.*?)\. Colours for the ground.*?: (.*?)\. /]] as [string, RegExp][]) {
+      const [words, ground] = listed(guide, line);
+      assert.deepEqual([...new Set([...words, ...ground])].sort(), [...E.TONES].sort());
+      // each can be read on the ground of the app or a box — but for those that say on what
+      for (const t of words) for (const g of t === 'onAction' ? ['action'] : ['base', 'surface', 'raised']) assert.ok(E.contrast(t as E.Tone, g as E.Tone) >= E.LEAST_CONTRAST, `${t} on ${g}`);
+      for (const t of ground.filter((g) => !['action', 'control'].includes(g))) assert.ok(E.contrast(t as E.Tone, 'base') < E.LEAST_CONTRAST, `${t} could be the colour of words`);
+    }
   });
 
   test('no letter in them changes on its way to an agent', () => {

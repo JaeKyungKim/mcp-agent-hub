@@ -96,7 +96,7 @@ export default {
     {
       id: 'K15',
       name: 'an image that is only on a card counts as unused',
-      edits: [{ file: 'src/reports/image-stats.ts', from: 'r.refVersions.length === 0 && r.cards.length === 0', to: 'r.refVersions.length === 0' }],
+      edits: [{ file: 'src/reports/image-stats.ts', from: 'r.cards.length > 0 || r.objects.length > 0', to: 'r.objects.length > 0' }],
       expect: [/고아가 아니다/],
     },
     {

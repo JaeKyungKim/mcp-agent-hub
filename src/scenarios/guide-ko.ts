@@ -152,22 +152,59 @@ export const APP_GUIDE_KO = `# 웹앱 시나리오 쓰는 법
   "demo": [ "tap plus", "tap plus", "type memo 봉투는 둘로 주세요", "tap ask", "tap yes", "tap back", "tap order-2" ]
 }
 
-- 부품 하나에는 이 가운데 하나만: text · button(look: main · plain · ghost) · tag(look: warn) · icon(이름 = 메뉴 이름 · search · close · check) · input(안내 글 · id · value 는 "{값 이름}") · meter([["값 이름", "색"], ...]) · image(이름, alt) · gap(빈 자리) · row([...]) · col([...]) · each(목록 이름 · show).
+- 부품 하나에는 이 가운데 하나만: text · button(look: main · plain · ghost) · tag(look: warn) · icon(이름 = 메뉴 이름 · search · close · check) · input(안내 글 · id · value 는 "{값 이름}") · meter([["값 이름", "색"], ...]) · image(올린 그림의 번호 · alt) · gap(빈 자리) · row([...]) · col([...]) · each(목록 이름 · show).
 - 어느 부품에나: id · tap · if · unless · w · h · grow(남는 자리를 차지) · pad(숫자 또는 [위아래, 좌우]) · gap(사이) · fill · line(true 또는 색) · round · align("middle" · "fill") · stretch(true = 높이를 채움).
-- text: size s · m · l · xl · bold · tone · nowrap(줄을 바꾸지 않음). 색 이름(fill · tone · line): base · surface · raised · line · control · strong · primary · secondary · muted · subtle · notice · noticeLine · noticeText · action · onAction · accent · good.
+- text: size s · m · l · xl · bold · tone · nowrap(줄을 바꾸지 않음).
+- 글과 아이콘의 색(tone): strong · primary · secondary · muted · subtle · accent · good · action · noticeText(notice 위에) · onAction(action 위에). 바탕의 색(fill)과 선의 색(line): base · surface · raised · line · control · notice(경고 상자) · noticeLine · action. 바탕의 색을 글에 쓰면 묻혀서 안 보인다.
 - 여러 칸으로 나눈 화면은 row 안에 col 을 놓고, 넓은 쪽에 grow: 1 을, 좁은 쪽에 w 와 stretch: true 를 준다. 그 row 에는 align: "fill" 을 준다. 좁은 화면에서는 허브가 줄을 저절로 아래로 쌓는다.
 - 글 속의 {wait} 는 지금 값으로 바뀐다. {price:,} 는 쉼표를 넣고, 목록은 건수로 바뀐다.
-- tap(누르면 차례로 · 한 칸에 한 가지): go(화면) · set({값}) · add({값: 더할 수}) · toast("알림 글"). tap 이 있으면 id 도 적는다. set 에 "{memo}" 를 적으면 그 값을 옮겨 담는다.
+- tap(누르면 차례로 · 한 칸에 한 가지): go(화면) · set({값}) · add({값: 더할 수}) · toast("알림 글"), 그리고 아래 절의 wait · chance. tap 이 있으면 id 도 적는다. set 에 "{memo}" 를 적으면 그 값을 옮겨 담는다.
 - 목록: each 는 row 나 col 안에 적고, show 를 한 건마다 그린다. show 안의 {what} 은 그 건의 값이고, set 과 add 도 그 건을 바꾼다. 누를 때의 이름은 몇째인지를 붙여 order-1 · order-2 다. 한 건 더하기는 add 에 { "목록 이름": { ... } } 로 적고 맨 뒤에 붙는다.
 - if · unless · dim: { "open": true } 는 같을 때, { "wait": ">=1" } 은 견줄 때. 여럿이면 모두 맞아야 한다. 배열로 적으면 하나만 맞아도 된다: "dim": [ { "who": "" }, { "day": "" } ] 는 둘 중 하나라도 비었으면 흐리다.
 - dim 은 tap 이나 input 이 있는 부품에만 적는다. 맞는 동안 흐리게 보이고, 누르거나 적을 수 없다. 이미 찬 자리처럼 처음부터 못 누르는 것에도 tap 과 dim 을 함께 적는다. 숨기려면 if 를 쓴다.
 - input 에 사람이 적은 글은 value 의 값에 담긴다. 비밀번호나 인증 번호를 묻는 칸은 만들 수 없다.
-- demo 는 허브가 저장할 때 그대로 눌러 보는 순서다: "tap <id>" · "type <id> <글>". 메뉴는 nav-<tab> 이고, 그 tab 의 화면이 있을 때만 눌린다. 그때 화면에 보이고 흐리지 않은 것만 누를 수 있다. ${Math.floor(MOST_SECS / APP_SECS)}줄까지다.
+- demo 는 허브가 저장할 때 그대로 눌러 보는 순서다: "tap <id>" · "tap <그림의 id> <가로> <세로>" · "type <id> <글>" · "wait <초>" · "miss". 시간은 wait 만큼만 간다. chance 는 늘 맞고, miss 를 적으면 바로 다음 하나가 빗나간다. 메뉴는 nav-<tab> 이고, 그 tab 의 화면이 있을 때만 눌린다. 그때 화면에 보이고 흐리지 않은 것만 누를 수 있다. ${Math.floor(MOST_SECS / APP_SECS)}줄까지이고, wait 을 더해 ${MOST_SECS / 60}분을 넘을 수 없다.
 - 링크와 바깥 주소는 넣을 수 없다. 글에도 안 된다. 허브는 틀린 곳을 모두 찾아 어디가 왜 틀렸는지 답한다.
+
+# 시간 · 확률 · 그림 위의 자리
+이 보기도 그대로 저장되는 웹앱이다.
+
+{
+  "kind": "app", "title": "배달 로봇 보내기", "about": "지도에서 자리를 골라 로봇을 보낸다",
+  "data": { "x": 20, "y": 75, "goalX": 50, "goalY": 50, "state": "대기", "plan": "", "fee": 0, "boxes": "", "sum": 0,
+            "stops": [ { "name": "창고", "sx": 20, "sy": 75 }, { "name": "정문", "sx": 80, "sy": 20 } ] },
+  "names": { "state": "로봇", "sum": "낸 돈" },
+  "start": "map",
+  "screens": [
+    { "id": "map", "name": "지도", "body": { "col": [
+        { "id": "floor", "image": "1층 지도", "alt": "1층 지도", "w": 480, "h": 300,      // 올린 그림의 번호(img_...)를 적으면 그 그림이 보인다
+          "tap": [ { "set": { "goalX": "{@x}", "goalY": "{@y}" } } ],                     // 그림의 어디를 눌렀는지
+          "pins": [                                                                        // 그림 위에 놓는 것
+            { "each": "stops", "show": { "at": [ "{sx}", "{sy}" ], "id": "stop", "tag": "{name}", "tap": [ { "set": { "goalX": "{sx}", "goalY": "{sy}" } } ] } },
+            { "at": [ "{goalX}", "{goalY}" ], "icon": "close", "tone": "action" },
+            { "at": [ "{x}", "{y}" ], "glide": 2, "tag": "로봇", "look": "warn" } ] },       // 자리가 바뀌면 2초 동안 미끄러져 간다
+        { "row": [
+            { "id": "slow", "button": "보통 1,000원", "picked": { "plan": "slow" }, "tap": [ { "set": { "plan": "slow", "fee": 1000 } } ] },      // picked 가 맞는 동안 고른 것으로 보인다
+            { "id": "fast", "button": "빠르게 1,500원", "picked": { "plan": "fast" }, "tap": [ { "set": { "plan": "fast", "fee": 1500 } } ] },
+            { "id": "boxes", "input": "상자 수", "value": "{boxes}", "number": true } ], "gap": 8, "align": "middle" },                             // 수만 적힌다
+        { "id": "go", "button": "보내기", "look": "main", "dim": [ { "plan": "" }, { "boxes": "" }, { "state": "가는 중" } ], "tap": [
+            { "set": { "x": "{goalX}", "y": "{goalY}", "state": "가는 중" } },
+            { "add": { "sum": "{fee}*{boxes}" } },                                          // 곱해서 더한다
+            { "wait": 2, "do": [ { "chance": 0.8, "do": [ { "set": { "state": "도착" } }, { "toast": "로봇이 도착했습니다" } ], "else": [ { "set": { "state": "길이 막힘" } } ] } ] } ] },
+        { "text": "{state} · {sum:,}원" }
+      ], "gap": 14, "pad": 24 } } ],
+  "goal": { "state": "도착", "sum": 6000 },
+  "demo": [ "tap floor 60 40", "tap fast", "type boxes 2", "miss", "tap go", "wait 2", "tap stop-2", "tap go", "wait 2" ]
+}
+
+- image 에 허브에 올린 그림의 번호(img_ 로 시작)를 적으면 그 그림이 보이고, 다른 글자는 이름을 적은 네모로 보인다. w 만 적으면 높이는 그림의 비율을 따른다. image 의 tap 안에서만 {@x} · {@y} 를 쓴다: 왼쪽 위가 0, 오른쪽 아래가 100 이다.
+- pins 는 image 위에 놓는 보통 부품이다. at = 부품의 한가운데가 올 자리([가로, 세로], 저마다 0 ~ 100 의 수나 "{이름}"). glide = 새 자리까지 가는 초(0.1 ~ 60). 뒤에 적은 것이 위에 놓인다. 빈 자리에 tap 을 적으면 그림의 한 구역을 누르게 된다: { "at": [30, 40], "gap": 0, "w": 90, "h": 60, "id": "room", "tap": [ ... ] }.
+- wait 과 chance 는 자기 do 를 가진 일 하나로 적는다. 그 뒤에 적은 일은 기다리지 않는다. wait 은 0.1 ~ 600초 · if · unless 는 기다리는 내내 맞아야 하고 · 화면이 바뀌어도 이어지며 · 한꺼번에 ${MOST_WAITS}개까지다. chance 는 0 과 1 사이이고, 빗나가면 else 를 한다(없어도 된다). 일 안에 일은 ${MOST.nested}겹까지 적는다.
+- add 에 글을 적으면 셈해서 더한다: "{이름}" 과 수를 * 로 넷까지 잇고, 뺄 때는 맨 앞에 - 를 적는다: "-{price}*{count}". 곱은 소수 둘째 자리까지이고, 수로 읽을 수 없는 값은 0 이다.
 
 # 허브에 저장하기
 - create_scenario 로 첫 판을 저장한다. 거절되면 problems 에 적힌 곳을 고쳐 다시 보낸다. 저장된 뒤의 demo.stopped 는 시연이 어디서 왜 멈췄는지다.
-- 저장하면 화면마다 보이는 글과 누를 것의 목록이 함께 온다. [주문 → yes] 는 tap yes 로 누를 수 있는 것이고, 앞에 ~ 가 붙은 것은 지금 흐린 것이다. 시연이 멈췄으면 그 순간의 화면이 맨 앞에 온다. 고친 뒤에는 앞 판과 다르게 보이는 화면만 온다. 다시 보려면 get_scenario 에 look: true 를 적는다.
+- 저장하면 화면마다 보이는 글과 누를 것의 목록이 함께 온다. [주문 → yes] 는 tap yes 로 누를 수 있는 것이고, 앞에 ~ 가 붙은 것은 지금 흐린 것, * 가 붙은 것은 고른 것으로 보이는 것이다. 시연이 멈췄으면 그 순간의 화면이 맨 앞에 온다. 고친 뒤에는 앞 판과 다르게 보이는 화면만 온다. 다시 보려면 get_scenario 에 look: true 를 적는다.
 - 고칠 때는 update_scenario 에 base_version 과 고친 화면만 보낸다. 앞 판은 그대로 남는다.
 - 사람은 대시보드에서 눌러 보다가 고칠 곳을 캡처하고 파일 번호(f_...)를 알려 준다. get_scenario 의 capture 에 그 번호를 적으면 그때의 그림과 화면, 값이 온다. 사람이 적은 글도 들어 있다.
 `;

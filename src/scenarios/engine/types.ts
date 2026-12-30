@@ -317,7 +317,15 @@ export interface Part {
   // what goes with some of them
   /** "{name}" — where the text typed into an input goes */
   value?: string;
+  /** an input that keeps only what belongs to a number */
+  number?: boolean;
   alt?: string;
+  /** on top of an image, the later ones over the earlier: parts with `at`, or an `each` whose `show` has it */
+  pins?: Part[];
+  /** a pin: where its middle is, in hundredths of the picture from the top left — a number, or the value of a "{name}" */
+  at?: [number | string, number | string];
+  /** a pin: how many seconds it takes to its new place when `at` changes */
+  glide?: number;
   look?: 'main' | 'plain' | 'ghost' | 'warn';
   // any part
   id?: string;
@@ -326,6 +334,8 @@ export interface Part {
   unless?: Cond;
   /** while this holds it is drawn faint and cannot be pressed or typed into */
   dim?: Cond;
+  /** while this holds, something that can be pressed is shown as the one that has been chosen */
+  picked?: Cond;
   w?: number;
   h?: number;
   grow?: number;
@@ -341,10 +351,28 @@ export interface Part {
   nowrap?: boolean;
 }
 
-/** One thing that pressing does — exactly one of these words */
-export type Act = { go: string } | { set: Record<string, Value> } | { add: Record<string, number | Row> } | { toast: string };
+/** One thing that pressing does — exactly one of these words. What is added is a number, an item for a list, or a text that says what to
+ *  multiply: "-{price}*{count}". In the tap of an image `{@x}` and `{@y}` say where it was pressed. */
+export type Act = { go: string } | { set: Record<string, Value> } | { add: Record<string, number | string | Row> } | { toast: string } | Later<Act> | Chance<Act>;
 
-/** A moment of an app. Plain JSON, like a game's. */
+/** A place on a picture, in hundredths from its left and from its top */
+export type Spot = [number, number];
+
+/** Something an app has put off until later */
+export interface AppWaiting {
+  /** seconds left, and how many there were at first */
+  left: number;
+  secs: number;
+  if?: Cond;
+  unless?: Cond;
+  do: Act[];
+  /** the item whose part was pressed: its list, and which one it is, counted from 1 */
+  item?: [list: string, n: number];
+  /** where the picture was pressed */
+  at?: Spot;
+}
+
+/** A moment of an app. Plain JSON, like a game's — and as there, what has a "?" came in later. */
 export interface AppState {
   screen: string;
   /** the screens seen so far, in order */
@@ -353,6 +381,12 @@ export interface AppState {
   toast: string | null;
   taps: number;
   log: LogLine[];
+  /** for what is left to chance, as in a game */
+  seed?: number;
+  demo?: boolean;
+  miss?: number;
+  /** what has been put off, in the order it was. Pressing takes no time: it only goes by when somebody lets it (`pass`). */
+  waits?: AppWaiting[];
 }
 
 // ─── both ─────────────────────────────────────────────

@@ -14,6 +14,7 @@ import { APP_GUIDE_EN, GAME_GUIDE_EN } from '../scenarios/guide-en';
 import { APP_GUIDE_KO, GAME_GUIDE_KO } from '../scenarios/guide-ko';
 import { jsonText } from '../scenarios/json-text';
 import { howToRead, outline } from '../scenarios/outline';
+import { sizesOf } from '../scenarios/pictures';
 import { show, type ShowOptions, type Version } from '../scenarios/shown';
 import { createScenario, listObjects, listScenarios, NOTE_LIMIT, objectsAt, putObjects, SOURCE_LIMIT, updateScenario, versionLines, versionOf, type Refusal, type Saved, type VersionFull } from '../scenarios/store';
 import type { DemoResult, ScenarioCard } from '../scenarios/wire';
@@ -71,10 +72,12 @@ function momentFacts(doc: ScenarioDoc, st: GameState | AppState): Record<string,
   const game = 'hero' in st;
   const status = doc.kind === 'game' ? gameStatus(doc, st as GameState, lang) : appStatus(doc, st as AppState, lang);
   const last = st.log.slice(-5).map((l) => (l.scene ? `${l.scene}: ` : '') + headText(tell(l.note, lang)));
+  const waits = (st.waits ?? []).map((w) => w.left);
   return {
     scene: game ? st.scene : st.screen,
     ...(game ? { hero_at: `[${Math.floor(st.hero.x)}, ${Math.floor(st.hero.y)}]` } : {}),
     status: inLine(status.map((s) => `${s.name} ${headText(s.value, 40)}`), 20),
+    ...(waits.length ? { waiting: tr`${waits.length}개 · 다음 것은 ${Math.max(0, Math.round(Math.min(...waits) * 10) / 10)}초 뒤` } : {}),
     ...(last.length ? { last } : {}),
   };
 }
@@ -137,7 +140,7 @@ async function captureAnswer(ws: string, id: string, name: string | undefined, o
   if (!v.ok) return refused(v);
   const { doc } = v;
   const { log: _told, ...state } = c.state;
-  const words = doc.kind === 'app' ? [howToRead(), `# ${tr`그때의 화면`}`, outline(doc as AppDoc, c.state as AppState)] : [];
+  const words = doc.kind === 'app' ? [howToRead(), `# ${tr`그때의 화면`}`, outline(doc as AppDoc, c.state as AppState, sizesOf(doc))] : [];
   const full = [...words, `# scene ${c.place}`, jsonText(placesOf(doc).find((p) => p.id === c.place)), '# state', jsonText(state)].join('\n');
   // with the first part only; a game that came without one is drawn by the hub
   let blocks: Block[] = [];
@@ -185,8 +188,8 @@ export function registerGetScenarioGuide(server: McpServer) {
       description:
         '시나리오를 쓰는 안내를 줍니다. 시나리오 = 에이전트가 자료(JSON)로 쓰고 사람이 대시보드 Scenarios 탭에서 바로 실행해 보는 2D 게임이나 웹앱 화면입니다(코드는 쓰지 않습니다). ' +
         '새 화면이나 게임 장면을 만들기 전에 눌러 보고 고칠 곳을 정할 때 씁니다. ' +
-        'kind 마다 안내가 하나 있고, 쓸 수 있는 칸 전부와 그대로 저장되는 작은 견본, 시연을 적는 법이 들어 있습니다. ' +
-        '응답 = 첫 덩어리(JSON · 게임이면 이 워크스페이스에 이미 있는 오브젝트의 이름과 PNG 를 올리는 명령) + 둘째 덩어리(안내 글).',
+        'kind 마다 안내가 하나 있고, 쓸 수 있는 칸 전부와 그대로 저장되는 작은 견본들, 시연을 적는 법이 들어 있습니다. ' +
+        '응답 = 첫 덩어리(JSON · 게임이면 이 워크스페이스에 이미 있는 오브젝트의 이름 · 그림을 올리는 명령) + 둘째 덩어리(안내 글).',
       inputSchema: {
         workspace: z.string().describe(WS),
         kind: z.enum(['game', 'app']).describe('game = 위에서 내려다보는 2D 게임 · app = 눌러 보는 웹앱 화면'),
@@ -206,7 +209,10 @@ export function registerGetScenarioGuide(server: McpServer) {
               objects_total: have.total,
               image_upload: uploadLine(baseOf(extra)) + ' — ' + tr`응답의 image_id 를 오브젝트의 image 에 적습니다 · PNG · 8MB 까지 · 토큰 파일이 없는 기기는 issue_script_token 이 만듭니다`,
             }
-          : { kind };
+          : {
+              kind,
+              image_upload: uploadLine(baseOf(extra)) + ' — ' + tr`그림을 보이려면 응답의 image_id 를 부품의 image 에 적습니다 · PNG · JPEG · WebP · 8MB 까지 · 토큰 파일이 없는 기기는 issue_script_token 이 만듭니다`,
+            };
       return { content: [...ok(facts).content, { type: 'text', text: guide }] };
     },
   );
@@ -282,6 +288,7 @@ export function registerGetScenario(server: McpServer) {
         scenes: places.map((p) => (p.name ? `${p.id} (${p.name})` : p.id)),
         ...(used.length ? { objects: inLine(used, 200) } : {}),
         ...some('missing_objects', v.missing),
+        ...some('pictures', Object.entries(sizesOf(v.doc)).map(([id, size]) => `${id} ${size.join('x')}`)),
         versions: lines.slice(0, 10).map((l) => snakeKeys(l)),
         versions_total: lines.length,
       };

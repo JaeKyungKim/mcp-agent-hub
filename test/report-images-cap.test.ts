@@ -182,6 +182,15 @@ describe('B. 통계 — 고아 · 옛 판만 · 깨진 ref', () => {
     const withObject = imageStats(sqlite);
     assert.deepEqual(withObject.rows.find((r) => r.id === ids.mention)?.objects, ['img-kb/grass']);
     assert.ok(!withObject.orphans.includes(ids.mention), '시나리오 오브젝트의 그림');
+    // 웹앱 시나리오가 보이는 그림도 — 부품에 적은 번호든 값에 담긴 번호든, 어느 판이든
+    assert.ok(withObject.onlyOldVersions.includes(ids.old));
+    const app = sqlite.prepare("INSERT INTO scenarios (workspace_id, name, kind, version, created_at, updated_at) VALUES ('img-kb', 'map', 'app', 2, ?, ?)").run(at, at).lastInsertRowid;
+    const version = sqlite.prepare("INSERT INTO scenario_versions (scenario_id, number, agent_id, created_at, title, places, objects, doc) VALUES (?, ?, 'a', ?, 't', 1, '{}', ?)");
+    version.run(app, 1, at, JSON.stringify({ kind: 'app', data: { pic: ids.old }, screens: [] }));
+    version.run(app, 2, at, JSON.stringify({ kind: 'app', data: {}, screens: [] }));
+    const withApp = imageStats(sqlite);
+    assert.deepEqual(withApp.rows.filter((r) => r.apps.length).map((r) => [r.id, r.apps]), [[ids.old, ['img-kb/map']]]);
+    assert.ok(!withApp.onlyOldVersions.includes(ids.old) && !withApp.orphans.includes(ids.old), '웹앱 시나리오의 그림');
     assert.deepEqual(s.brokenRefs.find((b) => b.ref === 'img_000000000000000000000000')?.versions, [t]);
 
     assert.equal(s.images, count());

@@ -5,13 +5,14 @@
 //   ④ whatever arrives, the checker answers; and what it accepts, the engine plays to the end
 //   ⑤ both languages say everything
 //   ⑥ every mistake in one answer — and none that is only the consequence of another
+//   ⑦ a web app: words that sink into what lies under them · the pictures it shows, and what is only a box with a name
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as E from '../src/scenarios/engine';
 import type { AppDoc, GameDoc, LookObject, Part } from '../src/scenarios/engine';
-import { guideApp, guideGame, room, sample, sampleText, SAMPLES } from './scenario-kit';
+import { examples, guideApp, guideGame, GUIDES, room, sample, sampleText, SAMPLES, WORDS, words } from './scenario-kit';
 
 // The examples of the guides are the documents to break: together they use nearly everything there is.
 type Loose = any;
@@ -27,6 +28,9 @@ interface Broken {
   warn?: string[];
 }
 const shop = (d: Loose): Loose => d.screens[0].body.col;
+/** What pressing "plus" does */
+const plus = (d: Loose): Loose => shop(d)[1].row[2].tap;
+const PLUS = 'screens.shop.body.col[1].row[2].tap';
 /** Waits inside each other, this many */
 const deep = (n: number): Loose => ({ wait: 1, do: n > 1 ? [deep(n - 1)] : [] });
 const TABLE: Broken[] = [
@@ -135,6 +139,26 @@ const TABLE: Broken[] = [
   { app: (d) => (shop(d)[2].id = 'order-1'), bad: ['screens.shop: "order-1"은(는) 되풀이하는 부품의 이름과 겹친다'] },
   { app: (d) => delete d.screens[0].over[0].if, bad: ['screens.shop.over[0]: 앞에 뜨는 창에는 if 를 적는다 — 없으면 늘 떠 있다'] },
   { app: (d) => (shop(d)[1].row[2].tap = [{ add: { orders: Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`f${i}`, i])) } }]), bad: ['screens.shop.body.col[1].row[2].tap: 한 번 눌러 바꾸는 값은 200개까지다 — 201개'] },
+  // later, by chance, counted, chosen, and on a picture
+  { app: (d) => plus(d).push({ add: { count: 'two' } }), bad: [`${PLUS}[1].add.count: 더할 값으로 읽을 수 없다 "two" — 수, 또는 "{이름}" 과 수를 * 로 이은 글(넷까지 · 뺄 때는 맨 앞에 -): "-{price}*{count}"`] },
+  { app: (d) => plus(d).push({ add: { count: '{cound}*2' } }, { add: { orders: '{count}' } }), bad: [`${PLUS}[1]: data 에 없는 값 "cound" — 처음 값을 data 에 적는다`, `${PLUS}[2]: "orders"은(는) 목록이다 — 더할 한 건을 { ... } 로 적는다`] },
+  { app: (d) => plus(d).push({ wait: 2, show: 'x', do: [] }), bad: [`${PLUS}[1]: 모르는 칸 show — 쓸 수 있는 것: wait · if · unless · do`] },
+  { app: (d) => plus(d).push({ wait: 2, if: { cound: 1 }, do: [{ chance: 0.5, do: [], else: [{ go: 'home' }] }] }), bad: [`${PLUS}[1]: data 에 없는 값 "cound" — 처음 값을 data 에 적는다`, `${PLUS}[1].do[0].else[0]: 없는 화면 "home"로 간다`] },
+  { app: (d) => plus(d).push({ set: { memo: '{@x}' } }), bad: [`${PLUS}[1]: {@x} 은(는) image 의 tap 안에서만 쓴다 — 그림의 어디를 눌렀는지다`] },
+  { app: (d) => (shop(d)[3].text = '{@y}'), bad: ['screens.shop.body.col[3]: {@y} 은(는) image 의 tap 안에서만 쓴다 — 그림의 어디를 눌렀는지다'] },
+  { app: (d) => (shop(d)[3].picked = { count: 0 }), bad: ['screens.shop.body.col[3]: picked 는 누를 수 있는 것(tap)에만 쓴다'] },
+  { app: (d) => (shop(d)[1].row[2].picked = { cound: 0 }), bad: ['screens.shop.body.col[1].row[2]: data 에 없는 값 "cound" — 처음 값을 data 에 적는다'] },
+  { app: (d) => (shop(d)[3].number = true), bad: ['screens.shop.body.col[3]: number 는 input 에만 쓴다'] },
+  { app: (d) => (shop(d)[3].pins = []), bad: ['screens.shop.body.col[3]: pins 는 image 에만 쓴다'] },
+  { app: (d) => shop(d).push({ image: 'map', pins: [{ text: 'x' }] }), bad: ['screens.shop.body.col[5].pins[0]: 그림 위의 표시(pins)에는 at 을 적는다 — [가로, 세로], 저마다 0 에서 100'] },
+  { app: (d) => shop(d).push({ image: 'map', pins: [{ at: [1, 1], image: 'small', pins: [] }] }), bad: ['screens.shop.body.col[5].pins[0]: 그림 위의 표시(pins) 안에 있는 그림에는 다시 pins 를 쓸 수 없다'] },
+  { app: (d) => shop(d).push({ image: 'map', pins: [{ at: [1, 101], text: 'x' }, { at: ['{count}x', 1], text: 'x' }, { at: ['{cound}', 1], glide: 0, text: 'x' }] }), bad: [...[0, 1].map((i) => `screens.shop.body.col[5].pins[${i}].at: [가로, 세로] 둘이어야 한다 — 저마다 0 에서 100 사이의 수나 "{이름}"`), 'screens.shop.body.col[5].pins[2].glide: 0.1에서 60 사이의 수여야 한다', 'screens.shop.body.col[5].pins[2]: data 에 없는 값 "cound" — 처음 값을 data 에 적는다'] },
+  { app: (d) => Object.assign(shop(d)[3], { at: [1, 2], glide: 2 }), bad: ['at', 'glide'].map((k) => `screens.shop.body.col[3]: ${k} 은(는) 그림 위의 표시(pins)에만 쓴다 — 되풀이하는 표시면 show 안에 적는다`) },
+  { app: (d) => shop(d).push({ image: 'map', pins: [{ at: [1, 1], each: 'orders', show: { at: [2, 2], text: '{what}' } }] }), bad: ['screens.shop.body.col[5].pins[0]: at 은(는) 그림 위의 표시(pins)에만 쓴다 — 되풀이하는 표시면 show 안에 적는다'] },
+  { app: (d) => plus(d).push({ wait: 1, do: Array.from({ length: 40 }, () => ({ chance: 0.5, do: Array.from({ length: 5 }, () => ({ toast: 'x' })) })) }), bad: [`${PLUS}: wait 과 chance 안에 적는 일은 모두 200개까지다 — 240개`] },
+  { app: (d) => plus(d).push({ wait: 1, do: [{ add: { orders: Object.fromEntries(Array.from({ length: 199 }, (_, i) => [`f${i}`, i])) } }] }), bad: [`${PLUS}: 한 번 눌러 바꾸는 값은 200개까지다 — 201개`] },
+  { app: (d) => shop(d).push({ image: '약도' }), warn: ['image: 그림이 아니라 이름을 적은 네모로 보인다: 약도 — 허브에 올린 그림의 번호(img_...)를 적으면 그 그림이 보인다'] },
+  { app: (d) => (shop(d)[3].tone = 'notice'), warn: ['shop: 글이 바탕에 묻혀 거의 안 보인다 — "지난 주문 {orders}건"의 색 notice, 바탕 base. 이 바탕에는 primary 을(를) 쓴다'] },
   { app: (d) => shop(d)[4].show.col.push(...Array.from({ length: 250 }, () => ({ gap: 1 }))), bad: ['screens.shop: 한 화면에 그리는 것은 50000개까지다 — 51839개(목록은 늘어날 수 있는 만큼 센다)'] },
 ];
 
@@ -518,7 +542,7 @@ describe('④ whatever arrives', () => {
 
 test('⑤ everything has its words in both languages: no Korean in the English ones, no slot left empty', () => {
   const HANGUL = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/;
-  const args = ['north', 'south', 'west'];
+  const args = ['north', 'south', 'west', 'east'];
   for (const code of E.CODES) {
     // a side where a side is asked for, otherwise anything: the words have to show it
     const first = /^(?:bySide|side(?:Shut|Blocked|Partly))$/.test(code) ? args[0] : code === 'demoTooLong' ? 180 : '<0>';
@@ -636,7 +660,7 @@ describe('⑥ every mistake in one answer', () => {
 
   test('whatever is torn out of a document or put into it: what cannot be read is told, and nothing that follows from it', () => {
     let broken = 0;
-    for (const whole of [guideGame(), guideApp()]) {
+    for (const whole of [guideGame(), guideApp(), ...WORDS.map((n) => words(n).scenario)]) {
       const text = JSON.stringify(whole);
       for (const path of paths(whole))
         for (const v of [...WRONG, GONE]) {
@@ -667,5 +691,68 @@ describe('⑥ every mistake in one answer', () => {
     const r = E.review(doc, [key()]);
     assert.deepEqual([r.ok, r.missing], [false, ['grass', 'tree', 'gate_shut', 'gate', 'hero', 'sword', 'keeper', 'crab', 'pebble', 'shell', 'lamp_on']]);
     assert.deepEqual([E.review(guideApp()).missing, E.check(null).missing], [[], []]);
+  });
+});
+
+// ─── ⑦ ─────────────────────────────────────────────
+
+describe('⑦ a web app: what a person will see of it', () => {
+  const app = (parts: Part[], data: AppDoc['data'] = {}, more: Partial<E.Screen> = {}): AppDoc => ({ kind: 'app', title: 'a', data, start: 's', screens: [{ id: 's', body: { col: parts }, ...more }] });
+  const warned = (doc: AppDoc, code: string) => {
+    const { bad, warn } = E.check(doc);
+    assert.deepEqual(bad, []);
+    return warn.filter((w) => w.note[0] === code).map((w) => w.note.slice(1));
+  };
+  const sunk = (parts: Part[], more: Partial<E.Screen> = {}) => warned(app(parts, { list: [{ t: 'x' }], n: 0 }, more), 'hardToRead');
+
+  test('words and icons are held against the nearest ground: their own, the box around them, else that of the app', () => {
+    assert.deepEqual(sunk([{ text: 'a', tone: 'notice' }]), [['a', 'notice', 'base', 'primary']]);
+    assert.deepEqual(sunk([{ fill: 'notice', row: [{ text: 'a', tone: 'notice' }, { text: 'b', tone: 'noticeText' }] }]), [['a', 'notice', 'notice', 'noticeText']]);
+    assert.deepEqual(sunk([{ fill: 'action', col: [{ col: [{ icon: 'check' }] }] }]), [['check', 'primary', 'action', 'onAction']], 'words without a colour have one all the same');
+    assert.deepEqual(sunk([{ text: 'a', tone: 'onAction', fill: 'action' }, { text: 'b', tone: 'onAction' }]), [['b', 'onAction', 'base', 'primary']]);
+    assert.deepEqual(sunk([{ each: 'list', show: { fill: 'strong', col: [{ text: '{t}', tone: 'secondary' }] } }]), [['{t}', 'secondary', 'strong', 'onAction']]);
+    // a button, a tag and an input bring a ground of their own; a meter has no words
+    assert.deepEqual(sunk([{ fill: 'action', row: [{ button: 'x' }, { tag: 'y' }, { id: 'n', input: 'z', value: '{n}' }, { meter: [['n', 'action']] }] }]), []);
+    assert.deepEqual(sunk([], { foot: { text: 'foot', tone: 'base' }, over: [{ if: { n: 1 }, fill: 'surface', col: [{ text: 'window', tone: 'raised' }] }] }), [['foot', 'base', 'base', 'primary'], ['window', 'raised', 'surface', 'primary']]);
+  });
+
+  test('on a picture nobody can say what lies under a pin — unless it brings a ground', () => {
+    const pins: Part[] = [{ at: [1, 1], text: 'a', tone: 'base' }, { at: [2, 2], fill: 'surface', row: [{ text: 'b', tone: 'base' }] }];
+    assert.deepEqual(sunk([{ image: 'map', pins }]), [['b', 'base', 'surface', 'primary']]);
+  });
+
+  test('the same colours on the same ground are told once a screen, with the first of the words', () => {
+    assert.deepEqual(sunk(['a', 'b', 'c', 'd', 'e', 'a', 'x'.repeat(60)].map((text): Part => ({ text, tone: 'notice' }))), [['a · b · c · +3', 'notice', 'base', 'primary']]);
+  });
+
+  test('nothing of the samples and the guides sinks', () => {
+    for (const doc of [...SAMPLES.map((n) => sample(n).scenario), ...Object.values(GUIDES).flatMap((g) => examples(g.app))]) assert.deepEqual(E.check(doc).warn.filter((w) => w.note[0] === 'hardToRead'), [], doc.title);
+  });
+
+  const [a, b, c] = ['a', 'b', 'c'].map((x) => `img_${x.repeat(24)}`);
+
+  test('the pictures of the hub that it shows, with the place where each is written — also those a value can hold', () => {
+    const doc = app(
+      [
+        { image: a },
+        { image: '{pic}' },
+        { image: 'plan {pic}' },
+        { image: `${c}x` },
+        { id: 'go', button: 'go', tap: [{ set: { pic: b, other: c } }, { wait: 1, do: [{ add: { list: { pic: c } } }, { set: { pic: '{other}' } }] }] },
+        { each: 'list', show: { image: '{pic}' } },
+      ],
+      { pic: 'a plan', other: '', list: [{ pic: a }, { pic: '' }] },
+    );
+    assert.deepEqual(E.check(doc).pictures, [
+      { at: 'screens.s.body.col[0].image', image: a },
+      { at: 'data.list[0].pic', image: a },
+      { at: 'screens.s.body.col[4].tap[0].set.pic', image: b },
+      { at: 'screens.s.body.col[4].tap[1].do[0].add.list.pic', image: c },
+    ]);
+    assert.deepEqual(E.picturesIn(doc), E.check(doc).pictures);
+    // everything else is a box, and that is told: a number that is a letter too long, and the value it starts with
+    assert.deepEqual(warned(doc, 'onlyNamed'), [[`${c}x · a plan`]]);
+    assert.deepEqual(E.check({ ...doc, title: 7 }).pictures.length, 4, 'a document that is refused says so as well');
+    assert.deepEqual(warned(app([{ image: a }]), 'onlyNamed'), []);
   });
 });

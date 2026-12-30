@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { APP_GUIDE_EN, GAME_GUIDE_EN } from '../src/scenarios/guide-en';
 import { APP_GUIDE_KO, GAME_GUIDE_KO } from '../src/scenarios/guide-ko';
-import type { AppDoc, GameDoc, LookObject, Rule, Scene, ScenarioDoc } from '../src/scenarios/engine';
+import type { Act, AppDoc, GameDoc, LookObject, Part, Rule, Scene, ScenarioDoc } from '../src/scenarios/engine';
 
 /** The two written by hand come with the hub (an empty one shows them); the ten written by models are only for the tests */
 const DIRS = [join(__dirname, '..', 'src', 'scenarios', 'samples'), join(__dirname, 'fixtures', 'scenarios')];
@@ -105,6 +105,40 @@ export function hostileGames(): Record<string, GameDoc> {
       {},
       { has: { sword: true, coin: 0, ...Object.fromEntries(many(20, (i) => [`h${i}`, 1])) }, demo: rest },
     ),
+  };
+}
+
+/** Apps that do as much as they can at one moment, or let a value grow as fast as it can */
+export function hostileApps(): Record<string, AppDoc> {
+  const many = <T>(n: number, one: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => one(i));
+  const one = (tap: Act[], data: AppDoc['data'], demo: string[], more: Part[] = []): AppDoc => ({
+    kind: 'app',
+    title: 'hostile',
+    data,
+    start: 's',
+    screens: [{ id: 's', body: { col: [{ id: 'go', button: 'go', tap }, ...more] } }],
+    demo,
+  });
+  const long = 'x'.repeat(500);
+  const taps = many(40, () => 'tap go');
+  return {
+    'forty times two hundred texts, all due at the same moment': one([{ wait: 5, do: [{ set: Object.fromEntries(many(200, (i) => [`v${i}`, `{a}{a}{a}{a}${i}`])) }] }], { a: long, ...Object.fromEntries(many(200, (i) => [`v${i}`, ''])) }, [...taps, 'wait 5']),
+    'forty times as many steps as a tap can hold, each with a condition to look at': one(
+      [
+        { wait: 5, do: many(20, (k) => ({ chance: 0.5, do: many(9, () => ({ add: { n: k } })) })) },
+        ...many(39, () => ({ wait: 600, if: Object.fromEntries(many(20, (i) => [`h${i}`, '>=0'])), do: [] })),
+      ],
+      { n: 0, ...Object.fromEntries(many(20, (i) => [`h${i}`, 1])) },
+      ['tap go', 'wait 5', 'tap go', 'wait 5'],
+    ),
+    'a list that is filled while time goes by, and drawn as large as a screen can be': one(
+      [{ wait: 0.1, do: many(40, (i) => ({ add: { list: { a: i, b: '{n}' }, n: 1 } })) }],
+      { list: [], n: 0 },
+      many(20, () => ['tap go', 'wait 0.1']).flat(),
+      [{ each: 'list', show: { col: many(120, (i) => ({ text: i % 2 ? '{a} of {n}' : 'x' })) } }],
+    ),
+    'waits inside waits, each of them once': one(many(9, (k) => ({ wait: 0.1, do: many(3, () => ({ wait: 0.1, do: many(3, () => ({ wait: 0.1, do: [{ add: { n: k } }] })) })) })), { n: 0 }, [...many(10, () => ['tap go', 'wait 0.3']).flat()]),
+    'a value that is multiplied by itself, again and again': one([{ add: { n: '{n}*{n}*{n}*{n}' } }, { wait: 0.1, do: [{ add: { n: '{n}*{n}*{n}*{n}', m: '-{n}*{n}' } }] }], { n: 10, m: 1 }, [...taps, 'wait 1']),
   };
 }
 

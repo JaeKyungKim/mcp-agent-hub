@@ -7,11 +7,12 @@
 import { isDeepStrictEqual } from 'node:util';
 import { and, desc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
 import { db } from '../db';
-import { reportImages, scenarioObjects, scenarios, scenarioVersions } from '../db/schema';
+import { scenarioObjects, scenarios, scenarioVersions } from '../db/schema';
 import { workspaceExists } from '../files/store';
 import { currentLang, tr } from '../i18n';
 import { applyChange, type Change } from './change';
 import { check, checkLooks, MOST, placesOf, tellProblem, type LookObject, type Problem, type Review, type ScenarioDoc } from './engine';
+import { pictureMissing, picturesHere, sizesOf } from './pictures';
 import { no, type Refusal } from './refusal';
 import { reviewInTurns } from './review-in-turns';
 import { SCENARIO_NAME, type DemoResult, type HubScenarios, type ScenarioCard, type ScenarioDetail, type ScenarioList, type VersionLine } from './wire';
@@ -201,7 +202,7 @@ export function scenarioDetail(ws: string, name: string, version?: unknown): ({ 
   const { number, agent, note, createdAt, doc, used, missing, demo } = v;
   const rows = rowsAt(ws, used);
   const origins = Object.fromEntries(rows.map((r) => [r.name, { agent: r.agent, source: r.source }]));
-  return { ok: true, scenario: cardByName(db, ws, name) as ScenarioCard, version: { number, agent, note, createdAt, doc, objects: rows.map(lookIn), origins, missing, demo }, versions: versionLines(v.scenarioId) };
+  return { ok: true, scenario: cardByName(db, ws, name) as ScenarioCard, version: { number, agent, note, createdAt, doc, objects: rows.map(lookIn), origins, missing, pictures: sizesOf(doc), demo }, versions: versionLines(v.scenarioId) };
 }
 
 // ─── saving ─────────────────────────────────────────────
@@ -244,11 +245,14 @@ function noteOf(v: unknown): { ok: true; note: string | null } | Refusal {
 
 type Reviewed = { ok: true; doc: ScenarioDoc; review: Review; objects: LookObject[]; used: Used };
 
-/** Checked, and its demo played. The first look is without the objects: it says which ones the document is drawn with. */
+/** Checked, and its demo played. The first look is without the objects: it says which ones the document is drawn with, and which pictures an app
+ *  shows — all that is wrong comes in one answer. */
 async function reviewed(ws: string, doc: unknown): Promise<Reviewed | Refusal> {
-  const { bad, missing: names } = check(doc);
+  const { bad, missing: names, pictures } = check(doc);
   const { objects, used } = newestObjects(ws, names);
-  if (bad.length) return refused('scenario_refused', told(bad), missingIn(used));
+  const here = picturesHere(pictures.map((p) => p.image));
+  const lost = pictures.filter((p) => !here.has(p.image)).map((p) => pictureMissing(p.at, p.image));
+  if (bad.length || lost.length) return refused('scenario_refused', [...told(bad), ...lost.slice(0, MOST.answers)], missingIn(used));
   const d = doc as ScenarioDoc;
   const review = await reviewInTurns(d, objects);
   return review.ok ? { ok: true, doc: d, review, objects, used } : refused('scenario_refused', told(review.bad), missingIn(used));
@@ -421,19 +425,10 @@ export interface ObjectPut {
 /** A drawing of cells: the picture is in the hub's image store, is a PNG and holds every cell — the engine knows only its number */
 function sheetProblems(objects: LookObject[]): string[] {
   const sheets = objects.filter((o) => o.how === 'sheet');
-  const images = new Map(
-    sheets.length
-      ? db
-          .select({ id: reportImages.id, mime: reportImages.mime, width: reportImages.width, height: reportImages.height })
-          .from(reportImages)
-          .where(inArray(reportImages.id, [...new Set(sheets.map((o) => o.image))]))
-          .all()
-          .map((r) => [r.id, r])
-      : [],
-  );
+  const images = picturesHere(sheets.map((o) => o.image));
   return sheets.flatMap((o) => {
     const img = images.get(o.image);
-    if (!img) return [tr`${o.name}.image: 허브에 없는 이미지 "${o.image}" — 먼저 POST /images 로 올리고 받은 image_id 를 적는다`];
+    if (!img) return [pictureMissing(`${o.name}.image`, o.image)];
     if (img.mime !== 'image/png') return [tr`${o.name}.image: PNG 여야 한다 — 이 이미지는 ${img.mime}`];
     const [w, h] = o.cell;
     return Object.entries(o.poses).flatMap(([pose, frames]) =>

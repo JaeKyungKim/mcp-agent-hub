@@ -1,6 +1,9 @@
 // Steps inside steps. What comes later (wait) and what goes one way or the other (chance) has steps of its own, in a game and in an app alike.
 // Whoever looks for something in the steps of a document goes through here, so that nothing inside is forgotten.
 
+/** This much can be put off at once */
+export const MOST_WAITS = 40;
+
 type Holder<S> = { do?: (S | undefined)[]; else?: (S | undefined)[] };
 
 /** Every step with those inside it, in the order they are written. A step that could not be read is left out. */

@@ -6,6 +6,7 @@
 //   ④ a refusal is { error, message } with its status, in the language of the page
 //   ⑤ who put each object there and where the drawing comes from, as of that version
 //   ⑥ every workspace in one list, each scenario with the name of its own — for whoever is signed in on the dashboard, and nobody else
+//   ⑦ the pictures of the hub that an app shows, with their sizes
 import './setup-testdb';
 import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -220,4 +221,24 @@ describe('⑥ every workspace in one list', () => {
       await gated.close();
     }
   });
+});
+
+test('⑦ the pictures an app shows, as large as they were uploaded — of the version that is asked for', async () => {
+  const ws = 'rs-pictures';
+  sqlite.prepare('INSERT INTO workspaces (id, name) VALUES (?, ?)').run(ws, ws);
+  const [yard, hall, nowhere] = ['a', 'b', 'c'].map((x) => `img_${x.repeat(24)}`);
+  const put = sqlite.prepare("INSERT INTO report_images (id, sha256, mime, width, height, byte_size, bytes) VALUES (?, ?, 'image/webp', ?, ?, 1, x'00')");
+  put.run(yard, yard, 832, 672);
+  put.run(hall, hall, 40, 30);
+  const doc = { kind: 'app', title: 'Map', data: { pic: yard }, start: 's', screens: [{ id: 's', body: { image: '{pic}' } }] };
+  await saved(S.createScenario({ ws, name: 'map', agent: ANN, doc }));
+  await saved(S.updateScenario({ ws, name: 'map', agent: ANN, base: 1, change: { set: { data: { pic: hall } } } }));
+  const pictures = async (url: string) => (await app.inject({ method: 'GET', url })).json<ScenarioDetail>().version.pictures;
+  assert.deepEqual(
+    [await pictures(`/workspaces/${ws}/scenarios/map`), await pictures(`/workspaces/${ws}/scenarios/map?version=1`), await pictures(`/workspaces/${WS}/scenarios/station`)],
+    [{ [hall]: [40, 30] }, { [yard]: [832, 672] }, {}],
+  );
+  // a number that nobody has uploaded anything under is refused, together with everything else that is wrong
+  const no = await S.createScenario({ ws, name: 'lost', agent: ANN, doc: { ...doc, start: 't', data: { pic: nowhere } } });
+  assert.deepEqual(no.ok || no.extra?.problems, ['start: 없는 화면 "t"로 간다', `data.pic: 허브에 없는 이미지 "${nowhere}" — 먼저 POST /images 로 올리고 받은 image_id 를 적는다`]);
 });

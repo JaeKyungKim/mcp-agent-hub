@@ -9,9 +9,10 @@ import { MOST_ROWS } from './app';
 import { cellsFrom, idOf, MOST_HELD, SIDE_DIR } from './game';
 import { partsIn, placesOf, startOf } from './map';
 import { eachStep, everyStep } from './steps';
-import { slotName, SLOT } from './values';
+import { contrast, LEAST_CONTRAST, toneOn } from './tones';
+import { isSpot, PRODUCT, slotName, SLOT } from './values';
 import { DEVICES, HUB_TABS, ICONS, TONES } from './types';
-import type { Act, AppDoc, Cell, Cond, Effect, GameDoc, Part, Row, ScenarioDoc, Scene, Screen, Side, Thing } from './types';
+import type { Act, AppDoc, Cell, Cond, Effect, GameDoc, Part, Row, ScenarioDoc, Scene, Screen, Side, Thing, Tone } from './types';
 import type { Note } from './words';
 
 export interface Problem {
@@ -296,12 +297,15 @@ const EFFECTS: Verbs = {
 };
 const effects: Check = list(verbs(EFFECTS), 60);
 const billions = num(-1e9, 1e9);
+const factors: Check = (v, at, r) => (typeof v === 'string' && v.length <= 300 && PRODUCT.test(v) ? v : r.drop(at, ['notProduct', quote(v)], v));
 const ACTS: Verbs = {
   go: { check: name },
   set: { check: record(name, value) },
-  add: { check: record(name, (v, at, r) => (isObject(v) ? row : billions)(v, at, r)) },
+  add: { check: record(name, (v, at, r) => (isObject(v) ? row : typeof v === 'string' ? factors : billions)(v, at, r)) },
   toast: { check: text(200) },
+  ...later(() => acts),
 };
+const acts: Check = list(verbs(ACTS), 40);
 
 const CAST = {
   look: need(name),
@@ -376,6 +380,11 @@ const GAME = {
 /** What a part can be — exactly one of these */
 const KINDS = ['text', 'button', 'tag', 'icon', 'image', 'meter', 'input', 'row', 'col', 'each'] as const;
 const points = num(0, 400);
+/** Where a pin stands: two hundredths of the picture, each a number or the value of a "{name}" */
+const spot: Check = (v, at, r) => {
+  const one = (x: unknown): boolean => (typeof x === 'number' ? x >= 0 && x <= 100 : typeof x === 'string' && slotName(x) !== null);
+  return Array.isArray(v) && v.length === 2 && v.every(one) ? v : r.drop(at, ['notSpot'], v);
+};
 const PART: Record<string, Field> = {
   text: may(text(2000)),
   button: may(text(100)),
@@ -392,13 +401,18 @@ const PART: Record<string, Field> = {
   show: may((v, at, r) => part(v, at, r)),
   gap: may(num(0, 400)),
   value: may(text(100)),
+  number: may(flag),
   alt: may(text(300)),
+  pins: may(list((v, at, r) => part(v, at, r))),
+  at: may(spot),
+  glide: may(num(0.1, 60)),
   look: may(oneOf(['main', 'plain', 'ghost', 'warn'])),
   id: may(name),
-  tap: may(list(verbs(ACTS), 40)),
+  tap: may(acts),
   if: may(cond),
   unless: may(cond),
   dim: may(cond),
+  picked: may(cond),
   w: may(num(1, 2000)),
   h: may(num(1, 2000)),
   grow: may(num(0, 20)),
@@ -448,7 +462,7 @@ const APP = {
 /** Every word a document can use — the guides have to explain them all (test/scenario-guide.test.ts) */
 export const VOCABULARY = {
   game: [GAME, CAST, DOOR, RULE, SCENE, THING, USE, EFFECTS, ...Object.values(EFFECTS).map((e) => e.with ?? {})].flatMap((x) => Object.keys(x)),
-  app: [APP, SCREEN, PART, ACTS].flatMap((x) => Object.keys(x)),
+  app: [APP, SCREEN, PART, ACTS, ...Object.values(ACTS).map((e) => e.with ?? {})].flatMap((x) => Object.keys(x)),
 };
 
 /** Scenes or screens: at least one, called by their id in the answers */
@@ -560,6 +574,16 @@ const own = (o: object | undefined, k: string): boolean => o !== undefined && Ob
 /** It was written, but nobody can read it */
 const unread = <T extends object>(o: T, k: keyof T): boolean => k in o && o[k] === undefined;
 
+/** Every one of these steps can be read, and every one inside them: nothing else can come of them than what is there */
+const stepsKnown = <S extends Effect | Act>(all: (Rough<S> | undefined)[] | undefined, at: string, r: Report): boolean =>
+  all !== undefined &&
+  all.every((e, i) => {
+    const here = `${at}[${i}]`;
+    if (!e) return !r.isBlank(here);
+    const { do: steps, else: others } = e as { do?: (Rough<S> | undefined)[]; else?: (Rough<S> | undefined)[] };
+    if (!('do' in e)) return !('wait' in e || 'chance' in e); // what it should do has been left out
+    return stepsKnown(steps, `${here}.do`, r) && (!('else' in e) || stepsKnown(others, `${here}.else`, r));
+  });
 const effectsOf = (s: Rough<Scene>): Rough<Effect>[] => (s.rules ?? []).flatMap((x) => everyStep(x?.do));
 const usesOf = (doc: Rough<GameDoc>): Rough<Effect>[] => (doc.use ?? []).flatMap((x) => everyStep(x?.do));
 /** The names of the objects a document is drawn with, each once: the letters of the maps, the cast with what it throws and swings, and what a
@@ -605,15 +629,8 @@ function checkGame(doc: Rough<GameDoc>, r: Report): void {
   // at least which names it is about; anything else may have been called anything.
   const scenesKnown = doc.scenes !== undefined && doc.scenes.every((s) => s?.id !== undefined) && room.size === rooms.length;
   const noScene = (id: string) => scenesKnown && !room.has(id) && !r.mentions(id);
-  const doneKnown = (all: (Rough<Effect> | undefined)[] | undefined, at: string): boolean =>
-    all !== undefined &&
-    all.every((e, i) => {
-      const here = `${at}[${i}]`;
-      if (!e) return !r.isBlank(here);
-      return (!('do' in e) || doneKnown(e.do, `${here}.do`)) && (!('else' in e) || doneKnown(e.else, `${here}.else`));
-    });
-  const rulesKnown = ({ s, here }: Room) => !unread(s, 'rules') && (s.rules ?? []).every((x, i) => x !== undefined && doneKnown(x.do, `${here}.rules[${i}].do`));
-  const useKnown = !unread(doc, 'use') && (doc.use ?? []).every((x, i) => x !== undefined && doneKnown(x.do, `use[${i}].do`));
+  const rulesKnown = ({ s, here }: Room) => !unread(s, 'rules') && (s.rules ?? []).every((x, i) => x !== undefined && stepsKnown(x.do, `${here}.rules[${i}].do`, r));
+  const useKnown = !unread(doc, 'use') && (doc.use ?? []).every((x, i) => x !== undefined && stepsKnown(x.do, `use[${i}].do`, r));
 
   const carried = new Set([...Object.keys(doc.has ?? {}), ...[...rooms.flatMap(({ s }) => effectsOf(s)), ...usesOf(doc)].flatMap((e) => ('give' in e ? [e.give] : []))]);
   const giftsKnown = !unread(doc, 'has') && !carried.has(undefined) && doc.scenes !== undefined && rooms.length === doc.scenes.length && rooms.every(rulesKnown) && useKnown;
@@ -734,8 +751,7 @@ function checkGame(doc: Rough<GameDoc>, r: Report): void {
 
   /** Looks at the steps of a rule or a use, with all that stand inside them: what is the same for every one, and `more` */
   function steps(all: (Rough<Effect> | undefined)[] | undefined, at: string, more: (e: Rough<Effect>, at: string) => void): void {
-    const inside = everyStep(all).length - (all ?? []).filter(isThere).length;
-    if (inside > MOST.inside) r.no(at, ['tooManyInside', MOST.inside, inside]);
+    countInside(all, at, r);
     eachStep(all, at, (e, here) => {
       if ('say' in e && e.by !== undefined) inCast(e.by, here);
       if ('take' in e && e.take !== undefined) carries([e.take], here);
@@ -767,6 +783,11 @@ function checkGame(doc: Rough<GameDoc>, r: Report): void {
   }
 }
 
+function countInside(all: (object | undefined)[] | undefined, at: string, r: Report): void {
+  const n = everyStep(all).length - (all ?? []).filter(isThere).length;
+  if (n > MOST.inside) r.no(at, ['tooManyInside', MOST.inside, n]);
+}
+
 function sameIds(all: string[], at: string, r: Report): void {
   const seen = new Set<string>();
   for (const id of all) {
@@ -788,17 +809,20 @@ function fromScene(doc: GameDoc): (id: string) => string[] {
 function fromScreen(doc: AppDoc): (id: string) => string[] {
   // a menu of the hub's frame opens the first screen of its tab
   const byMenu = doc.device === 'hub' ? doc.screens.filter((s, i, all) => s.tab && all.findIndex((x) => x.tab === s.tab) === i).map((s) => s.id) : [];
-  const goes = (s: Screen | undefined): string[] => (s ? rootsOf(s).flatMap(([p]) => partsIn(p).flatMap((k) => (k.tap ?? []).flatMap((a) => ('go' in a ? [a.go] : [])))) : []);
+  const goes = (s: Screen | undefined): string[] => (s ? rootsOf(s).flatMap(([p]) => partsIn(p).flatMap((k) => everyStep(k.tap).flatMap((a) => ('go' in a ? [a.go] : [])))) : []);
   return (id) => [...byMenu, ...goes(doc.screens.find((s) => s.id === id))];
 }
 
 // ─── the meaning: an app ─────────────────────────────────────────────
 
-/** How many values an act changes */
-function writesOf(a: Rough<Act>): number {
-  if ('set' in a) return Object.keys(a.set ?? {}).length;
-  if ('add' in a) return Object.values(a.add ?? {}).reduce<number>((n, x) => n + (typeof x === 'object' ? Object.keys(x).length : 1), 0);
-  return 0;
+/** How many values these steps change at most — of a chance only one of its two ways is taken */
+function writesOf(all: (Rough<Act> | undefined)[] | undefined): number {
+  const one = (a: Rough<Act>): number => {
+    if ('set' in a) return Object.keys(a.set ?? {}).length;
+    if ('add' in a) return Object.values(a.add ?? {}).reduce<number>((n, x) => n + (typeof x === 'object' ? Object.keys(x).length : 1), 0);
+    return Math.max('do' in a ? writesOf(a.do) : 0, 'else' in a ? writesOf(a.else) : 0);
+  };
+  return (all ?? []).reduce((n, a) => n + (a ? one(a) : 0), 0);
 }
 
 const rootsOf = <S extends Screen | Rough<Screen>>(s: S): [NonNullable<S['body']>, string][] => {
@@ -808,7 +832,7 @@ const rootsOf = <S extends Screen | Rough<Screen>>(s: S): [NonNullable<S['body']
 /** A part and everything inside it that can be read, with their places */
 function eachPart(p: Rough<Part>, at: string, look: (p: Rough<Part>, at: string) => void): void {
   look(p, at);
-  for (const box of ['row', 'col'] as const) p[box]?.forEach((k, i) => k && eachPart(k, `${at}.${box}[${i}]`, look));
+  for (const box of ['row', 'col', 'pins'] as const) p[box]?.forEach((k, i) => k && eachPart(k, `${at}.${box}[${i}]`, look));
   if (p.show) eachPart(p.show, `${at}.show`, look);
 }
 function roughIn(p: Rough<Part>): Rough<Part>[] {
@@ -816,6 +840,47 @@ function roughIn(p: Rough<Part>): Rough<Part>[] {
   eachPart(p, '', (k) => all.push(k));
   return all;
 }
+
+/** The number of a picture in the hub's image store. Any other name is a picture still to come: a box that says the name. */
+export const isPicture = (image: string): boolean => /^img_[0-9a-f]{24}$/.test(image);
+export interface Pictured {
+  /** where it is written */
+  at: string;
+  image: string;
+}
+/** What the images of an app can be: what is written there, or — for a "{name}" — every text that value starts with or is given, each with its
+ *  place. What is put together from several values, or typed by a person, nobody can tell. */
+function imagesOf(doc: Rough<AppDoc>): Pictured[] {
+  const all: Pictured[] = [];
+  const names = new Set<string>();
+  const found = (image: unknown, at: string) => {
+    if (typeof image === 'string' && !image.includes('{')) all.push({ at, image });
+  };
+  const parts = (look: (p: Rough<Part>, at: string) => void) =>
+    doc.screens?.forEach((s, i) => s && rootsOf(s).forEach(([root, where]) => eachPart(root, `${s.id === undefined ? `screens[${i}]` : `screens.${s.id}`}.${where}`, look)));
+  parts((p, at) => {
+    const value = slotName(p.image);
+    if (value) names.add(value);
+    else found(p.image, `${at}.image`);
+  });
+  if (!names.size) return all;
+  const rows = (x: Rough<Row> | undefined, at: string) => {
+    for (const [k, v] of Object.entries(x ?? {})) if (names.has(k)) found(v, `${at}.${k}`);
+  };
+  for (const [k, v] of Object.entries(doc.data ?? {}))
+    if (Array.isArray(v)) v.forEach((x, i) => rows(x, `data.${k}[${i}]`));
+    else if (names.has(k)) found(v, `data.${k}`);
+  parts((p, at) =>
+    eachStep(p.tap, `${at}.tap`, (a, here) => {
+      if ('set' in a) rows(a.set, `${here}.set`);
+      if ('add' in a) for (const [k, x] of Object.entries(a.add ?? {})) if (typeof x === 'object') rows(x, `${here}.add.${k}`);
+    }),
+  );
+  return all;
+}
+
+/** The pictures of the hub that an app can show, each with the place where its number is written */
+export const picturesIn = (doc: AppDoc): Pictured[] => imagesOf(doc).filter((x) => isPicture(x.image));
 
 function checkApp(doc: Rough<AppDoc>, r: Report): void {
   const data = doc.data ?? {};
@@ -850,16 +915,19 @@ function checkApp(doc: Rough<AppDoc>, r: Report): void {
   const vague = new Set<string>();
   for (const [k, v] of Object.entries(data))
     if (Array.isArray(v)) for (const x of v) if (x) learn(k, x); else vague.add(k);
+  /** Every key of it is understood and it draws something: only then can one say that something is missing beside them */
+  const isWhole = (p: Rough<Part>) => !r.isOdd(p) && [...KINDS, 'gap' as const].some((k) => k in p);
   /** no tap anywhere that cannot be read — it may have added items */
   let tapsKnown = screens.length === doc.screens?.length;
   for (const { s, here } of screens) {
     if (s.body === undefined || unread(s, 'foot') || unread(s, 'over') || s.over?.some((o) => !o)) tapsKnown = false;
     for (const [root, where] of rootsOf(s))
       eachPart(root, `${here}.${where}`, (p, at) => {
-        if (unread(p, 'tap') || unread(p, 'show') || unread(p, 'row') || unread(p, 'col') || (p.row ?? p.col)?.some((k) => !k)) tapsKnown = false;
-        p.tap?.forEach((a, i) => {
-          if (a ? 'add' in a && !a.add : r.isBlank(`${at}.tap[${i}]`)) tapsKnown = false;
-          for (const [k, x] of Object.entries(a && 'add' in a ? (a.add ?? {}) : {}))
+        if (!isWhole(p) || unread(p, 'show') || (['row', 'col', 'pins'] as const).some((k) => unread(p, k) || p[k]?.some((x) => !x))) tapsKnown = false;
+        if ('tap' in p && !stepsKnown(p.tap, `${at}.tap`, r)) tapsKnown = false;
+        eachStep(p.tap, '', (a) => {
+          if ('add' in a && !a.add) tapsKnown = false;
+          for (const [k, x] of Object.entries('add' in a ? (a.add ?? {}) : {}))
             if (x === undefined) vague.add(k);
             else if (typeof x === 'object') {
               learn(k, x);
@@ -869,8 +937,6 @@ function checkApp(doc: Rough<AppDoc>, r: Report): void {
       });
   }
 
-  /** Every key of it is understood and it draws something: only then can one say that something is missing beside them */
-  const isWhole = (p: Rough<Part>) => !r.isOdd(p) && [...KINDS, 'gap' as const].some((k) => k in p);
   for (const { s, here } of screens) {
     const repeated = new Set<string>();
     const single = new Set<string>();
@@ -884,8 +950,9 @@ function checkApp(doc: Rough<AppDoc>, r: Report): void {
     for (const id of single) if (repeated.has(id.replace(/-\d+$/, '')) && /-\d+$/.test(id)) r.no(here, ['idOfItem', id]);
     if (drawn > MOST.drawn) r.no(here, ['tooMuchDrawn', MOST.drawn, drawn]);
 
-    /** `list` = the list this part is repeated for, `before` = the part in front of it — for the first of a row or col, what stands in front of that */
-    function walk(p: Rough<Part>, at: string, list: string | undefined, before: Rough<Part> | undefined): void {
+    /** `list` = the list this part is repeated for, `before` = the part in front of it — for the first of a row or col, what stands in front of
+     *  that · `pinned` = it is a pin on a picture, or stands in one */
+    function walk(p: Rough<Part>, at: string, list: string | undefined, before: Rough<Part> | undefined, pinned?: 'pin' | 'inside'): void {
       const mine = (k: string) => list !== undefined && (fields.get(list)?.has(k) ?? false);
       const times = list === undefined ? 1 : (longest.get(list) ?? 0);
       const whole = isWhole(p);
@@ -894,48 +961,66 @@ function checkApp(doc: Rough<AppDoc>, r: Report): void {
         if (!mine(k) && (list === undefined || (tapsKnown && !vague.has(list)))) noValue(k, place);
       };
       drawn += times;
-      const slots = (t: string | undefined, place = at) => {
-        for (const m of (t ?? '').matchAll(SLOT)) known(m[1], place);
+      const slots = (t: string | undefined, place = at, pressed = false) => {
+        for (const [all, k] of (t ?? '').matchAll(SLOT))
+          if (!isSpot(k)) known(k, place);
+          else if (!pressed && whole) r.no(place, ['onlyOnImage', all]);
       };
       for (const t of [p.text, p.button, p.tag, p.image, p.input]) slots(t);
-      for (const k of [p.if, p.unless, p.dim].flatMap(condNames)) known(k);
+      for (const k of [p.if, p.unless, p.dim, p.picked].flatMap(condNames)) known(k);
+      for (const v of p.at ?? []) if (typeof v === 'string') slots(v);
       for (const m of p.meter ?? []) if (m?.[0] !== undefined) known(m[0], `${at}.meter`);
       if (p.id !== undefined) (list === undefined ? single : repeated).add(p.id);
       if ('tap' in p && !('id' in p) && whole) r.no(at, ['tapNeedsId']);
       if ('dim' in p && !roughIn(p).some((k) => 'tap' in k || 'input' in k || r.isOdd(k))) r.no(at, ['dimNeedsTap']);
+      if ('picked' in p && !('tap' in p) && whole) r.no(at, ['pickedNeedsTap']);
       if ('input' in p) checkInput(p, at, known, before);
-      else if ('value' in p && whole) r.no(at, ['valueNeedsInput']);
-      const writes = (p.tap ?? []).reduce((n, a) => n + (a ? writesOf(a) : 0), 0);
+      else if (whole) {
+        if ('value' in p) r.no(at, ['valueNeedsInput']);
+        if ('number' in p) r.no(at, ['numberNeedsInput']);
+      }
+      const isPin = pinned === 'pin' && !('each' in p);
+      for (const k of ['at', 'glide'] as const) if (k in p && !isPin) r.no(at, ['onlyPins', k]);
+      if (isPin && !('at' in p) && whole) r.no(at, ['pinNeedsAt']);
+      if ('pins' in p && whole)
+        if (!('image' in p)) r.no(at, ['pinsNeedImage']);
+        else if (pinned) r.no(at, ['pinsInPin']);
+      countInside(p.tap, `${at}.tap`, r);
+      const writes = writesOf(p.tap);
       if (writes > MOST.writes) r.no(`${at}.tap`, ['tooManyWrites', MOST.writes, writes]);
-      for (const [a, place] of placed(p.tap, `${at}.tap`)) {
+      eachStep(p.tap, `${at}.tap`, (a, place) => {
+        const words = (t: string | undefined) => slots(t, place, 'image' in p);
         if ('go' in a && a.go !== undefined && noScreen(a.go)) r.no(place, ['noScreen', a.go]);
-        if ('toast' in a) slots(a.toast, place);
+        if ('toast' in a) words(a.toast);
+        if ('wait' in a) for (const k of [...condNames(a.if), ...condNames(a.unless)]) known(k, place);
         if ('set' in a)
           for (const [k, v] of Object.entries(a.set ?? {})) {
             known(k, place);
             if (isList(k)) r.no(place, ['setList', k]);
-            if (typeof v === 'string') slots(v, place);
+            if (typeof v === 'string') words(v);
           }
         if ('add' in a)
           for (const [k, v] of Object.entries(a.add ?? {})) {
             known(k, place);
+            if (typeof v === 'string') words(v);
             if (v === undefined || unclear(k)) continue;
             if (typeof v === 'object') {
               if (!isList(k)) r.no(place, ['addNeedsList', k]);
-              for (const y of Object.values(v)) if (typeof y === 'string') slots(y, place);
+              for (const y of Object.values(v)) if (typeof y === 'string') words(y);
             } else if (isList(k)) r.no(place, ['addNeedsItem', k]);
             else if (has(k) && !mine(k) && typeof data[k] !== 'number') r.no(place, ['addNeedsNumber', k]);
           }
-      }
+      });
       if (p.each !== undefined) {
         if (list !== undefined) r.no(at, ['eachInEach']);
         // without the list none of its values would be known: one mistake, one answer
         if (!isList(p.each)) {
           if (!unclear(p.each)) r.no(at, ['noList', p.each]);
         } else if (!('show' in p) && whole) r.no(at, ['eachNeedsShow']);
-        else if (p.show) walk(p.show, `${at}.show`, p.each, undefined);
+        else if (p.show) walk(p.show, `${at}.show`, p.each, undefined, pinned);
       } else if ('show' in p && !('each' in p) && whole) r.no(at, ['showNeedsEach']);
-      for (const box of ['row', 'col'] as const) p[box]?.forEach((k, i, all) => k && walk(k, `${at}.${box}[${i}]`, list, i ? all[i - 1] : before));
+      for (const box of ['row', 'col', 'pins'] as const)
+        p[box]?.forEach((k, i, all) => k && walk(k, `${at}.${box}[${i}]`, list, i ? all[i - 1] : before, box === 'pins' ? 'pin' : pinned && 'inside'));
     }
   }
 
@@ -966,6 +1051,8 @@ export interface Checked {
   warn: Problem[];
   /** the names of objects that were not sent along, in the order the document uses them — of a document that is refused, those that can be read */
   missing: string[];
+  /** the pictures of the hub's image store that an app shows, by their numbers: whether they are there the engine cannot know */
+  pictures: Pictured[];
 }
 
 /** Looks at a document and the objects that belong to it — whatever they are: nothing about them is taken for granted */
@@ -974,6 +1061,7 @@ export function check(doc: unknown, objects: unknown = []): Checked {
   const looks = checkObjects(objects, r);
   r.forget();
   let missing: string[] = [];
+  let images: Pictured[] = [];
   if (!isObject(doc)) r.no('scenario', ['notObject']);
   else if (doc.kind !== 'game' && doc.kind !== 'app') r.no('kind', ['badKind']);
   else {
@@ -984,17 +1072,45 @@ export function check(doc: unknown, objects: unknown = []): Checked {
       if (d.kind === 'app') checkApp(d, r);
       else checkGame(d as Rough<GameDoc>, r);
       missing = looksOf(d).filter((l) => !looks.has(l));
-      if (!r.bad.length) remarks(doc as unknown as ScenarioDoc, missing, r);
+      if (d.kind === 'app') images = imagesOf(d);
+      if (!r.bad.length) remarks(doc as unknown as ScenarioDoc, missing, images, r);
     }
   }
-  return { ...answer(r, 'scenario'), missing };
+  return { ...answer(r, 'scenario'), missing, pictures: images.filter((x) => isPicture(x.image)) };
 }
 
 /** What is worth knowing about a document that is right */
-function remarks(doc: ScenarioDoc, missing: string[], r: Report): void {
+function remarks(doc: ScenarioDoc, missing: string[], images: Pictured[], r: Report): void {
   if (missing.length) r.note('objects', ['notUploaded', missing.join(' · ')]);
+  const boxes = [...new Set(images.flatMap((x) => (x.image && !isPicture(x.image) ? [x.image] : [])))];
+  if (boxes.length) r.note('image', ['onlyNamed', someOf(boxes, 10)]);
+  if (doc.kind === 'app') hardToRead(doc, r);
   unreached(doc, doc.kind === 'game' ? fromScene(doc) : fromScreen(doc), r);
   if (!doc.demo?.length) r.note('demo', ['noDemo']);
+}
+
+/** The first of them, and how many more there are */
+const someOf = (all: string[], most: number): string => all.slice(0, most).map((s) => (s.length > 40 ? `${s.slice(0, 39)}~` : s)).join(' · ') + (all.length > most ? ` · +${all.length - most}` : '');
+
+/** Words and icons that sink into what lies under them: the nearest `fill`, else the ground of the app. What is under a pin is a picture, and nobody
+ *  knows how light that is — until the pin has a ground of its own. */
+function hardToRead(doc: AppDoc, r: Report): void {
+  for (const s of doc.screens) {
+    const sunk = new Map<string, { tone: Tone; ground: Tone; words: string[] }>();
+    const look = (p: Part, under: Tone | null): void => {
+      const ground = p.fill ?? under;
+      const [words, tone] = [p.text ?? p.icon, p.tone ?? 'primary'];
+      if (words !== undefined && ground && contrast(tone, ground) < LEAST_CONTRAST) {
+        const all = sunk.get(`${tone} ${ground}`) ?? { tone, ground, words: [] };
+        if (!all.words.includes(words)) all.words.push(words);
+        sunk.set(`${tone} ${ground}`, all);
+      }
+      for (const k of [...(p.row ?? p.col ?? []), ...(p.show ? [p.show] : [])]) look(k, ground);
+      for (const k of p.pins ?? []) look(k, null);
+    };
+    for (const [root] of rootsOf(s)) look(root, 'base');
+    for (const { tone, ground, words } of sunk.values()) r.note(s.id, ['hardToRead', someOf(words, 3), tone, ground, toneOn(ground)]);
+  }
 }
 
 /** The objects by themselves, before any document uses them */

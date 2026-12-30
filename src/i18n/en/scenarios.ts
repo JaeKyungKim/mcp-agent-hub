@@ -43,8 +43,6 @@ export const scenarios: Msgs = {
     "Nothing is different from version {0}, so no new version was made.",
   "archived 는 true 나 false 입니다.":
     "archived is true or false.",
-  "{0}.image: 허브에 없는 이미지 \"{1}\" — 먼저 POST /images 로 올리고 받은 image_id 를 적는다":
-    "{0}.image: the hub has no image \"{1}\" — upload it with POST /images first and write the image_id it answers",
   "{0}.image: PNG 여야 한다 — 이 이미지는 {1}":
     "{0}.image: has to be a PNG — this image is {1}",
   "{0}.{1}[{2}]: 칸 [{3}, {4}] 이 그림 밖이다 — 그림은 {5}×{6}점":
@@ -72,9 +70,14 @@ export const scenarios: Msgs = {
     "Captured by a person on the dashboard — scenario {0} · version {1} · scene {2}. The scene and the state at that moment = get_scenario(capture=\"{3}\")",
   "워크스페이스 {0} 에 캡처 \"{1}\" 가 없습니다 — 사람이 지웠거나, 캡처가 아닌 파일입니다(파일은 request_file_download).":
     "Workspace {0} has no capture \"{1}\" — a person has deleted it, or it is a file but not a capture (request_file_download opens a file).",
+  // src/scenarios/pictures.ts
+  "{0}: 허브에 없는 이미지 \"{1}\" — 먼저 POST /images 로 올리고 받은 image_id 를 적는다":
+    "{0}: the hub has no image \"{1}\" — upload it with POST /images first and write the image_id it answers",
   // src/scenarios/outline.ts · shown.ts
-  "[글 → id] 누를 수 있다 · <안내 글 = 적힌 글 → id> 적을 수 있다 · ~ 지금은 흐려서 쓸 수 없다 · (글) 꼬리표나 그림 · | 오른쪽 옆 칸":
-    "[words → id] can be pressed · <hint = typed text → id> can be typed into · ~ faint now, cannot be used · (words) a tag or a picture · | the column to the right",
+  "[글 → id] 누를 수 있다 · <안내 글 = 적힌 글 → id> 적을 수 있다 · ~ 지금은 흐려서 쓸 수 없다 · * 고른 것으로 보인다 · (글) 꼬리표나 그림 · @ 가로,세로 그림 위의 그 자리(0 ~ 100) · | 오른쪽 옆 칸":
+    "[words → id] can be pressed · <hint = typed text → id> can be typed into · ~ faint now, cannot be used · * shown as chosen · (words) a tag or a picture · @ across,down at this place on the picture (0 to 100) · | the column to the right",
+  "(빈 자리)":
+    "(an empty space)",
   "(알림: {0})":
     "(message: {0})",
   "(같은 것 {0}개 더)":
@@ -92,6 +95,8 @@ export const scenarios: Msgs = {
   "{0}(창 {1})":
     "{0} (window {1})",
   // src/tools/scenarios.ts
+  "{0}개 · 다음 것은 {1}초 뒤":
+    "{0} · the next one in {1} s",
   "캡처 {0} 는 이 시나리오가 아니라 \"{1}\" 의 것입니다.":
     "Capture {0} is not of this scenario but of \"{1}\".",
   "그때의 화면":
@@ -104,6 +109,8 @@ export const scenarios: Msgs = {
     "{0} cannot be read as JSON — {1}",
   "응답의 image_id 를 오브젝트의 image 에 적습니다 · PNG · 8MB 까지 · 토큰 파일이 없는 기기는 issue_script_token 이 만듭니다":
     "the image_id it answers goes in image of the object · PNG · up to 8 MB · on a device without the token file, issue_script_token creates it",
+  "그림을 보이려면 응답의 image_id 를 부품의 image 에 적습니다 · PNG · JPEG · WebP · 8MB 까지 · 토큰 파일이 없는 기기는 issue_script_token 이 만듭니다":
+    "to show a picture, write the image_id it answers in image of a part · PNG · JPEG · WebP · up to 8 MB · on a device without the token file, issue_script_token creates it",
   "scenario(전체)는 scenes · remove_scenes · set 과 함께 쓰지 않습니다.":
     "scenario (the whole document) is not used together with scenes · remove_scenes · set.",
   // src/util/secret-shapes.ts

@@ -82,6 +82,8 @@ export interface ScenarioDetail {
     origins: Record<string, { agent: string; source: string | null }>;
     /** the names nobody has drawn yet — shown as a box with the name in it */
     missing: string[];
+    /** the pictures an app shows, by their numbers in the hub's image store: points across and down, as they were uploaded */
+    pictures: Record<string, [width: number, height: number]>;
     demo: DemoResult | null;
   };
   /** newest first */

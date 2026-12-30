@@ -149,18 +149,20 @@ describe('⑤ every new word', () => {
     Array.isArray(v) ? v.flatMap(keysOf) : typeof v === 'object' && v !== null ? Object.entries(v).flatMap(([k, x]) => [k, ...(k === 'demo' ? (x as string[]).map((c) => `${c.split(' ')[0]}:`) : keysOf(x))]) : [];
   const NEW: Record<string, string[]> = {
     game: ['wait', 'show', 'if', 'unless', 'lose', 'chance', 'else', 'use', 'label', 'needs', 'every', 'strike', 'speed', 'wait:', 'miss:', 'use:'],
+    app: ['wait', 'if', 'unless', 'chance', 'else', 'picked', 'number', 'pins', 'at', 'glide', 'wait:', 'miss:'],
   };
-  /** secs, hearts, places seen */
-  const RESULTS: Record<string, [number, number | undefined, number]> = { 'night-meadow': [21.3, 4, 2] };
+  /** secs, hearts or taps, places seen · what is said about it: the lake is still a box with a name on it */
+  const RESULTS: Record<string, [number, number, number, string[]]> = { 'lake-boats': [20.3, 7, 2, ['onlyNamed']], 'night-meadow': [21.3, 4, 2, []] };
 
   for (const name of WORDS)
     test(name, () => {
       const { scenario: doc, objects } = words(name);
       const r = E.review(doc, objects);
-      assert.deepEqual([r.ok, r.bad, r.warn, r.missing], [true, [], [], []]);
+      assert.deepEqual([r.ok, r.bad, r.missing], [true, [], []]);
       assert.ok(r.demo?.ok, r.demo && !r.demo.ok ? E.tellStop(r.demo) : 'no demo');
-      assert.deepEqual([r.demo.secs, r.demo.hearts, r.demo.seen.length], RESULTS[name]);
+      assert.deepEqual([r.demo.secs, r.demo.hearts ?? r.demo.taps, r.demo.seen.length, r.warn.map((w) => w.note[0])], RESULTS[name]);
       const used = new Set(keysOf(doc));
       assert.deepEqual(NEW[doc.kind].filter((w) => !used.has(w)), []);
+      if (doc.kind === 'app') assert.match(JSON.stringify(doc), /"\{@x\}".*"-?\{\w+\}\*\{\w+\}/s, 'where it was pressed, and something that is multiplied');
     });
 });

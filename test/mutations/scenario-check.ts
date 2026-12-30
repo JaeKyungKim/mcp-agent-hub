@@ -88,7 +88,7 @@ export default {
     {
       id: 'SC12',
       name: 'the demo of an app has no end',
-      edits: [{ file: H, from: "      if (at * APP_SECS >= MOST_SECS) return stop(['demoTooLong', MOST_SECS]);\n", to: '' }],
+      edits: [{ file: H, from: "      if (rests * APP_SECS + waited >= MOST_SECS) return stop(['demoTooLong', MOST_SECS]);\n", to: '' }],
       expect: [/three minutes of demo/],
     },
     {
@@ -211,7 +211,7 @@ export default {
     {
       id: 'SC35',
       name: 'a name that begins with a digit is no value inside a text, and nobody says so',
-      edits: [{ file: 'src/scenarios/engine/values.ts', from: '/\\{([\\p{L}\\p{N}_]', to: '/\\{([\\p{L}_]' }],
+      edits: [{ file: 'src/scenarios/engine/values.ts', from: 'export const SLOT = /\\{(@[xy]|[\\p{L}\\p{N}_]', to: 'export const SLOT = /\\{(@[xy]|[\\p{L}_]' }],
       expect: [TABLE],
     },
     {
@@ -295,7 +295,7 @@ export default {
     {
       id: 'SC49',
       name: 'any number of steps fits inside a wait',
-      edits: [{ file: C, from: "    if (inside > MOST.inside) r.no(at, ['tooManyInside', MOST.inside, inside]);\n", to: '' }],
+      edits: [{ file: C, from: "  if (n > MOST.inside) r.no(at, ['tooManyInside', MOST.inside, n]);\n", to: '  if (n < 0) r.no(at, [\'emptyList\']);\n' }],
       expect: [/each answer says where and why/],
     },
     {
@@ -303,6 +303,49 @@ export default {
       name: 'the condition of a wait may be as long as a book — it is read whenever something changes',
       edits: [{ file: C, from: "  if (n > MOST.asked) r.no(at, ['listTooLong', MOST.asked, n]);\n", to: '' }],
       expect: [/each answer says where and why/],
+    },
+    {
+      id: 'SC51',
+      name: 'any text may be added — it counts as nothing, and nobody says so',
+      edits: [{ file: C, from: "typeof v === 'string' && v.length <= 300 && PRODUCT.test(v) ? v :", to: "typeof v === 'string' && (v.length <= 300 || PRODUCT.test(v)) ? v :" }],
+      expect: [/each answer says where and why/],
+    },
+    {
+      id: 'SC52',
+      name: 'any part may ask where the picture was pressed',
+      edits: [{ file: C, from: "else if (!pressed && whole) r.no(place, ['onlyOnImage', all]);", to: 'else if (!pressed && whole) r.leave(place, all);' }],
+      expect: [/each answer says where and why/],
+    },
+    {
+      id: 'SC53',
+      name: 'a pin without a place is taken',
+      edits: [{ file: C, from: "      if (isPin && !('at' in p) && whole) r.no(at, ['pinNeedsAt']);\n", to: '' }],
+      expect: [/each answer says where and why/],
+    },
+    {
+      id: 'SC54',
+      name: 'words are held against the ground around them, not against their own',
+      edits: [{ file: C, from: '      const ground = p.fill ?? under;\n', to: '      const ground = under;\n' }],
+      expect: [/words and icons are held against the nearest ground/],
+    },
+    {
+      id: 'SC55',
+      name: 'a pin is judged as if there were no picture under it',
+      edits: [{ file: C, from: '      for (const k of p.pins ?? []) look(k, null);\n', to: '      for (const k of p.pins ?? []) look(k, ground);\n' }],
+      expect: [/on a picture nobody can say/],
+    },
+    {
+      id: 'SC56',
+      name: 'the pictures that a value holds are not looked for',
+      edits: [{ file: C, from: '  if (!names.size) return all;\n', to: '  if (names.size >= 0) return all;\n' }],
+      expect: [/the pictures of the hub that it shows/],
+    },
+    {
+      id: 'SC57',
+      name: 'the table of colours has a value the dashboard does not have',
+      edits: [{ file: 'src/scenarios/engine/tones.ts', from: "  notice: ['#382420', 0.0221],", to: "  notice: ['#382420', 0.3221]," }],
+      expect: [/^notice$/],
+      tests: ['test/scenario-tones.test.ts'],
     },
     {
       id: 'SC26',

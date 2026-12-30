@@ -152,22 +152,59 @@ Write the screens of an app that can be clicked through as JSON. No code. There 
   "demo": [ "tap plus", "tap plus", "type memo Two bags, please", "tap ask", "tap yes", "tap back", "tap order-2" ]
 }
 
-- A part is exactly one of these: text · button (look: main · plain · ghost) · tag (look: warn) · icon (a name = the menus · search · close · check) · input (its hint · id · value is "{name of a value}") · meter ([["name of a value", "colour"], ...]) · image (a name, alt) · gap (empty space) · row ([...]) · col ([...]) · each (the name of a list · show).
+- A part is exactly one of these: text · button (look: main · plain · ghost) · tag (look: warn) · icon (a name = the menus · search · close · check) · input (its hint · id · value is "{name of a value}") · meter ([["name of a value", "colour"], ...]) · image (the number of an uploaded picture · alt) · gap (empty space) · row ([...]) · col ([...]) · each (the name of a list · show).
 - Any part can have: id · tap · if · unless · w · h · grow (takes the space that is left) · pad (a number or [above and below, left and right]) · gap (between the parts) · fill · line (true or a colour) · round · align ("middle" · "fill") · stretch (true = as high as it can be).
-- text: size s · m · l · xl · bold · tone · nowrap (stays on one line). Names of colours (fill · tone · line): base · surface · raised · line · control · strong · primary · secondary · muted · subtle · notice · noticeLine · noticeText · action · onAction · accent · good.
+- text: size s · m · l · xl · bold · tone · nowrap (stays on one line).
+- Colours for words and icons (tone): strong · primary · secondary · muted · subtle · accent · good · action · noticeText (on notice) · onAction (on action). Colours for the ground (fill) and for lines (line): base · surface · raised · line · control · notice (a box with a warning) · noticeLine · action. Words in the colour of a ground sink into it and cannot be seen.
 - For a screen of several columns, put col into row, and give the wide one grow: 1 and the narrow one w and stretch: true. Give that row align: "fill". On a narrow screen the hub puts them below each other by itself.
 - {wait} in a text turns into the value it has now. {price:,} puts commas in, and a list turns into the number of its items.
-- tap (what pressing does, in this order, one thing each): go (a screen) · set ({values}) · add ({value: a number to add}) · toast ("a message"). With tap, write an id too. "{memo}" in set copies that value.
+- tap (what pressing does, in this order, one thing each): go (a screen) · set ({values}) · add ({value: a number to add}) · toast ("a message"), and wait · chance from the section below. With tap, write an id too. "{memo}" in set copies that value.
 - Lists: each goes inside a row or a col, and show is drawn once for every item. {what} inside show is the value of that item, and set and add change that item as well. To press it, its number goes behind the name: order-1 · order-2. To add an item, write { "name of the list": { ... } } in add; it goes to the end.
 - if · unless · dim: { "open": true } when it is equal, { "wait": ">=1" } to compare. With several, all have to hold. In an array, one is enough: "dim": [ { "who": "" }, { "day": "" } ] is faint as long as one of the two is empty.
 - dim is only for a part with tap or input. While it holds, the part is faint and cannot be pressed or typed into. What can never be pressed, like a seat that is taken, gets tap and dim together. To hide it, use if.
 - What a person types into an input goes into the value of value. An input may not ask for a password or a verification code.
-- demo is what the hub presses when the scenario is saved: "tap <id>" · "type <id> <text>". A menu is nav-<tab>, and can be pressed only when there is a screen for that tab. Only what is on the screen at that moment and not faint can be pressed. At most ${Math.floor(MOST_SECS / APP_SECS)} lines.
+- demo is what the hub presses when the scenario is saved: "tap <id>" · "tap <id of an image> <across> <down>" · "type <id> <text>" · "wait <seconds>" · "miss". Time goes by only with wait. A chance always comes true; after miss the very next one does not. A menu is nav-<tab>, and can be pressed only when there is a screen for that tab. Only what is on the screen at that moment and not faint can be pressed. At most ${Math.floor(MOST_SECS / APP_SECS)} lines, and with every wait no more than ${MOST_SECS / 60} minutes.
 - Links and outside addresses are not possible, not even as text. The hub finds all mistakes and answers where and why.
+
+# Time, chance and places on a picture
+This example is a whole web app as well.
+
+{
+  "kind": "app", "title": "Sending a robot", "about": "Pick a place on the map and send the robot there",
+  "data": { "x": 20, "y": 75, "goalX": 50, "goalY": 50, "state": "waiting", "plan": "", "fee": 0, "boxes": "", "sum": 0,
+            "stops": [ { "name": "Store", "sx": 20, "sy": 75 }, { "name": "Gate", "sx": 80, "sy": 20 } ] },
+  "names": { "state": "Robot", "sum": "Paid" },
+  "start": "map",
+  "screens": [
+    { "id": "map", "name": "Map", "body": { "col": [
+        { "id": "floor", "image": "Ground floor", "alt": "Map of the ground floor", "w": 480, "h": 300,      // the number of an uploaded picture (img_...) shows that picture
+          "tap": [ { "set": { "goalX": "{@x}", "goalY": "{@y}" } } ],                     // where the picture was pressed
+          "pins": [                                                                        // what is put on top of it
+            { "each": "stops", "show": { "at": [ "{sx}", "{sy}" ], "id": "stop", "tag": "{name}", "tap": [ { "set": { "goalX": "{sx}", "goalY": "{sy}" } } ] } },
+            { "at": [ "{goalX}", "{goalY}" ], "icon": "close", "tone": "action" },
+            { "at": [ "{x}", "{y}" ], "glide": 2, "tag": "Robot", "look": "warn" } ] },      // slides to its new place within 2 seconds
+        { "row": [
+            { "id": "slow", "button": "Normal 1,000", "picked": { "plan": "slow" }, "tap": [ { "set": { "plan": "slow", "fee": 1000 } } ] },      // shown as chosen while picked holds
+            { "id": "fast", "button": "Fast 1,500", "picked": { "plan": "fast" }, "tap": [ { "set": { "plan": "fast", "fee": 1500 } } ] },
+            { "id": "boxes", "input": "How many boxes", "value": "{boxes}", "number": true } ], "gap": 8, "align": "middle" },                    // takes nothing but a number
+        { "id": "go", "button": "Send", "look": "main", "dim": [ { "plan": "" }, { "boxes": "" }, { "state": "on its way" } ], "tap": [
+            { "set": { "x": "{goalX}", "y": "{goalY}", "state": "on its way" } },
+            { "add": { "sum": "{fee}*{boxes}" } },                                          // multiplied, then added
+            { "wait": 2, "do": [ { "chance": 0.8, "do": [ { "set": { "state": "arrived" } }, { "toast": "The robot has arrived" } ], "else": [ { "set": { "state": "the way is blocked" } } ] } ] } ] },
+        { "text": "{state} · {sum:,} paid" }
+      ], "gap": 14, "pad": 24 } } ],
+  "goal": { "state": "arrived", "sum": 6000 },
+  "demo": [ "tap floor 60 40", "tap fast", "type boxes 2", "miss", "tap go", "wait 2", "tap stop-2", "tap go", "wait 2" ]
+}
+
+- image: the number of a picture uploaded to the hub (it begins with img_) shows that picture, any other text a box with that name on it. With w alone the height follows the picture. Only in the tap of an image there are {@x} and {@y}: 0 at the top left, 100 at the bottom right.
+- pins are ordinary parts on top of an image. at = where the middle of the part goes ([across, down], each a number from 0 to 100 or "{name}"). glide = seconds to its new place (0.1 to 60). The later ones lie over the earlier. An empty space with a tap makes a region of the picture that can be pressed: { "at": [30, 40], "gap": 0, "w": 90, "h": 60, "id": "room", "tap": [ ... ] }.
+- wait and chance are written as one step with a do of its own. What is written behind it does not wait for it. A wait takes 0.1 to 600 seconds · if · unless have to hold all the while · it goes on when the screen changes · at most ${MOST_WAITS} at once. chance is between 0 and 1; when it fails, else happens (may be left out). Steps inside steps go ${MOST.nested} deep at most.
+- A text in add is worked out first: up to four "{name}" and numbers joined with *, and - in front to take away: "-{price}*{count}". A product has at most two decimals, and what cannot be read as a number counts as 0.
 
 # Saving it in the hub
 - Save the first version with create_scenario. When it is refused, put right what problems says and send it again. After saving, demo.stopped says where and why the demo stopped.
-- The words and the things to press on each screen come with the answer. [Order → yes] can be pressed with tap yes, and a ~ in front means that it is faint now. When the demo stopped, the screen at that moment comes first. After a change only the screens come that look different from the version before. To see them again, call get_scenario with look: true.
+- The words and the things to press on each screen come with the answer. [Order → yes] can be pressed with tap yes, a ~ in front means that it is faint now and a * that it is shown as chosen. When the demo stopped, the screen at that moment comes first. After a change only the screens come that look different from the version before. To see them again, call get_scenario with look: true.
 - To change it, send update_scenario the base_version and only the screens that changed. The earlier versions stay.
 - A person clicks through it on the dashboard, captures what should change and tells you a file number (f_...). Written in capture of get_scenario, it gives the picture, the screen and the values of that moment, with what the person typed.
 `;

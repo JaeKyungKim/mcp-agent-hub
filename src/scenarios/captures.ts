@@ -56,13 +56,24 @@ const GAME: Record<keyof GameState, Kind> = {
   rest: 'object',
   clear: 'boolean',
 };
-const APP: Record<keyof AppState, Kind> = { screen: 'string', seen: 'list', data: 'object', toast: 'string or null', taps: 'number', log: 'list' };
+const APP: Record<keyof AppState, Kind> = {
+  screen: 'string',
+  seen: 'list',
+  data: 'object',
+  toast: 'string or null',
+  taps: 'number',
+  log: 'list',
+  seed: 'number',
+  demo: 'boolean',
+  miss: 'number',
+  waits: 'list',
+};
 /** What the engine got later. A page that was opened before the hub was brought up to date sends moments without it, and so are those that were
  *  captured before — the types see to it that every such field is in here. */
 type Later<T> = { [K in keyof T]-?: object extends Pick<T, K> ? K : never }[keyof T];
 const LATER: { game: Record<Later<GameState>, true>; app: Record<Later<AppState>, true> } = {
   game: { demo: true, miss: true, waits: true, used: true, rest: true, clear: true },
-  app: {},
+  app: { seed: true, demo: true, miss: true, waits: true },
 };
 const isA = (v: unknown, kind: Kind): boolean =>
   v === null ? kind.endsWith('or null') : Array.isArray(v) ? kind === 'list' : kind.startsWith(typeof v);

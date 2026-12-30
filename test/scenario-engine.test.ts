@@ -9,14 +9,17 @@
 //   ⑧ a game: what comes later — in its own scene, only as long as its condition holds, and while nobody speaks
 //   ⑨ a game: chance — none in a demo but for what it asks for, by the seed for a person
 //   ⑩ a game: using what is carried · strike · the hero's own look and speed · large numbers
-//   ⑪ no game can keep the hub busy
+//   ⑪ no game and no app can keep the hub busy
+//   ⑫ an app: time — it goes by only when somebody lets it, and however it is cut the same happens
+//   ⑬ an app: chance · what is shown as chosen · multiplying what was typed · an input for numbers
+//   ⑭ an app: where a picture was pressed, and what is pinned on it
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as E from '../src/scenarios/engine';
-import type { AppDoc, AppState, GameDoc, GameState, Input, Part, Rule } from '../src/scenarios/engine';
-import { guideApp, guideGame, hostileGames, room, sample } from './scenario-kit';
+import type { Act, AppDoc, AppState, GameDoc, GameState, Input, Part, Rule } from '../src/scenarios/engine';
+import { guideApp, guideGame, hostileApps, hostileGames, room, sample } from './scenario-kit';
 
 const ENGINE = join(__dirname, '..', 'src', 'scenarios', 'engine');
 
@@ -894,7 +897,7 @@ describe('⑩ the hero, and large numbers', () => {
 
 // ─── ⑪ ─────────────────────────────────────────────
 
-describe('⑪ no game can keep the hub busy', () => {
+describe('⑪ no game and no app can keep the hub busy', () => {
   for (const [name, doc] of Object.entries(hostileGames()))
     test(name, () => {
       assert.deepEqual(E.check(doc).bad, []);
@@ -913,6 +916,25 @@ describe('⑪ no game can keep the hub busy', () => {
       assert.ok(longest < 500 && all < 20_000, `${Math.round(longest)} ms at once, ${Math.round(all)} ms in all`);
       assert.ok(JSON.stringify(st).length < 1_000_000, 'the moment has grown too large to be captured');
       assert.deepEqual(JSON.parse(JSON.stringify(st)), st);
+    });
+
+  for (const [name, doc] of Object.entries(hostileApps()))
+    test(name, () => {
+      assert.deepEqual(E.check(doc).bad, []);
+      const st = E.firstMoment(doc) as AppState;
+      const go = E.rehearsal(doc, undefined, st);
+      let [longest, all] = [0, 0];
+      for (let r: E.Rehearsal | null = null; !r; ) {
+        const since = performance.now();
+        r = go(20);
+        const took = performance.now() - since;
+        longest = Math.max(longest, took);
+        all += took;
+        if (r) assert.ok(r.ok, !r.ok ? E.tellStop(r, 'en') : '');
+      }
+      assert.ok(longest < 1000 && all < 20_000, `${Math.round(longest)} ms at once, ${Math.round(all)} ms in all`);
+      assert.deepEqual(JSON.parse(JSON.stringify(st)), st, 'a value is no longer a number');
+      assert.ok(Object.values(st.data).every((v) => typeof v !== 'number' || Math.abs(v) < 1e15), JSON.stringify(st.data).slice(0, 200));
     });
 
   test('a lot that is due at once is spread over the next steps, in the order it was put off', () => {
@@ -947,5 +969,265 @@ describe('⑪ no game can keep the hub busy', () => {
     );
     const r = E.review(doc);
     assert.ok(r.demo?.ok, r.demo && !r.demo.ok ? E.tellStop(r.demo, 'en') : 'no demo');
+  });
+});
+
+// ─── ⑫ ─────────────────────────────────────────────
+
+/** An app with one button for each of these taps, and whatever else is said */
+const buttons = (taps: Record<string, Act[]>, data: AppDoc['data'] = {}, more: Partial<AppDoc> = {}, parts: Part[] = []): AppDoc => app([...Object.entries(taps).map(([id, tap]): Part => ({ id, button: id, tap })), ...parts], data, more);
+
+describe('⑫ an app: time', () => {
+  test('it happens after so many seconds; pressing takes none, and what is written behind it does not wait', () => {
+    const doc = buttons({ go: [{ wait: 2, do: [{ set: { state: 'there' } }, { go: 'two' }, { toast: 'Arrived' }] }, { set: { state: 'on its way' } }], other: [{ add: { n: 1 } }] }, { state: '', n: 0 }, { screens: [{ id: 'two', body: { text: 'two' } }, { id: 'three', body: { text: 'three' } }] });
+    const st = E.newApp(doc);
+    press(doc, st, 'go');
+    for (let k = 0; k < 50; k++) press(doc, st, 'other');
+    assert.deepEqual([st.data.state, st.data.n, E.dueIn(st)], ['on its way', 50, 2]);
+    E.pass(doc, st, 1.999);
+    assert.deepEqual([st.data.state, st.screen, E.dueIn(st)], ['on its way', 'one', 0.001]);
+    st.screen = 'three'; // somebody has gone on in the meantime
+    E.pass(doc, st, 0.001);
+    assert.deepEqual([st.data.state, st.screen, st.toast, st.waits, E.dueIn(st)], ['there', 'two', 'Arrived', [], null]);
+  });
+
+  test('in one piece or in many: the same happens, in the order it is due', () => {
+    const late = (secs: number, what: string, more: Act[] = []): Act => ({ wait: secs, do: [{ add: { list: { what } } }, ...more] });
+    const doc = buttons({ go: [late(3, 'a'), late(1, 'b', [late(2, 'c'), late(0.5, 'd', [late(0.7, 'e')])]), late(1, 'f'), { wait: 1.5, if: { n: 0 }, do: [{ chance: 0.4, do: [{ add: { n: 1 } }], else: [{ add: { n: 2 } }] }] }, late(2, 'g')] }, { list: [], n: 0 });
+    const run = (cuts: number[]): AppState => {
+      const st = E.newApp(doc, 3);
+      press(doc, st, 'go');
+      for (const c of cuts) E.pass(doc, st, c);
+      return st;
+    };
+    const whole = run([5]);
+    // a and c are due together: a was put off first
+    assert.deepEqual((whole.data.list as E.Row[]).map((r) => r.what), ['b', 'f', 'd', 'g', 'e', 'a', 'c']);
+    assert.deepEqual(run(Array<number>(5000).fill(0.001)), whole);
+    assert.deepEqual(run([0, 0.333, 0.667, 0.1, 0.9, 1.2, 0.05, 1.75]), whole);
+    for (const nothing of [0, -3, Number.NaN]) assert.deepEqual(run([5, nothing]), whole, String(nothing));
+    assert.deepEqual(JSON.parse(JSON.stringify(run([1.4]))), run([1.4]));
+  });
+
+  test('its condition has to hold all the while — also when somebody types, and when it is about the item that was pressed', () => {
+    const doc = app(
+      [
+        { id: 'memo', input: 'memo', value: '{memo}' },
+        { id: 'go', button: 'go', tap: [{ wait: 2, unless: { memo: 'stop' }, do: [{ add: { n: 1 } }] }] },
+        { each: 'jobs', show: { col: [{ id: 'start', button: 'start', tap: [{ set: { state: 'busy' } }, { wait: 2, if: { state: 'busy' }, do: [{ set: { state: 'done' } }, { add: { n: 10 } }] }] }, { id: 'stop', button: 'stop', tap: [{ set: { state: 'idle' } }] }] } },
+      ],
+      { memo: '', n: 0, jobs: [{ state: 'idle' }, { state: 'idle' }, { state: 'idle' }] },
+    );
+    const st = E.newApp(doc);
+    press(doc, st, 'go');
+    E.type(doc, st, 'memo', 'stop');
+    E.type(doc, st, 'memo', '');
+    assert.deepEqual(st.waits, [], 'it came back to life');
+    for (const id of ['start-1', 'start-2', 'start-3', 'stop-2']) press(doc, st, id);
+    E.pass(doc, st, 2);
+    assert.deepEqual([(st.data.jobs as E.Row[]).map((j) => j.state), st.data.n], [['done', 'idle', 'done'], 20]);
+  });
+
+  test('forty at once and no more', () => {
+    const doc = buttons({ go: Array.from({ length: 21 }, () => ({ wait: 1, do: [{ add: { n: 1 } }] })) }, { n: 0 });
+    const st = E.newApp(doc);
+    press(doc, st, 'go');
+    press(doc, st, 'go');
+    assert.deepEqual([st.waits?.length, said(st).filter((l) => l.startsWith('Too much is waiting')).length], [40, 2]);
+    assert.equal(E.pass(doc, st, 1).data.n, 40);
+  });
+
+  test('in a demo time goes by with "wait": it counts, and so it is limited like that of a game', () => {
+    const doc = buttons({ go: [{ wait: 2.5, do: [{ set: { state: 'there' } }] }] }, { state: '' }, { goal: { state: 'there' } });
+    const demo = (...lines: string[]) => E.rehearse({ ...doc, demo: lines });
+    const [enough, short] = [demo('tap go', 'wait 2.5'), demo('tap go', 'wait 2.4')];
+    assert.ok(enough.ok && enough.secs === 4.1 && enough.taps === 1, JSON.stringify(enough));
+    assert.ok(!short.ok && short.why[0] === 'goalMissed' && short.secs === 4);
+    const why = (r: E.Rehearsal) => (r.ok ? 'ok' : E.tellStop(r));
+    assert.equal(why(demo('tap go', 'wait 61')), '시연 2번째 줄 wait 61: 60초 안에 끝나지 않았다');
+    assert.match(why(demo('tap go', 'wait 60', 'wait 60', 'wait 60')), /^시연 4번째 줄 wait 60: 시연이 3분을 넘는다/);
+    assert.equal(why(demo('wait a bit')), '시연 1번째 줄 wait a bit: 모르는 시연 명령 "wait a bit"');
+    assert.equal(why(demo('tap go', 'miss', 'wait 60', 'wait 60', 'wait 58.4')), 'ok');
+  });
+
+  test('a moment that was captured before there was any time in it goes on', () => {
+    const doc = buttons({ go: [{ wait: 1, do: [{ add: { n: 1 } }] }, { chance: 0.5, do: [], else: [] }] }, { n: 0 });
+    const { seed: _s, demo: _d, miss: _m, waits: _w, ...old } = E.newApp(doc);
+    const st = old as AppState;
+    E.pass(doc, st, 5);
+    press(doc, st, 'go');
+    E.pass(doc, st, 5);
+    assert.equal(st.data.n, 1);
+  });
+});
+
+// ─── ⑬ ─────────────────────────────────────────────
+
+describe('⑬ an app: chance, choosing and counting', () => {
+  test('chance is the same as in a game: none in a demo but for what it asks for, by the seed for a person', () => {
+    const doc = buttons({ draw: [{ chance: 0.3, do: [{ add: { hit: 1 } }], else: [{ add: { miss: 1 } }] }] }, { hit: 0, miss: 0 });
+    const st = E.firstMoment(doc) as AppState;
+    for (const line of ['tap draw', 'miss', 'tap draw', 'tap draw', 'miss', 'miss', 'tap draw', 'tap draw', 'tap draw']) assert.deepEqual(E.carryOut(doc, st, line), { ok: true });
+    assert.deepEqual(st.data, { hit: 3, miss: 3 });
+    assert.deepEqual(said(st).slice(0, 2), ['A chance of 30% — it came true', 'A chance of 30% — it did not']);
+    let hits = 0;
+    for (let seed = 1; seed <= 2000; seed++) {
+      const p = E.newApp(doc, seed);
+      E.carryOut(doc, p, 'miss');
+      press(doc, p, 'draw');
+      hits += Number(p.data.hit);
+    }
+    assert.ok(Math.abs(hits / 2000 - 0.3) < 0.03, `${hits} of 2000 — or a person can ask for a miss`);
+    const same = [E.newApp(doc, 9), E.newApp(doc, 9)].map((p) => {
+      for (let k = 0; k < 20; k++) press(doc, p, 'draw');
+      return p.data;
+    });
+    assert.deepEqual(same[0], same[1]);
+    assert.ok(Number(same[0].hit) > 0 && Number(same[0].miss) > 0);
+  });
+
+  test('what is chosen is said by the engine — also in a repeated part, and beside faint', () => {
+    const doc = app(
+      [
+        { id: 'a', button: 'a', picked: { plan: 'a' }, tap: [{ set: { plan: 'a' } }] },
+        { id: 'b', button: 'b', picked: { plan: 'b' }, dim: { plan: 'b' }, tap: [{ set: { plan: 'b' } }] },
+        { each: 'days', show: { id: 'day', tag: '{d}', picked: [{ on: true }], tap: [{ set: { on: true } }] } },
+        { text: 'x' },
+      ],
+      { plan: 'b', days: [{ d: 1, on: false }, { d: 2, on: true }] },
+    );
+    const st = E.newApp(doc);
+    const seen = () => parts(doc, st).filter((p) => 'picked' in p).map((p) => `${p.id} ${p.picked} ${p.dim}`);
+    assert.deepEqual(seen(), ['a false false', 'b true true', 'day-1 false false', 'day-2 true false']);
+    press(doc, st, 'a');
+    press(doc, st, 'day-1');
+    assert.deepEqual(seen(), ['a true false', 'b false false', 'day-1 true false', 'day-2 true false']);
+  });
+
+  test('add multiplies what stands in a text: values and numbers, taken away with a minus, to two decimals', () => {
+    const data = { price: 1200, count: 3, rate: 0.95, typed: '4.5', words: 'many', none: '', yes: true, list: [{ a: 1 }, { a: 2 }], third: 0.3333, cent: 1.005, big: 9e11, total: 100 };
+    const add = (text: string): unknown => {
+      const doc = buttons({ go: [{ add: { total: text } }] }, data);
+      assert.deepEqual(E.check(doc).bad, [], text);
+      const st = E.newApp(doc);
+      press(doc, st, 'go');
+      return st.data.total;
+    };
+    const cases: [string, number][] = [
+      ['{price}', 1300],
+      ['-{price}', -1100],
+      ['{price}*{count}', 3700],
+      ['-{price}*{count}', -3500],
+      ['{price}*0.95', 1240],
+      ['{typed}*2', 109],
+      ['{words}*{price}', 100],
+      ['{none}', 100],
+      ['{yes}', 101],
+      ['{list}*10', 120],
+      ['7', 107],
+      ['-0.5*{count}', 98.5],
+      ['{price}*{count}*{rate}*2', 6940],
+      ['{third}*2', 100.67],
+      ['-{third}*2', 99.33],
+      ['{third}', 100.3333], // a single value is taken as it is
+      ['{cent}*1', 101.01],
+      ['{big}*{big}*{big}*{big}', 1e12 + 100],
+    ];
+    for (const [text, want] of cases) assert.equal(add(text), want, text);
+  });
+
+  test('it is worked out when its turn comes: what stands in front of it in the same add has been added', () => {
+    const doc = buttons({ go: [{ add: { count: 1, total: '{count}*10', list: { n: '{count}' } } }] }, { count: 1, total: 0, list: [] });
+    const st = E.newApp(doc);
+    press(doc, st, 'go');
+    assert.deepEqual(st.data, { count: 2, total: 20, list: [{ n: 2 }] });
+  });
+
+  test('an input for numbers keeps what belongs to one, and adding what was typed counts with it', () => {
+    const doc = app([{ id: 'sum', input: 'sum', value: '{sum}', number: true }, { id: 'memo', input: 'memo', value: '{memo}' }, { id: 'add', button: 'add', tap: [{ add: { total: '{sum}*2' } }] }], { sum: '', memo: '', total: 0 });
+    const st = E.newApp(doc);
+    const cases: [string, string][] = [['1,234', '1234'], ['12.50', '12.50'], ['-3', '-3'], ['5-3', '53'], ['1.2.3', '1.23'], ['abc', ''], ['1,000 won', '1000'], ['.5', '.5'], ['-', '-'], ['  7 ', '7'], ['1e9', '19']];
+    for (const [typed, kept] of cases) {
+      assert.deepEqual(E.type(doc, st, 'sum', typed), { ok: true });
+      assert.equal(st.data.sum, kept, typed);
+    }
+    E.type(doc, st, 'sum', '1,234.5');
+    E.type(doc, st, 'memo', '1,234.5');
+    press(doc, st, 'add');
+    assert.deepEqual([st.data.total, st.data.memo], [2469, '1,234.5'], 'an ordinary input keeps everything');
+  });
+});
+
+// ─── ⑭ ─────────────────────────────────────────────
+
+describe('⑭ an app: a place on a picture', () => {
+  const map = (more: Partial<Part> = {}, data: AppDoc['data'] = {}, parts: Part[] = []): AppDoc =>
+    app([{ id: 'map', image: 'map', tap: [{ set: { x: '{@x}', y: '{@y}' } }], ...more }, ...parts], { x: 0, y: 0, stops: [], n: 0, said: '', ...data });
+  const at = (doc: AppDoc, ...spot: [E.Spot?]) => {
+    const st = E.newApp(doc);
+    assert.deepEqual(E.tap(doc, st, 'map', ...spot), { ok: true });
+    return st;
+  };
+
+  test('the tap of an image knows where it was pressed: to a tenth, never outside, and in the middle when nobody says', () => {
+    const doc = map();
+    const seen = (spot?: E.Spot) => {
+      const { x, y } = at(doc, ...(spot ? [spot] : ([] as []))).data;
+      return [x, y];
+    };
+    assert.deepEqual([seen(), seen([40.04, 60.06]), seen([-5, 130]), seen([Number.NaN, 0])], [[50, 50], [40, 60.1], [0, 100], [50, 0]]);
+    // as a number, in a text, in a list, multiplied — and later still the place of that moment
+    const more = map({ tap: [{ add: { stops: { x: '{@x}', y: '{@y}' }, n: '{@x}*2' } }, { toast: 'at {@x}, {@y}' }, { wait: 3, do: [{ set: { said: 'was {@x}' } }, { chance: 0.5, do: [{ set: { y: '{@y}' } }] }] }] });
+    const st = at(more, [12.34, 5]);
+    E.tap(more, st, 'map', [90, 90]);
+    assert.deepEqual([st.data.stops, st.data.n, st.toast], [[{ x: 12.3, y: 5 }, { x: 90, y: 90 }], 204.6, 'at 90, 90']);
+    st.waits?.pop();
+    st.demo = true;
+    E.pass(more, st, 3);
+    assert.deepEqual([st.data.said, st.data.y], ['was 12.3', 5]);
+  });
+
+  test('anywhere else {@x} stays what it is written as: a scenario from before does not change', () => {
+    const doc = app([{ id: 'b', button: '{@x}', tap: [{ set: { said: '{@x}' } }, { toast: '{@y}!' }] }], { said: '' });
+    const st = E.newApp(doc);
+    press(doc, st, 'b');
+    assert.deepEqual([words(doc, st), st.data.said, st.toast], [['{@x}'], '{@x}', '{@y}!']);
+  });
+
+  test('a demo says where: "tap map 40 60" — other words behind a name mean nothing, as ever', () => {
+    const doc = map({}, {}, [{ id: 'b', button: 'b', tap: [{ add: { n: 1 } }] }]);
+    const st = E.firstMoment(doc) as AppState;
+    for (const [line, x, y] of [['tap map 40 60', 40, 60], ['tap map 12.5 0', 12.5, 0], ['tap map', 50, 50], ['tap map over there', 50, 50], ['tap map 7', 50, 50], ['tap b 1 2', 50, 50]] as [string, number, number][]) {
+      assert.deepEqual(E.carryOut(doc, st, line), { ok: true }, line);
+      assert.deepEqual([st.data.x, st.data.y], [x, y], line);
+    }
+    assert.equal(st.data.n, 1);
+  });
+
+  const pins: Part[] = [
+    { each: 'stops', show: { at: ['{px}', '{py}'], id: 'stop', tag: '{name}', picked: { chosen: true }, tap: [{ set: { chosen: true } }] } },
+    { at: ['{x}', '{y}'], glide: 2, icon: 'check' },
+    { at: [30, 40], gap: 0, w: 90, h: 60, id: 'room', if: { n: 0 }, tap: [{ add: { n: 1 } }] },
+  ];
+
+  test('pins are ordinary parts with a place: from the values, for every item of a list, pressed by themselves', () => {
+    const doc = map({ pins }, { x: 20, y: '75', stops: [{ name: 'A', px: 10, py: 5, chosen: false }, { name: 'B', px: 'far', py: 400, chosen: false }] });
+    assert.deepEqual(E.check(doc).bad, []);
+    const st = E.newApp(doc);
+    const seen = () => parts(doc, st).filter((p) => p.at).map((p) => `${p.at} ${p.id ?? p.part.icon} ${p.picked ?? ''}`.trim());
+    // what is no number counts as 0, and nothing stands beside the picture
+    assert.deepEqual(seen(), ['10,5 stop-1 false', '0,100 stop-2 false', '20,75 check', '30,40 room']);
+    press(doc, st, 'stop-2');
+    press(doc, st, 'room');
+    assert.deepEqual([seen(), st.data.n, st.data.x], [['10,5 stop-1 false', '0,100 stop-2 true', '20,75 check'], 1, 20], 'a pin was pressed, not the picture');
+    E.tap(doc, st, 'map', [33, 44]);
+    assert.ok(seen().includes('33,44 check'));
+  });
+
+  test('a pin counts like any other part: for what leads where, and it gives the picture no name', () => {
+    const doc = map({ tap: [{ go: 'two' }], pins: [{ at: [1, 1], text: 'a pin', bold: true }, { at: [5, 5], id: 'in', button: 'in', tap: [{ wait: 1, do: [{ chance: 0.5, do: [], else: [{ go: 'three' }] }] }] }] }, {});
+    const whole = { ...doc, screens: [...doc.screens, { id: 'two', body: { id: 'back', button: 'back', tap: [{ go: 'one' }] } as Part }, { id: 'three', body: { text: 'three' } as Part }] };
+    assert.deepEqual(E.links(whole).map((l) => `${l.from} ${l.both ? '=' : '>'} ${l.to}: ${E.tell(l.by)}`), ['one = two: map', 'one > three: in']);
+    assert.deepEqual(E.check(whole).warn.filter((w) => w.note[0] === 'unreached'), []);
   });
 });

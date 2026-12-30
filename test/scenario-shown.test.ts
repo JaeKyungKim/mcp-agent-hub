@@ -58,6 +58,28 @@ describe('① what is on a screen', () => {
     assert.deepEqual(said({ meter: [['used', 'good'], ['free', 'line']] }, { used: 3, free: 5 }), ['(used 3 · free 5)']);
     assert.deepEqual(said({ gap: 10 }), ['']);
     assert.deepEqual(said({ text: 'x'.repeat(200) }), [`${'x'.repeat(80)}…`]);
+    assert.deepEqual(said({ button: 'Plan A', id: 'a', picked: { plan: 'a' }, dim: { n: 0 }, tap: go }, { plan: 'a', n: 0 }), ['*~[Plan A → a]']);
+    assert.deepEqual(said({ button: 'Plan A', id: 'a', picked: { plan: 'a' }, tap: go }, { plan: 'b' }), ['[Plan A → a]']);
+  });
+
+  test('a picture of the hub by its number, its size and what it shows; what is pinned on it below it, each with its place', () => {
+    const pic = `img_${'a'.repeat(24)}`;
+    const body: Part = {
+      id: 'map',
+      image: pic,
+      alt: 'The yard',
+      tap: [{ set: { x: '{@x}' } }],
+      pins: [
+        { at: ['{x}', 7.5], icon: 'check' },
+        { at: [30, 40], gap: 0, w: 90, h: 60, id: 'room', tap: [{ toast: 'x' }] },
+        { each: 'l', show: { at: ['{n}', 1], id: 'stop', tag: '{n}', picked: { n: 2 }, tap: [{ toast: 'x' }] } },
+      ],
+    };
+    const doc = app(body, { data: { x: 12, l: [1, 2, 3, 4, 5].map((n) => ({ n })) } });
+    const text = (sizes?: Record<string, [number, number]>) => outline(doc, newApp(doc), sizes).split('\n');
+    const below = ['@ 12,7.5 (check)', '@ 30,40 [(빈 자리) → room]', '@ 1,1 [(1) → stop-1]', '@ 2,1 *[(2) → stop-2]', '@ 3,1 [(3) → stop-3]', '(같은 것 2개 더)'];
+    assert.deepEqual(text({ [pic]: [832, 672] }), [`[(${pic} 832×672 — The yard) → map]`, ...below]);
+    assert.deepEqual(text(), [`[(${pic} — The yard) → map]`, ...below], 'nobody knows how large it is');
   });
 
   test('below each other = lines, beside each other = one line, and what is pressed as a whole is in one pair of brackets', () => {

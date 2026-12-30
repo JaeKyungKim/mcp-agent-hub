@@ -10,6 +10,7 @@ import { tr } from '../i18n';
 import { headText } from '../tools/response-budget';
 import { peek, type AppDoc, type AppState, type GameDoc, type GameState, type LookObject, type ScenarioDoc } from './engine';
 import { howToRead, outline, outlines, titleOf } from './outline';
+import { sizesOf } from './pictures';
 import { inTurns, nextTurn } from './review-in-turns';
 import { blank, drawAll, drawMoment, fromLetters, gridFor, POINTS, type Looks, type Picture } from './still';
 
@@ -137,13 +138,14 @@ const MOST_TEXT = 12_000;
 const MOST_ONE = 4_000;
 
 async function showApp(doc: AppDoc, { before, only, stopped }: ShowOptions): Promise<Shown> {
-  const was = before?.doc.kind === 'app' ? await inTurns(outlines(before.doc)) : [];
-  const blocks = (await inTurns(outlines(doc))).filter(
+  const sizes = sizesOf(doc);
+  const was = before?.doc.kind === 'app' ? await inTurns(outlines(before.doc, sizesOf(before.doc))) : [];
+  const blocks = (await inTurns(outlines(doc, sizes))).filter(
     (b) => (only === undefined || b.screen === only) && !was.some((w) => w.screen === b.screen && w.window === b.window && w.text === b.text),
   );
   const moment = (name: string, words: string) => ({ name, text: `# ${name}\n${headText(words, MOST_ONE)}` });
   const parts = [
-    ...(stopped && 'screen' in stopped ? [moment(tr`${stopped.screen}(시연이 멈춘 순간)`, outline(doc, stopped))] : []),
+    ...(stopped && 'screen' in stopped ? [moment(tr`${stopped.screen}(시연이 멈춘 순간)`, outline(doc, stopped, sizes))] : []),
     ...blocks.map((b) => ({ name: b.window ? tr`${b.screen}(창 ${b.window})` : b.screen, text: `${titleOf(doc, b)}\n${headText(b.text, MOST_ONE)}` })),
   ];
   if (!parts.length) return { names: [], left: [] };

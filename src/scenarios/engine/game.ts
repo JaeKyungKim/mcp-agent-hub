@@ -4,7 +4,7 @@
 // ⛔ Arithmetic, Math.abs · floor · max · min · round · sign · sqrt, and nothing else of Math: browsers may disagree about the last digit of a
 //   sine or a hypot, and a minute later that is a different game.
 import { comesTrue, rand } from './chance';
-import { everyStep } from './steps';
+import { everyStep, MOST_WAITS } from './steps';
 import { from, holds, suits } from './values';
 import type { Cell, Dir, Due, Effect, Foe, GameDoc, GameState, Input, Scene, Side, Thing } from './types';
 import type { Note } from './words';
@@ -19,8 +19,6 @@ const LOG_LINES = 300;
 /** The oldest thrown things vanish beyond this many, so that a step always takes about as long — and so do the marks for the drawing */
 const MOST_SHOTS = 200;
 const MOST_MARKS = 200;
-/** This much can be put off at once */
-export const MOST_WAITS = 40;
 /** Nobody carries more than this of anything */
 export const MOST_HELD = 1e9;
 /** When this much has happened in one step, whatever else is due waits for the next one */

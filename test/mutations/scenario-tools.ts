@@ -68,7 +68,7 @@ export default {
       id: 'T9',
       name: 'the guide is always the Korean one',
       edits: [{ file: T, from: "const en = currentLang() === 'en';", to: 'const en = false as boolean;' }],
-      expect: [/en: the example of each guide/],
+      expect: [/en: the examples of each guide/],
     },
     {
       id: 'T10',
@@ -79,7 +79,7 @@ export default {
     {
       id: 'T11',
       name: 'a refusal keeps quiet about the objects nobody has drawn',
-      edits: [{ file: S, from: "if (bad.length) return refused('scenario_refused', told(bad), missingIn(used));", to: "if (bad.length) return refused('scenario_refused', told(bad));" }],
+      edits: [{ file: S, from: '[...told(bad), ...lost.slice(0, MOST.answers)], missingIn(used));', to: '[...told(bad), ...lost.slice(0, MOST.answers)]);' }],
       expect: [/② a refusal says/, /a thousand objects/],
     },
     {
@@ -87,6 +87,32 @@ export default {
       name: 'a refusal lists every one of a thousand objects — and is too long to arrive',
       edits: [{ file: T, from: "...some('missing_objects', missingObjects) });", to: '...{ missing_objects: missingObjects } });' }],
       expect: [/a thousand objects/],
+    },
+    {
+      id: 'T13',
+      name: 'an app may show a picture that nobody has uploaded',
+      edits: [{ file: S, from: 'if (bad.length || lost.length) return', to: 'if (bad.length) return' }],
+      expect: [/one that nobody has uploaded is refused/],
+    },
+    {
+      id: 'T14',
+      name: 'what still waits where a demo stopped is not told',
+      edits: [{ file: T, from: '    ...(waits.length ? {', to: '    ...(waits.length > 99 ? {' }],
+      expect: [/where a demo stopped, what still waits/],
+    },
+    {
+      id: 'T15',
+      name: 'the picture of a web app counts as unused — and its owner cleans it up',
+      tests: ['test/report-images-cap.test.ts'],
+      edits: [{ file: 'src/reports/image-stats.ts', from: ' || r.apps.length > 0;', to: ';' }],
+      expect: [/옛 판만 가리키는 그림은 고아가 아니다/],
+    },
+    {
+      id: 'R10',
+      name: 'the page is not told how large the pictures of an app are',
+      tests: REST,
+      edits: [{ file: S, from: 'pictures: sizesOf(doc),', to: 'pictures: {},' }],
+      expect: [/⑦ the pictures an app shows/],
     },
     {
       id: 'R1',

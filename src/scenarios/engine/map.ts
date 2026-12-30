@@ -1,4 +1,5 @@
 // The map of a scenario: which scene leads where and what takes you there — worked out from the document, never written by the agent.
+import { everyStep } from './steps';
 import type { AppDoc, GameDoc, Part, ScenarioDoc, Side } from './types';
 import type { Note } from './words';
 
@@ -41,18 +42,22 @@ function gameLinks(doc: GameDoc, add: Add): void {
   }
 }
 
-export const partsIn = (p: Part): Part[] => [p, ...[...(p.row ?? p.col ?? []), ...(p.show ? [p.show] : [])].flatMap(partsIn)];
+/** The parts that stand inside this one, without itself and without what is inside of them */
+const inside = (p: Part): Part[] => [...(p.row ?? p.col ?? []), ...(p.show ? [p.show] : [])];
+/** A part with everything inside it, and the pins on a picture with everything inside of those */
+export const partsIn = (p: Part): Part[] => [p, ...[...inside(p), ...(p.pins ?? [])].flatMap(partsIn)];
 
-/** What a person would call the part: its button, else its bold words, else any words */
+/** What a person would call the part: its button, else its bold words, else any words. What is pinned on a picture is no name for it. */
 function wordsOf(p: Part): string {
-  const all = partsIn(p);
+  const said = (k: Part): Part[] => [k, ...inside(k).flatMap(said)];
+  const all = said(p);
   return p.button ?? all.find((k) => k.text && k.bold)?.text ?? all.find((k) => k.text)?.text ?? all.find((k) => k.tag)?.tag ?? p.id ?? '';
 }
 
 function appLinks(doc: AppDoc, add: Add): void {
   for (const s of doc.screens)
     for (const p of [s.body, ...(s.foot ? [s.foot] : []), ...(s.over ?? [])].flatMap(partsIn))
-      for (const e of p.tap ?? []) if ('go' in e) add(s.id, e.go, ['byPart', wordsOf(p)]);
+      for (const e of everyStep(p.tap)) if ('go' in e) add(s.id, e.go, ['byPart', wordsOf(p)]);
 }
 
 /** Where each scene stands on the map: columns = steps from the start, rows = the order they were found in */
