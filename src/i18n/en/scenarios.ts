@@ -55,4 +55,14 @@ export const scenarios: Msgs = {
     "objects is empty.",
   "다른 에이전트가 올린 오브젝트와 이름이 같습니다 — 하나도 저장하지 않았습니다. 다른 그림이면 다른 이름을 쓰고, 그 그림을 고치는 것이면 replace 에 이름을 적습니다: {0}":
     "Another agent put objects under these names — none was saved. A different drawing takes a different name; to change that drawing, write its name in replace: {0}",
+  // src/tools/scenarios.ts
+  "{0} 를 JSON 으로 읽을 수 없습니다 — {1}":
+    "{0} cannot be read as JSON — {1}",
+  "응답의 image_id 를 오브젝트의 image 에 적습니다 · PNG · 8MB 까지 · 토큰 파일이 없는 기기는 issue_script_token 이 만듭니다":
+    "the image_id it answers goes in image of the object · PNG · up to 8 MB · on a device without the token file, issue_script_token creates it",
+  "scenario(전체)는 scenes · remove_scenes · set 과 함께 쓰지 않습니다.":
+    "scenario (the whole document) is not used together with scenes · remove_scenes · set.",
+  // src/util/secret-shapes.ts
+  "시나리오의 판과 오브젝트는 지울 수 없습니다(append-only) — 새 판에서 빼도 이 판에는 남습니다":
+    "Versions and objects of a scenario cannot be deleted (append-only) — taking it out of a new version leaves it in this one",
 };

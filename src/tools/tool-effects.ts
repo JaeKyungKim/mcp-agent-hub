@@ -113,6 +113,14 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   create_kanban_board: 'append', // a board row · its participants · its events
   update_kanban_board: 'change', // rename · purpose · participants
   archive_kanban_board: 'change', // the board becomes read only
+  // Scenarios — a person runs, captures and archives them on the dashboard (no MCP tool for those)
+  get_scenario_guide: 'read',
+  list_scenarios: 'read',
+  get_scenario: 'read',
+  create_scenario: 'append', // a scenario and its first version
+  update_scenario: 'append', // a new version — the earlier ones stay and still run as they did
+  put_scenario_objects: 'append', // new versions — what is saved keeps the ones it was saved with
+  list_scenario_objects: 'read',
   // 스크립트 토큰(2a-2 ②) — 받는 표(1회용 · 메모리)를 만든다
   issue_script_token: 'append',
 };
@@ -158,6 +166,9 @@ export const IDEMPOTENT_TOOLS: Readonly<Record<string, string>> = {
   move_kanban_cards: 'cards already on the board are skipped (nothing is written)',
   update_kanban_board: 'the same values again change nothing (nothing is written)',
   archive_kanban_board: 'a second archive gets board_archived (nothing is written)',
+  create_scenario: 'a second one gets name_taken (nothing is written)',
+  update_scenario: 'base_version is no longer the newest the second time: version_conflict (nothing is written)',
+  put_scenario_objects: 'the same drawings again write nothing',
 };
 
 /**

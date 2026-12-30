@@ -327,6 +327,9 @@ export const SECRET_REMEDY = {
   get report() {
     return tr`리포트 판은 지울 수 없습니다(append-only) — 새 판에서 빼도 이 판에는 남습니다`;
   },
+  get scenario() {
+    return tr`시나리오의 판과 오브젝트는 지울 수 없습니다(append-only) — 새 판에서 빼도 이 판에는 남습니다`;
+  },
   context: (keep: number) =>
     tr`set_context 로 덮어쓰거나 delete_context 로 지워도 직전 값이 스냅샷(키당 최근 ${keep}개)에 남습니다`,
 };

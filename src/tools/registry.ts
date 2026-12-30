@@ -110,6 +110,15 @@ import {
   registerUpdateKanbanBoard,
   registerArchiveKanbanBoard,
 } from './kanban';
+import {
+  registerGetScenarioGuide,
+  registerListScenarios,
+  registerGetScenario,
+  registerCreateScenario,
+  registerUpdateScenario,
+  registerPutScenarioObjects,
+  registerListScenarioObjects,
+} from './scenarios';
 import { registerIssueScriptToken } from './script-token';
 
 export type ToolRegistrar = (server: McpServer) => void;
@@ -215,6 +224,14 @@ export const TOOL_REGISTRARS: ToolRegistrar[] = [
   registerCreateKanbanBoard,
   registerUpdateKanbanBoard,
   registerArchiveKanbanBoard,
+  // Scenarios (agents write games and apps as data — a person runs, captures and archives them on the dashboard)
+  registerGetScenarioGuide,
+  registerListScenarios,
+  registerGetScenario,
+  registerCreateScenario,
+  registerUpdateScenario,
+  registerPutScenarioObjects,
+  registerListScenarioObjects,
   // 스크립트 토큰 (2a-2 ② — 로그인한 세션에서만 1회용 받는 표 · 토큰 원문은 응답에 없다 · docs/DESIGN-auth-2a-2.md 5 절)
   registerIssueScriptToken,
 ];

@@ -1,0 +1,124 @@
+// The dashboard's addresses for scenarios (src/api/routes/scenarios.ts) — what src/scenarios/wire.ts promises, asked for the way the page does.
+// Who may ask is in access-gate.test.ts and auth-gate.test.ts.
+//   ① the list and one version, exactly as the promise says; what an agent wrote arrives as it wrote it
+//   ② a page that has it already gets no body, until somebody saves
+//   ③ a person archives and takes out again — and no address writes a scenario
+//   ④ a refusal is { error, message } with its status, in the language of the page
+import './setup-testdb';
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import type { FastifyInstance } from 'fastify';
+import { buildApiApp } from '../src/api/index';
+import { REST_ACCESS } from '../src/auth/access';
+import { sqlite } from '../src/db';
+import * as S from '../src/scenarios/store';
+import type { ScenarioDetail, ScenarioList } from '../src/scenarios/wire';
+import { guideApp, sample } from './scenario-kit';
+
+const WS = 'rs';
+const ANN = 'rs-p-ann';
+let app: FastifyInstance;
+const get = (path: string, headers: Record<string, string> = {}) => app.inject({ method: 'GET', url: `/workspaces/${WS}/scenarios${path}`, headers });
+const post = (path: string, payload?: unknown, headers: Record<string, string> = {}) => app.inject({ method: 'POST', url: `/workspaces/${WS}/scenarios${path}`, payload: payload as never, headers });
+const saved = async (r: Promise<S.Saved | S.Refusal>) => {
+  const s = await r;
+  assert.ok(s.ok, JSON.stringify(s));
+  return s;
+};
+
+/** A time of day the way SQLite writes it. The hub puts a Z behind those — not behind one that an agent wrote. */
+const CLOCK = '2026-12-30 09:15:00';
+
+before(async () => {
+  sqlite.prepare('INSERT INTO workspaces (id, name) VALUES (?, ?)').run(WS, WS);
+  app = await buildApiApp();
+  await app.ready();
+  const { scenario, objects } = sample('opus-station');
+  const put = S.putObjects({ ws: WS, agent: ANN, objects: objects.slice(1) });
+  assert.ok(put.ok);
+  await saved(S.createScenario({ ws: WS, name: 'station', agent: ANN, doc: scenario, note: 'first' }));
+  const doc = guideApp();
+  doc.data = { ...doc.data, memo: CLOCK };
+  await saved(S.createScenario({ ws: WS, name: 'bread', agent: ANN, doc: { ...doc, about: undefined } }));
+  await saved(S.updateScenario({ ws: WS, name: 'station', agent: 'rs-p-ben', base: 1, change: { set: { title: 'Again' } }, note: 'second' }));
+});
+after(() => app.close());
+
+test('① the list: what the promise says of each scenario, the last one saved first', async () => {
+  const r = await get('');
+  assert.equal(r.statusCode, 200);
+  const list = r.json<ScenarioList>();
+  assert.deepEqual([list.archived, list.scenarios.map((s) => s.name)], [0, ['station', 'bread']]);
+  const [station, bread] = list.scenarios;
+  const { createdAt, updatedAt, demo, ...rest } = station;
+  assert.deepEqual(rest, { name: 'station', kind: 'game', title: 'Again', about: sample('opus-station').scenario.about, version: 2, agent: 'rs-p-ben', places: 3, objects: 17, archivedAt: null });
+  assert.ok(createdAt < updatedAt && /Z$/.test(updatedAt));
+  assert.ok(demo?.ok && demo.secs > 5 && demo.seen.length === 3 && !('log' in demo));
+  assert.deepEqual([bread.device, 'about' in bread, bread.objects, bread.demo?.ok], ['hub', false, 0, true]);
+});
+
+test('① one version: the document, its objects as they were, the names without a drawing, and every version there is', async () => {
+  const { scenario, objects } = sample('opus-station');
+  const d = (await get('/station?version=1')).json<ScenarioDetail>();
+  assert.deepEqual(d.version.doc, scenario);
+  assert.deepEqual([...d.version.objects].sort((a, b) => a.name.localeCompare(b.name)), objects.slice(1).sort((a, b) => a.name.localeCompare(b.name)));
+  assert.deepEqual([d.version.number, d.version.note, d.version.agent, d.version.missing], [1, 'first', ANN, [objects[0].name]]);
+  assert.deepEqual([d.scenario.version, d.scenario.title], [2, 'Again'], 'the head is always about the newest');
+  assert.deepEqual(d.versions.map(({ createdAt: _at, ...v }) => v), [{ number: 2, agent: 'rs-p-ben', note: 'second', demoOk: true }, { number: 1, agent: ANN, note: 'first', demoOk: true }]);
+  assert.equal((await get('/station')).json<ScenarioDetail>().version.number, 2, 'without a number the newest');
+
+  const bread = (await get('/bread')).json<ScenarioDetail>();
+  assert.equal((bread.version.doc as ReturnType<typeof guideApp>).data?.memo, CLOCK, 'the words of a scenario were changed on their way to the page');
+});
+
+test('② a page that has it already gets no body — until somebody saves', async () => {
+  for (const path of ['', '/station', '/station?version=1']) {
+    const first = await get(path);
+    const tag = String(first.headers.etag);
+    const again = await get(path, { 'if-none-match': tag });
+    assert.deepEqual([again.statusCode, again.body], [304, ''], path);
+  }
+  const tags = async () => Promise.all(['', '?archived=1', '/station', '/station?version=1'].map(async (p) => (await get(p)).headers.etag));
+  const before = await tags();
+  assert.equal(new Set(before).size, 4, 'two answers share a tag');
+  await saved(S.updateScenario({ ws: WS, name: 'bread', agent: ANN, base: 1, change: { set: { title: 'New' } } }));
+  assert.equal((await tags()).filter((t, i) => t === before[i]).length, 0);
+  assert.equal((await get('', { 'if-none-match': String(before[0]) })).json<ScenarioList>().scenarios[0].title, 'New');
+});
+
+test('③ a person archives a scenario and takes it out again', async () => {
+  const away = await post('/bread/archive', { archived: true });
+  assert.equal(away.statusCode, 200);
+  assert.deepEqual(Object.keys(away.json()), ['scenario']);
+  assert.ok(away.json().scenario.archivedAt);
+  assert.deepEqual((await get('')).json<ScenarioList>().scenarios.map((s) => s.name), ['station']);
+  const all = (await get('?archived=1')).json<ScenarioList>();
+  assert.deepEqual([all.scenarios.map((s) => s.name), all.archived], [['station', 'bread'], 1]);
+  assert.equal((await get('/bread')).statusCode, 200, 'it can still be run');
+  assert.equal((await post('/bread/archive', { archived: false })).json().scenario.archivedAt, null);
+  assert.equal((await get('')).json<ScenarioList>().scenarios.length, 2);
+
+  const writing = Object.keys(REST_ACCESS).filter((k) => k.includes('/scenarios') && !k.startsWith('GET '));
+  assert.deepEqual(writing.filter((k) => !/\/(?:archive|captures)$/.test(k)), [], 'an address writes scenarios — that is an agent’s, with its tools');
+});
+
+test('④ a refusal says what and why, with its status and in the language of the page', async () => {
+  const cases: [Awaited<ReturnType<typeof get>>, number, string][] = [
+    [await get('/nobody'), 404, 'scenario_not_found'],
+    [await get('/station?version=9'), 404, 'version_not_found'],
+    [await get('/station?version=one'), 404, 'version_not_found'],
+    [await get('/station?version='), 404, 'version_not_found'],
+    [await post('/nobody/archive', { archived: true }), 404, 'scenario_not_found'],
+    [await post('/station/archive', { archived: 'yes' }), 400, 'invalid_request'],
+    [await post('/station/archive'), 400, 'invalid_request'],
+    [await app.inject({ method: 'GET', url: '/workspaces/nowhere/scenarios' }), 404, 'workspace_not_found'],
+    [await app.inject({ method: 'GET', url: '/workspaces/nowhere/scenarios/station' }), 404, 'workspace_not_found'],
+  ];
+  for (const [r, status, error] of cases) {
+    assert.deepEqual([r.statusCode, r.json().error], [status, error], r.body);
+    assert.match(r.json().message, /[가-힣]/);
+    assert.equal(r.headers.etag, undefined, 'a refusal is not kept by the page');
+  }
+  const en = await get('/nobody', { 'accept-language': 'en' });
+  assert.equal(en.json().message, `Workspace ${WS} has no scenario "nobody".`);
+});

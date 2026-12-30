@@ -229,7 +229,7 @@ export default {
     {
       id: 'SC26',
       name: 'the guide does not mention take',
-      edits: [{ file: GUIDE, from: 'take(가진 것을 줄인다 · count) · ', to: '' }, { file: GUIDE, from: '{ "take": "shell" }, ', to: '' }],
+      edits: [{ file: GUIDE, from: 'take(가진 것을 줄인다 · count) · ', to: '' }, { file: GUIDE, from: '{ "take": "shell" }, ', to: '' }, { file: GUIDE, from: '규칙의 take 와 give 에', to: '규칙의 give 에' }],
       expect: [/every word a document can use/],
       tests: ['test/scenario-guide.test.ts'],
     },

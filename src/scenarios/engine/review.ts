@@ -40,7 +40,7 @@ export function review(doc: unknown, objects: unknown = []): Review {
 export const tellProblem = (p: Problem, lang: Lang = 'ko'): string => `${p.at}: ${tell(p.note, lang)}`;
 
 /** "시연 2번째 줄 fight: 주인공이 쓰러졌다" */
-export function tellStop(r: Extract<Rehearsal, { ok: false }>, lang: Lang = 'ko'): string {
+export function tellStop(r: Pick<Extract<Rehearsal, { ok: false }>, 'at' | 'cmd' | 'why'>, lang: Lang = 'ko'): string {
   const where = lang === 'ko' ? (r.cmd === null ? '시연' : `시연 ${r.at}번째 줄 ${r.cmd}`) : r.cmd === null ? 'demo' : `demo line ${r.at} ${r.cmd}`;
   return `${where}: ${tell(r.why, lang)}`;
 }

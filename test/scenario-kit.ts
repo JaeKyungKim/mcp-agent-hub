@@ -1,7 +1,8 @@
 // Shared by the scenario tests: the samples, the examples of the guides, and a one-room game to try a rule in. Not a test file.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { GAME_GUIDE_KO, APP_GUIDE_KO } from '../src/scenarios/guide-ko';
+import { APP_GUIDE_EN, GAME_GUIDE_EN } from '../src/scenarios/guide-en';
+import { APP_GUIDE_KO, GAME_GUIDE_KO } from '../src/scenarios/guide-ko';
 import type { AppDoc, GameDoc, LookObject, Rule, Scene, ScenarioDoc } from '../src/scenarios/engine';
 
 /** The two written by hand come with the hub (an empty one shows them); the ten written by models are only for the tests */
@@ -15,6 +16,9 @@ export const SAMPLES = DIRS.flatMap((d) => readdirSync(d))
 
 export const sampleText = (name: string): string => readFileSync(join(DIRS[name.startsWith('our-') ? 0 : 1], `${name}.json`), 'utf8');
 export const sample = (name: string): { scenario: ScenarioDoc; objects: LookObject[] } => JSON.parse(sampleText(name));
+
+/** What agents read, in the two languages of the hub */
+export const GUIDES = { ko: { game: GAME_GUIDE_KO, app: APP_GUIDE_KO }, en: { game: GAME_GUIDE_EN, app: APP_GUIDE_EN } };
 
 /** The whole example inside a guide — without the remarks behind the lines */
 export function example(guide: string): ScenarioDoc {

@@ -1,0 +1,134 @@
+// What an agent reads before it writes a scenario — the English translation of ./guide-ko.ts, for hubs that answer in English. The examples are the
+// same scenarios with other words in them (test/scenario-guide.test.ts compares the two, and plays this one as well).
+import { APP_SECS, MOST, MOST_SECS } from './engine';
+
+export const GAME_GUIDE_EN = `# How to write a game scenario
+Write a 2D game seen from above as JSON. No code. Every place is a cell [x, y], and [0, 0] is the top left. One cell is 16×16 points.
+
+{
+  "kind": "game", "title": "Lighting the lighthouse", "about": "Trade a shell for a sword, beat the sand crab and light the lighthouse",
+  "size": [10, 7],                          // cells across and down, from 8×6 to ${MOST.across}×${MOST.down}, the same for every scene
+  "tiles": { ".": "grass", "#": "tree", "L": "gate_shut", "D": "gate" },   // letter on the maps → name of an object
+  "solid": "#L",                            // the letters nobody can walk through
+  "names": { "sword": "wooden sword", "shell": "shell", "key": "key", "crab": "sand crab" },   // what the screen calls them (things carried · cast · enemies)
+  "cast": {
+    "hero":  { "look": "hero", "hearts": 3, "speed": 4.5, "needs": "sword", "blade": "sword" },   // needs = must be carried to swing · blade = the object seen while swinging
+    "keeper": { "look": "keeper", "solid": true },                                                // stands still
+    "crab":  { "look": "crab", "role": "enemy", "hits": 1, "move": "wander", "speed": 1.5, "throws": "pebble", "every": 2.5, "shot": 4.5 },
+    "shell": { "look": "shell" }, "key": { "look": "key" }, "lamp": { "look": "lamp_off", "solid": true }
+  },
+  "has": { "sword": false, "shell": 0, "key": 0 },   // what the hero carries at the start (there or not, or how many)
+  "start": { "scene": "field", "at": [4, 4] },
+  "scenes": [
+    { "id": "field", "name": "Field", "about": "The keeper is looking for a shell",
+      "map": ["####L#####", "#........#", "#........#", "#.........", "#........#", "#........#", "##########"],   // as many rows as size says · one letter for each cell across
+      "doors": [ { "at": [4, 0], "to": "tower", "arrive": [4, 5], "needs": { "key": 1 }, "as": "D" } ],          // a locked door: the letter of its cell has to be in solid, and turns into as when the key is used
+      "sides": { "east": "beach" },         // walking out through an open cell on that edge leads to the same row on the opposite edge of the next scene. That cell has to be open too
+      "things": [ { "cast": "keeper", "id": "keeper", "at": [2, 2] }, { "cast": "shell", "id": "shell", "at": [7, 4] } ],
+      "rules": [
+        { "on": "touch shell", "do": [ { "give": "shell" }, { "remove": "shell" } ] },
+        { "on": "touch keeper", "once": false, "if": { "sword": false, "shell": 0 }, "do": [ { "say": "Bring me a shell and I will give you a sword.", "by": "keeper" } ] },
+        { "on": "touch keeper", "if": { "shell": ">=1" }, "do": [ { "take": "shell" }, { "give": "sword" }, { "say": "Thank you. Take this sword.", "by": "keeper" } ] }
+      ] },
+    { "id": "beach", "name": "Beach", "about": "A sand crab guards the key",
+      "map": ["##########", "#........#", "#........#", ".........#", "#........#", "#........#", "##########"],
+      "sides": { "west": "field" },
+      "things": [ { "cast": "crab", "id": "crab-1", "at": [6, 2] } ],
+      "rules": [
+        { "on": "clear", "do": [ { "put": { "cast": "key", "id": "key", "at": [5, 4] } } ] },
+        { "on": "touch key", "do": [ { "give": "key" }, { "remove": "key" } ] }
+      ] },
+    { "id": "tower", "name": "Lighthouse", "about": "The lamp is out",
+      "map": ["##########", "#........#", "#........#", "#........#", "#........#", "#........#", "####D#####"],
+      "doors": [ { "at": [4, 6], "to": "field", "arrive": [4, 1] } ],
+      "things": [ { "cast": "lamp", "id": "lamp", "at": [4, 2] } ],
+      "rules": [ { "on": "touch lamp", "do": [ { "look": "lamp", "as": "lamp_on" }, { "say": "The lamp is burning." }, { "win": "The ships have found their way" } ] } ] }
+  ],
+  "goal": "Light the lighthouse",
+  "demo": [ "touch shell", "touch keeper", "leave east", "fight", "touch key", "leave west", "door tower", "touch lamp" ]
+}
+
+- An enemy in cast: role is "enemy" · hits = how many hits it takes · move = wander · chase · pace · still · size 2 = 2×2 cells · flies true = passes over solid cells as well. throws = the object it throws · every = seconds between throws · shot = how fast it flies · spread 3 = three at once toward the hero. What is thrown vanishes at solid cells and passes over water (~) only. At most ${MOST.foes} enemies in one scene, counting those that rules put there.
+- A door: arrive is the cell to stand on behind it · face is the way to look there (up · down · left · right).
+- on: "enter" (coming into the scene) · "clear" (all enemies of the scene are beaten) · "touch <id>" (touching that thing — once each time the hero comes up to it; to touch it again, walk away and come back).
+- if · unless: { "sword": true } when it is equal, { "key": ">=1" } to compare (>= · <= · > · <). With several, all have to hold. In an array, one is enough.
+- The things a rule does go into do one by one: say (by is the cast who speaks) · give (count) · take (takes away what is carried · count) · heal (fills hearts · more adds to the most there can be) · open ([x, y], as a letter) · look (id, as the name of an object: only the drawing changes) · put ({cast, id, at}) · remove (id) · win ("last words").
+- For something to pick up, write give and remove together in do. A story ends with win.
+
+# The order in which rules happen
+- When something happens, all rules of the scene are looked at in the order they are written. Their conditions are judged by what the hero carries at that moment. What one rule gives is seen from the next event on. That is why the two keeper rules above never happen at once.
+- do goes in the order it is written. After a say, the rest waits until the person has read on.
+- A rule happens once. A rule that was passed over because its condition did not hold has not been used up. Write "once": false to let it happen every time.
+- What stays after leaving a scene: what is carried · removed · put · drawn differently · opened · beaten, and the rules that have happened. Enemies still standing begin again at their first place, and whatever was thrown is gone.
+
+# Demo
+demo is what the hub plays through when the scenario is saved: door <scene> · leave <north|south|east|west> · touch <id> · fight (until all enemies are beaten) · wait <seconds>. Write it from the beginning all the way to win. The same touch twice in a row touches only once. To change three at a time, write count with take and give in the rule. A door can only be used in the scene it stands in. The whole demo may not take more than ${MOST_SECS / 60} minutes.
+
+# Objects
+Draw one for every name used in tiles · look, throws and blade of the cast · look of a rule. The drawing is written in letters. "." is transparent. A map cell fills all of its 16×16. Whatever has not been uploaded yet is shown as a box with its name on it.
+{ "name": "key", "label": "key", "how": "pixels", "palette": { "k": "#1a1b2e", "y": "#f9d24f" }, "fps": 6, "poses": { "idle": [ ["................", ... 16 rows of 16 letters] ] } }
+The hero can have down · up · left · right in poses. Something of size 2 takes up 2×2 cells and is drawn with 32×32 (also when it is no enemy). What is thrown may be 8×8.
+To use a PNG, write "how": "sheet", "image": "the number of the uploaded image", "cell": [16, 16], "poses": { "idle": [[0, 0]] }: which cells of it. Put several drawings on one picture.
+
+Outside addresses are not possible anywhere. The hub finds all mistakes and answers where and why.
+
+# Saving it in the hub
+- Put the objects there first, with put_scenario_objects. All scenarios of the workspace share the names. What is there already can be used as it is; a different drawing gets the name of the story in front, so that the two do not collide: "lighthouse-key".
+- Save the first version with create_scenario. When it is refused, put right what problems says and send it again. After saving, demo.stopped says where and why the demo stopped.
+- To change it, send update_scenario the base_version and only the scenes that changed. The earlier versions stay. A new version is drawn with the newest version of the objects, so when only an object changed, make a new version without scenes.
+`;
+
+export const APP_GUIDE_EN = `# How to write an app scenario
+Write the screens of an app that can be clicked through as JSON. No code. There are no coordinates. Put rows (row) and columns (col) inside each other and the hub lays them out.
+
+{
+  "kind": "app", "title": "Taking bread orders", "about": "Fill the basket, write a note and order",
+  "device": "hub",                          // hub = the hub draws its own frame around it (menu · top bar) · phone = a phone 390 wide · window = an empty window. The last two draw their own menus
+  "workspace": "shop-app",
+  "data": { "count": 0, "price": 0, "memo": "", "ask": false, "wait": 1,                    // the values that change. Every value that is used gets its first value here
+            "orders": [ { "what": "2 salt rolls", "note": "One bag, please", "state": "Baking" } ] },   // a list to repeat
+  "names": { "count": "In the basket", "price": "Total", "ask": { "name": "Question", "values": { "true": "open", "false": "closed" } } },   // what the status panel calls them. Only these are shown, in this order
+  "badges": { "kanban": "wait" },           // the value on the badge of a menu — only in the frame of the hub · the names are those of tab below
+  "start": "shop",
+  "screens": [
+    { "id": "shop", "tab": "kanban", "name": "Order", "about": "Fill the basket and write a note",   // tab = flow · kanban · scenarios · explorer · reports · files · guides · machines · tech · tools
+      "body": { "col": [
+        { "row": [ { "text": "Bread orders", "size": "xl", "bold": true, "tone": "strong" }, { "gap": 1, "grow": 1 }, { "text": "{price:,} won", "tone": "action", "size": "l" } ], "align": "middle" },
+        { "row": [ { "text": "Salt roll 3,000 won", "grow": 1 }, { "text": "{count}" }, { "id": "plus", "button": "Add", "tap": [ { "add": { "count": 1, "price": 3000 } } ] } ], "align": "middle", "gap": 12 },
+        { "id": "memo", "input": "Write a note", "value": "{memo}" },
+        { "text": "{orders} orders so far", "tone": "muted", "size": "s" },
+        { "each": "orders", "show": { "id": "order", "col": [ { "text": "{what}", "bold": true }, { "text": "{note}", "tone": "muted", "unless": { "note": "" } }, { "tag": "{state}" } ],
+            "gap": 6, "pad": 16, "fill": "surface", "line": true, "round": 6, "tap": [ { "set": { "state": "Done" } } ] } }
+      ], "gap": 14, "pad": 24 },
+      "foot": { "row": [ { "id": "ask", "button": "Order", "look": "main", "grow": 1, "dim": { "count": 0 }, "tap": [ { "set": { "ask": true } } ] } ], "pad": 16 },   // a row that stays at the bottom of the screen
+      "over": [ { "col": [                  // a window in front: it is open while its if holds, and nothing behind it can be pressed then
+          { "text": "{count} salt rolls, {price:,} won", "bold": true },
+          { "row": [ { "id": "no", "button": "Cancel", "tap": [ { "set": { "ask": false } } ] },
+                     { "id": "yes", "button": "Order", "look": "main", "tap": [
+                       { "add": { "orders": { "what": "{count} salt rolls", "note": "{memo}", "state": "Baking" }, "wait": 1 } },
+                       { "set": { "ask": false, "count": 0, "price": 0, "memo": "" } }, { "toast": "Ordered" }, { "go": "done" } ] } ], "gap": 10 }
+        ], "w": 460, "pad": 24, "gap": 16, "fill": "surface", "line": true, "round": 8, "if": { "ask": true } } ] },
+    { "id": "done", "tab": "kanban", "name": "Ordered", "about": "The order has come in",
+      "body": { "col": [ { "icon": "check" }, { "text": "We have your order", "size": "l", "bold": true, "tone": "good" }, { "id": "back", "button": "Order more", "tap": [ { "go": "shop" } ] } ], "gap": 14, "pad": 24 } }
+  ],
+  "goal": { "orders": 2, "count": 0 },      // these values have to be there when the demo is over
+  "demo": [ "tap plus", "tap plus", "type memo Two bags, please", "tap ask", "tap yes", "tap back", "tap order-2" ]
+}
+
+- A part is exactly one of these: text · button (look: main · plain · ghost) · tag (look: warn) · icon (a name = the menus · search · close · check) · input (its hint · id · value is "{name of a value}") · meter ([["name of a value", "colour"], ...]) · image (a name, alt) · gap (empty space) · row ([...]) · col ([...]) · each (the name of a list · show).
+- Any part can have: id · tap · if · unless · w · h · grow (takes the space that is left) · pad (a number or [above and below, left and right]) · gap (between the parts) · fill · line (true or a colour) · round · align ("middle" · "fill") · stretch (true = as high as it can be).
+- text: size s · m · l · xl · bold · tone · nowrap (stays on one line). Names of colours (fill · tone · line): base · surface · raised · line · control · strong · primary · secondary · muted · subtle · notice · noticeLine · noticeText · action · onAction · accent · good.
+- For a screen of several columns, put col into row, and give the wide one grow: 1 and the narrow one w and stretch: true. Give that row align: "fill". On a narrow screen the hub puts them below each other by itself.
+- {wait} in a text turns into the value it has now. {price:,} puts commas in, and a list turns into the number of its items.
+- tap (what pressing does, in this order, one thing each): go (a screen) · set ({values}) · add ({value: a number to add}) · toast ("a message"). With tap, write an id too. "{memo}" in set copies that value.
+- Lists: each goes inside a row or a col, and show is drawn once for every item. {what} inside show is the value of that item, and set and add change that item as well. To press it, its number goes behind the name: order-1 · order-2. To add an item, write { "name of the list": { ... } } in add; it goes to the end.
+- if · unless · dim: { "open": true } when it is equal, { "wait": ">=1" } to compare. With several, all have to hold. In an array, one is enough: "dim": [ { "who": "" }, { "day": "" } ] is faint as long as one of the two is empty.
+- dim is only for a part with tap or input. While it holds, the part is faint and cannot be pressed or typed into. What can never be pressed, like a seat that is taken, gets tap and dim together. To hide it, use if.
+- What a person types into an input goes into the value of value. An input may not ask for a password or a verification code.
+- demo is what the hub presses when the scenario is saved: "tap <id>" · "type <id> <text>". A menu is nav-<tab>, and can be pressed only when there is a screen for that tab. Only what is on the screen at that moment and not faint can be pressed. At most ${Math.floor(MOST_SECS / APP_SECS)} lines.
+- Links and outside addresses are not possible, not even as text. The hub finds all mistakes and answers where and why.
+
+# Saving it in the hub
+- Save the first version with create_scenario. When it is refused, put right what problems says and send it again. After saving, demo.stopped says where and why the demo stopped.
+- To change it, send update_scenario the base_version and only the screens that changed. The earlier versions stay.
+`;

@@ -50,7 +50,7 @@ export const GAME_GUIDE_KO = `# 게임 시나리오 쓰는 법
 
 - cast 의 적: role 은 "enemy" · hits = 몇 번 맞으면 쓰러지나 · move = wander · chase · pace · still · size 2 = 2×2 칸 · flies true = 막힌 칸 위도 지난다. throws = 던지는 오브젝트 · every = 몇 초마다 · shot = 날아가는 빠르기 · spread 3 = 주인공 쪽으로 세 갈래. 던진 것은 막힌 칸에서 사라지고 물(~)만 넘어간다. 한 장면의 적은 ${MOST.foes}까지다(규칙으로 나타나는 적까지).
 - 문: arrive 는 들어가서 설 칸 · face 는 그때 보는 쪽(up · down · left · right).
-- on: "enter"(장면에 들어올 때) · "clear"(그 장면의 적이 모두 쓰러질 때) · "touch <id>"(그것에 닿을 때).
+- on: "enter"(장면에 들어올 때) · "clear"(그 장면의 적이 모두 쓰러질 때) · "touch <id>"(그것에 닿을 때 — 한 번 다가서면 한 번이다. 떨어졌다가 다시 가야 또 닿는다).
 - if · unless: { "sword": true } 는 같을 때, { "key": ">=1" } 은 견줄 때(>= · <= · > · <). 여럿이면 모두 맞아야 한다. 배열로 적으면 하나만 맞아도 된다.
 - do 의 일은 한 칸에 하나씩 적는다: say(by 는 말하는 cast) · give(count) · take(가진 것을 줄인다 · count) · heal(하트를 채운다 · more 는 최대 하트를 늘림) · open([x, y], as 글자) · look(id, as 오브젝트 이름 — 그림만 바꾼다) · put({cast, id, at}) · remove(id) · win("끝 글").
 - 줍는 것은 do 에 give 와 remove 를 함께 적는다. 이야기는 win 으로 끝낸다.
@@ -62,7 +62,7 @@ export const GAME_GUIDE_KO = `# 게임 시나리오 쓰는 법
 - 나갔다 와도 남는 것: 가진 것 · 없앤 것 · 놓은 것 · 바꾼 그림 · 연 칸 · 쓰러뜨린 적 · 이미 일어난 규칙. 아직 서 있는 적은 처음 자리에서 다시 시작하고, 던진 것은 사라진다.
 
 # 시연
-demo 는 허브가 저장할 때 그대로 해 보는 순서다: door <장면> · leave <north|south|east|west> · touch <id> · fight(적을 모두 쓰러뜨릴 때까지) · wait <초>. 처음부터 win 까지 이어지게 적는다. 문은 그 문이 있는 장면에서만 쓸 수 있다. 처음부터 끝까지 ${MOST_SECS / 60}분을 넘을 수 없다.
+demo 는 허브가 저장할 때 그대로 해 보는 순서다: door <장면> · leave <north|south|east|west> · touch <id> · fight(적을 모두 쓰러뜨릴 때까지) · wait <초>. 처음부터 win 까지 이어지게 적는다. 같은 touch 를 바로 이어 적어도 한 번만 닿는다. 셋을 한꺼번에 바꿀 때는 규칙의 take 와 give 에 count 를 적는다. 문은 그 문이 있는 장면에서만 쓸 수 있다. 처음부터 끝까지 ${MOST_SECS / 60}분을 넘을 수 없다.
 
 # 오브젝트
 tiles · cast 의 look · throws · blade 와 규칙의 look 에 쓴 이름마다 하나씩 그린다. 그림은 글자로 적는다. "." 은 투명이다. 지도 칸으로 쓰는 것은 16×16 을 모두 채운다. 아직 올리지 않은 것은 이름표를 단 네모로 보인다.
@@ -71,6 +71,11 @@ tiles · cast 의 look · throws · blade 와 규칙의 look 에 쓴 이름마�
 PNG 로 올릴 때는 "how": "sheet", "image": "올린 이미지의 번호", "cell": [16, 16], "poses": { "idle": [[0, 0]] } 처럼 몇째 칸인지 적는다. 여러 그림을 한 장에 모은다.
 
 바깥 주소는 어디에도 넣을 수 없다. 허브는 틀린 곳을 모두 찾아 어디가 왜 틀렸는지 답한다.
+
+# 허브에 저장하기
+- 오브젝트부터 put_scenario_objects 로 올린다. 이름은 워크스페이스의 모든 시나리오가 함께 쓴다. 이미 있는 것은 그대로 쓸 수 있고, 다른 그림이면 이야기 이름을 앞에 붙여 겹치지 않게 한다: "lighthouse-key".
+- create_scenario 로 첫 판을 저장한다. 거절되면 problems 에 적힌 곳을 고쳐 다시 보낸다. 저장된 뒤의 demo.stopped 는 시연이 어디서 왜 멈췄는지다.
+- 고칠 때는 update_scenario 에 base_version 과 고친 장면만 보낸다. 앞 판은 그대로 남는다. 새 판은 오브젝트의 가장 새 판으로 그리므로, 오브젝트만 고쳤으면 장면 없이 새 판을 낸다.
 `;
 
 export const APP_GUIDE_KO = `# 웹앱 시나리오 쓰는 법
@@ -83,7 +88,7 @@ export const APP_GUIDE_KO = `# 웹앱 시나리오 쓰는 법
   "data": { "count": 0, "price": 0, "memo": "", "ask": false, "wait": 1,                    // 바뀌는 값. 쓰는 값은 모두 여기에 처음 값을 적는다
             "orders": [ { "what": "소금빵 2개", "note": "봉투는 하나로", "state": "준비 중" } ] },   // 되풀이할 목록
   "names": { "count": "담은 빵", "price": "합계", "ask": { "name": "확인 창", "values": { "true": "열림", "false": "닫힘" } } },   // 상태 칸에 보일 이름. 적은 것만 이 차례로 보인다
-  "badges": { "kanban": "wait" },           // 메뉴 배지에 보일 값
+  "badges": { "kanban": "wait" },           // 메뉴 배지에 보일 값 — hub 틀에서만 · 이름은 아래 tab 의 것
   "start": "shop",
   "screens": [
     { "id": "shop", "tab": "kanban", "name": "주문", "about": "빵을 담고 메모를 적는다",   // tab = flow · kanban · scenarios · explorer · reports · files · guides · machines · tech · tools
@@ -111,15 +116,19 @@ export const APP_GUIDE_KO = `# 웹앱 시나리오 쓰는 법
 }
 
 - 부품 하나에는 이 가운데 하나만: text · button(look: main · plain · ghost) · tag(look: warn) · icon(이름 = 메뉴 이름 · search · close · check) · input(안내 글 · id · value 는 "{값 이름}") · meter([["값 이름", "색"], ...]) · image(이름, alt) · gap(빈 자리) · row([...]) · col([...]) · each(목록 이름 · show).
-- 어느 부품에나: id · tap · if · unless · dim · w · h · grow(남는 자리를 차지) · pad(숫자 또는 [위아래, 좌우]) · gap(사이) · fill · line(true 또는 색) · round · align("middle" · "fill") · stretch(true = 높이를 채움).
+- 어느 부품에나: id · tap · if · unless · w · h · grow(남는 자리를 차지) · pad(숫자 또는 [위아래, 좌우]) · gap(사이) · fill · line(true 또는 색) · round · align("middle" · "fill") · stretch(true = 높이를 채움).
 - text: size s · m · l · xl · bold · tone · nowrap(줄을 바꾸지 않음). 색 이름(fill · tone · line): base · surface · raised · line · control · strong · primary · secondary · muted · subtle · notice · noticeLine · noticeText · action · onAction · accent · good.
 - 여러 칸으로 나눈 화면은 row 안에 col 을 놓고, 넓은 쪽에 grow: 1 을, 좁은 쪽에 w 와 stretch: true 를 준다. 그 row 에는 align: "fill" 을 준다. 좁은 화면에서는 허브가 줄을 저절로 아래로 쌓는다.
 - 글 속의 {wait} 는 지금 값으로 바뀐다. {price:,} 는 쉼표를 넣고, 목록은 건수로 바뀐다.
 - tap(누르면 차례로 · 한 칸에 한 가지): go(화면) · set({값}) · add({값: 더할 수}) · toast("알림 글"). tap 이 있으면 id 도 적는다. set 에 "{memo}" 를 적으면 그 값을 옮겨 담는다.
 - 목록: each 는 row 나 col 안에 적고, show 를 한 건마다 그린다. show 안의 {what} 은 그 건의 값이고, set 과 add 도 그 건을 바꾼다. 누를 때의 이름은 몇째인지를 붙여 order-1 · order-2 다. 한 건 더하기는 add 에 { "목록 이름": { ... } } 로 적고 맨 뒤에 붙는다.
 - if · unless · dim: { "open": true } 는 같을 때, { "wait": ">=1" } 은 견줄 때. 여럿이면 모두 맞아야 한다. 배열로 적으면 하나만 맞아도 된다: "dim": [ { "who": "" }, { "day": "" } ] 는 둘 중 하나라도 비었으면 흐리다.
-- dim 이 맞는 동안 흐리게 보이고, 누르거나 적을 수 없다. 숨기려면 if 를 쓴다.
+- dim 은 tap 이나 input 이 있는 부품에만 적는다. 맞는 동안 흐리게 보이고, 누르거나 적을 수 없다. 이미 찬 자리처럼 처음부터 못 누르는 것에도 tap 과 dim 을 함께 적는다. 숨기려면 if 를 쓴다.
 - input 에 사람이 적은 글은 value 의 값에 담긴다. 비밀번호나 인증 번호를 묻는 칸은 만들 수 없다.
 - demo 는 허브가 저장할 때 그대로 눌러 보는 순서다: "tap <id>" · "type <id> <글>". 메뉴는 nav-<tab> 이고, 그 tab 의 화면이 있을 때만 눌린다. 그때 화면에 보이고 흐리지 않은 것만 누를 수 있다. ${Math.floor(MOST_SECS / APP_SECS)}줄까지다.
 - 링크와 바깥 주소는 넣을 수 없다. 글에도 안 된다. 허브는 틀린 곳을 모두 찾아 어디가 왜 틀렸는지 답한다.
+
+# 허브에 저장하기
+- create_scenario 로 첫 판을 저장한다. 거절되면 problems 에 적힌 곳을 고쳐 다시 보낸다. 저장된 뒤의 demo.stopped 는 시연이 어디서 왜 멈췄는지다.
+- 고칠 때는 update_scenario 에 base_version 과 고친 화면만 보낸다. 앞 판은 그대로 남는다.
 `;

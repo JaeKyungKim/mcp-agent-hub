@@ -10,11 +10,11 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { touchAgent } from '../agents/liveness';
 import { boardOf, boardsOf, cardDetail, createBoard, createCard, moveCard, setBoardArchived, transferCards, updateBoard, type Refusal } from '../kanban/store';
 import { BOARD_LIMITS, IMAGE_LIMITS, LANES, LIMITS, NO_IMAGES, STALL_AFTER_HOURS, TRANSFER_MAX, WIP_DOING_PER_AGENT, WIP_REVIEW_BOARD } from '../kanban/rules';
-import { filesConfig, restBase } from '../files/store';
 import { tr } from '../i18n';
 import { snakeKeys } from '../util/snake-keys';
 import { ok, err } from './_response';
 import { callerRefusal } from './caller-check';
+import { baseOf, curlLine, uploadLine } from './image-shell';
 
 type Extra = { requestInfo?: { url?: URL }; sessionId?: string } | undefined;
 type ToolResult = ReturnType<typeof ok>;
@@ -54,14 +54,6 @@ function body(r: object): Record<string, unknown> {
   return out;
 }
 
-/** `curl` with the device's token, as a shell line. The token goes in on stdin, not on the command line (other processes can read that). */
-function curlLine(flags: string, args: string, base: string): string {
-  const ca = base.startsWith('https') ? '--cacert "$NODE_EXTRA_CA_CERTS" ' : '';
-  return `printf 'Authorization: Bearer %s' "$(cat ~/.claude/hub-script-token)" | curl ${flags} ${ca}-H @- ${args}`;
-}
-
-const baseOf = (extra: Extra) => restBase(filesConfig(), extra?.requestInfo?.url);
-
 /** The shell line that saves a card's image to a file — the image itself never goes through the tool's answer. */
 function downloadHint(img: { path: string; mime: string }, base: string): string {
   const file = `card-image.${img.mime.split('/')[1] ?? 'png'}`;
@@ -72,10 +64,10 @@ function downloadHint(img: { path: string; mime: string }, base: string): string
   );
 }
 
-/** The shell line that puts a picture in the hub and answers its image_id. No -f: when the hub refuses, its reason is in the body. */
+/** The shell line that puts a picture in the hub, and what to do with the image_id it answers */
 function uploadHint(base: string): string {
   return (
-    curlLine('-sS', `-H 'Content-Type: image/png' --data-binary @shot.png "${base}/images"`, base) +
+    uploadLine(base) +
     ' — ' +
     tr`응답의 image_id 를 images 에 적습니다 · PNG · JPEG · WebP(Content-Type 도 맞게) · 8MB 까지 · 토큰 파일이 없는 기기는 issue_script_token 이 만듭니다`
   );

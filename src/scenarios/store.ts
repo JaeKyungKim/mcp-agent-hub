@@ -1,13 +1,13 @@
 // Scenarios — the one set of functions that the agents' tools (src/tools/scenarios.ts) and the dashboard's REST (src/api/routes/scenarios.ts)
 // both call. What a document may say and how it plays is the engine's (./engine); this file keeps the versions and the objects.
-// Captures are in ./captures, what an agent gets to see after saving in ./shown.
 //
 // ⛔ Every write is one immediate transaction. A review plays for up to a few seconds while the hub goes on answering others, so what a save
 //    was judged by — the name is free, the base version is the newest one — is looked at again inside the transaction.
 import { isDeepStrictEqual } from 'node:util';
 import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { db } from '../db';
-import { reportImages, scenarioObjects, scenarios, scenarioVersions, workspaces } from '../db/schema';
+import { reportImages, scenarioObjects, scenarios, scenarioVersions } from '../db/schema';
+import { workspaceExists } from '../files/store';
 import { currentLang, tr } from '../i18n';
 import { applyChange, type Change } from './change';
 import { check, checkLooks, looksOf, MOST, placesOf, tellProblem, type LookObject, type Problem, type Review, type ScenarioDoc } from './engine';
@@ -50,7 +50,6 @@ const told = (bad: Problem[]) => bad.map((p) => tellProblem(p, currentLang()));
 
 // ─── reading ─────────────────────────────────────────────
 
-const workspaceExists = (tx: Reader, ws: string) => !!tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, ws)).get();
 const rowOf = (tx: Reader, ws: string, name: string) =>
   tx
     .select()
@@ -106,7 +105,7 @@ const cardByName = (tx: Reader, ws: string, name: string): ScenarioCard | null =
 
 /** The scenarios of a workspace, the last one saved first; the archived ones after them, when asked for */
 export function listScenarios(ws: string, o: { archived?: boolean } = {}): ({ ok: true } & ScenarioList) | Refusal {
-  if (!workspaceExists(db, ws)) return noWorkspace(ws);
+  if (!workspaceExists(ws)) return noWorkspace(ws);
   const all = cardRows(db)
     .where(eq(scenarios.workspaceId, ws))
     .orderBy(desc(scenarios.updatedAt), desc(scenarios.id))
@@ -116,16 +115,16 @@ export function listScenarios(ws: string, o: { archived?: boolean } = {}): ({ ok
 }
 
 /** The objects a version is drawn with, exactly those versions of them, in the order the document names them */
-function objectsAt(tx: Reader, ws: string, used: Used): LookObject[] {
-  const rows = tx.all<{ data: string }>(
+export function objectsAt(ws: string, used: Used): LookObject[] {
+  const rows = db.all<{ data: string }>(
     sql`SELECT o.data AS data FROM json_each(${JSON.stringify(used)}) j JOIN scenario_objects o ON o.workspace_id = ${ws} AND o.name = j.key AND o.version = j.value ORDER BY j.id`,
   );
   return rows.map((r) => JSON.parse(r.data) as LookObject);
 }
 
 /** The newest version of each of these objects. `used` names them all: those nobody has drawn with null. */
-function newestObjects(tx: Reader, ws: string, names: string[]): { objects: LookObject[]; used: Used } {
-  const rows = tx.all<{ name: string; version: number; data: string }>(
+function newestObjects(ws: string, names: string[]): { objects: LookObject[]; used: Used } {
+  const rows = db.all<{ name: string; version: number; data: string }>(
     sql`SELECT o.name AS name, o.version AS version, o.data AS data FROM json_each(${JSON.stringify(names)}) j JOIN scenario_objects o ON o.workspace_id = ${ws} AND o.name = j.value
         AND o.version = (SELECT MAX(version) FROM scenario_objects WHERE workspace_id = ${ws} AND name = j.value) ORDER BY j.id`,
   );
@@ -133,50 +132,43 @@ function newestObjects(tx: Reader, ws: string, names: string[]): { objects: Look
   return { objects: rows.map((r) => JSON.parse(r.data) as LookObject), used: Object.fromEntries(names.map((n) => [n, version.get(n) ?? null])) };
 }
 
-/** One version, whole */
+const missingIn = (used: Used): string[] => Object.keys(used).filter((n) => used[n] === null);
+
+/** Which version is asked for: the newest unless there is a number (as text, when it comes from an address). It is looked up without being read. */
+export function findVersion(ws: string, name: string, version?: unknown): { ok: true; scenarioId: number; number: number; newest: number } | Refusal {
+  if (!workspaceExists(ws)) return noWorkspace(ws);
+  const s = rowOf(db, ws, name);
+  if (!s) return noScenario(ws, name);
+  const number = version === undefined || version === null ? s.version : /^[1-9]\d{0,8}$/.test(String(version)) ? Number(version) : 0;
+  // they are numbered without a gap, and none is ever deleted
+  return number >= 1 && number <= s.version ? { ok: true, scenarioId: s.id, number, newest: s.version } : noVersion(name, version, s.version);
+}
+
+/** One version, whole — what its objects look like is asked for separately (objectsAt) */
 export interface VersionFull {
   scenarioId: number;
-  kind: ScenarioCard['kind'];
   number: number;
   newest: number;
   agent: string;
   note: string | null;
   createdAt: string;
   demo: DemoResult | null;
-  used: Used;
   doc: ScenarioDoc;
-  objects: LookObject[];
+  used: Used;
+  /** the names nobody had drawn when it was saved */
   missing: string[];
 }
 
-/** A version of a scenario — the newest unless a number is given — with its document and the objects as they were when it was saved */
 export function versionOf(ws: string, name: string, version?: unknown): ({ ok: true } & VersionFull) | Refusal {
-  if (!workspaceExists(db, ws)) return noWorkspace(ws);
-  const s = rowOf(db, ws, name);
-  if (!s) return noScenario(ws, name);
-  const number = version === undefined || version === null ? s.version : /^[1-9]\d{0,8}$/.test(String(version)) ? Number(version) : 0;
+  const at = findVersion(ws, name, version);
+  if (!at.ok) return at;
   const v = db
     .select()
     .from(scenarioVersions)
-    .where(and(eq(scenarioVersions.scenarioId, s.id), eq(scenarioVersions.number, number)))
-    .get();
-  if (!v) return noVersion(name, version, s.version);
+    .where(and(eq(scenarioVersions.scenarioId, at.scenarioId), eq(scenarioVersions.number, at.number)))
+    .get() as typeof scenarioVersions.$inferSelect;
   const used = usedOf(v.objects);
-  return {
-    ok: true,
-    scenarioId: s.id,
-    kind: s.kind as ScenarioCard['kind'],
-    number: v.number,
-    newest: s.version,
-    agent: v.agentId,
-    note: v.note,
-    createdAt: v.createdAt,
-    demo: demoOf(v.demo),
-    used,
-    doc: JSON.parse(v.doc) as ScenarioDoc,
-    objects: objectsAt(db, ws, used),
-    missing: Object.keys(used).filter((n) => used[n] === null),
-  };
+  return { ...at, agent: v.agentId, note: v.note, createdAt: v.createdAt, demo: demoOf(v.demo), doc: JSON.parse(v.doc) as ScenarioDoc, used, missing: missingIn(used) };
 }
 
 /** The versions of a scenario, the newest first */
@@ -194,8 +186,8 @@ export function versionLines(scenarioId: number): VersionLine[] {
 export function scenarioDetail(ws: string, name: string, version?: unknown): ({ ok: true } & ScenarioDetail) | Refusal {
   const v = versionOf(ws, name, version);
   if (!v.ok) return v;
-  const { number, agent, note, createdAt, doc, objects, missing, demo } = v;
-  return { ok: true, scenario: cardByName(db, ws, name) as ScenarioCard, version: { number, agent, note, createdAt, doc, objects, missing, demo }, versions: versionLines(v.scenarioId) };
+  const { number, agent, note, createdAt, doc, used, missing, demo } = v;
+  return { ok: true, scenario: cardByName(db, ws, name) as ScenarioCard, version: { number, agent, note, createdAt, doc, objects: objectsAt(ws, used), missing, demo }, versions: versionLines(v.scenarioId) };
 }
 
 // ─── saving ─────────────────────────────────────────────
@@ -242,7 +234,7 @@ async function reviewed(ws: string, doc: unknown): Promise<Reviewed | Refusal> {
   const { bad } = check(doc);
   if (bad.length) return refused('scenario_refused', told(bad));
   const d = doc as ScenarioDoc;
-  const { objects, used } = newestObjects(db, ws, looksOf(d));
+  const { objects, used } = newestObjects(ws, looksOf(d));
   const review = await reviewInTurns(d, objects);
   return review.ok ? { ok: true, doc: d, review, objects, used } : refused('scenario_refused', told(review.bad));
 }
@@ -320,7 +312,7 @@ function commit(input: SaveInput, note: string | null, r: Reviewed, base: { vers
         scenario: cardByName(tx, input.ws, input.name) as ScenarioCard,
         doc,
         objects: r.objects,
-        missing: Object.keys(r.used).filter((n) => r.used[n] === null),
+        missing: missingIn(r.used),
         review: r.review,
         moved: base === null ? [] : movedFrom(base.used, r.used),
       };
@@ -340,7 +332,7 @@ export async function createScenario(input: SaveInput & { doc: unknown }): Promi
     return no(400, 'invalid_name', tr`이름은 영어 소문자 · 숫자 · - 로 2 ~ 60자이고 처음과 끝은 글자나 숫자입니다(주소에 쓰입니다) — "${input.name.slice(0, 80)}".`);
   const n = noteOf(input.note);
   if (!n.ok) return n;
-  if (!workspaceExists(db, input.ws)) return noWorkspace(input.ws);
+  if (!workspaceExists(input.ws)) return noWorkspace(input.ws);
   const had = rowOf(db, input.ws, input.name);
   if (had) return nameTaken(had);
   const r = await reviewed(input.ws, input.doc);
@@ -360,7 +352,7 @@ export interface UpdateInput extends SaveInput {
 export async function updateScenario(input: UpdateInput): Promise<Saved | Refusal> {
   const n = noteOf(input.note);
   if (!n.ok) return n;
-  if (!workspaceExists(db, input.ws)) return noWorkspace(input.ws);
+  if (!workspaceExists(input.ws)) return noWorkspace(input.ws);
   const had = rowOf(db, input.ws, input.name);
   if (!had) return noScenario(input.ws, input.name);
   if (had.archivedAt !== null) return isArchived(input.name);
@@ -376,7 +368,7 @@ export async function updateScenario(input: UpdateInput): Promise<Saved | Refusa
   }
   const r = await reviewed(input.ws, doc);
   if (!r.ok) return r;
-  if (r.doc.kind !== before.kind) return no(400, 'kind_changed', tr`종류(kind)는 바꿀 수 없습니다 — 새 이름으로 만듭니다.`);
+  if (r.doc.kind !== before.doc.kind) return no(400, 'kind_changed', tr`종류(kind)는 바꿀 수 없습니다 — 새 이름으로 만듭니다.`);
   if (isDeepStrictEqual(r.doc, before.doc) && isDeepStrictEqual(r.used, before.used))
     return no(409, 'nothing_changed', tr`판 ${input.base} 와 다른 곳이 없어 새 판을 만들지 않았습니다.`, { version: input.base });
   return commit(input, n.note, r, { version: input.base, used: before.used });
@@ -387,7 +379,7 @@ export function setArchived(ws: string, name: string, archived: unknown): { ok: 
   if (typeof archived !== 'boolean') return no(400, 'invalid_request', tr`archived 는 true 나 false 입니다.`);
   return db.transaction(
     (tx): { ok: true; scenario: ScenarioCard } | Refusal => {
-      if (!workspaceExists(tx, ws)) return noWorkspace(ws);
+      if (!workspaceExists(ws)) return noWorkspace(ws);
       const r = rowOf(tx, ws, name);
       if (!r) return noScenario(ws, name);
       if ((r.archivedAt !== null) !== archived)
@@ -450,7 +442,7 @@ const newestObject = (tx: Reader, ws: string, name: string) =>
  */
 export function putObjects(input: { ws: string; agent: string; objects: unknown; source?: unknown; replace?: string[] }): { ok: true; objects: ObjectPut[] } | Refusal {
   const { ws, agent } = input;
-  if (!workspaceExists(db, ws)) return noWorkspace(ws);
+  if (!workspaceExists(ws)) return noWorkspace(ws);
   const source = typeof input.source === 'string' ? input.source.trim() || null : null;
   if ((source ?? '').length > SOURCE_LIMIT) return no(400, 'invalid_source', tr`source 는 ${SOURCE_LIMIT}자까지의 글입니다.`);
   const { bad } = checkLooks(input.objects);
@@ -522,7 +514,7 @@ function sizeOfDrawing(poses: Record<string, string[][]>): [number, number] {
 
 /** The newest version of the objects of a workspace, by name. `find` = part of a name or a label, `after` = go on behind this name. */
 export function listObjects(ws: string, o: { names?: string[]; find?: string; after?: string; limit: number }): { ok: true; total: number; objects: { line: ObjectLine; object: LookObject }[]; more: boolean } | Refusal {
-  if (!workspaceExists(db, ws)) return noWorkspace(ws);
+  if (!workspaceExists(ws)) return noWorkspace(ws);
   const newest = sql`${scenarioObjects.version} = (SELECT MAX(version) FROM scenario_objects x WHERE x.workspace_id = ${scenarioObjects.workspaceId} AND x.name = ${scenarioObjects.name})`;
   const rows = db
     .select()

@@ -841,6 +841,77 @@ export const TOOL_TEXT_EN: Readonly<Record<string, ToolTextEn>> = {
       note: "Why you archive it (optional · stays in the history)",
     },
   },
+  get_scenario_guide: {
+    description: "Gives the guide for writing a scenario. A scenario = a 2D game or the screens of an app that an agent writes as data (JSON) and a person runs right away on the dashboard's Scenarios tab (no code is written). It is for clicking through a new screen or a game scene before it is built, to decide what to change. There is one guide for each kind, with every word that can be used, a small example that can be saved as it stands, and how to write the demo. The answer = a first block (JSON · for a game, the names of the objects this workspace already has and the command that uploads a PNG) + a second block (the text of the guide).",
+    args: {
+      workspace: "Workspace ID",
+      kind: "game = a 2D game seen from above · app = screens of an app to click through",
+    },
+  },
+  list_scenarios: {
+    description: "The scenarios of a workspace — name · kind (game · app) · title · the newest version and the agent that wrote it · number of scenes (screens of an app) · number of objects · how the demo went (demo · null when there is none · when it stopped half way, stopped says where and why). The last one saved comes first; archived ones come only with include_archived, last. The document itself is in get_scenario.",
+    args: {
+      workspace: "Workspace ID",
+      include_archived: "Also the scenarios a person has archived (default false)",
+      limit: "How many at most (default 50 · at most 200)",
+      offset: "How many to skip from the start (to continue = next_offset of the answer)",
+    },
+  },
+  get_scenario: {
+    description: "Reads the document of one version of a scenario — by default the whole of the newest version, with version an earlier one, with scene only one scene (screen of an app). The answer = a first block (JSON · about the version · the list of scenes · the objects it uses and their versions · how the demo went · the latest versions) + a second block (the document itself as JSON text). When the text exceeds the response limit, only its beginning is sent and text.next_offset is given (offset continues). To change it, version.number of the answer is the base_version of update_scenario.",
+    args: {
+      workspace: "Workspace ID",
+      name: "Name of the scenario (name from list_scenarios)",
+      version: "Version number (the newest when left out)",
+      scene: "Only this scene (screen of an app) — its id",
+      offset: "Where to go on in the text — text.next_offset of the last answer (0 at the start)",
+    },
+  },
+  create_scenario: {
+    description: "Saves the first version of a new scenario — it appears on the dashboard's Scenarios tab at once, and a person runs it. Before it is saved, the hub checks the document (mistakes: scenario_refused · problems says where and why) and plays the demo from beginning to end. A demo that stops half way is saved too, and demo.stopped says where and why. Objects nobody has drawn yet (missing_objects) are shown as a box with their name on it. The objects of a game are put there first, with put_scenario_objects. A name that exists already gets name_taken (update_scenario changes it). How to write the document = get_scenario_guide. ⛔ Do not put API keys · tokens · private keys in it — they stay in the hub DB as plain text (if something looks like one, it is still written and the response flags it in warnings).",
+    args: {
+      workspace: "Workspace ID",
+      from_agent_id: "**Your own** agent ID (the one register_agent gave). Writing another agent's ID is rejected and recorded",
+      name: "Name — 2 to 60 small letters · digits · \"-\" (a letter or digit at both ends · part of the address · unique in the workspace)",
+      scenario: "The document — one JSON object in the form get_scenario_guide describes",
+      note: "One line on what was done in this version (optional · up to 500 characters) — shown in the list of versions",
+    },
+  },
+  update_scenario: {
+    description: "Saves a new version of a scenario — any agent of the workspace can, and the earlier versions stay and still run. When base_version is not the newest version, it is rejected with version_conflict and nothing is saved (another agent changed it in the meantime). Only what changed is sent: scenes (whole scenes to change or add) · remove_scenes (scenes to take out) · set (what stands beside the scenes). To write it all anew, only scenario is sent. A new version is drawn with the newest version of the objects (objects_changed) — with all four left out, it is the same document with the new drawings. Before it is saved, the hub checks the document (mistakes: scenario_refused · problems says where and why) and plays the demo from beginning to end. A demo that stops half way is saved too, and demo.stopped says where and why. Objects nobody has drawn yet (missing_objects) are shown as a box with their name on it. An archived scenario gets scenario_archived. How to write the document = get_scenario_guide. ⛔ Do not put API keys · tokens · private keys in it — they stay in the hub DB as plain text (if something looks like one, it is still written and the response flags it in warnings).",
+    args: {
+      workspace: "Workspace ID",
+      from_agent_id: "**Your own** agent ID (the one register_agent gave). Writing another agent's ID is rejected and recorded",
+      name: "Name of the scenario (name from list_scenarios)",
+      base_version: "The version the change is made on — version.number of get_scenario (it has to be the newest)",
+      scenes: "Whole scenes (screens of an app) to change or add — one with an id that is there takes its place, a new id goes to the end",
+      remove_scenes: "Ids of the scenes to take out",
+      set: "What stands beside the scenes — like { \"title\": \"New title\", \"demo\": [\"tap start\"], \"about\": null }: each is replaced as a whole, and null takes it out",
+      scenario: "Only to write the whole document anew — not used together with scenes · remove_scenes · set",
+      note: "One line on what was done in this version (optional · up to 500 characters) — shown in the list of versions",
+    },
+  },
+  put_scenario_objects: {
+    description: "Puts objects that games are drawn with into the workspace — drawings written as letters (how: pixels) or cells of a PNG in the hub's image store (how: sheet). Several go in one call; when one of them is wrong, none is saved (objects_refused · problems). The names are shared by all scenarios of the workspace. Putting a name again makes a new version (the same drawing writes nothing), and saved scenarios keep the drawing they had — the new one shows from the next version (update_scenario) on. A drawing of another agent changes only when its name is in replace (otherwise object_taken). How to write a drawing = the section on objects in get_scenario_guide(kind=\"game\").",
+    args: {
+      workspace: "Workspace ID",
+      from_agent_id: "**Your own** agent ID (the one register_agent gave). Writing another agent's ID is rejected and recorded",
+      objects: "Array of objects — one = { \"name\", \"label\", \"how\", \"palette\", \"poses\", \"fps\" }",
+      source: "Where the drawings come from (up to 500 characters) — leave it out when you drew them yourself; otherwise the origin and what allows using them (the license)",
+      replace: "Names of objects that another agent put there and that are to be changed",
+    },
+  },
+  list_scenario_objects: {
+    description: "The newest version of the objects (drawings that scenarios are drawn with) in a workspace — name · what it is called · size · number of pictures for each pose · the agent that put it there · where the drawing comes from (source). In order of their names. find looks for a part of a name or of what it is called, and with names the drawings of those objects come too, as a second block (JSON text · for changing and putting them again).",
+    args: {
+      workspace: "Workspace ID",
+      find: "Text in the name or in what it is called (label)",
+      names: "Only these objects, with their drawings — array of names",
+      limit: "How many at most (default 100 · at most 500)",
+      after_name: "Behind this name (to continue = next_after_name of the answer)",
+      offset: "Where to go on in the text — text.next_offset of the last answer (0 at the start)",
+    },
+  },
   submit_kanban_card: {
     description: "Submits a card you hold (doing) for review — from here a person decides on the dashboard: approve · reject · drop. summary (a summary of what was delivered) is required · evidence = facts (test results · mutations · report numbers and the like — not a self-assigned score) · links = report #numbers · files · commits. On a reject, the same agent gets a hub notice with the comment and the card is back in doing.\nA card there is no reason to do any more is submitted with propose_drop=true — it goes to review as a drop proposal (summary = the reason to drop it), and a person drops it or sends it back to the lane it came from (the comment comes as a hub notice). A drop proposal may also be made for a todo card nobody has claimed, without claiming it (by a participant of its board). Dropping itself is for a person only.",
     args: {

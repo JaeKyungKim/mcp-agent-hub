@@ -1208,4 +1208,27 @@ export const EV = {
       (f) => `${f.ws} card #${f.card} reject notice → ${f.to} (sent=${f.sent})`,
     ),
   },
+  // Scenarios (src/scenarios · drizzle/0055) — agents write them, a person runs, captures and archives them on the dashboard
+  scenarios: {
+    identityMismatch: event<{ tool: V; session: V; claimed: V; ws: V }>(
+      'scenarios.identity_mismatch',
+      'warn',
+      'Scenarios',
+      (f) => `identity mismatch: ${f.tool} (session=${f.session}, claimed=${f.claimed}, ws=${f.ws})`,
+    ),
+    // ms = the checks and the demo together; the hub answers others in between
+    saved: event<{ ws: V; name: V; version: V; kind: V; by: V; demo: V; ms: V }>(
+      'scenarios.saved',
+      'info',
+      'Scenarios',
+      (f) => `${f.ws}/${f.name} v${f.version} saved (${f.kind}, by=${f.by}, demo=${f.demo}, ${f.ms}ms)`,
+    ),
+    // who = ip · user agent of the dashboard request
+    archived: event<{ ws: V; name: V; what: V; who: V }>(
+      'scenarios.archived',
+      'info',
+      'Scenarios',
+      (f) => `${f.ws}/${f.name} ${f.what} (${f.who})`,
+    ),
+  },
 } as const;
