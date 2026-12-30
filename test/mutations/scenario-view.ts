@@ -1,6 +1,7 @@
 // The Scenarios tab's addresses and list — a link opens the scenario in its own workspace after a reload, a broken one opens the list, a line says
 // truthfully how the demo went, and the picture of a game shows its liveliest scene. The list of every workspace: the newest first, found by whatever
-// a person knows of a scenario, numbers in titles read as numbers, and still there when they come back from one.
+// a person knows of a scenario, numbers in titles read as numbers, and still there when they come back from one. A story in several parts stands
+// together, and one part leads to the next.
 import type { MutationBundle } from './types';
 
 const V = 'hub-ui/src/components/scenarios/scenarioView.ts';
@@ -9,7 +10,7 @@ const PAGE = 'hub-ui/src/components/scenarios/ScenariosPage.tsx';
 const FORMAT = 'hub-ui/src/i18n/format.ts';
 
 export default {
-  about: 'Scenarios tab — addresses, the list of every workspace, the words of its lines, the scene that stands for a game, the table the list follows',
+  about: 'Scenarios tab — addresses, the list of every workspace, the words of its lines, the parts of a story, the scene that stands for a game, the table the list follows',
   tests: ['hub-ui/test/scenario-view.test.ts'],
   mutations: [
     {
@@ -70,7 +71,7 @@ export default {
     {
       id: 'SV10',
       name: 'the workspaces stand in the order of their names',
-      edits: [{ file: V, from: '.filter((g) => g.scenarios.length > 0);', to: '.filter((g) => g.scenarios.length > 0).sort((a, b) => a.workspace.localeCompare(b.workspace));' }],
+      edits: [{ file: V, from: 'across: acrossOf(bunches) }] : [];\n  });', to: 'across: acrossOf(bunches) }] : [];\n  }).sort((a, b) => a.workspace.localeCompare(b.workspace));' }],
       expect: [/every workspace: the one with the newest scenario first/],
     },
     {
@@ -82,7 +83,7 @@ export default {
     {
       id: 'SV12',
       name: 'the search does not know the workspaces',
-      edits: [{ file: V, from: "s.about ?? '', s.workspace, s.agent]", to: "s.about ?? '', s.agent]" }],
+      edits: [{ file: V, from: "s.series?.name ?? '', s.workspace, s.agent]", to: "s.series?.name ?? '', s.agent]" }],
       expect: [/a search looks at/],
     },
     {
@@ -108,6 +109,66 @@ export default {
       name: 'back from a scenario the list starts at its top',
       edits: [{ file: PAGE, from: '    listBox.current.scrollTop = listTop.current;\n', to: '' }],
       expect: [/⑤ the page keeps the list/],
+    },
+    {
+      id: 'SV17',
+      name: 'the parts of a story stand scattered over the list',
+      edits: [{ file: V, from: '    if (name !== undefined) of.set(name, own);\n', to: '' }],
+      expect: [/stands together where the first of its parts would stand/],
+    },
+    {
+      id: 'SV18',
+      name: 'the parts of a story stand in the order they were saved',
+      edits: [{ file: V, from: '  for (const b of bunches) b.scenarios.sort((x, y) => (x.series?.part ?? 0) - (y.series?.part ?? 0));\n', to: '' }],
+      expect: [/in the order of the parts/],
+    },
+    {
+      id: 'SV19',
+      name: 'one part alone gets a head over it',
+      edits: [{ file: V, from: 'const own: Bunch = { series: null, scenarios: [s] };', to: 'const own: Bunch = { series: name ?? null, scenarios: [s] };' }],
+      expect: [/only when there are two/],
+    },
+    {
+      id: 'SV20',
+      name: 'the search does not know what a story is called',
+      edits: [{ file: V, from: "s.series?.name ?? '', ", to: '' }],
+      expect: [/is found by its name/],
+    },
+    {
+      id: 'SV21',
+      name: 'an archived part is the next one',
+      edits: [{ file: V, from: ' || s.archivedAt !== null || s.name === name', to: ' || s.name === name' }],
+      expect: [/the nearest that can be opened/],
+    },
+    {
+      id: 'SV22',
+      name: 'the story goes on in another workspace that has one of the same name',
+      edits: [{ file: V, from: ' || s.workspace !== workspace || s.archivedAt', to: ' || s.archivedAt' }],
+      expect: [/in the same workspace/],
+    },
+    {
+      id: 'SV23',
+      name: 'the last part is the next one',
+      edits: [{ file: V, from: 'far(s) < far(had)', to: 'far(s) > far(had)' }],
+      expect: [/the nearest that can be opened/],
+    },
+    {
+      id: 'SV24',
+      name: 'who has fallen is sent on to the next part',
+      edits: [{ file: V, from: 'run.st.over?.win === true', to: 'run.st.over != null' }],
+      expect: [/the next one can follow when the story is told/],
+    },
+    {
+      id: 'SV25',
+      name: 'a demo that stopped half way has told the story',
+      edits: [{ file: V, from: "run.mode === 'demo' && run.demoOver && !run.stuck", to: "run.mode === 'demo' && run.demoOver" }],
+      expect: [/the next one can follow when the story is told/],
+    },
+    {
+      id: 'SV26',
+      name: 'a workspace takes the whole width, however few stand beside each other',
+      edits: [{ file: V, from: 'row = b.series === null ? row + 1 : 0;', to: 'row += b.scenarios.length;' }],
+      expect: [/is as wide as its parts/],
     },
   ],
 } satisfies MutationBundle;

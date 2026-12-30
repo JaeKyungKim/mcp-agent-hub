@@ -3,19 +3,20 @@
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { setLang } from '../src/i18n';
 import { lang } from '../src/i18n/state';
 import { AppRun } from '../src/components/scenarios/appRun';
 import { gameStatus, sceneOf, type GameDoc } from '../src/components/scenarios/engine';
+import { Extras, NO_EXTRAS } from '../src/components/scenarios/extras';
 import { GameRun } from '../src/components/scenarios/gameRun';
 import { Panel, type PanelProps } from '../src/components/scenarios/Panel';
 import type { Looks } from '../src/components/scenarios/looks';
 import { PlayApp, PlayGame } from '../src/components/scenarios/Play';
 import { logLines } from '../src/components/scenarios/scenarioView';
-import { APPS, GAMES } from './scenario-kit';
+import { APPS, GAMES, line } from './scenario-kit';
 
 after(() => setLang('ko'));
 
@@ -146,6 +147,31 @@ describe('a running scenario without looking at it', () => {
     const wrong = new AppRun({ ...doc, demo: ['tap nowhere'] }, 'demo');
     wrong.next();
     assert.match(at(wrong), /<p role="status"[^>]*>시연이 여기서 멈췄습니다 — [^<]*nowhere/);
+  });
+
+  test('when the story has been told the next part of it is one press away — for an app and for a game, and not before', async () => {
+    const next = { ...line(APPS[0]), name: 'part-two', title: 'The <second> part' };
+    const at = (of: ReactElement, to: typeof next | null = next) => renderToStaticMarkup(createElement(Extras, { value: { ...NO_EXTRAS, next: to } }, of));
+    const link = (h: string) => /<a href="#\/scenarios\/part-two\?ws=shop-app"[^>]*>.*?다음 편 — The &lt;second&gt; part/.test(h);
+    const run = new AppRun(APPS.find((s) => s.name === 'our-app')!.doc, 'demo');
+    const page = () => createElement(PlayApp, { run });
+    assert.equal(link(at(page())), false, 'the demo has just begun');
+    while (!run.demoOver) run.next();
+    assert.equal(link(at(page())), true);
+    assert.ok(!at(page(), null).includes('다음 편'), 'the last part');
+    run.setMode('play');
+    assert.equal(link(at(page())), false, 'a person has taken over');
+
+    const game = new GameRun(GAMES.find((s) => s.name === 'our-game')!.doc, 'play', true);
+    const stage = () => createElement(PlayGame, { run: game, looks, calm: true, onScreen: () => undefined });
+    assert.equal(link(at(stage())), false);
+    game.st.over = { win: false, text: '', t: 3 };
+    assert.equal(link(at(stage())), false, 'who has fallen starts over');
+    game.st.over = { win: true, text: '', t: 3 };
+    assert.equal(link(at(stage())), true);
+    await setLang('en');
+    assert.ok(at(stage()).includes('Next part — The &lt;second&gt; part'));
+    await setLang('ko');
   });
 
   test('demo or oneself is said by the buttons themselves; the scenes and the panel come after the scenario, not before it', () => {

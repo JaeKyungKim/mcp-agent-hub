@@ -5,7 +5,7 @@ import { byTitle } from '../../i18n/format';
 import { lang } from '../../i18n/state';
 import { hashForTab } from '../../nav/menu';
 import { byWorkspace } from '../kanban/kanbanView';
-import { tell, type AppDoc, type GameDoc, type LogLine, type LookObject, type Part, type ScenarioDoc } from './engine';
+import { tell, type AppDoc, type AppState, type GameDoc, type GameState, type LogLine, type LookObject, type Part, type ScenarioDoc, type Series } from './engine';
 import { SCENARIO_NAME, type DemoResult, type HubScenarioCard, type ScenarioCard } from './wire';
 
 /** Three ways to look at one document: play it, the map of its scenes, the drawings it uses */
@@ -59,6 +59,19 @@ export interface ListView {
 }
 export const LIST_VIEW: ListView = { query: '', kind: 'all', sort: 'recent' };
 
+/** What stands together in the list: the parts of a series, in their order — or a scenario by itself (null) */
+export interface Bunch {
+  series: string | null;
+  scenarios: HubScenarioCard[];
+}
+export interface Group {
+  workspace: string;
+  /** every scenario of it that is shown, in the order they stand there */
+  scenarios: HubScenarioCard[];
+  bunches: Bunch[];
+  /** how many of them can stand beside each other */
+  across: number;
+}
 export interface Listing {
   /** scenarios in use before anything is left out, and how many workspaces they are in */
   total: number;
@@ -66,8 +79,38 @@ export interface Listing {
   shown: number;
   /** how many of each kind the search leaves */
   kinds: Record<KindPick, number>;
-  groups: { workspace: string; scenarios: HubScenarioCard[] }[];
+  groups: Group[];
   archived: HubScenarioCard[];
+}
+
+/** Puts the parts of a series together where the first of them stood. One part alone stands by itself. */
+function bunched(list: readonly HubScenarioCard[]): Bunch[] {
+  const bunches: Bunch[] = [];
+  const of = new Map<string, Bunch>();
+  for (const s of list) {
+    const name = s.series?.name;
+    const there = name === undefined ? undefined : of.get(name);
+    if (there) {
+      there.series = name ?? null;
+      there.scenarios.push(s);
+      continue;
+    }
+    const own: Bunch = { series: null, scenarios: [s] };
+    bunches.push(own);
+    if (name !== undefined) of.set(name, own);
+  }
+  for (const b of bunches) b.scenarios.sort((x, y) => (x.series?.part ?? 0) - (y.series?.part ?? 0));
+  return bunches;
+}
+
+/** A series has lines of its own; what is between two of them follows one another */
+function acrossOf(bunches: readonly Bunch[]): number {
+  let [most, row] = [0, 0];
+  for (const b of bunches) {
+    row = b.series === null ? row + 1 : 0;
+    most = Math.max(most, row, b.scenarios.length);
+  }
+  return most;
 }
 
 /**
@@ -77,7 +120,7 @@ export interface Listing {
 export function scenarioListing(all: readonly HubScenarioCard[], workspace: string | null, view: ListView): Listing {
   const { groups, archived } = byWorkspace(all, workspace, (s) => s.archivedAt !== null);
   const q = view.query.trim().toLowerCase();
-  const found = (s: HubScenarioCard) => !q || [s.title, s.name, s.about ?? '', s.workspace, s.agent].some((x) => x.toLowerCase().includes(q));
+  const found = (s: HubScenarioCard) => !q || [s.title, s.name, s.about ?? '', s.series?.name ?? '', s.workspace, s.agent].some((x) => x.toLowerCase().includes(q));
   const ofKind = (s: HubScenarioCard) => view.kind === 'all' || s.kind === view.kind;
   const picked = (list: readonly HubScenarioCard[]) => {
     const shown = list.filter((s) => found(s) && ofKind(s));
@@ -85,7 +128,10 @@ export function scenarioListing(all: readonly HubScenarioCard[], workspace: stri
   };
   const used = groups.flatMap((g) => g.items);
   const left = used.filter(found);
-  const shown = groups.map((g) => ({ workspace: g.workspace, scenarios: picked(g.items) })).filter((g) => g.scenarios.length > 0);
+  const shown = groups.flatMap((g): Group[] => {
+    const bunches = bunched(picked(g.items));
+    return bunches.length ? [{ workspace: g.workspace, scenarios: bunches.flatMap((b) => b.scenarios), bunches, across: acrossOf(bunches) }] : [];
+  });
   return {
     total: used.length,
     workspaces: groups.length,
@@ -95,6 +141,26 @@ export function scenarioListing(all: readonly HubScenarioCard[], workspace: stri
     archived: picked(archived),
   };
 }
+
+// ─── a story in several parts ─────────────────────────────
+
+/** The nearest parts in front of and behind this one that can be opened: an archived one is passed over. Of two that say they are the same part the
+ *  one that was saved last. `all` = every scenario of the hub, the last one saved first. */
+export function partsAround(all: readonly HubScenarioCard[], workspace: string, name: string, series: Series | undefined): Record<'before' | 'next', HubScenarioCard | null> {
+  const near: Record<'before' | 'next', HubScenarioCard | null> = { before: null, next: null };
+  for (const s of all) {
+    if (!series || s.series?.name !== series.name || s.workspace !== workspace || s.archivedAt !== null || s.name === name || s.series.part === series.part) continue;
+    const side = s.series.part < series.part ? 'before' : 'next';
+    const far = (x: HubScenarioCard) => Math.abs((x.series?.part ?? 0) - series.part);
+    const had = near[side];
+    if (had === null || far(s) < far(had)) near[side] = s;
+  }
+  return near;
+}
+
+/** The story has been told — a person has come to its end, or the demo has: now the next part can follow */
+export const isTold = (run: { mode: 'demo' | 'play'; demoOver: boolean; stuck: unknown; st: GameState | AppState }): boolean =>
+  ('over' in run.st && run.st.over?.win === true) || (run.mode === 'demo' && run.demoOver && !run.stuck);
 
 // ─── a line of the list ─────────────────────────────
 

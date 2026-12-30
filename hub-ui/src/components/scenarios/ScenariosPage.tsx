@@ -78,7 +78,7 @@ export default function ScenariosPage({ workspace, all, hub, hubError, none, onW
       )}
       {route && (
         <div key={`${ws}/${route.name}/${route.version}`} className={pane}>
-          {route.name.startsWith(SAMPLE) ? <SampleScreen route={route} /> : ws !== null ? <StoredScreen workspace={ws} route={route} /> : <Waiting />}
+          {route.name.startsWith(SAMPLE) ? <SampleScreen route={route} /> : ws !== null ? <StoredScreen workspace={ws} route={route} all={(hub ?? NOTHING).scenarios} /> : <Waiting />}
         </div>
       )}
     </>

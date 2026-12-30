@@ -4,14 +4,15 @@
 //   ③ the scene that stands for a whole game
 //   ④ the list: the workspaces and their scenarios in order, what a search and a kind leave, the numbers in titles, the archived ones apart
 //   ⑤ the page keeps the list while a scenario is open (from its source: effects do not run here)
+//   ⑥ a story in several parts: together in the list, in their order; the parts around one of them; when the next one can follow
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { setLang } from '../src/i18n';
 import { tabFromHash } from '../src/nav/menu';
-import { demoText, hashForScenario, kindText, LIST_VIEW, liveliest, objectLines, placeName, ratioOf, scenarioFromHash, scenarioListing, type ListView, type Route } from '../src/components/scenarios/scenarioView';
-import type { GameDoc, LookObject } from '../src/components/scenarios/engine';
+import { demoText, hashForScenario, isTold, kindText, LIST_VIEW, liveliest, objectLines, partsAround, placeName, ratioOf, scenarioFromHash, scenarioListing, type ListView, type Route } from '../src/components/scenarios/scenarioView';
+import { newApp, newGame, type AppState, type GameDoc, type GameState, type LookObject } from '../src/components/scenarios/engine';
 import type { HubScenarioCard } from '../src/components/scenarios/wire';
 import { APPS, AT, GAMES, line, TWELVE } from './scenario-kit';
 
@@ -168,4 +169,70 @@ test('⑤ the page keeps the list while a scenario is open: what was set over it
   assert.match(page, /\{listed && \(\s*<div\s+ref=\{listBox\}\s+hidden=\{!inList\}/);
   assert.match(page, /if \(!inList \|\| !listBox\.current\) return;\s+listBox\.current\.scrollTop = listTop\.current;/);
   assert.match(page, /if \(inList\) listTop\.current = e\.currentTarget\.scrollTop;/);
+});
+
+describe('⑥ a story in several parts', () => {
+  const part = (workspace: string, name: string, series: [string, number] | null, over: Partial<HubScenarioCard> = {}) =>
+    line(GAMES[0], { workspace, name, title: name, agent: 'nobody', ...(series ? { series: { name: series[0], part: series[1] } } : {}), ...over });
+  /** The last one saved first */
+  const HUB = [
+    part('beta', 'tide', null),
+    part('beta', 'night-3', ['Summer night', 3]),
+    part('beta', 'lamp', null),
+    part('beta', 'log-2', ['Log', 2]),
+    part('beta', 'night-1', ['Summer night', 1], { title: 'a first one' }),
+    part('beta', 'night-2', ['Summer night', 2]),
+    part('beta', 'night-5', ['Summer night', 5]),
+    part('gamma', 'night-4', ['Summer night', 4]),
+    part('beta', 'night-4', ['Summer night', 4], { archivedAt: AT }),
+    part('beta', 'log-1', ['Log', 1], { archivedAt: AT }),
+  ];
+  const list = (view: Partial<ListView> = {}, workspace: string | null = null) => scenarioListing(HUB, workspace, { ...LIST_VIEW, ...view });
+  const bunches = (l: ReturnType<typeof list>, workspace = 'beta') => l.groups.find((g) => g.workspace === workspace)?.bunches.map((b) => `${b.series ?? '-'}: ${b.scenarios.map((s) => s.name).join(' ')}`);
+
+  test('stands together where the first of its parts would stand, in the order of the parts', () => {
+    assert.deepEqual(bunches(list()), ['-: tide', 'Summer night: night-1 night-2 night-3 night-5', '-: lamp', '-: log-2']);
+    assert.deepEqual(bunches(list({ sort: 'title' })), ['Summer night: night-1 night-2 night-3 night-5', '-: lamp', '-: log-2', '-: tide']);
+    assert.deepEqual(list().groups[0].scenarios.map((s) => s.name), ['tide', 'night-1', 'night-2', 'night-3', 'night-5', 'lamp', 'log-2'], 'the same in one line');
+  });
+
+  test('only in its own workspace, only of what is shown, and only when there are two', () => {
+    assert.deepEqual(bunches(list(), 'gamma'), ['-: night-4']);
+    assert.deepEqual(bunches(list({ query: 'night-3' })), ['-: night-3'], 'one part alone stands by itself');
+    assert.deepEqual(list().archived.map((s) => s.name), ['night-4', 'log-1'], 'what is archived is not put together');
+    assert.deepEqual(bunches(scenarioListing([part('beta', 'b', ['X', 2]), part('beta', 'a', ['X', 2])], null, LIST_VIEW)), ['X: b a'], 'two that say they are the same part stay as they were');
+  });
+
+  test('is found by its name', () => {
+    assert.deepEqual(list({ query: 'summer NIGHT' }).groups.map((g) => g.scenarios.length), [4, 1]);
+  });
+
+  test('is as wide as its parts; the others beside each other are as wide as there are between two of them', () => {
+    const across = (all: HubScenarioCard[]) => scenarioListing(all, null, LIST_VIEW).groups[0].across;
+    const [a, b, c] = ['a', 'b', 'c'].map((n) => part('beta', n, null));
+    const [x, y] = [part('beta', 'x', ['X', 1]), part('beta', 'y', ['X', 2])];
+    assert.deepEqual([[a], [a, b, c], [x, y], [a, x, y, b], [a, b, x, y, c], [x, a, b, c, y]].map(across), [1, 3, 2, 2, 2, 3]);
+  });
+
+  test('the parts around one of them: the nearest that can be opened, in the same workspace', () => {
+    const around = (name: string, n: number, workspace = 'beta', series = 'Summer night') => {
+      const { before, next } = partsAround(HUB, workspace, name, { name: series, part: n });
+      return [before?.name ?? null, next?.name ?? null];
+    };
+    assert.deepEqual([around('night-1', 1), around('night-2', 2), around('night-3', 3), around('night-5', 5)], [[null, 'night-2'], ['night-1', 'night-3'], ['night-2', 'night-5'], ['night-3', null]], 'the archived fourth is passed over');
+    assert.deepEqual([around('night-4', 4, 'gamma'), around('log-2', 2, 'beta', 'Log')], [[null, null], [null, null]]);
+    // an older version of the third part was the first one: it is not its own neighbour
+    assert.deepEqual(around('night-3', 1), [null, 'night-2']);
+    assert.deepEqual(partsAround(HUB, 'beta', 'tide', undefined), { before: null, next: null });
+    const twice = [part('beta', 'new-2', ['X', 2]), part('beta', 'old-2', ['X', 2]), part('beta', 'x-1', ['X', 1])];
+    assert.equal(partsAround(twice, 'beta', 'x-1', { name: 'X', part: 1 }).next?.name, 'new-2', 'of two that say they are the second the last one saved');
+  });
+
+  test('the next one can follow when the story is told: a game that was won, by whoever plays, or a demo that came to its end', () => {
+    const st = (win?: boolean): GameState => ({ ...newGame(GAMES[0].doc), over: win === undefined ? null : { win, text: '', t: 0 } });
+    const app: AppState = newApp(APPS[0].doc);
+    const told = (mode: 'demo' | 'play', demoOver: boolean, stuck: unknown, moment: GameState | AppState) => isTold({ mode, demoOver, stuck, st: moment });
+    assert.deepEqual([told('play', true, null, st(true)), told('demo', true, null, st(true)), told('demo', true, null, st()), told('demo', true, null, app)], [true, true, true, true]);
+    assert.deepEqual([told('play', true, null, st(false)), told('play', true, null, app), told('demo', false, null, app), told('demo', true, ['heroFell'], app)], [false, false, false, false], 'lost · a person at an app, which has no end · in the middle · stopped half way');
+  });
 });

@@ -42,6 +42,15 @@ export const scenarios: Dict['scenarios'] = {
     sampleTag: 'Sample',
     sampleBy: 'Comes with the dashboard',
   },
+  series: {
+    part: (n) => `Part ${n}`,
+    partOf: (name, n) => `${name} · Part ${n}`,
+    count: (n) => `${n} ${pl(n, 'scenario', 'scenarios')}`,
+    around: 'The parts before and after',
+    before: 'Previous part',
+    next: 'Next part',
+    open: (which, title) => `${which} — ${title}`,
+  },
   demo: {
     none: 'No demo',
     through: (secs) => `Demo runs to the end · ${secs} s`,

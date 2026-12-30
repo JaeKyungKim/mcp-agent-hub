@@ -1,26 +1,30 @@
 // A scenario being played, with everything around it: watch the demo, do it oneself, start again, and the panel that says where it stands.
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, type ReactNode } from 'react';
 import { t } from '../../i18n';
 import { lang } from '../../i18n/state';
+import { Glyph } from '../kanban/kanbanIcons';
 import { btnLine } from '../kanban/kanbanStyle';
 import { AppPlay } from './AppPlay';
 import type { AppRun } from './appRun';
 import { appStatus, gameStatus, sceneOf, screenOf, tell } from './engine';
+import { Extras } from './extras';
 import { GamePlay } from './GamePlay';
 import type { GameRun } from './gameRun';
 import type { GameScreen } from './gameScreen';
 import type { Looks } from './looks';
 import { Panel } from './Panel';
-import { useRun, type Mode, type Run } from './run';
+import { useRun, type Mode } from './run';
 import { SceneRow } from './SceneRow';
 import { segment, segments } from './scenarioStyle';
-import { hasInput, logLines } from './scenarioView';
+import { hashForScenario, hasInput, isTold, logLines } from './scenarioView';
+import type { HubScenarioCard } from './wire';
 
 const WORDS = 'flex-[1_1_14rem] text-sm leading-[22px] break-keep wrap-anywhere';
 
 /** Demo or oneself, from the beginning, and how it is done */
-function Controls({ run, orders, how, onPick }: { run: Run; orders: number; how: ReactNode; /** a button was pressed — the focus goes back to the scenario */ onPick: () => void }) {
+function Controls({ run, orders, how, onPick }: { run: GameRun | AppRun; orders: number; how: ReactNode; /** a button was pressed — the focus goes back to the scenario */ onPick: () => void }) {
   const L = t().scenarios.play;
+  const { next } = useContext(Extras);
   const pick = (mode: Mode) => () => {
     run.setMode(mode);
     onPick();
@@ -54,7 +58,18 @@ function Controls({ run, orders, how, onPick }: { run: Run; orders: number; how:
       <p role="status" className={state ? `${WORDS} ${run.stuck ? 'text-notice-text' : 'text-frame-primary'}` : 'sr-only'}>
         {state}
       </p>
+      {next && isTold(run) && <NextPart to={next} />}
     </div>
+  );
+}
+
+/** The story goes on in another scenario */
+function NextPart({ to }: { to: HubScenarioCard }) {
+  return (
+    <a href={hashForScenario(to.name, { workspace: to.workspace })} className={`${btnLine} max-w-full`}>
+      <span className="truncate">{t().scenarios.series.open(t().scenarios.series.next, to.title)}</span>
+      <Glyph name="back" className="rotate-180" />
+    </a>
   );
 }
 

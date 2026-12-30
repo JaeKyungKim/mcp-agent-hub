@@ -11,6 +11,7 @@ import game from '../../src/scenarios/samples/our-game.json';
 import english from '../../src/scenarios/samples/lang/en.json';
 import { rehearse, review, tellProblem, type ScenarioDoc } from '../src/components/scenarios/engine';
 import { ScenarioListView, type ListProps } from '../src/components/scenarios/ScenarioList';
+import { SeriesLine } from '../src/components/scenarios/ScenarioScreen';
 import { reworded, SAMPLES, sampleDemo } from '../src/components/scenarios/samples';
 import { LIST_VIEW } from '../src/components/scenarios/scenarioView';
 import type { HubScenarioCard } from '../src/components/scenarios/wire';
@@ -129,7 +130,7 @@ describe('the list', () => {
 
   test('in English no Korean is left but what is in the scenarios', async () => {
     await setLang('en');
-    const some = [line(TWELVE[0], { title: 'A game' }), line(TWELVE[1], { title: 'An app', archivedAt: AT })];
+    const some = [line(TWELVE[0], { title: 'A game', series: { name: 'A story', part: 2 } }), line(TWELVE[1], { title: 'An app', archivedAt: AT })];
     for (const [over, words] of [
       [{}, ['>1 scenario<', 'Show every workspace']],
       [{ workspace: null }, ['1 scenario in 1 workspace', 'Only this workspace', 'Newest first', 'Web apps']],
@@ -140,6 +141,48 @@ describe('the list', () => {
       for (const s of [...words, '2 samples', 'Demo runs to the end']) assert.ok(h.includes(s), s);
     }
     assert.ok(draw(some, { folds: { archived: true, samples: false } }).includes('1 archived'));
+    const two = draw([some[0], line(TWELVE[2], { title: 'Another', series: { name: 'A story', part: 1 } })]);
+    assert.doesNotMatch(two, /[가-힣]/);
+    for (const s of ['>2 scenarios<', '>Part 1<', '>Part 2<', 'aria-label="Open Another — A story · Part 1"']) assert.ok(two.includes(s), s);
+    await setLang('ko');
+  });
+});
+
+describe('a story in several parts', () => {
+  const part = (i: number, n: number, over: Partial<HubScenarioCard> = {}) => line(TWELVE[i], { series: { name: 'Summer <night>', part: n }, ...over });
+  /** The tags of a line behind the first, which says what it is */
+  const tagsOf = (h: string, name: string) => new RegExp(`data-scenario="${name}"[\\s\\S]*?<span class="max-w-full[^"]*">(.*?)<span class="text-lg`).exec(h)?.[1].split(/<[^>]+>/).filter(Boolean).slice(1);
+
+  test('its parts stand under one small head with its name and how many they are, each saying which one it is', () => {
+    const h = draw([part(0, 2), line(TWELVE[1]), part(2, 1)]);
+    assert.match(h, /<li class="col-span-full[^"]*"><section aria-label="Summer &lt;night&gt;" data-series="Summer &lt;night&gt;"[^>]*><h3[^>]*>Summer &lt;night&gt;<span[^>]*>시나리오 2편<\/span><\/h3><ul/);
+    assert.deepEqual(links(h).map(([name]) => name), [TWELVE[2].name, TWELVE[0].name, TWELVE[1].name]);
+    assert.deepEqual([2, 0, 1].map((i) => tagsOf(h, TWELVE[i].name)), [['1편'], ['2편'], []]);
+    assert.ok(h.includes(`aria-label="${TWELVE[0].doc.title} — Summer &lt;night&gt; 2편 열기"`), 'and whoever hears only the link hears it too');
+    // under the head of a workspace it is one step lower
+    assert.match(draw([part(0, 2), part(2, 1)], { workspace: null }), /<h3[^>]*><button[\s\S]*<h4[^>]*>Summer/);
+  });
+
+  test('one part alone, and an archived one, say the name of the story themselves', () => {
+    const h = draw([part(0, 2), part(1, 1, { archivedAt: AT })], { folds: { archived: true, samples: false } });
+    assert.ok(!h.includes('data-series'));
+    assert.deepEqual([0, 1].map((i) => tagsOf(h, TWELVE[i].name)), [['Summer &lt;night&gt;', '2편'], ['Summer &lt;night&gt;', '1편', '보관함']]);
+  });
+
+  test('the page of one of them: the name of the story, which part it is, and the ways to the parts around it', async () => {
+    const [before, next] = [part(0, 1, { title: 'The <first>' }), part(2, 5)];
+    const at = (over: Partial<Parameters<typeof SeriesLine>[0]>) => renderToStaticMarkup(createElement(SeriesLine, { name: 'Summer <night>', part: 3, before, next, ...over }));
+    const h = at({});
+    assert.ok(h.includes('Summer &lt;night&gt; 3편'));
+    assert.deepEqual([...h.matchAll(/<a href="([^"]+)" aria-label="([^"]+)"/g)].map((m) => [m[1], m[2]]), [
+      [`#/scenarios/${before.name}?ws=shop-app`, '앞 편 — The &lt;first&gt;'],
+      [`#/scenarios/${next.name}?ws=shop-app`, `다음 편 — ${next.title}`],
+    ]);
+    assert.equal(at({ before: null }).match(/<a /g)?.length, 1);
+    assert.ok(!at({ before: null, next: null }).includes('<nav'));
+    await setLang('en');
+    const en = at({ next: null });
+    assert.ok(en.includes('Summer &lt;night&gt; · Part 3') && en.includes('Previous part') && !/[가-힣]/.test(en));
     await setLang('ko');
   });
 });

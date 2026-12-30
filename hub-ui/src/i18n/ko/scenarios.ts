@@ -42,6 +42,17 @@ export const scenarios = {
     sampleTag: '견본',
     sampleBy: '대시보드에 함께 들어 있음',
   },
+  /** A story in several parts — what it is called an agent has written */
+  series: {
+    part: (n: number) => `${n}편`,
+    partOf: (name: string, n: number) => `${name} ${n}편`,
+    /** Over the parts of a story: "2편" alone would read as its second part */
+    count: (n: number) => `시나리오 ${n}편`,
+    around: '앞뒤 편',
+    before: '앞 편',
+    next: '다음 편',
+    open: (which: string, title: string) => `${which} — ${title}`,
+  },
   /** 저장할 때 허브가 돌려 본 시연의 결과 */
   demo: {
     none: '시연이 없음',

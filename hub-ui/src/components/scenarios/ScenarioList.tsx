@@ -1,7 +1,7 @@
 // The list of scenarios — of every workspace, grouped, or of the one that is picked: a picture, the title, game or web app, how the demo went, who
-// wrote it. The head of a group leads to that workspace alone. A search, chips by kind and the order stand on top, as over the boards of the Kanban
-// tab; what they leave is worked out in scenarioView.ts. New ones appear by themselves (useHubScenarios.ts follows the change events). Archived ones
-// and the two samples of the dashboard are folded; with nothing else to show the samples are open.
+// wrote it. The head of a group leads to that workspace alone, and the parts of a story stand together. A search, chips by kind and the order stand
+// on top, as over the boards of the Kanban tab; what they leave is worked out in scenarioView.ts. New ones appear by themselves (useHubScenarios.ts
+// follows the change events). Archived ones and the two samples of the dashboard are folded; with nothing else to show the samples are open.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '../../i18n';
 import { fmtDateTime } from '../../i18n/format';
@@ -9,11 +9,11 @@ import { FRAME_FOCUS } from '../../frame/frameStyle';
 import { Glyph } from '../kanban/kanbanIcons';
 import { btnLine, btnQuiet, choice, groupHead, searchField, selectField, stickyRow, tag, underStickyRow } from '../kanban/kanbanStyle';
 import { shortAgent } from '../kanban/kanbanView';
-import type { LookObject, ScenarioDoc } from './engine';
+import type { LookObject, ScenarioDoc, Series } from './engine';
 import { Extras, NO_EXTRAS } from './extras';
 import { SAMPLES, sampleDemo, sampleSheet } from './samples';
 import { hubSheet, versionOf } from './scenarioData';
-import { demoText, hashForScenario, KIND_PICKS, kindText, LIST_SORTS, LIST_VIEW, liveliest, scenarioListing, type Listing, type ListSort, type ListView } from './scenarioView';
+import { demoText, hashForScenario, KIND_PICKS, kindText, LIST_SORTS, LIST_VIEW, liveliest, scenarioListing, type Bunch, type Listing, type ListSort, type ListView } from './scenarioView';
 import { PlaceStill } from './PlaceStill';
 import { useLooks } from './useLooks';
 import type { DemoResult, HubScenarioCard, HubScenarios } from './wire';
@@ -75,11 +75,11 @@ export function ScenarioListView({ hub, workspace, none = false, view, onView, f
 
       <div className="@container/list px-4 md:px-6 pt-3 pb-10 flex flex-col gap-6">
         {workspace !== null
-          ? list.groups.map((g) => <Lines key={g.workspace} scenarios={g.scenarios} />)
+          ? list.groups.map((g) => <Lines key={g.workspace} bunches={g.bunches} />)
           : list.groups.length > 0 && (
               <div className={`grid gap-x-4 gap-y-6 items-start ${columns(MOST_COLUMNS)}`}>
                 {list.groups.map((g) => (
-                  <section key={g.workspace} aria-label={g.workspace} data-group={g.workspace} className={`min-w-0 ${spans(g.scenarios.length)}`}>
+                  <section key={g.workspace} aria-label={g.workspace} data-group={g.workspace} className={`min-w-0 ${spans(g.across)}`}>
                     <h3 className={`z-[5] bg-frame-base ${underStickyRow}`}>
                       <button type="button" onClick={() => goTo(g.workspace)} className={groupHead}>
                         <span className="truncate">{g.workspace}</span>
@@ -90,7 +90,7 @@ export function ScenarioListView({ hub, workspace, none = false, view, onView, f
                         </span>
                       </button>
                     </h3>
-                    <Lines scenarios={g.scenarios} across={g.scenarios.length} />
+                    <Lines bunches={g.bunches} across={g.across} inGroup />
                   </section>
                 ))}
               </div>
@@ -110,7 +110,7 @@ export function ScenarioListView({ hub, workspace, none = false, view, onView, f
 
         {list.archived.length > 0 && (
           <Fold label={L.archived(list.archived.length)} open={folds.archived} onToggle={() => onFolds({ ...folds, archived: !folds.archived })}>
-            <Lines scenarios={list.archived} named={workspace === null} />
+            <Lines bunches={list.archived.map((s) => ({ series: null, scenarios: [s] }))} named={workspace === null} />
           </Fold>
         )}
         <Fold label={L.samples(SAMPLES.length)} open={nothing || folds.samples} onToggle={nothing ? undefined : () => onFolds({ ...folds, samples: !folds.samples })}>
@@ -202,29 +202,51 @@ const spans = (lines: number): string => SPANS.slice(0, lines).join(' ');
 
 const Cards = ({ across = MOST_COLUMNS, children }: { across?: number; children: ReactNode }) => <ul className={`grid gap-4 ${columns(across)}`}>{children}</ul>;
 
-/** `across` = no more lines than this beside each other · `named` = each says which workspace it is of */
-function Lines({ scenarios, across, named = false }: { scenarios: readonly HubScenarioCard[]; across?: number; named?: boolean }) {
-  const L = t().scenarios.list;
+/** `across` = no more lines than this beside each other · `inGroup` = under the head of a workspace · `named` = each says which workspace it is of */
+function Lines({ bunches, across, inGroup = false, named = false }: { bunches: readonly Bunch[]; across?: number; inGroup?: boolean; named?: boolean }) {
+  const line = (s: HubScenarioCard, alone: boolean) => <Line key={`${s.workspace}/${s.name}`} scenario={s} alone={alone} named={named} />;
+  const Head = inGroup ? 'h4' : 'h3';
   return (
     <Cards across={across}>
-      {scenarios.map((s) => (
-        <Card
-          key={`${s.workspace}/${s.name}`}
-          name={s.name}
-          workspace={s.workspace}
-          named={named}
-          href={hashForScenario(s.name, { workspace: s.workspace })}
-          kind={kindText(s)}
-          title={s.title}
-          sizes={`${s.kind === 'game' ? `${L.scenes(s.places)} · ${L.objects(s.objects)}` : L.screens(s.places)} · ${t().scenarios.version(s.version)}`}
-          demo={s.demo}
-          by={shortAgent(s.agent, s.workspace)}
-          at={s.updatedAt}
-          archived={s.archivedAt !== null}
-          picture={<StoredPicture workspace={s.workspace} name={s.name} version={s.version} />}
-        />
-      ))}
+      {bunches.map(({ series, scenarios }) =>
+        series === null ? (
+          scenarios.map((s) => line(s, true))
+        ) : (
+          <li key={`series ${series}`} className="col-span-full min-w-0">
+            <section aria-label={series} data-series={series} className="border-y border-frame-line pt-2 pb-3 sm:rounded-md sm:border-x sm:px-3">
+              <Head className="pb-2 flex flex-wrap items-baseline gap-x-2 text-[15px] leading-6 font-semibold text-frame-strong break-keep wrap-anywhere">
+                {series}
+                <span className="text-[13px] font-medium text-frame-muted tabular-nums">{t().scenarios.series.count(scenarios.length)}</span>
+              </Head>
+              <Cards across={across}>{scenarios.map((s) => line(s, false))}</Cards>
+            </section>
+          </li>
+        ),
+      )}
     </Cards>
+  );
+}
+
+/** `alone` = no other part of its series stands beside it, so it says what the story is called */
+function Line({ scenario: s, alone, named }: { scenario: HubScenarioCard; alone: boolean; named: boolean }) {
+  const L = t().scenarios.list;
+  return (
+    <Card
+      name={s.name}
+      workspace={s.workspace}
+      named={named}
+      href={hashForScenario(s.name, { workspace: s.workspace })}
+      kind={kindText(s)}
+      series={s.series}
+      alone={alone}
+      title={s.title}
+      sizes={`${s.kind === 'game' ? `${L.scenes(s.places)} · ${L.objects(s.objects)}` : L.screens(s.places)} · ${t().scenarios.version(s.version)}`}
+      demo={s.demo}
+      by={shortAgent(s.agent, s.workspace)}
+      at={s.updatedAt}
+      archived={s.archivedAt !== null}
+      picture={<StoredPicture workspace={s.workspace} name={s.name} version={s.version} />}
+    />
   );
 }
 
@@ -234,6 +256,8 @@ function Card({
   named,
   href,
   kind,
+  series,
+  alone = false,
   title,
   sizes,
   demo,
@@ -248,6 +272,8 @@ function Card({
   named?: boolean;
   href: string;
   kind: string;
+  series?: Series;
+  alone?: boolean;
   title: string;
   sizes: string;
   demo: DemoResult | null;
@@ -257,6 +283,7 @@ function Card({
   picture: ReactNode;
 }) {
   const L = t().scenarios.list;
+  const S = t().scenarios.series;
   const went = demoText(demo);
   return (
     <li>
@@ -264,15 +291,21 @@ function Card({
         href={href}
         data-scenario={name}
         data-workspace={workspace}
-        aria-label={L.open(named ? `${title} — ${workspace}` : title)}
+        aria-label={L.open([title, ...(series ? [S.partOf(series.name, series.part)] : []), ...(named ? [workspace] : [])].join(' — '))}
         className={`group h-full scroll-mt-28 rounded-md border border-frame-raised bg-frame-surface overflow-hidden grid grid-cols-[minmax(0,1fr)] sm:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] hover:bg-frame-raised hover:border-control-line ${archived ? 'opacity-75' : ''} ${FRAME_FOCUS}`}
       >
         <span aria-hidden="true" className="block bg-frame-base" style={{ aspectRatio: RATIO }}>
           {picture}
         </span>
         <span className="min-w-0 p-4 flex flex-col items-start justify-center gap-1.5 text-sm leading-[22px]">
-          <span className="flex flex-wrap gap-1.5">
+          <span className="max-w-full flex flex-wrap gap-1.5">
             <span className={tag}>{kind}</span>
+            {series && (
+              <span className={`${tag} min-w-0 inline-flex gap-1.5`}>
+                {alone && <span className="truncate">{series.name}</span>}
+                <span className="flex-none">{S.part(series.part)}</span>
+              </span>
+            )}
             {archived && <span className={tag}>{L.archivedTag}</span>}
           </span>
           <span className="text-lg leading-snug font-bold text-frame-strong break-keep wrap-anywhere">

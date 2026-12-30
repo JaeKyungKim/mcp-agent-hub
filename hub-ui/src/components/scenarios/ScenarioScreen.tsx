@@ -25,10 +25,10 @@ import { SAMPLES, sampleDemo, sampleSheet } from './samples';
 import { hubSheet, scenarioUrl, setArchived } from './scenarioData';
 import { DemoLine } from './ScenarioList';
 import { segment, segments } from './scenarioStyle';
-import { demoText, hashForScenario, kindText, WAYS, type Route } from './scenarioView';
+import { demoText, hashForScenario, kindText, partsAround, WAYS, type Route } from './scenarioView';
 import { SceneMap } from './SceneMap';
 import { useLooks } from './useLooks';
-import type { DemoResult, ScenarioDetail } from './wire';
+import type { DemoResult, HubScenarioCard, ScenarioDetail } from './wire';
 
 /** What the parts of the screen need to know about the scenario, stored or not */
 interface Shown {
@@ -54,7 +54,8 @@ export function SampleScreen({ route }: { route: Route }) {
   return <Opened shown={{ doc: s.doc, objects: s.objects, sheetUrl: sampleSheet, demo: sampleDemo(s), missing: NONE, from: () => L.objects.sampleFrom, note: L.objects.samples }} route={route} version={null} head={{ tags: [L.list.sampleTag] }} />;
 }
 
-export function StoredScreen({ workspace, route }: { workspace: string; route: Route }) {
+/** `all` = the scenarios of every workspace (useHubScenarios.ts): among them are the other parts of the story */
+export function StoredScreen({ workspace, route, all }: { workspace: string; route: Route; all: readonly HubScenarioCard[] }) {
   const L = t().scenarios.head;
   const { data, error, reload } = usePolledResource<ScenarioDetail>(scenarioUrl(workspace, route.name, route.version), {
     errorMessage: L.notThere,
@@ -95,6 +96,7 @@ export function StoredScreen({ workspace, route }: { workspace: string; route: R
       route={{ ...route, workspace }}
       version={shown.number}
       head={{
+        ...partsAround(all, workspace, s.name, shown.doc.series),
         tags: archived ? [t().scenarios.list.archivedTag] : [],
         by: `${workspace} · ${shortAgent(shown.agent, workspace)}`,
         note: shown.note,
@@ -159,6 +161,9 @@ function NotThere() {
 }
 
 interface HeadProps {
+  /** the parts of the story around this one */
+  before?: HubScenarioCard | null;
+  next?: HubScenarioCard | null;
   tags: string[];
   by?: string;
   at?: string;
@@ -168,7 +173,7 @@ interface HeadProps {
 }
 
 /** Title, kind, who wrote it and how its demo went; on the right what to look at. Opens with the focus on the title. */
-function Head({ doc, demo, tags, by, at, note, versions, actions, tools }: HeadProps & { doc: ScenarioDoc; demo: DemoResult | null; tools: ReactNode }) {
+function Head({ doc, demo, before = null, next = null, tags, by, at, note, versions, actions, tools }: HeadProps & { doc: ScenarioDoc; demo: DemoResult | null; tools: ReactNode }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus({ preventScroll: true }), []);
   return (
@@ -180,6 +185,7 @@ function Head({ doc, demo, tags, by, at, note, versions, actions, tools }: HeadP
       </div>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div className="min-w-0 flex-[1_1_24rem]">
+          {doc.series && <SeriesLine name={doc.series.name} part={doc.series.part} before={before} next={next} />}
           <h2 ref={title} tabIndex={-1} className="text-2xl md:text-[28px] leading-tight font-bold text-frame-strong break-keep wrap-anywhere outline-none">
             {doc.title}
           </h2>
@@ -208,6 +214,29 @@ function Head({ doc, demo, tags, by, at, note, versions, actions, tools }: HeadP
   );
 }
 
+/** Of a story in several parts: its name, which part this is, and the ways to the ones around it */
+export function SeriesLine({ name, part, before, next }: { name: string; part: number; before: HubScenarioCard | null; next: HubScenarioCard | null }) {
+  const L = t().scenarios.series;
+  const way = (to: HubScenarioCard, which: string, back: boolean) => (
+    <a href={hashForScenario(to.name, { workspace: to.workspace })} aria-label={L.open(which, to.title)} title={to.title} className={btnQuiet}>
+      {back && <Glyph name="back" />}
+      {which}
+      {!back && <Glyph name="back" className="rotate-180" />}
+    </a>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 text-[15px] leading-6">
+      <span className="font-semibold text-frame-secondary break-keep wrap-anywhere">{L.partOf(name, part)}</span>
+      {(before || next) && (
+        <nav aria-label={L.around} className="flex -my-1 -ml-3">
+          {before && way(before, L.before, true)}
+          {next && way(next, L.next, false)}
+        </nav>
+      )}
+    </div>
+  );
+}
+
 /** Play it, its map, its drawings. Each has an address, so "back" leads through them and a link opens the same one. */
 function Ways({ route }: { route: Route }) {
   const L = t().scenarios.ways;
@@ -225,7 +254,8 @@ function Ways({ route }: { route: Route }) {
 /** An open scenario. What is being played stays as it is while a person looks at the map or the objects. */
 function Opened({ shown, route, version, head, children }: { shown: Shown; route: Route; /** null = a sample, which the hub does not have */ version: number | null; head: HeadProps; /** between the head and the scenario */ children?: ReactNode }) {
   const { doc, objects, sheetUrl, pictures = NO_EXTRAS.pictures } = shown;
-  const extras = useMemo(() => ({ pictures }), [pictures]);
+  const { next = null } = head;
+  const extras = useMemo(() => ({ pictures, next }), [pictures, next]);
   const looks = useLooks(doc.kind === 'game' ? objects : null, sheetUrl);
   const calm = useReducedMotion();
   // it begins with its demo — unless the person wants less motion, then nothing moves before they press something
