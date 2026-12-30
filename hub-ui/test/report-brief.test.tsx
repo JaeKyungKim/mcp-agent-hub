@@ -303,6 +303,8 @@ describe('the look', () => {
     for (const commit of ['394dec4', 'fd4a479']) assert.ok(cell.includes(`<code data-short="">${commit}</code>`), commit);
     assert.match(cell, /<code>hub-ui\/src/);
     assert.match(rules(BRIEF_THEME_CSS).find((r) => r.selector === '.report-root.brief code[data-short]')?.body ?? '', /white-space: nowrap/);
+    // The number of a section stays whole in the side menu when its title takes two lines ("06" had become "0" over "6")
+    assert.match(rules(BRIEF_THEME_CSS).find((r) => r.selector === '.report-root.brief nav a .nav-num')?.body ?? '', /flex: none/);
   });
 
   test('on paper a heading stays with what follows, a block is kept whole, and folded details are printed', () => {

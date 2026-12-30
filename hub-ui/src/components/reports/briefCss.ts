@@ -205,7 +205,7 @@ export const BRIEF_THEME_CSS = `
 .report-root.brief .sidebar-logo h2 { font-size: 15px; }
 .report-root.brief nav { padding: 10px 0; }
 .report-root.brief nav a { font-size: 14px; padding: 8px 20px; color: var(--text2); border-left-width: 3px; }
-.report-root.brief nav a .nav-num { font: 400 13px var(--font); min-width: 14px; font-variant-numeric: tabular-nums; }
+.report-root.brief nav a .nav-num { flex: none; font: 400 13px var(--font); min-width: 14px; font-variant-numeric: tabular-nums; }
 .report-root.brief nav a:hover, .report-root.brief nav a.active { color: var(--white); background: light-dark(#e6eaf1, #202937); border-left-color: transparent; }
 .report-root.brief nav a.active { font-weight: 700; border-left-color: var(--accent); }
 .report-root.brief .sidebar-footer { font-size: 13px; line-height: 1.6; }

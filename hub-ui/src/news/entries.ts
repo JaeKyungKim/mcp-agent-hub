@@ -69,6 +69,39 @@ const WEBP = { ko: 'webp', en: 'webp' } as const;
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    id: '0.7.0',
+    kind: 'release',
+    version: '0.7.0',
+    date: '2026-12-30',
+    title: { ko: '결론부터 보이는 리포트', en: 'Reports that open with the conclusion' },
+    lead: {
+      ko: '데일리 리포트를 열면 오늘의 결론과 내가 정할 것이 먼저 보입니다. 칸반 카드는 다른 보드로 옮길 수 있습니다.',
+      en: 'A daily report now opens with the conclusion and what you have to decide. Kanban cards can move to another board.',
+    },
+    added: {
+      ko: [
+        '새 데일리 리포트는 결론, 숫자, 확인할 일 순서로 보입니다. 하루의 흐름과 단계, 검증 결과는 그림으로 나옵니다.',
+        '"밝게 보기"를 누르면 리포트가 밝은 화면이 되고, 이 브라우저가 기억합니다.',
+        '칸반 카드를 같은 워크스페이스의 다른 보드로 옮깁니다. 번호와 기록은 그대로입니다. 여러 장을 한 번에 옮길 수도 있습니다.',
+      ],
+      en: [
+        'A new daily report shows its conclusion, the numbers and what needs an answer first. The day, the steps and the checks are drawn as pictures.',
+        '"Light view" turns such a report light, and the browser remembers it.',
+        'A Kanban card moves to another board of its workspace and keeps its number and history. Several can move at once.',
+      ],
+    },
+    fixed: {
+      ko: ['리포트 글 앞의 번호와 "-"가 사라지던 것을 고쳤습니다. 이미 올라온 리포트도 바르게 보입니다.', '폰에서 리포트의 넓은 그림이 잘리던 것을 고쳤습니다.'],
+      en: ['The number or "-" at the start of a line in a report was not shown. Reports that are already there read right too.', 'A wide picture in a report was cut off on a phone.'],
+    },
+    todo: { ko: '소스로 설치했다면 init.sh를 다시 실행하세요.', en: 'For a source install, run init.sh again.' },
+    database: { ko: '마이그레이션 하나. 꾸러미는 먼저 백업하고 적용합니다.', en: 'One migration. The package backs up the database first, then applies it.' },
+    shots: [
+      shot('0.7.0-daily', PNG, '결론과 숫자, 확인할 일이 먼저 보이는 데일리 리포트', 'A daily report with its conclusion, the numbers and the open questions first', { zoom: 1.5, left: 0.2, top: 0.1 }),
+      shot('0.7.0-move', PNG, '카드를 다른 보드로 옮기는 창. 번호와 기록은 그대로 따라갑니다.', 'Moving a card to another board. Its number and history go with it.'),
+    ],
+  },
+  {
     id: '0.6.0',
     kind: 'release',
     version: '0.6.0',

@@ -7,7 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-One database migration.
+## [0.7.0] - 2026-12-30
+
+Reports that open with the conclusion, and Kanban cards that move between boards. One database migration, `0054_kanban_card_transfers`:
+the install packages back up the database and apply it during the upgrade; a source install does the same when it follows the upgrade
+steps.
 
 ### Added
 
@@ -273,7 +277,8 @@ first public version contains instead of replaying that history.
   systemd unit so the hub starts at boot.
 - Project files: security policy, code of conduct, contributing guide, guidance for coding agents, and CI.
 
-[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/JaeKyungKim/mcp-agent-hub/compare/v0.4.0...v0.4.1
