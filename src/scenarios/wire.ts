@@ -63,6 +63,8 @@ export interface ScenarioDetail {
     doc: ScenarioDoc;
     /** the objects this version uses, as they were when it was saved */
     objects: LookObject[];
+    /** the name of each of these objects → who put it there, and where the drawing comes from when that was said */
+    origins: Record<string, { agent: string; source: string | null }>;
     /** the names nobody has drawn yet — shown as a box with the name in it */
     missing: string[];
     demo: DemoResult | null;

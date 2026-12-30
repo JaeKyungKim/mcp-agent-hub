@@ -37,7 +37,7 @@ export default {
     {
       id: 'S4',
       name: 'an old version is shown with the newest objects',
-      edits: [{ file: S, from: 'objects: objectsAt(ws, used),', to: 'objects: newestObjects(ws, Object.keys(used)).objects,' }],
+      edits: [{ file: S, from: 'objects: rows.map(lookIn),', to: 'objects: newestObjects(ws, Object.keys(used)).objects,' }],
       expect: [/② an old version/],
     },
     {

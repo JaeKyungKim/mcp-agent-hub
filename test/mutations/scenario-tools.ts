@@ -6,6 +6,7 @@ import type { MutationBundle } from './types';
 
 const T = 'src/tools/scenarios.ts';
 const R = 'src/api/routes/scenarios.ts';
+const S = 'src/scenarios/store.ts';
 const EN = 'src/scenarios/guide-en.ts';
 const REST = ['test/scenario-rest.test.ts'];
 const GUIDE = ['test/scenario-guide.test.ts'];
@@ -101,6 +102,20 @@ export default {
       tests: REST,
       edits: [{ file: R, from: "if (notModified(req, reply, `scenario:${ws}/${name}:${at.number}`, ['scenarios'])) return '';\n", to: '' }],
       expect: [/② a page that has it already/],
+    },
+    {
+      id: 'R5',
+      name: 'every drawing is put down to the agent that wrote the version',
+      tests: REST,
+      edits: [{ file: S, from: '{ agent: r.agent, source: r.source }', to: '{ agent, source: r.source }' }],
+      expect: [/⑤ who put each object there/],
+    },
+    {
+      id: 'R6',
+      name: 'where a drawing comes from is not told',
+      tests: REST,
+      edits: [{ file: S, from: '{ agent: r.agent, source: r.source }', to: '{ agent: r.agent, source: null }' }],
+      expect: [/⑤ who put each object there/],
     },
     {
       id: 'G1',

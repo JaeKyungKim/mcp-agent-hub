@@ -115,13 +115,13 @@ export function listScenarios(ws: string, o: { archived?: boolean } = {}): ({ ok
   return { ok: true, scenarios: [...all.filter((r) => r.archivedAt === null), ...(o.archived ? put : [])].map(cardOf), archived: put.length };
 }
 
-/** The objects a version is drawn with, exactly those versions of them, in the order the document names them */
-export function objectsAt(ws: string, used: Used): LookObject[] {
-  const rows = db.all<{ data: string }>(
-    sql`SELECT o.data AS data FROM json_each(${JSON.stringify(used)}) j JOIN scenario_objects o ON o.workspace_id = ${ws} AND o.name = j.key AND o.version = j.value ORDER BY j.id`,
+/** The rows of the objects a version is drawn with, exactly those versions of them, in the order the document names them */
+const rowsAt = (ws: string, used: Used) =>
+  db.all<{ name: string; agent: string; source: string | null; data: string }>(
+    sql`SELECT o.name AS name, o.agent_id AS agent, o.source AS source, o.data AS data FROM json_each(${JSON.stringify(used)}) j JOIN scenario_objects o ON o.workspace_id = ${ws} AND o.name = j.key AND o.version = j.value ORDER BY j.id`,
   );
-  return rows.map((r) => JSON.parse(r.data) as LookObject);
-}
+const lookIn = (r: { data: string }): LookObject => JSON.parse(r.data) as LookObject;
+export const objectsAt = (ws: string, used: Used): LookObject[] => rowsAt(ws, used).map(lookIn);
 
 /** The newest version of each of these objects. `used` names them all: those nobody has drawn with null. */
 function newestObjects(ws: string, names: string[]): { objects: LookObject[]; used: Used } {
@@ -188,7 +188,9 @@ export function scenarioDetail(ws: string, name: string, version?: unknown): ({ 
   const v = versionOf(ws, name, version);
   if (!v.ok) return v;
   const { number, agent, note, createdAt, doc, used, missing, demo } = v;
-  return { ok: true, scenario: cardByName(db, ws, name) as ScenarioCard, version: { number, agent, note, createdAt, doc, objects: objectsAt(ws, used), missing, demo }, versions: versionLines(v.scenarioId) };
+  const rows = rowsAt(ws, used);
+  const origins = Object.fromEntries(rows.map((r) => [r.name, { agent: r.agent, source: r.source }]));
+  return { ok: true, scenario: cardByName(db, ws, name) as ScenarioCard, version: { number, agent, note, createdAt, doc, objects: rows.map(lookIn), origins, missing, demo }, versions: versionLines(v.scenarioId) };
 }
 
 // ─── saving ─────────────────────────────────────────────

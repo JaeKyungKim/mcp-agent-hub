@@ -4,6 +4,7 @@
 //   ② a page that has it already gets no body, until somebody saves
 //   ③ a person archives and takes out again — and no address writes a scenario
 //   ④ a refusal is { error, message } with its status, in the language of the page
+//   ⑤ who put each object there and where the drawing comes from, as of that version
 import './setup-testdb';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -121,4 +122,21 @@ test('④ a refusal says what and why, with its status and in the language of th
   }
   const en = await get('/nobody', { 'accept-language': 'en' });
   assert.equal(en.json().message, `Workspace ${WS} has no scenario "nobody".`);
+});
+
+test('⑤ who put each object there, and where the drawing comes from — as of that version', async () => {
+  const { objects } = sample('opus-station');
+  const version = async (n?: number) => (await get(`/station${n ? `?version=${n}` : ''}`)).json<ScenarioDetail>().version;
+  const first = await version(1);
+  assert.deepEqual(Object.keys(first.origins), first.objects.map((o) => o.name), 'one for each object that comes along, none for a name nobody has drawn');
+  assert.ok(Object.values(first.origins).every((o) => o.agent === ANN && o.source === null));
+
+  // Ben draws the one that was missing and another one anew, and says what he drew them after
+  const [missing, redrawn, kept] = objects;
+  const source = 'After a sketch of ours';
+  assert.ok(S.putObjects({ ws: WS, agent: 'rs-p-ben', objects: [missing, { ...redrawn, label: 'Again' }], source, replace: [redrawn.name] }).ok);
+  const { scenario } = await saved(S.updateScenario({ ws: WS, name: 'station', agent: ANN, base: (await version()).number }));
+  const { origins } = await version(scenario.version);
+  assert.deepEqual([origins[missing.name], origins[redrawn.name], origins[kept.name]], [{ agent: 'rs-p-ben', source }, { agent: 'rs-p-ben', source }, { agent: ANN, source: null }]);
+  assert.deepEqual(await version(1), first, 'an earlier version tells who drew it now');
 });
