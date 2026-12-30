@@ -102,12 +102,17 @@ export class GameScreen {
     }
   };
 
-  /** The moment as a PNG (data: address). Taken from the drawing: a 3D canvas that is copied later comes out empty. */
-  shot(): string {
-    this.draw();
-    const { width, height, root } = this.stage;
-    const canvas = this.renderer.extract.canvas({ target: root, frame: new this.pixi.Rectangle(0, 0, width, height), resolution: 1, clearColor: '#000000' });
-    return (canvas as HTMLCanvasElement).toDataURL('image/png');
+  /** The moment as a PNG ("data:" address), or null when this browser cannot read it. Taken from the drawing: a 3D canvas that is copied later
+   *  comes out empty. */
+  shot(): string | null {
+    try {
+      this.draw();
+      const { width, height, root } = this.stage;
+      const canvas = this.renderer.extract.canvas({ target: root, frame: new this.pixi.Rectangle(0, 0, width, height), resolution: 1, clearColor: '#000000' });
+      return (canvas as HTMLCanvasElement).toDataURL('image/png');
+    } catch {
+      return null;
+    }
   }
 
   /** Takes everything down. A browser allows only a few 3D canvases at a time, so this one is given back at once. */

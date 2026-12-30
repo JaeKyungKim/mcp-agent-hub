@@ -8,9 +8,12 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { LIVE_DEPS } from '../../live/changes';
 import { hashForTab } from '../../nav/menu';
 import { Glyph } from '../kanban/kanbanIcons';
-import { btnLine, btnQuiet, tag } from '../kanban/kanbanStyle';
+import { btnLine, btnMain, btnQuiet, tag } from '../kanban/kanbanStyle';
 import { serverMessage, shortAgent } from '../kanban/kanbanView';
+import { appPicture } from './appPicture';
 import { AppRun } from './appRun';
+import { momentOf, type Moment } from './capture';
+import { CaptureDialog } from './CaptureDialog';
 import type { LookObject, ScenarioDoc } from './engine';
 import { GameRun } from './gameRun';
 import type { GameScreen } from './gameScreen';
@@ -44,7 +47,7 @@ export function SampleScreen({ route }: { route: Route }) {
   const s = SAMPLES.find((x) => x.name === route.name);
   if (!s) return <NotThere />;
   const L = t().scenarios;
-  return <Opened shown={{ doc: s.doc, objects: s.objects, sheetUrl: sampleSheet, demo: sampleDemo(s), missing: NONE, from: () => null, note: L.objects.samples }} route={route} head={{ tags: [L.list.sampleTag] }} />;
+  return <Opened shown={{ doc: s.doc, objects: s.objects, sheetUrl: sampleSheet, demo: sampleDemo(s), missing: NONE, from: () => null, note: L.objects.samples }} route={route} version={null} head={{ tags: [L.list.sampleTag] }} />;
 }
 
 export function StoredScreen({ workspace, route }: { workspace: string; route: Route }) {
@@ -86,6 +89,7 @@ export function StoredScreen({ workspace, route }: { workspace: string; route: R
       key={shown.number}
       shown={{ doc: shown.doc, objects: shown.objects, sheetUrl: hubSheet, demo: shown.demo, missing: shown.missing, from }}
       route={{ ...route, workspace }}
+      version={shown.number}
       head={{
         tags: archived ? [t().scenarios.list.archivedTag] : [],
         by: shortAgent(shown.agent, workspace),
@@ -215,7 +219,7 @@ function Ways({ route }: { route: Route }) {
 }
 
 /** An open scenario. What is being played stays as it is while a person looks at the map or the objects. */
-function Opened({ shown, route, head, children }: { shown: Shown; route: Route; head: HeadProps; /** between the head and the scenario */ children?: ReactNode }) {
+function Opened({ shown, route, version, head, children }: { shown: Shown; route: Route; /** null = a sample, which the hub does not have */ version: number | null; head: HeadProps; /** between the head and the scenario */ children?: ReactNode }) {
   const { doc, objects, sheetUrl } = shown;
   const looks = useLooks(doc.kind === 'game' ? objects : null, sheetUrl);
   const calm = useReducedMotion();
@@ -224,11 +228,40 @@ function Opened({ shown, route, head, children }: { shown: Shown; route: Route; 
     const mode = calm ? 'play' : 'demo';
     return doc.kind === 'game' ? new GameRun(doc, mode, calm) : new AppRun(doc, mode);
   });
-  const [, setScreen] = useState<GameScreen | null>(null);
+  const [screen, setScreen] = useState<GameScreen | null>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const [moment, setMoment] = useState<Moment | null>(null);
+  const running = route.way === 'run' && (run instanceof AppRun || screen !== null);
+  // it stands still from the press until the window of the capture is closed
+  const capture = async () => {
+    if (run.paused) return;
+    run.pause(true);
+    if (run instanceof GameRun) return setMoment(momentOf(run.st, screen?.shot() ?? null));
+    const app = page.current?.querySelector('[data-frame] [data-app]')?.shadowRoot?.querySelector<HTMLElement>('.app');
+    const taken = momentOf(run.st, null);
+    setMoment({ ...taken, picture: app ? await appPicture(app) : null });
+  };
+  const close = () => {
+    setMoment(null);
+    run.pause(false);
+  };
   return (
-    <>
-      <Head {...head} doc={doc} demo={shown.demo} tools={<Ways route={route} />} />
+    <div ref={page}>
+      <Head
+        {...head}
+        doc={doc}
+        demo={shown.demo}
+        tools={
+          <>
+            <Ways route={route} />
+            <button type="button" disabled={!running} onClick={() => void capture()} className={btnMain}>
+              {t().scenarios.capture.title}
+            </button>
+          </>
+        }
+      />
       {children}
+      {moment && <CaptureDialog doc={doc} moment={moment} name={route.name} version={version} workspace={route.workspace} onClose={close} />}
       {route.way === 'map' ? (
         <SceneMap doc={doc} looks={looks} />
       ) : route.way === 'objects' ? (
@@ -238,6 +271,6 @@ function Opened({ shown, route, head, children }: { shown: Shown; route: Route; 
       ) : (
         <PlayApp run={run} />
       )}
-    </>
+    </div>
   );
 }

@@ -2,7 +2,7 @@
 // the pictures of the list are drawn from are read once — a version never changes.
 import axios from 'axios';
 import { imageUrl } from '../kanban/kanbanView';
-import type { ScenarioCard, ScenarioDetail } from './wire';
+import type { CaptureReply, CaptureRequest, ScenarioCard, ScenarioDetail } from './wire';
 
 /** One scenario with one of its versions · `origins` = who drew each object and what they made it from, where the hub tells */
 export type Detail = ScenarioDetail & { version: { origins?: Record<string, { agent: string; source: string | null }> } };
@@ -32,6 +32,11 @@ export function versionOf(workspace: string, name: string, version: number): Pro
     kept.delete(old);
   }
   return ask;
+}
+
+/** Keeps a moment at the hub, as one of its files */
+export async function sendCapture(workspace: string, name: string, body: CaptureRequest): Promise<CaptureReply> {
+  return (await axios.post<CaptureReply>(`${base(workspace)}/${name}/captures`, body)).data;
 }
 
 export async function setArchived(workspace: string, name: string, archived: boolean): Promise<ScenarioCard> {
