@@ -163,6 +163,7 @@ const TABLE: Broken[] = [
   { app: (d) => plus(d).push({ wait: 1, do: [{ add: { orders: Object.fromEntries(Array.from({ length: 199 }, (_, i) => [`f${i}`, i])) } }] }), bad: [`${PLUS}: 한 번 눌러 바꾸는 값은 200개까지다 — 201개`] },
   { app: (d) => shop(d).push({ image: '약도' }), warn: ['image: 그림이 아니라 이름을 적은 네모로 보인다: 약도 — 허브에 올린 그림의 번호(img_...)를 적으면 그 그림이 보인다'] },
   { app: (d) => (shop(d)[3].tone = 'notice'), warn: ['shop: 글이 바탕에 묻혀 거의 안 보인다 — "지난 주문 {orders}건"의 색 notice, 바탕 base. 이 바탕에는 primary 을(를) 쓴다'] },
+  { app: (d) => (shop(d).push({ id: 'map', image: 'plan', tap: [{ set: { memo: '{@x}' } }] }), (d.demo = ['tap map 300 200', 'tap map 40, 60', 'tap map 40 60', 'tap map', 'tap plus 300 200', ...d.demo])), warn: ['demo[0]: 그림의 자리는 0 에서 100 사이의 수 둘이다("tap map 40 60") — "300 200"은(는) 뜻한 자리가 아니다', 'demo[1]: 그림의 자리는 0 에서 100 사이의 수 둘이다("tap map 40 60") — "40, 60"은(는) 뜻한 자리가 아니다'] },
   { app: (d) => shop(d)[4].show.col.push(...Array.from({ length: 250 }, () => ({ gap: 1 }))), bad: ['screens.shop: 한 화면에 그리는 것은 50000개까지다 — 51839개(목록은 늘어날 수 있는 만큼 센다)'] },
 ];
 
@@ -456,6 +457,8 @@ describe('④ whatever arrives', () => {
     for (const to of taken) {
       for (const from of ['field', 'keeper', 'shell', 'crab-1', 'lamp_on']) assert.ok(E.check(renamed(guideGame(), from, to)).bad.some((p) => p.note[0] === 'badName'), `${from} → ${to}`);
       for (const from of ['shop', 'orders', 'what', 'memo', 'plus']) assert.ok(E.check(renamed(guideApp(), from, to)).bad.some((p) => p.note[0] === 'badName'), `${from} → ${to}`);
+      for (const [name, all] of [['night-meadow', ['bell', 'tea', 'fog-1', 'shepherd-bell']], ['lake-boats', ['moving', 'px', 'pier', 'hours']]] as const)
+        for (const from of all) assert.ok(E.check(renamed(words(name).scenario, from, to)).bad.some((p) => p.note[0] === 'badName'), `${from} → ${to}`);
     }
     // and should such a document ever be played unchecked, it keeps to itself
     for (const to of taken) {
@@ -474,16 +477,21 @@ describe('④ whatever arrives', () => {
     return ((seed ^ (seed >>> 14)) >>> 0) / 4294967296;
   };
   const ODD: unknown[] = [null, true, 0, -1, 0.5, 2, 1e9, '', 'x', 'hero', '~', [], {}, [[]], [0, 0], [99, 99], 'constructor', '__proto__', '{x}', '{wait}', { a: 1 }, 'touch hero', '>=1'];
+  /** and what the newer words are made of */
+  const NEWER: unknown[] = ['{@x}', '-{x}*{count}*2', '{hours}*0.5', [50, '{x}'], [{ wait: 0.1, do: [] }], [{ chance: 0.5, do: [], else: [{ wait: 1, do: [] }] }], [{ strike: 5 }], [{ speed: 10 }], { hours: 1 }, { bell: true }];
 
   test('a thousand samples with something torn out, swapped or made up: the checker answers, and the engine plays what it lets through', () => {
     const rnd = chance(20261230);
     const pick = <T>(all: T[]): T => all[Math.floor(rnd() * all.length)];
     let refused = 0;
     let played = 0;
-    for (const name of SAMPLES) {
-      const text = sampleText(name);
-      const all = paths(JSON.parse(text));
-      for (let k = 0; k < 85; k++) {
+    for (const name of [...SAMPLES, ...WORDS]) {
+      const newer = WORDS.includes(name);
+      const text = newer ? JSON.stringify(words(name)) : sampleText(name);
+      // the drawings are most of a game: among the newer ones only the story is looked at
+      const all = paths(JSON.parse(text)).filter((p) => !newer || p[0] === 'scenario');
+      const [keys, odd] = newer ? [['wait', 'do', 'else', 'chance', 'show', 'use', 'every', 'strike', 'look', 'pins', 'at', 'glide', 'picked', 'number', 'unless'], [...ODD, ...NEWER]] : [['x', 'constructor', 'once', 'if', 'tap', 'each', 'dim', 'size', 'look'], ODD];
+      for (let k = 0; k < (newer ? 500 : 85); k++) {
         const d: Loose = JSON.parse(text);
         const p = pick(all);
         const box = at(d, p.slice(0, -1));
@@ -492,10 +500,10 @@ describe('④ whatever arrives', () => {
         if (how === 0 && Array.isArray(box)) box.splice(Number(last), 1);
         else if (how === 0) delete box[last];
         else if (how === 1) box[last] = structuredClone(at(d, pick(all)));
-        else if (how === 2 && !Array.isArray(box)) box[pick(['x', 'constructor', 'once', 'if', 'tap', 'each', 'dim', 'size', 'look'])] = pick(ODD);
+        else if (how === 2 && !Array.isArray(box)) box[pick(keys)] = pick(odd);
         else if (how === 3 && typeof box[last] === 'number') box[last] += pick([-1, 1, 5, 0.5]);
         else if (how === 3 && typeof box[last] === 'string') box[last] = box[last].slice(1);
-        else box[last] = pick(ODD);
+        else box[last] = pick(odd);
         const what = `${name} ${p.join('.')} (${how})`;
         try {
           const r = E.review(d.scenario, d.objects);
@@ -512,7 +520,7 @@ describe('④ whatever arrives', () => {
         }
       }
     }
-    assert.ok(refused > 500 && played > 100, `refused ${refused} · played ${played}`);
+    assert.ok(refused > 1000 && played > 300, `refused ${refused} · played ${played}`);
   });
 
   /** Presses at random for a while — and the moment stays something that can be stored */
@@ -522,8 +530,9 @@ describe('④ whatever arrives', () => {
       st = E.newGame(doc, 3);
       for (let k = 0; k < 400; k++) {
         const a = Math.floor(rnd() * 6);
-        E.step(doc, st, { dx: a === 0 ? 1 : a === 1 ? -1 : 0, dy: a === 2 ? 1 : a === 3 ? -1 : 0, hit: a === 4, ok: k % 25 === 0 });
+        E.step(doc, st, { dx: a === 0 ? 1 : a === 1 ? -1 : 0, dy: a === 2 ? 1 : a === 3 ? -1 : 0, hit: a === 4, ok: k % 25 === 0, ...(a === 5 && doc.use?.length ? { use: doc.use[k % doc.use.length].id } : {}) });
       }
+      E.usesNow(doc, st);
       for (const s of doc.scenes) E.peek(doc, s.id);
       E.gameStatus(doc, st);
     } else {
@@ -532,7 +541,8 @@ describe('④ whatever arrives', () => {
         const all = [...E.reach(E.see(doc, st))].filter((s) => s.id);
         const s = all[Math.floor(rnd() * all.length)];
         if (s?.id && s.part.input !== undefined) E.type(doc, st, s.id, 'abc');
-        else if (s?.id) E.tap(doc, st, s.id);
+        else if (s?.id) E.tap(doc, st, s.id, [rnd() * 140 - 20, rnd() * 100]);
+        if (k % 4 === 0) E.pass(doc, st, rnd() * 3);
       }
       E.appStatus(doc, st);
     }

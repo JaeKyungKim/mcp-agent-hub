@@ -8,6 +8,7 @@
 import { MOST_ROWS } from './app';
 import { cellsFrom, idOf, MOST_HELD, SIDE_DIR } from './game';
 import { partsIn, placesOf, startOf } from './map';
+import { orderOf } from './orders';
 import { eachStep, everyStep } from './steps';
 import { contrast, LEAST_CONTRAST, toneOn } from './tones';
 import { isSpot, PRODUCT, slotName, SLOT } from './values';
@@ -1039,7 +1040,6 @@ function checkApp(doc: Rough<AppDoc>, r: Report): void {
   }
 
   /** The words around an input are what a person reads as the question */
-
   function checkInput(p: Rough<Part>, at: string, known: (k: string) => void, before: Rough<Part> | undefined): void {
     const tied = slotName(p.value);
     const whole = isWhole(p);
@@ -1099,7 +1099,10 @@ function remarks(doc: ScenarioDoc, missing: string[], images: Pictured[], r: Rep
   if (missing.length) r.note('objects', ['notUploaded', missing.join(' · ')]);
   const boxes = [...new Set(images.flatMap((x) => (x.image && !isPicture(x.image) ? [x.image] : [])))];
   if (boxes.length) r.note('image', ['onlyNamed', someOf(boxes, 10)]);
-  if (doc.kind === 'app') hardToRead(doc, r);
+  if (doc.kind === 'app') {
+    hardToRead(doc, r);
+    besideThePicture(doc, r);
+  }
   unreached(doc, doc.kind === 'game' ? fromScene(doc) : fromScreen(doc), r);
   if (!doc.demo?.length) r.note('demo', ['noDemo']);
 }
@@ -1126,6 +1129,19 @@ function hardToRead(doc: AppDoc, r: Report): void {
     for (const [root] of rootsOf(s)) look(root, 'base');
     for (const { tone, ground, words } of sunk.values()) r.note(s.id, ['hardToRead', someOf(words, 3), tone, ground, toneOn(ground)]);
   }
+}
+
+/** Orders of the demo that press a picture and say where in a way that cannot be meant: points instead of hundredths, or a comma in between. They are
+ *  carried out all the same — outside as on the edge, unreadable as in the middle — because words behind a name have never stopped a demo. */
+function besideThePicture(doc: AppDoc, r: Report): void {
+  const said = (doc.demo ?? []).flatMap((line, i) => {
+    const [, id, where] = /^\s*tap\s+(\S+)\s+(\S.*?)\s*$/s.exec(line) ?? [];
+    const o = orderOf(line);
+    return id === undefined || (o?.verb === 'tap' && o.at?.every((n) => n >= 0 && n <= 100)) ? [] : [{ i, id, where }];
+  });
+  if (!said.length) return;
+  const pictures = new Set(doc.screens.flatMap((s) => rootsOf(s).flatMap(([p]) => partsIn(p).flatMap((k) => (k.image !== undefined && k.tap && k.id ? [k.id] : [])))));
+  for (const { i, id, where } of said) if (pictures.has(id) || pictures.has(id.replace(/-\d+$/, ''))) r.note(`demo[${i}]`, ['badSpot', quote(where)]);
 }
 
 /** The objects by themselves, before any document uses them */

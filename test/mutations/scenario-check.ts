@@ -366,6 +366,12 @@ export default {
       expect: [/thirty names are written out/],
     },
     {
+      id: 'SC61',
+      name: 'nobody hears that a demo presses beside the picture',
+      edits: [{ file: C, from: "r.note(`demo[${i}]`, ['badSpot', quote(where)]);", to: 'r.leave(`demo[${i}]`, where);' }],
+      expect: [/each answer says where and why/],
+    },
+    {
       id: 'SC26',
       name: 'the guide does not mention spread',
       edits: [{ file: GUIDE, from: 'spread 3 = 주인공 쪽으로 세 갈래', to: '주인공 쪽으로 세 갈래' }],

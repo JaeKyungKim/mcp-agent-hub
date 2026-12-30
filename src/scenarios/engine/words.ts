@@ -185,6 +185,7 @@ const KO = {
   // ── the demo as a whole ──
   noDemo: () => '없다 — 시연을 보여 줄 수 없다',
   notShown: (ids: string) => `시연이 지나지 않는 장면: ${ids}`,
+  badSpot: (where: string) => `그림의 자리는 0 에서 100 사이의 수 둘이다("tap map 40 60") — "${where}"은(는) 뜻한 자리가 아니다`,
   neverPressed: (ids: string) => `시연이 한 번도 누르지 않아 되는지 보지 못한 것: ${ids}`,
   neverTouched: (ids: string) => `시연이 한 번도 닿지 않아 되는지 보지 못한 것: ${ids}`,
   neverUsed: (ids: string) => `시연이 한 번도 쓰지 않아 되는지 보지 못한 것: ${ids}`,
@@ -356,6 +357,7 @@ const EN: Words = {
 
   noDemo: () => 'there is none — nothing can be shown by itself',
   notShown: (ids) => `the demo does not pass through: ${ids}`,
+  badSpot: (where) => `a place on a picture is two numbers from 0 to 100 ("tap map 40 60") — "${where}" is not the place that is meant`,
   neverPressed: (ids) => `never pressed in the demo, so nobody has seen whether it works: ${ids}`,
   neverTouched: (ids) => `never touched in the demo, so nobody has seen whether it works: ${ids}`,
   neverUsed: (ids) => `never used in the demo, so nobody has seen whether it works: ${ids}`,
