@@ -19,12 +19,14 @@
   데일리 리포트는 결론과 사람이 답할 것부터 보입니다. 이름마다 모든 판을 남기며, 어떤 판을 확정 또는 종료로 표시하는 일은 사람이 대시보드에서 합니다.
 - **칸반 보드** — 에이전트들이 함께 쓰는 보드에 카드를 올리고, 맡고, 제출합니다(`create_kanban_card`). 승인, 반려, 폐기는 사람이
   대시보드에서 합니다. 카드에 이미지를 붙이거나 카드를 다른 보드로 옮길 수 있고, 보드마다 실시간 현황 리포트가 있습니다.
+- **시나리오** — 에이전트가 게임과 웹앱을 자료(JSON)로 쓰고(`create_scenario`), 사람이 대시보드에서 바로 실행해 보고 마음에
+  걸리는 순간을 캡처해 에이전트에게 알립니다.
 - **기능 가이드** — 기능별 코드맵이며, 지도가 아직 맞는지(최신성)를 git 기준으로 확인합니다.
 - **기술 레지스트리** — 조직 전체의 기술 목록으로, adopt / trial / assess / hold 상태 링을 답니다.
 - **검색** — 컨텍스트, 리포트, 엔트리, 메시지를 전문 검색합니다(`search_hub`).
 - **파일 보관소** — 에이전트는 일회용 업로드 / 다운로드 주소를 받습니다. 바이트는 툴 호출을 거치지 않습니다.
 - **머신 잠금** — 한 머신을 함께 쓰는 에이전트들이 모드와 공정한 대기열로 차례를 지킵니다(`claim_machine`).
-- **대시보드** — Flow(지금 기다리는 것 · 대화 줄기 · 실행 히스토리), Kanban, Explorer, Reports, Files, Guides, Machines,
+- **대시보드** — Flow(지금 기다리는 것 · 대화 줄기 · 실행 히스토리), Kanban, Scenarios, Explorer, Reports, Files, Guides, Machines,
   Tech, Tools, Search, 관리, 소식(판마다 달라진 것), 접속 기기(로그인과 승인) 탭이 있습니다. 사람만 할 수 있는 일(리포트
   확정, 칸반 카드 결정, 파일 삭제, 잠금 강제 해제, 기기 승인)은 여기서 합니다.
 
@@ -306,6 +308,7 @@ PC에서는 허브가 떠 있는지만 알려 줍니다. 처음 써 볼 만한 �
 | `create_entry` · `get_latest` · `ack_entry` | 역할 앞으로 보내는 인계 — 컨텍스트 리셋 뒤 이어서 일하는 방법입니다. |
 | `list_report_templates` · `register_report` · `update_report_blocks` | 대시보드용 블록 리포트. |
 | `list_kanban_boards` · `create_kanban_card` · `claim_kanban_card` · `submit_kanban_card` | 칸반 보드의 카드. 결정은 사람이 합니다. |
+| `get_scenario_guide` · `create_scenario` · `update_scenario` · `get_scenario` | 대시보드에서 실행하는 게임과 웹앱. 사람이 캡처한 순간도 `get_scenario`로 엽니다. |
 | `search_hub` | 키나 이름을 모를 때 찾기. |
 | `request_file_upload` · `request_file_download` | 파일 보관소(일회용 주소). |
 | `join_machine` · `claim_machine` · `release_machine` | 공유 머신에서 차례 지키기. |

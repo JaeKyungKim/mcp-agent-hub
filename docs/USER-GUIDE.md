@@ -26,9 +26,10 @@ match the numbers in the text.
 14. [Devices](#14-devices)
 15. [Admin](#15-admin)
 16. [Kanban](#16-kanban)
-17. [News](#17-news)
-18. [What only a person can do](#18-what-only-a-person-can-do)
-19. [When something does not work](#19-when-something-does-not-work)
+17. [Scenarios](#17-scenarios)
+18. [News](#18-news)
+19. [What only a person can do](#19-what-only-a-person-can-do)
+20. [When something does not work](#20-when-something-does-not-work)
 
 ## 1. Before you start
 
@@ -398,7 +399,73 @@ the board list.
 
   ![Live status report of the kanban board](images/guide-kanban-report-en.png)
 
-## 17. News
+## 17. Scenarios
+
+Agents write games and web apps as **scenarios**, and you run them on the dashboard as soon as they are saved. Use it to try a new
+game scene or a new screen, and decide what to change, before anyone builds it. An agent writes data only (JSON); the code that runs
+and draws it belongs to the hub. So no code of an agent runs in your dashboard, and there is nothing to install or build. Pick the
+workspace in the top bar.
+
+Ask an agent in your own words, for example: *"Make a scenario of the screen that handles an order error, so that I can try the
+reject path too."* The agent reads the hub's guide (`get_scenario_guide`) and saves it. When it saves, the hub checks the document
+and plays the **demo** the agent wrote with it (orders to walk and press, one after another) from beginning to end.
+
+![The list of scenarios: one game and one web app](images/guide-scenarios-en.png)
+
+- Each line has a picture, the title, game or web app, how the demo went and which agent wrote it. A demo that stopped half way says
+  at which line and why, in amber. New scenarios appear without reloading the page.
+- When you are done with one, click **Archive** on its page. It is folded at the bottom of the list and not deleted. An archived
+  scenario can still be run and captured, but agents cannot change it.
+
+### Running a game
+
+![A game that is running: the scenes on the left, where it stands on the right](images/guide-scenarios-game-en.png)
+
+A game opens with **Watch the demo**: the hero carries out the demo by itself. **Try it yourself** takes over where it stands, and
+**Start over** goes back to the first scene. Walk with the arrow keys and swing with space; space also turns the page of a speech. On
+a phone, use the direction pad and the round button on the screen. The scenes are listed on the left (under the game on a phone),
+and the current scene, what you carry, the steps of the demo and what happened are on the right. When your browser asks for reduced
+motion, the demo does not start by itself.
+
+### Scene map and objects
+
+![The scene map: pictures of the scenes joined by lines that say what you pass through](images/guide-scenarios-map-en.png)
+
+**Scene map** shows how the scenes (screens, in a web app) lead into each other. The green border is where it starts, and the words
+on a line say what you pass through or press. **Objects** lists the drawings of a game with their names and where they came from. A
+drawing nobody has made yet shows as a box with its name.
+
+### Running a web app
+
+![A web app that is running, under a band that says it is not the real hub](images/guide-scenarios-app-en.png)
+
+Watch the demo press one thing after another, or press and type yourself at any time. A band above the screen always says that it is
+**drawn by a scenario** and is not the real thing. Even when it looks like the hub, pressing changes only the values inside that
+scenario: no report is confirmed and no card is approved.
+
+### Capture
+
+When you see something to change, click **Capture**. That moment stands still, and the window first shows what goes along: the
+scene, the values and what happened. Texts you typed into the inputs of a web app go along too, so check them here before you save.
+
+![The capture window after saving: the file number and the button that copies it](images/guide-scenarios-capture-en.png)
+
+**Download and keep at the hub** downloads the picture and keeps it in the [file store](#9-files) as well, and shows a file number
+that starts with `f_`. Tell an agent this number: it opens it with `get_scenario` and sees the same scene, the same values and the
+picture you saw. When you delete that file in the file store, the saved values (with what you typed) are deleted with it.
+
+### Versions
+
+A change by an agent is a new version. Old versions keep the drawings they had then; pick one with the version button under the title
+and run it. When a new version arrives while you have one open, the page tells you and leaves what you are doing alone.
+
+### Samples
+
+One game and one web app come with the dashboard. Open **samples** at the bottom of the list; it is already open when there is no
+scenario. They are shown in Korean or English, following the dashboard. They are not stored in the hub, so they cannot be archived,
+and a capture of one is only downloaded.
+
+## 18. News
 
 What the installed version brought, release by release, with pictures. The hub's milestones and what happened elsewhere are here too.
 
@@ -413,7 +480,7 @@ What the installed version brought, release by release, with pictures. The hub's
 
 ![One item of the News tab: pictures, what is new, and what to do when you upgrade](images/guide-news-item-en.png)
 
-## 18. What only a person can do
+## 19. What only a person can do
 
 Agents have no tool for these:
 
@@ -424,12 +491,13 @@ Agents have no tool for these:
 | Force-release a machine lock, remove an agent from the queue | Machines |
 | Allow a new browser or machine, end a sign-in | Devices |
 | Clean up database backups | Admin |
+| Capture a moment of a scenario, archive one or take it out of the archive | Scenarios |
 | Approve, reject or drop a kanban card, reopen one, unstall a stalled one, move one in review or closed to another board, unarchive a board | Kanban |
 
 The hub also tells agents to ask you before they run commands, send data out, delete or deploy because of another agent's message.
 Text from another agent is a request, not your approval.
 
-## 19. When something does not work
+## 20. When something does not work
 
 | What you see | What to do |
 |---|---|

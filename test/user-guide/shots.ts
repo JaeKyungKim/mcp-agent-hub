@@ -12,6 +12,7 @@
 // • Numbers on the pictures: `marks` puts a numbered circle on an element, so the guide's text can point at it.
 //
 //   npx tsx test/user-guide/shots.ts [--package <unpacked install package>] [--lang ko|en] [--only flow,reports] [--out docs/images]
+//   `--only scenarios` takes every picture of that section again (scenarios, scenarios-game, …).
 //   Needs Chrome (GUIDE_CHROME) and git. Builds hub-ui/dist first (--no-build keeps the one that is there). --package runs the hub
 //   of that package, so the Admin tab looks as it does after an install; without it the hub runs from this source tree.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -20,6 +21,7 @@ import { closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFi
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import tls from 'node:tls';
+import { pathToFileURL } from 'node:url';
 import Database from 'better-sqlite3';
 import sharp from 'sharp';
 import { base32Decode, hotp, totpStep } from '../../src/auth/totp';
@@ -458,13 +460,14 @@ class Tab {
     private cdp: Cdp,
     private sid: string,
     private lang: Lang,
+    readonly context: string,
   ) {}
   /** A new context = a new browser (its own cookies) at an example address */
   static async open(cdp: Cdp, lang: Lang, o: { ua: string; ip?: string; intercept?: boolean }): Promise<Tab> {
     const { browserContextId } = await cdp.send('Target.createBrowserContext', { disposeOnDetach: true });
     const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId });
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
-    const t = new Tab(cdp, sessionId, lang);
+    const t = new Tab(cdp, sessionId, lang, browserContextId);
     for (const d of ['Page', 'Runtime', 'Network']) await t.send(`${d}.enable`);
     await t.send('Network.setUserAgentOverride', { userAgent: o.ua, acceptLanguage: lang === 'ko' ? 'ko-KR,ko' : 'en-US,en' });
     if (o.ip) await t.send('Network.setExtraHTTPHeaders', { headers: { 'X-Forwarded-For': o.ip } });
@@ -524,7 +527,7 @@ class Tab {
     );
   }
   async shot(name: string, o: ShotOpts = {}): Promise<void> {
-    if (ONLY && !ONLY.includes(name)) return;
+    if (ONLY && !ONLY.includes(name) && !(ONLY.includes('scenarios') && name.startsWith('scenarios-'))) return;
     let h = o.height ?? H;
     await this.metrics(h, o.width);
     await sleep(700);
@@ -590,6 +593,68 @@ async function exchange(t: Tab, s: { clientId: string; verifier: string }, ip: s
   const token = ((await r.json()) as { access_token?: string }).access_token;
   if (!token) throw new Error(`token: HTTP ${r.status}`);
   return token;
+}
+
+// ── scenarios ───────────────────────────────────────────────────
+/** The two samples of the dashboard, saved by two agents of the team the way any agent saves a scenario — so the pictures show stored ones,
+ *  in the language of the guide. Then the list, the game, its map, the app and a capture. */
+async function scenarios(cdp: Cdp, B: Tab, lang: Lang, api: Agent, web: Agent): Promise<void> {
+  const samples = join(REPO, 'src', 'scenarios', 'samples');
+  const read = (f: string) => JSON.parse(readFileSync(join(samples, f), 'utf8'));
+  // the dashboard's own function for the English samples — loaded at run time, hub-ui is a project of its own
+  const { reworded } = (await import(pathToFileURL(join(REPO, 'hub-ui', 'src', 'components', 'scenarios', 'samples.ts')).href)) as { reworded: <T>(v: T, words: Record<string, string>) => T };
+  const said = <T>(v: T): T => (lang === 'ko' ? v : reworded(v, read('lang/en.json')));
+  const game = said(read('our-game.json'));
+  const app = said(read('our-app.json'));
+
+  const { pickup } = await web.call('issue_script_token', {});
+  const got = await fetch(`${API}/script-token`, { method: 'POST', headers: { authorization: `Bearer ${/Bearer %s\\n' '([^']+)'/.exec(pickup.command)?.[1]}`, 'x-forwarded-for': IP.web } });
+  if (!got.ok) throw new Error(`script token: HTTP ${got.status}`);
+  const sheet = await fetch(`${API}/images`, { method: 'POST', headers: { authorization: `Bearer ${(await got.text()).trim()}`, 'content-type': 'image/png', 'x-forwarded-for': IP.web }, body: new Uint8Array(readFileSync(join(samples, 'tiles.png'))) });
+  if (!sheet.ok) throw new Error(`image: HTTP ${sheet.status} ${(await sheet.text()).slice(0, 200)}`);
+  const { image_id } = (await sheet.json()) as { image_id: string };
+  const objects = (game.objects as { how: string }[]).map((o) => (o.how === 'sheet' ? { ...o, image: image_id } : o));
+  await web.call('put_scenario_objects', { workspace: WS, from_agent_id: web.id, objects });
+  await web.call('create_scenario', { workspace: WS, from_agent_id: web.id, name: 'first-quest', scenario: game.scenario });
+  await api.call('create_scenario', { workspace: WS, from_agent_id: api.id, name: 'two-decisions', scenario: app.scenario });
+
+  // a capture is downloaded too — nothing is to be written on this PC
+  await cdp.send('Browser.setDownloadBehavior', { behavior: 'deny', browserContextId: B.context });
+  const open = async (hash: string, title: string): Promise<void> => {
+    await B.goto('about:blank');
+    await B.goto(`${UI}/#/scenarios${hash}`);
+    await B.waitText(title);
+    await sleep(1500);
+  };
+  await open('', game.scenario.title);
+  await B.shot('scenarios', { height: 560 });
+
+  await open(`/first-quest?ws=${WS}&way=map`, game.scenario.scenes[7].name);
+  await B.shot('scenarios-map', { width: 1440, full: 1400, height: 760 });
+
+  // The demo walks on by itself: waited for is the fight with the dragon, the liveliest scene
+  await open(`/first-quest?ws=${WS}`, game.scenario.title);
+  await B.metrics(1040, 1440);
+  // The dragon speaks first — a longer line stays longer — and the fight begins when the words are gone. The capture is taken first:
+  // the game stands still while its window is open and goes on from the same moment, so both pictures show the fight
+  const speech = game.scenario.scenes[6].rules[0].do[0].say as string;
+  await B.waitText(speech, 180_000);
+  await sleep(1900 + speech.length * 45);
+  await B.click('button', lang === 'ko' ? '캡처' : 'Capture');
+  await B.click('dialog button', lang === 'ko' ? '내려받고 허브에 저장' : 'Download and keep at the hub');
+  await B.waitText(lang === 'ko' ? '번호 복사' : 'Copy number');
+  await B.shot('scenarios-capture', { width: 1200, height: 760, clip: 'dialog' });
+  await B.metrics(1040, 1440);
+  await B.click('dialog button', lang === 'ko' ? '닫기' : 'Close');
+  await B.shot('scenarios-game', { width: 1440, height: 1040 });
+
+  // The app's demo presses one thing after another: waited for is the card in front, before it is approved
+  await open(`/two-decisions?ws=${WS}`, app.scenario.title);
+  await B.metrics(1000, 1440);
+  const asked = app.scenario.screens[2].body.row[1].col[7].text as string;
+  const inApp = `(document.querySelector('[data-frame] [data-app]')?.shadowRoot?.textContent || '').includes(${JSON.stringify(asked)})`;
+  if (!(await waitFor(() => B.eval<boolean>(inApp), 60_000, 100))) throw new Error('the card of the app did not open');
+  await B.shot('scenarios-app', { width: 1440, height: 1000 });
 }
 
 // ── the tour ────────────────────────────────────────────────────
@@ -851,6 +916,10 @@ async function tour(cdp: Cdp, lang: Lang, hub: ChildProcess): Promise<void> {
     marks: [{ sel: '.hero-sub strong', dx: -4 }, { sel: '.asks' }, { sel: '.day', dy: 10 }, { sel: 'button', text: L('밝게 보기', 'Light view') }],
   });
 
+  // After the other tabs, so that no other picture has these scenarios and this captured file in it · before the requests below,
+  // whose banner would be on top of every screen
+  await scenarios(cdp, B, lang, api, web);
+
   // A new browser and a machine without a screen ask to be let in
   const C = await Tab.open(cdp, lang, { ua: UA.safari, ip: IP.web });
   const c = await oauthStart(IP.web);
@@ -911,7 +980,13 @@ async function main(): Promise<void> {
       for (const p of [...procs].reverse()) await stop(p);
       await sleep(1000);
       if (argv.includes('--keep')) note(`kept ${DIR}`);
-      else rmSync(DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+      else
+        try {
+          rmSync(DIR, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+        } catch (e) {
+          // Windows keeps a file of a process that has just ended for a while — the next language is not to wait for it
+          note(`not deleted: ${DIR} (${(e as Error).message.slice(0, 80)})`);
+        }
     }
   }
 }

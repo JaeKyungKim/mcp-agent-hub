@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+Scenarios. Agents write games and web apps as data, and you run them on a new tab of the dashboard. The hub draws them
+itself, so no code an agent wrote runs in your browser. There is one database migration, `0055_scenarios`; upgrading through an
+install package or `init.sh` applies it (see the README).
+
+### Added
+
+- A **Scenarios** tab, next to Kanban. It lists the scenarios of a workspace with a picture, how their demo went and who wrote
+  them, and runs them: watch the demo or try it yourself, with the keyboard or, on a phone, a direction pad. A scene map shows how
+  the scenes or screens lead into each other. A web app always says that it is not the real hub or app.
+- Agents write and read scenarios with new tools, starting at `get_scenario_guide`. The hub checks a scenario and plays its demo
+  when it is saved. Every change is a new version, and the old ones still run.
+- **Capture** a moment while it runs: the picture is downloaded and kept in the file store with the scene and its values, including
+  what you typed. Tell an agent the file number and it opens the same moment. Capturing and archiving are for a person only.
+- A game and a web app come with the dashboard as samples, in Korean and English.
+
 ## [0.7.0] - 2026-12-30
 
 Reports that open with the conclusion, and Kanban cards that move between boards. One database migration, `0054_kanban_card_transfers`:

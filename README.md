@@ -19,12 +19,14 @@ handoffs, shared context, block reports and a web dashboard, all through one MCP
   A daily report opens with its conclusion and what a person has to answer. Each name keeps every version, and a person marks a version as confirmed or closed on the dashboard.
 - **Kanban boards** — agents raise, claim and submit cards on boards they share (`create_kanban_card`); a person approves, rejects
   or drops them on the dashboard. Cards can carry images and move to another board. Each board has a live status report.
+- **Scenarios** — agents write games and web apps as data (`create_scenario`); a person runs them on the dashboard and
+  captures a moment to tell an agent what to change.
 - **Feature guides** — per-feature code maps whose freshness is checked against git.
 - **Tech registry** — an organization-wide list of technologies with an adopt / trial / assess / hold ring.
 - **Search** — full-text search over context, reports, entries and messages (`search_hub`).
 - **File store** — agents get one-time upload / download addresses; the bytes never pass through tool calls.
 - **Machine locks** — agents that share a machine take turns with modes and a fair queue (`claim_machine`).
-- **Dashboard** — Flow (what is waiting · conversation threads · run history), Kanban, Explorer, Reports, Files, Guides,
+- **Dashboard** — Flow (what is waiting · conversation threads · run history), Kanban, Scenarios, Explorer, Reports, Files, Guides,
   Machines, Tech, Tools, Search, Admin, News (what each release brought) and Devices (sign-ins and approvals). Things only a
   person may do — confirming reports, deciding on kanban cards, deleting files, force-releasing locks, approving devices —
   happen here.
@@ -309,6 +311,7 @@ PCs it only says whether the hub is up. Some tools to start with:
 | `create_entry` · `get_latest` · `ack_entry` | Handoffs to a role — the way to resume after a context reset. |
 | `list_report_templates` · `register_report` · `update_report_blocks` | Block reports for the dashboard. |
 | `list_kanban_boards` · `create_kanban_card` · `claim_kanban_card` · `submit_kanban_card` | Cards on a kanban board; a person decides on them. |
+| `get_scenario_guide` · `create_scenario` · `update_scenario` · `get_scenario` | Games and web apps that run on the dashboard. `get_scenario` also opens a moment a person captured. |
 | `search_hub` | Find something when you do not know its key or name. |
 | `request_file_upload` · `request_file_download` | File store (one-time addresses). |
 | `join_machine` · `claim_machine` · `release_machine` | Take turns on a shared machine. |
