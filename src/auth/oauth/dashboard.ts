@@ -20,7 +20,7 @@ import { recordAuthEvent } from '../users';
 import { parseCookies, sessionRef, type LiveSession } from '../web-session';
 import { closeAuthSessions } from '../mcp-gate';
 import { notifyAuthChanged } from '../auth-changes';
-import { ackNotice, boardNotices, localHm, openNotices } from '../notices';
+import { ackNotice, boardNotices, goesToAgents, localHm, openNotices } from '../notices';
 import { liveSessions } from '../../mcp/live-devices';
 import {
   DEVICE_COOKIE,
@@ -143,7 +143,7 @@ export interface DailyView {
   client: string;
   sessions: number;
 }
-/** 경고판 한 줄(2a-2 ⑤ · src/auth/notices.ts) — open = 풀림 · 확인 전(에이전트에게도 싣는 중) */
+/** 경고판 한 줄(2a-2 ⑤ · src/auth/notices.ts) — open = 풀림 · 확인 전 · toAgents = agents are still to hear of it (goesToAgents) */
 export interface NoticeView {
   id: string;
   kind: string;
@@ -156,6 +156,7 @@ export interface NoticeView {
   ackedAt: string | null;
   ackedBy: string | null;
   open: boolean;
+  toAgents: boolean;
 }
 export interface AuthOverview {
   now: string;
@@ -214,7 +215,10 @@ export function overviewRequest(req: Req, mode: LoginMode, now = Date.now()): Au
   const body: AuthOverview = {
     now: t.toISOString(),
     thisBrowserApproved: !!thisDevice,
-    notices: boardNotices(t).map((n): NoticeView => ({ ...n, open: !n.resolvedAt && !n.ackedAt })),
+    notices: boardNotices(t).map((n): NoticeView => {
+      const open = !n.resolvedAt && !n.ackedAt;
+      return { ...n, open, toAgents: open && goesToAgents(n) };
+    }),
     waiting: [
       ...waitingBrowserRequests(userId, now).map((r): WaitingView => ({ id: r.id, kind: 'browser', ip: r.ip, ua: r.ua, name: null, owner: null, createdAt: iso(r.createdAt), expiresAt: iso(r.createdAt + PENDING_MS) })),
       ...waitingPairings(now).map((r): WaitingView => ({ id: r.id, kind: 'pair', ip: r.ip, ua: r.ua, name: r.name, owner: r.owner, createdAt: iso(r.createdAt), expiresAt: iso(r.createdAt + PAIR_MS) })),

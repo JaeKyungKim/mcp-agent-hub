@@ -15,8 +15,8 @@ export const auth: Msgs = {
   "{0}({1}자기신고 이름 {2})":
     "{0} ({1}self-reported name {2})",
   // src/auth/notices.ts:150 · 자리 1
-  "{0} 의 로그인 토큰이 두 번 쓰였습니다(재사용 감지 — 허브가 그 로그인을 끝냈습니다). 사람이 그 기기를 확인하고, 그 기기에서 /mcp 로 다시 로그인해야 합니다.":
-    "The sign-in token of {0} was used twice (reuse detected — the hub ended that sign-in). A person needs to check that device and sign in again on it with /mcp.",
+  "{0} 의 로그인 토큰이 두 번 쓰였습니다(재사용 감지 — 허브가 그 로그인을 끝냈습니다). 사람이 그 기기를 확인하고, 그 기기에서 /mcp 로 다시 로그인한 뒤 대시보드 경고판에서 [확인]합니다(누를 때까지 열려 있습니다).":
+    "The sign-in token of {0} was used twice (reuse detected — the hub ended that sign-in). A person needs to check that device, sign in again on it with /mcp, and then press [Acknowledge] on the dashboard's notice board (it stays open until then).",
   // src/auth/notices.ts:152 · 자리 3
   "기기 토큰 {0} 이 묶인 주소({1}) 밖({2})에서 쓰였습니다(거절함). 토큰이 샜을 수 있습니다 — 사람이 확인하고 필요하면 회수합니다.":
     "Device token {0} was used from {2}, outside its bound address ({1}) (rejected). The token may have leaked — a person checks and revokes it if needed.",

@@ -22,6 +22,12 @@ install package or `init.sh` applies it (see the README).
   what you typed. Tell an agent the file number and it opens the same moment. Capturing and archiving are for a person only.
 - A game and a web app come with the dashboard as samples, in Korean and English.
 
+### Changed
+
+- The notice that a sign-in token was used twice is no longer passed on to agents once that device has signed in again. It stays on the
+  notice board of the **Devices** tab until you press **Acknowledge**, and its text now says so. Under every notice the board says
+  whether agents are told of it.
+
 ## [0.7.0] - 2026-12-30
 
 Reports that open with the conclusion, and Kanban cards that move between boards. One database migration, `0054_kanban_card_transfers`:

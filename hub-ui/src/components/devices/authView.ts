@@ -88,7 +88,7 @@ export interface DailyView {
   client: string;
   sessions: number;
 }
-/** 경고판 한 줄(2a-2 ⑤ · 서버 src/auth/oauth/dashboard.ts NoticeView · src/auth/notices.ts) — 화면은 ⑥ · open = 풀림 · 확인 전 */
+/** 경고판 한 줄(2a-2 ⑤ · 서버 src/auth/oauth/dashboard.ts NoticeView · src/auth/notices.ts) — 화면은 ⑥ · open = 풀림 · 확인 전 · toAgents = agents are still to hear of it */
 export interface NoticeView {
   id: string;
   kind: string;
@@ -101,6 +101,7 @@ export interface NoticeView {
   ackedAt: string | null;
   ackedBy: string | null;
   open: boolean;
+  toAgents: boolean;
 }
 export interface AuthOverview {
   now: string;

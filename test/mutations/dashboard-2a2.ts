@@ -73,6 +73,13 @@ export default {
     { id: 'U4', name: '알림 수가 닫힌 것도 센다', edits: [{ file: VIEW, from: "notices.filter((n) => n.open && n.severity === 'high').length", to: "notices.filter((n) => n.severity === 'high').length" }], tests: U },
     { id: 'U5', name: '알림 띠 글이 0 에도 나온다', edits: [{ file: VIEW, from: '  if (count <= 0) return null;\n  return t().devices.view.noticeBand(count);', to: '  return t().devices.view.noticeBand(count);' }], tests: U },
     {
+      id: 'U11',
+      name: 'the board says of every notice that agents hear of it',
+      edits: [{ file: 'hub-ui/src/components/devices/AuthPanels.tsx', from: 'localShort(n.createdAt), n.toAgents)', to: 'localShort(n.createdAt), true)' }],
+      tests: ['hub-ui/test/auth-panels.test.tsx'],
+      expect: [/경고판 — 실제 종류 글/],
+    },
+    {
       id: 'U6',
       name: '세션 수 표가 스크립트 토큰을 안 센다',
       edits: [{ file: VIEW, from: "const SESSION_KINDS = ['none', 'oauth', 'device', 'ops', 'script'] as const;", to: "const SESSION_KINDS = ['none', 'oauth', 'device', 'ops'] as const;" }],

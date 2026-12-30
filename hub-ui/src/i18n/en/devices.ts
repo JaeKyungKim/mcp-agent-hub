@@ -120,7 +120,7 @@ export const devices: Dict['devices'] = {
       blockedConn: 'Blocked connection',
     },
     noticeBand: (n: number) =>
-      `${n} hub ${pl(n, 'notice', 'notices')} — check the notice board at the top of the Devices tab and press [Acknowledge] (the same notice is also included once in authenticated agents' tool responses)`,
+      `${n} hub ${pl(n, 'notice', 'notices')} — check the notice board at the top of the Devices tab and press [Acknowledge] (some are also included once in authenticated agents' tool responses)`,
   },
   panels: {
     todo: 'To do',
@@ -140,10 +140,10 @@ export const devices: Dict['devices'] = {
     noticeTitle: 'Notice board',
     openCount: (n: number) => `${n} open`,
     noticeSub:
-      "Hub notices — the same notice is also included once in authenticated agents' tool responses",
+      "Hub notices — some are also included once in authenticated agents' tool responses",
     noOpen: 'No open notices',
-    raised: (at: string) =>
-      `Raised ${at} · included once in the next tool response of authenticated agents`,
+    raised: (at: string, toAgents: boolean) =>
+      `Raised ${at} · ${toAgents ? 'included once in the next tool response of authenticated agents' : 'not passed on to agents'}`,
     ack: 'Acknowledge',
     ackedAt: (at: string) => `Acknowledged ${at}`,
     resolvedAt: (at: string) => `Resolved ${at}`,

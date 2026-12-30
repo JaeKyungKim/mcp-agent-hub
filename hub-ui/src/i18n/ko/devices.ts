@@ -155,7 +155,7 @@ export const devices = {
     },
     /** 머리 띠 — 열린 경고판 알림 수 */
     noticeBand: (n: number) =>
-      `허브 알림 ${n}건 — 접속 기기 탭 맨 위 경고판에서 보고 [확인]하세요(같은 알림이 인증된 에이전트의 툴 응답에도 한 번 실립니다)`,
+      `허브 알림 ${n}건 — 접속 기기 탭 맨 위 경고판에서 보고 [확인]하세요(일부는 인증된 에이전트의 툴 응답에도 한 번 실립니다)`,
   },
   /** AuthPanels.tsx — 할 일 · 로그인 · 자격 · 지표 칸 */
   panels: {
@@ -178,9 +178,10 @@ export const devices = {
     /** 경고판 카드 */
     noticeTitle: '경고판',
     openCount: (n: number) => `열린 알림 ${n}`,
-    noticeSub: '허브 알림 — 같은 알림이 인증된 에이전트의 툴 응답에도 한 번 실립니다',
+    noticeSub: '허브 알림 — 일부는 인증된 에이전트의 툴 응답에도 한 번 실립니다',
     noOpen: '열린 알림 없음',
-    raised: (at: string) => `생김 ${at} · 인증된 에이전트의 다음 툴 응답에 한 번 실립니다`,
+    raised: (at: string, toAgents: boolean) =>
+      `생김 ${at} · ${toAgents ? '인증된 에이전트의 다음 툴 응답에 한 번 실립니다' : '에이전트에게는 싣지 않습니다'}`,
     /** [확인] 단추 · 닫힌 줄의 확인 · 풀림 시각 */
     ack: '확인',
     ackedAt: (at: string) => `확인 ${at}`,

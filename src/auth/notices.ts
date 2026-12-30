@@ -14,6 +14,7 @@
 //   막힌 연결 = 에이전트에게 안 싣는다(당사자 세션은 이미 닫혔거나(closeAuthSessions · 원칙 ①) 로그인이 없다 — 남의 세션엔 혼란만) ·
 //   재사용 · 다른 주소 · S1 · 새 기기 요청 = 인증된 세션 모두(소유자는 한 명 — /setup 이 둘째 계정을 막는다). 경고판 · 띠에는 모든 종류가 그대로.
 //   (11-24 전엔 대상을 안 보고 인증된 세션 모두에 실었다 — 설계 16 절 ㉒.)
+//   A token that was used twice: agents hear of it only until that device has signed in again (signedInAgain below).
 // ⛔ 문구는 정보만 — 사람에게 전할 일 · 할 일은 사람이(PEER_CONTENT_NOTICE 결 · 실행 · 삭제 · 배포를 요구하지 않는다) · 300자 ·
 //   자기신고 이름은 제어 문자를 빈칸으로 · 주소는 끝자리만(.115) · 비밀(토큰 · 코드 · 번호)은 없다.
 // ⛔ 던지지 않는다(raise · resolve) — 생기는 자리는 인증 길 한가운데다(실패 = error 줄 auth.notice_failed 하나 · 그 일은 그대로).
@@ -95,6 +96,27 @@ function ruleAllows(n: Pick<HubNotice, 'kind' | 'targetKind' | 'targetRef'>, log
   if (rule === 'party') return partyOf(n, login);
   return false;
 }
+
+/**
+ * What a notice about a token used twice asks for has been done: the newest login of that client began after the notice, and it was not ended for
+ * the same reason. Only a person can sign a device in again, so agents need not pass the message on any more — until 12-30 every new session on
+ * every machine did, for days. The board keeps the notice until a person acknowledges it: whether somebody else had the token is theirs to judge.
+ */
+function signedInAgain(n: Pick<HubNotice, 'kind' | 'targetKind' | 'targetRef' | 'createdAt'>): boolean {
+  if (n.kind !== 'reuse' || n.targetKind !== 'client') return false;
+  const newest = db
+    .select({ startedAt: oauthFamilies.startedAt, endReason: oauthFamilies.endReason })
+    .from(oauthFamilies)
+    .where(eq(oauthFamilies.clientId, n.targetRef))
+    .orderBy(desc(oauthFamilies.startedAt))
+    .limit(1)
+    .get();
+  return newest !== undefined && newest.startedAt > n.createdAt && newest.endReason !== 'reuse';
+}
+
+/** Whether agents are still to hear of a notice: the rule of its kind, and what it asks for has not been done. The board writes it under each. */
+export const goesToAgents = (n: Pick<HubNotice, 'kind' | 'severity' | 'targetKind' | 'targetRef' | 'createdAt'>): boolean =>
+  n.severity === 'high' && Object.hasOwn(DELIVER_RULE, n.kind) && DELIVER_RULE[n.kind as NoticeKind] !== 'none' && !signedInAgain(n);
 
 const refOf = (t: NoticeTarget): string => (t.kind === 'all' ? '' : t.ref.slice(0, 200));
 const targetText = (kind: string, ref: string): string => (kind === 'all' ? 'all' : `${kind}:${ref.slice(0, 40)}`);
@@ -187,7 +209,7 @@ function inHubLangAll<T extends Record<string, (...a: never[]) => string>>(fns: 
 /** 알림 글 — 정보만(무슨 일 · 사람이 할 일 · 어디서) · 사람에게 전할 글이라 명령꼴이 아니다 */
 export const noticeText = inHubLangAll({
   reuse: (label: string) =>
-    tr`${label} 의 로그인 토큰이 두 번 쓰였습니다(재사용 감지 — 허브가 그 로그인을 끝냈습니다). 사람이 그 기기를 확인하고, 그 기기에서 /mcp 로 다시 로그인해야 합니다.`,
+    tr`${label} 의 로그인 토큰이 두 번 쓰였습니다(재사용 감지 — 허브가 그 로그인을 끝냈습니다). 사람이 그 기기를 확인하고, 그 기기에서 /mcp 로 다시 로그인한 뒤 대시보드 경고판에서 [확인]합니다(누를 때까지 열려 있습니다).`,
   deviceOtherIp: (label: string, bound: string, ip: string) =>
     tr`기기 토큰 ${label} 이 묶인 주소(${ipTail(bound)}) 밖(${ipTail(ip)})에서 쓰였습니다(거절함). 토큰이 샜을 수 있습니다 — 사람이 확인하고 필요하면 회수합니다.`,
   scriptOtherIp: (label: string, issued: string, ip: string) =>
@@ -368,11 +390,11 @@ export function boardNotices(now = new Date()): HubNotice[] {
 /** 세션마다 이미 실은 알림 — 메모리(세션당 한 번 · 재기동이면 다시 한 번) · cleanupSession 에서 지운다 */
 const delivered = new Map<string, Set<string>>();
 
-/** 이 세션에 실을 알림 — 인증된 세션(OAuth · 기기 토큰)만 · high 만 · 종류의 대상 규칙(DELIVER_RULE) · 아직 이 세션에 안 실은 것 · 오래된 것부터 */
+/** 이 세션에 실을 알림 — 인증된 세션(OAuth · 기기 토큰)만 · high 만 · 종류의 대상 규칙(DELIVER_RULE) · 아직 이 세션에 안 실은 것 · 할 일이 안 끝난 것(signedInAgain) · 오래된 것부터 */
 export function noticesToDeliver(sid: string, login: SessionAuth | undefined): HubNotice[] {
   if (!login || !DELIVER_TO.has(login.kind)) return [];
   const seen = delivered.get(sid);
-  return openNotices().filter((n) => n.severity === 'high' && !seen?.has(n.id) && ruleAllows(n, login));
+  return openNotices().filter((n) => n.severity === 'high' && !seen?.has(n.id) && ruleAllows(n, login) && !signedInAgain(n));
 }
 
 export function markNoticesDelivered(sid: string, ids: ReadonlyArray<string>): void {

@@ -146,7 +146,7 @@ function NoticeCard({ notices, onAck }: { notices: NoticeView[]; onAck: (id: str
             <div className="text-sm text-gray-100">
               <Pill tone={noticeTone(n) === 'high' ? 'red' : 'amber'}>{noticeKindText(n.kind)}</Pill> <span className="align-middle">{n.text}</span>
             </div>
-            <div className="mt-1 text-xs text-gray-500">{L.raised(localShort(n.createdAt))}</div>
+            <div className="mt-1 text-xs text-gray-500">{L.raised(localShort(n.createdAt), n.toAgents)}</div>
           </div>
           <button className={btnSecondary} onClick={() => onAck(n.id)}>
             {L.ack}

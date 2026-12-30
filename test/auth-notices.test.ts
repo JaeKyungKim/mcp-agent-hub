@@ -431,6 +431,26 @@ describe('싣는 대상 — 종류마다(11-24 소유자 "네, 표대로" · DEL
     for (const name of ['a1', 'a2', 'b', 'x', 'y'] as const) assert.deepEqual(got(L[name]), want, name);
   });
 
+  test('⭐ a token used twice — agents hear of it until that device has signed in again; the board keeps it until a person acknowledges', () => {
+    const c = client();
+    endFamily(family(c, at(-2 * D)).id, 'reuse', T0);
+    family(c, at(-D)); // the same client had a second login, from before
+    raise('reuse', { kind: 'client', ref: c });
+    const told = () => [logins().b, logins().x].map((l) => got(l).length);
+    assert.deepEqual(told(), [1, 1], 'a login from before the notice is no answer to it');
+    family(client(), at(MIN));
+    assert.deepEqual(told(), [1, 1], 'nor is one of another device');
+
+    const again = family(c, at(2 * MIN));
+    assert.deepEqual(told(), [0, 0], 'signed in again');
+    assert.deepEqual(openRows(), [['reuse', 'client', c]], 'open on the board as before');
+    endFamily(again.id, 'revoked', at(3 * MIN));
+    assert.deepEqual(told(), [0, 0], 'a login that ends in another way brings the old message back to nobody');
+
+    endFamily(family(c, at(4 * MIN)).id, 'reuse', at(5 * MIN));
+    assert.deepEqual(told(), [1, 1], 'the new token was used twice as well: nobody has pressed the button yet, and agents hear of it again');
+  });
+
   test('⛔ 스크립트 · 인증 없음 · 운영 세션 = 어느 종류도 0(대상 클라이언트의 스크립트 세션도) · 대조군 = 당사자 OAuth 세션은 셋 다', () => {
     raise('ending_soon', { kind: 'client', ref: CA });
     raise('reuse', { kind: 'client', ref: CA });
@@ -926,6 +946,28 @@ describe('경고판 REST — 개요의 notices · 확인(세션 + CSRF · TOTP �
     );
     assert.equal(notices[0].text, '열린 것');
     assert.equal(notices[0].targetKind, 'client');
+  });
+
+  test('⭐ the board says of each notice whether agents are to hear of it: not of a kind nobody carries, of a device that has signed in again, or of one that is over', async () => {
+    const now = Date.now();
+    const when = (min: number) => new Date(now - min * MIN);
+    const [away, back] = [client(), client()];
+    raiseNotice({ kind: 'reuse', target: { kind: 'client', ref: away }, text: 'has not signed in again' }, when(9));
+    raiseNotice({ kind: 'reuse', target: { kind: 'client', ref: back }, text: 'has signed in again' }, when(8));
+    family(back, when(7));
+    raiseNotice({ kind: 'login_ended', target: { kind: 'client', ref: away }, text: 'a sign-in is over' }, when(6));
+    raiseNotice({ kind: 'ending_soon', target: { kind: 'client', ref: away }, text: 'a sign-in ends soon' }, when(5));
+    raiseNotice({ kind: 'new_device', target: ALL, text: 'a request that was answered' }, when(4));
+    resolveNotices(['new_device'], ALL, when(3));
+    const r = await app.inject({ method: 'GET', url: '/auth/overview', remoteAddress: LAN, headers: { cookie: cookie() } });
+    const said = Object.fromEntries((r.json().notices as Array<{ text: string; toAgents: boolean }>).map((n) => [n.text, n.toAgents]));
+    assert.deepEqual(said, {
+      'has not signed in again': true,
+      'has signed in again': false,
+      'a sign-in is over': false,
+      'a sign-in ends soon': true,
+      'a request that was answered': false,
+    });
   });
 
   test('⭐ POST /auth/notices/:id/ack — CSRF 없으면 막힘(관문) · 있으면 200(TOTP 다시 없이) · 기록 · 두 번 = 409 · 없는 id = 404 · 세션 없으면 401', async () => {

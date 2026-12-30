@@ -31,8 +31,9 @@ const ACCESS = 'src/auth/access.ts';
 const T = ['test/auth-notices.test.ts'];
 
 const DELIVER_TO = "const DELIVER_TO: ReadonlySet<string> = new Set(['oauth', 'device']);";
-const PICK_FILTER = "return openNotices().filter((n) => n.severity === 'high' && !seen?.has(n.id) && ruleAllows(n, login));";
-const OVERVIEW = 'notices: boardNotices(t).map((n): NoticeView => ({ ...n, open: !n.resolvedAt && !n.ackedAt })),';
+const PICK_FILTER = "return openNotices().filter((n) => n.severity === 'high' && !seen?.has(n.id) && ruleAllows(n, login) && !signedInAgain(n));";
+const OVERVIEW = 'notices: boardNotices(t).map((n): NoticeView => {';
+const BOARD_OPEN = '      const open = !n.resolvedAt && !n.ackedAt;';
 
 export default {
   about: '2a-2 ⑤ 경고판 · 알림(표 하나씩 · 풀림 · 확인 · 싣기 = 인증된 세션 · 둘째 덩어리 · 한 번 · 한도 · 쓸기 · 생기는 자리 · REST)',
@@ -87,8 +88,8 @@ export default {
     // ── 싣기 고르기 ─────────────────────────────────
     { id: 'D1', name: '스크립트 세션에도 싣는다', edits: [{ file: N, from: DELIVER_TO, to: "const DELIVER_TO: ReadonlySet<string> = new Set(['oauth', 'device', 'script']);" }] },
     { id: 'D2', name: '기기 토큰 세션에는 안 싣는다', edits: [{ file: N, from: DELIVER_TO, to: "const DELIVER_TO: ReadonlySet<string> = new Set(['oauth']);" }] },
-    { id: 'D3', name: 'info 도 싣는다', edits: [{ file: N, from: PICK_FILTER, to: 'return openNotices().filter((n) => !seen?.has(n.id) && ruleAllows(n, login));' }] },
-    { id: 'D4', name: '세션당 한 번을 안 본다', edits: [{ file: N, from: PICK_FILTER, to: "return openNotices().filter((n) => n.severity === 'high' && ruleAllows(n, login));" }] },
+    { id: 'D3', name: 'info 도 싣는다', edits: [{ file: N, from: PICK_FILTER, to: 'return openNotices().filter((n) => !seen?.has(n.id) && ruleAllows(n, login) && !signedInAgain(n));' }] },
+    { id: 'D4', name: '세션당 한 번을 안 본다', edits: [{ file: N, from: PICK_FILTER, to: "return openNotices().filter((n) => n.severity === 'high' && ruleAllows(n, login) && !signedInAgain(n));" }] },
     // ── 싣는 대상 — 종류마다(11-24 소유자 "네, 표대로" · DELIVER_RULE) ──
     {
       id: 'P1',
@@ -136,6 +137,24 @@ export default {
       name: '표에 없는 종류를 모두에게',
       edits: [{ file: N, from: "DELIVER_RULE[n.kind as NoticeKind] : 'none';", to: "DELIVER_RULE[n.kind as NoticeKind] : 'all';" }],
       expect: [/표에 없는 종류/],
+    },
+    {
+      id: 'P12',
+      name: 'every agent goes on hearing of a token used twice after that device has signed in again',
+      edits: [{ file: N, from: PICK_FILTER, to: PICK_FILTER.replace(' && !signedInAgain(n)', '') }],
+      expect: [/until that device has signed in again/],
+    },
+    {
+      id: 'P13',
+      name: 'a login from before the notice counts as signing in again',
+      edits: [{ file: N, from: 'newest.startedAt > n.createdAt && ', to: '' }],
+      expect: [/until that device has signed in again/],
+    },
+    {
+      id: 'P14',
+      name: 'nobody hears that the new token was used twice as well',
+      edits: [{ file: N, from: " && newest.endReason !== 'reuse'", to: '' }],
+      expect: [/until that device has signed in again/],
     },
     // ── 싣기 층 ─────────────────────────────────────
     { id: 'L1', name: '툴 오류 봉투에도 싣는다', edits: [{ file: L, from: '    if (toolErrorCode(r) !== null) return res;\n', to: '' }] },
@@ -279,8 +298,20 @@ export default {
       ],
     },
     // ── REST ────────────────────────────────────────
-    { id: 'E1', name: '개요에 notices 가 비었다', edits: [{ file: DASH, from: OVERVIEW, to: 'notices: [],' }] },
-    { id: 'E2', name: '개요의 open 이 풀림을 안 본다', edits: [{ file: DASH, from: OVERVIEW, to: 'notices: boardNotices(t).map((n): NoticeView => ({ ...n, open: !n.ackedAt })),' }] },
+    { id: 'E1', name: '개요에 notices 가 비었다', edits: [{ file: DASH, from: OVERVIEW, to: 'notices: boardNotices(t).slice(0, 0).map((n): NoticeView => {' }] },
+    { id: 'E2', name: '개요의 open 이 풀림을 안 본다', edits: [{ file: DASH, from: BOARD_OPEN, to: '      const open = !n.ackedAt;' }] },
+    {
+      id: 'E6',
+      name: 'the board says that agents hear of every open notice',
+      edits: [{ file: DASH, from: 'toAgents: open && goesToAgents(n)', to: 'toAgents: open' }],
+      expect: [/whether agents are to hear of it/],
+    },
+    {
+      id: 'E7',
+      name: 'the board says that agents hear of one that is over',
+      edits: [{ file: DASH, from: 'toAgents: open && goesToAgents(n)', to: 'toAgents: goesToAgents(n)' }],
+      expect: [/whether agents are to hear of it/],
+    },
     { id: 'E3', name: '확인 기록(auth_events)을 안 남긴다', edits: [{ file: DASH, from: "  note(live, req, 'notice_acked', `${id} kind=${r.notice.kind}`, now);\n", to: '' }] },
     { id: 'E4', name: '닫힌 알림 확인이 404', edits: [{ file: DASH, from: "err(409, 'already_closed'", to: "err(404, 'already_closed'" }] },
     {

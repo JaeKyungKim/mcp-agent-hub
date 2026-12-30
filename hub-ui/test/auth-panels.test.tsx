@@ -38,6 +38,7 @@ const notice = (o: Partial<NoticeView>): NoticeView => ({
   ackedAt: null,
   ackedBy: null,
   open: true,
+  toAgents: false,
   ...o,
 });
 
@@ -145,14 +146,14 @@ describe('할 일', () => {
     assert.match(h, /틀리면 그 요청은 끝납니다 · 허용 · 거절은 6자리를 다시 묻습니다/);
   });
 
-  test('⭐ 경고판 — 실제 종류 글 · high 빨강 · 줄마다 생김 시각 + 에이전트 응답에 한 번 · 열린 것만 [확인] · 닫힌 것은 흐리게 · 기다리는 요청이 없어도 칸', () => {
-    const notices = [notice({}), notice({ id: 'ntc_c', kind: 'other_ip', severity: 'info', text: '다른 주소 글' }), notice({ id: 'ntc_b', kind: 'reuse', text: '재사용 글', ackedAt: '2026-11-05T02:30:00Z', ackedBy: 'abcdefghijkl', open: false })];
+  test('⭐ 경고판 — 실제 종류 글 · high 빨강 · 줄마다 생김 시각 + 에이전트에게 싣는지 · 열린 것만 [확인] · 닫힌 것은 흐리게 · 기다리는 요청이 없어도 칸', () => {
+    const notices = [notice({}), notice({ id: 'ntc_c', kind: 'other_ip', severity: 'info', text: '다른 주소 글', toAgents: true }), notice({ id: 'ntc_b', kind: 'reuse', text: '재사용 글', ackedAt: '2026-11-05T02:30:00Z', ackedBy: 'abcdefghijkl', open: false })];
     const h = html(createElement(TodoSection, parts({ data: overview({ waiting: [], notices }) })));
     assert.doesNotMatch(h, /기다리는 요청/);
     assert.match(h, /열린 알림 2/);
     assert.match(h, /bg-red-900\/20[^>]*><div[^>]*><div[^>]*><span[^>]*red[^>]*>로그인 끝<\/span> <span[^>]*>허브 PC 의 허브 로그인이 끝났습니다/);
     assert.match(h, /<span[^>]*amber[^>]*>다른 주소<\/span>/, 'high 아닌 것은 노랑');
-    assert.equal((h.match(/생김 \d\d-\d\d \d\d:\d\d · 인증된 에이전트의 다음 툴 응답에 한 번 실립니다/g) ?? []).length, 2);
+    assert.match(h, /로그인이 끝났습니다.*?생김 \d\d-\d\d \d\d:\d\d · 에이전트에게는 싣지 않습니다.*?다른 주소 글.*?생김 \d\d-\d\d \d\d:\d\d · 인증된 에이전트의 다음 툴 응답에 한 번 실립니다/s);
     assert.equal((h.match(/>확인<\/button>/g) ?? []).length, 2, '열린 것에만 단추');
     assert.match(h, /opacity-70[^>]*><div[^>]*>확인 [^<]* · 토큰 재사용 · 재사용 글/);
     assert.doesNotMatch(h, /토큰 없는 셸 쓰기 \d+건/, '시안의 샘플 알림은 없다');
