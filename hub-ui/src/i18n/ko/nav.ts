@@ -4,6 +4,7 @@ export const nav = {
   label: {
     flow: 'Flow',
     kanban: 'Kanban',
+    scenarios: 'Scenarios',
     explorer: 'Explorer',
     reports: 'Reports',
     files: 'Files',

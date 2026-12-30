@@ -35,7 +35,7 @@ describe('메뉴 — 탭마다 한 줄 · 묶음 = 화면 범위', () => {
     assert.equal(new Set(tabs).size, tabs.length, '같은 탭이 두 줄');
   });
   test('⭐ 작업공간 = 워크스페이스 화면 — Reports 는 여기 따로(Docs 로 묶지 않는다 · 두 번째로 많이 쓴다)', () => {
-    assert.deepEqual(tabsOf(navGroup('workspace')), ['flow', 'kanban', 'explorer', 'reports', 'files', 'guides']);
+    assert.deepEqual(tabsOf(navGroup('workspace')), ['flow', 'kanban', 'scenarios', 'explorer', 'reports', 'files', 'guides']);
   });
   test('허브 전체 · 아래 고정 · 위 막대', () => {
     assert.deepEqual(tabsOf(navGroup('hub')), ['machines', 'tech', 'tools', 'admin']);
@@ -208,6 +208,7 @@ describe('⭐ App 배선', () => {
     const SCREEN: Record<(typeof TABS)[number], string> = {
       flow: 'MainPage',
       kanban: 'KanbanPage',
+      scenarios: 'ScenariosTab',
       explorer: 'ExplorerPage',
       reports: 'ReportsPage',
       files: 'FilesPage',

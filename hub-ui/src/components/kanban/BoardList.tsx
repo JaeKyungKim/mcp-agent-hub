@@ -2,9 +2,10 @@
 // for a person, a search (a card number finds that card, in any workspace), chips by state, and cards or one line each. A person
 // makes a board here. Filtering, order and counts are
 // pure (kanbanView.ts boardListing). BoardListView is also the board list of the Reports tab, without the tools (KanbanReportBoards.tsx).
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { t } from '../../i18n';
 import { FRAME_FOCUS } from '../../frame/frameStyle';
+import { useWidth } from '../../hooks/useWidth';
 import { BoardFormDialog } from './Boards';
 import { CardHit } from './CardHit';
 import { Glyph } from './kanbanIcons';
@@ -102,20 +103,6 @@ export interface BoardLink {
 /** One line per board needs this much room; below it the list shows cards */
 const ROWS_FROM = 740;
 
-/** The width of the list, measured — how many card columns fit (before the first measure, a desktop's three). */
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(1000);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const seen = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
-
 /** The list itself — pure but for its width (tests draw it). `workspace` null = every workspace, grouped. No `onView` = no tools. */
 export function BoardListView({
   hub,
@@ -140,7 +127,8 @@ export function BoardListView({
   look?: CardLookup | null;
 }) {
   const L = t().kanban.boards;
-  const [ref, width] = useWidth();
+  // how many card columns fit — before the first measure, a desktop's three
+  const [ref, width] = useWidth(1000);
   const list = boardListing(hub.boards, workspace, view);
   const cols = columnsFor(width);
   const rows = view.rows && width >= ROWS_FROM;

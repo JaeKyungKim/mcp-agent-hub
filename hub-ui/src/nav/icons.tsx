@@ -21,6 +21,13 @@ const GLYPHS: Record<GlyphName, ReactNode> = {
       <path d="M8.5 6h7M7.1 8.2l3.8 7.6M16.9 8.2l-3.8 7.6" />
     </>
   ),
+  // Scenarios — a screen that plays
+  scenarios: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="1.5" />
+      <path d="m10 9 5 3-5 3z" />
+    </>
+  ),
   explorer: (
     <>
       <rect x="3" y="3" width="7" height="4" rx="1" />

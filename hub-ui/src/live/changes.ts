@@ -64,6 +64,8 @@ export const WATCHED_TABLES = [
   'report_categories',
   // Kanban boards (drizzle/0051) — the board list of the Kanban tab
   'kanban_boards',
+  // Scenarios (drizzle/0055) — the Scenarios tab: a new version, archiving
+  'scenarios',
 ] as const;
 
 export type WatchedTable = (typeof WATCHED_TABLES)[number];
@@ -104,6 +106,8 @@ export const LIVE_DEPS = {
   kanban: ['kanban_cards', 'kanban_boards'],
   // the boards of every workspace (GET /kanban/boards — the picker counts and the board list · plan v4 step 2d) · no change token
   'kanban/boards': ['kanban_boards', 'kanban_cards'],
+  // the Scenarios tab — the list and one scenario (GET /workspaces/:ws/scenarios…) · versions never change, a new one touches the scenario's row
+  scenarios: ['scenarios'],
   threads: ['messages', 'message_targets'],
   history: ['messages', 'message_targets', 'agents', 'entries', 'reports', 'report_status', 'shared_context', 'hub_files', 'hub_file_versions'],
   // 관리 탭 허브 전체 히스토리(11-18 · 기획 #2411 E · 서버 = history 와 같은 서비스 · 토큰 없음) — history 에서 agents · message_targets 를 뺐다:

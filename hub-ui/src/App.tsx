@@ -44,6 +44,8 @@ import { t } from './i18n';
 import KanbanPage from './components/kanban/KanbanPage';
 import { useKanbanReview } from './components/kanban/useKanbanReview';
 import { useHubBoards } from './components/kanban/useHubBoards';
+// Scenarios tab — only the door is here, the page is downloaded when it is opened
+import ScenariosTab from './components/scenarios/ScenariosTab';
 import { WorkspacePicker, type PickerChoice } from './nav/WorkspacePicker';
 import { hashForTab } from './nav/menu';
 import NewsPage from './news/NewsPage';
@@ -185,6 +187,7 @@ export default function App() {
   const screens: Record<Tab, () => ReactNode> = {
     flow: () => <MainPage workspace={selectedWorkspace} data={main} sseStatus={sseStatus} onDate={setMainDate} onOpenTab={(t) => setTab(t)} />,
     kanban: () => <Screen><KanbanPage workspace={selectedWorkspace} all={kanbanAll} hub={hubBoards.data} hubError={hubBoards.error} onBoardsChanged={hubBoards.reload} /></Screen>,
+    scenarios: () => <Screen><ScenariosTab workspace={selectedWorkspace} none={rest === 'ok' && workspaces.length === 0} /></Screen>,
     explorer: () => <Screen><ExplorerPage /></Screen>,
     reports: () => <Screen><ReportsPage /></Screen>,
     files: () => <Screen><FilesPage /></Screen>,
@@ -208,9 +211,9 @@ export default function App() {
         start={<StartButton />}
         bannerToggle={banner.collapsible ? <BannerToggle collapsed={banner.collapsed} onToggle={banner.toggle} /> : undefined}
         scope={
-          tab === 'flow' || tab === 'kanban' ? (
+          tab === 'flow' || tab === 'kanban' || tab === 'scenarios' ? (
             <WorkspacePicker
-              mode={tab}
+              mode={tab === 'kanban' ? 'kanban' : 'flow'}
               value={selectedWorkspace}
               all={kanbanAll}
               workspaces={workspaces}
@@ -221,6 +224,8 @@ export default function App() {
                   setKanbanAll(choice === null);
                   if (window.location.hash !== hashForTab('kanban')) window.location.hash = hashForTab('kanban');
                 }
+                // a scenario is of one workspace — another workspace means its list
+                if (tab === 'scenarios' && window.location.hash !== hashForTab('scenarios')) window.location.hash = hashForTab('scenarios');
                 if (choice === null) return;
                 saveLastWorkspace(choice); // 사용자가 고를 때만 기억한다(자동으로 고른 것은 안 쓴다)
                 setSelectedWorkspace(choice);

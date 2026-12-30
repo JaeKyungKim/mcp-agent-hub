@@ -1,0 +1,69 @@
+// Scenarios tab — what can be worked out without a page: addresses, the words of a list line and the scene that stands for a whole game. Pure (test/scenario-view.test.ts · mutations scenario-view).
+import { t } from '../../i18n';
+import { lang } from '../../i18n/state';
+import { hashForTab } from '../../nav/menu';
+import { tell, type GameDoc, type ScenarioDoc } from './engine';
+import { SCENARIO_NAME, type DemoResult, type ScenarioCard } from './wire';
+
+/** Three ways to look at one document: play it, the map of its scenes, the drawings it uses */
+export const WAYS = ['run', 'map', 'objects'] as const;
+export type Way = (typeof WAYS)[number];
+
+/** The scenarios that come with the dashboard. ":" cannot be in the name of a stored one. */
+export const SAMPLE = 'sample:';
+
+export interface Route {
+  name: string;
+  /** null = the workspace that is picked in the top bar */
+  workspace: string | null;
+  /** null = the newest */
+  version: number | null;
+  way: Way;
+}
+
+/** `#/scenarios` is the list, `#/scenarios/<name>` one scenario in the workspace that is picked. What the page itself links to also says which
+ *  workspace — a name is unique only there, so that a reload, "back" and a copied link open the same one — and which version and way. */
+export function hashForScenario(name: string, o: Partial<Omit<Route, 'name'>> = {}): string {
+  const q = new URLSearchParams();
+  if (o.workspace) q.set('ws', o.workspace);
+  if (o.version) q.set('version', String(o.version));
+  if (o.way && o.way !== 'run') q.set('way', o.way);
+  return `${hashForTab('scenarios')}/${name}${q.size ? `?${q}` : ''}`;
+}
+
+/** null = the list, also for an address that names nothing */
+export function scenarioFromHash(hash: string): Route | null {
+  const m = /^#\/scenarios\/([^/?#]+)\/?(?:\?([^#]*))?$/.exec(hash);
+  if (!m || !SCENARIO_NAME.test(m[1].startsWith(SAMPLE) ? m[1].slice(SAMPLE.length) : m[1])) return null;
+  const q = new URLSearchParams(m[2] ?? '');
+  const version = /^[1-9]\d{0,8}$/.test(q.get('version') ?? '') ? Number(q.get('version')) : null;
+  return { name: m[1], workspace: q.get('ws') || null, version, way: WAYS.find((w) => w === q.get('way')) ?? 'run' };
+}
+
+/** "Game" · "Web app · hub frame" */
+export function kindText(s: Pick<ScenarioCard, 'kind' | 'device'>): string {
+  const L = t().scenarios;
+  return s.kind === 'game' ? L.game : `${L.app} · ${L.device[s.device ?? 'window']}`;
+}
+
+/** How far the demo came when the hub played it at saving */
+export function demoText(demo: DemoResult | null): { ok: boolean | null; text: string } {
+  const L = t().scenarios.demo;
+  if (!demo) return { ok: null, text: L.none };
+  if (demo.ok) return { ok: true, text: demo.taps === undefined ? L.through(Math.round(demo.secs)) : L.throughTaps(demo.taps) };
+  const why = tell(demo.why, lang());
+  return { ok: false, text: demo.cmd === null ? L.stoppedAtEnd(why) : L.stopped(demo.at, demo.cmd, why) };
+}
+
+export const placeName = (doc: ScenarioDoc, id: string): string => (doc.kind === 'game' ? doc.scenes : doc.screens).find((p) => p.id === id)?.name ?? id;
+
+/** The scene that shows best what a game is about: where its cast takes up the most room, enemies counted twice. The first of equals. */
+export function liveliest(doc: GameDoc): string {
+  const busy = doc.scenes.map((s) =>
+    (s.things ?? []).reduce((n, x) => {
+      const c = doc.cast[x.cast];
+      return n + (c.size ?? 1) ** 2 * (c.role === 'enemy' ? 2 : 1);
+    }, 0),
+  );
+  return doc.scenes[busy.indexOf(Math.max(...busy))].id;
+}

@@ -22,7 +22,7 @@ describe('레일', () => {
     const html = rail('reports');
     assert.equal(count(html, 'aria-current="page"'), 1);
     assert.match(html, /href="#\/reports" aria-current="page"/);
-    for (const t of ['flow', 'kanban', 'explorer', 'files', 'guides', 'machines', 'tech', 'tools', 'news', 'devices']) {
+    for (const t of ['flow', 'kanban', 'scenarios', 'explorer', 'files', 'guides', 'machines', 'tech', 'tools', 'news', 'devices']) {
       assert.ok(html.includes(`href="#/${t}"`), `${t} 링크가 없다`);
     }
   });

@@ -17,6 +17,7 @@ import { search } from './search';
 import { tools } from './tools';
 import { admin } from './admin';
 import { kanban } from './kanban';
+import { scenarios } from './scenarios';
 import { start } from './start';
 import { news } from './news';
 
@@ -37,6 +38,7 @@ export const en: Dict = {
   tools,
   admin,
   kanban,
+  scenarios,
   start,
   news,
 };
