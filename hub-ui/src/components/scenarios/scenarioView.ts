@@ -2,7 +2,7 @@
 import { t } from '../../i18n';
 import { lang } from '../../i18n/state';
 import { hashForTab } from '../../nav/menu';
-import { tell, type AppDoc, type GameDoc, type LogLine, type Part, type ScenarioDoc } from './engine';
+import { tell, type AppDoc, type GameDoc, type LogLine, type LookObject, type Part, type ScenarioDoc } from './engine';
 import { SCENARIO_NAME, type DemoResult, type ScenarioCard } from './wire';
 
 /** Three ways to look at one document: play it, the map of its scenes, the drawings it uses */
@@ -67,6 +67,24 @@ export function liveliest(doc: GameDoc): string {
   );
   return doc.scenes[busy.indexOf(Math.max(...busy))].id;
 }
+
+/** Width by height of a small picture of one of its scenes or screens */
+export const ratioOf = (doc: ScenarioDoc): number => (doc.kind === 'game' ? doc.size[0] / doc.size[1] : 16 / 11);
+
+export interface ObjectLine {
+  name: string;
+  label?: string;
+  /** letters or a PNG · null = nobody has drawn it */
+  how: LookObject['how'] | null;
+  /** how many pictures it has in all its poses */
+  frames: number;
+  from: string | null;
+}
+/** The objects of a scenario in the order they were written, then those that nobody has drawn yet */
+export const objectLines = (objects: readonly LookObject[], missing: readonly string[], from: (name: string) => string | null): ObjectLine[] => [
+  ...objects.map((o) => ({ name: o.name, label: o.label, how: o.how, frames: Object.values<unknown[]>(o.poses).reduce((n, all) => n + all.length, 0), from: from(o.name) })),
+  ...missing.map((name) => ({ name, how: null, frames: 0, from: null })),
+];
 
 /** What happened, oldest first: a time in a game, a number in an app */
 export const logLines = (log: readonly LogLine[]): { when: string; text: string }[] =>

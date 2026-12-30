@@ -2,7 +2,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { t } from '../../i18n';
 import { lang } from '../../i18n/state';
-import { FRAME_FOCUS } from '../../frame/frameStyle';
 import { btnLine } from '../kanban/kanbanStyle';
 import { AppPlay } from './AppPlay';
 import type { AppRun } from './appRun';
@@ -13,6 +12,8 @@ import type { GameScreen } from './gameScreen';
 import type { Looks } from './looks';
 import { Panel } from './Panel';
 import { useRun, type Mode, type Run } from './run';
+import { SceneRow } from './SceneRow';
+import { segment, segments } from './scenarioStyle';
 import { hasInput, logLines } from './scenarioView';
 
 /** Demo or oneself, from the beginning, and how it is done */
@@ -22,17 +23,15 @@ function Controls({ run, orders, how, onPick }: { run: Run; orders: number; how:
     run.setMode(mode);
     onPick();
   };
-  const half = (on: boolean) =>
-    `min-h-11 px-4 text-sm whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${on ? 'bg-frame-raised text-frame-strong font-semibold' : 'text-frame-secondary hover:text-frame-strong'} ${FRAME_FOCUS}`;
   const state = run.stuck ? L.stuck(tell(run.stuck, lang())) : run.mode === 'demo' && run.demoOver ? L.demoOver : null;
   return (
     // on a phone above the scenario: what is right under it there is the pad
     <div className="max-md:order-first flex flex-wrap items-center gap-x-3 gap-y-2">
-      <span role="group" aria-label={L.who} className="flex rounded-md border border-control-line divide-x divide-control-line overflow-clip">
-        <button type="button" aria-pressed={run.mode === 'demo'} disabled={orders === 0} onClick={pick('demo')} className={half(run.mode === 'demo')}>
+      <span role="group" aria-label={L.who} className={segments}>
+        <button type="button" aria-pressed={run.mode === 'demo'} disabled={orders === 0} onClick={pick('demo')} className={segment(run.mode === 'demo')}>
           {L.demo}
         </button>
-        <button type="button" aria-pressed={run.mode === 'play'} onClick={pick('play')} className={half(run.mode === 'play')}>
+        <button type="button" aria-pressed={run.mode === 'play'} onClick={pick('play')} className={segment(run.mode === 'play')}>
           {L.self}
         </button>
       </span>
@@ -56,13 +55,16 @@ function Controls({ run, orders, how, onPick }: { run: Run; orders: number; how:
   );
 }
 
-/** The panel stands beside a game wherever there is room for both. An app needs the width itself, so there the panel is under it until the window
- *  is a very wide one. */
-const Around = ({ children, side, app }: { children: ReactNode; side: ReactNode; app?: boolean }) => (
+/** The scenes on the left, the panel on the right wherever there is room for all three. An app needs the width itself, so there the panel is under
+ *  it until the window is a very wide one. On a phone everything is under the scenario. */
+const Around = ({ children, row, side, app }: { children: ReactNode; row: ReactNode; side: ReactNode; app?: boolean }) => (
   <div className="@container/play px-4 md:px-6 pb-10">
-    <div className={`grid gap-4 items-start grid-cols-[minmax(0,1fr)] ${app ? '@min-[90rem]/play:grid-cols-[minmax(0,1fr)_18rem]' : '@min-[60rem]/play:grid-cols-[minmax(0,1fr)_18rem]'}`}>
+    <div
+      className={`grid gap-4 items-start grid-cols-[minmax(0,1fr)] @min-[48rem]/play:grid-cols-[9.25rem_minmax(0,1fr)] ${app ? '@min-[100rem]/play:grid-cols-[9.25rem_minmax(0,1fr)_18rem]' : '@min-[64rem]/play:grid-cols-[9.25rem_minmax(0,1fr)_18rem]'}`}
+    >
       <div className="min-w-0 flex flex-col gap-3">{children}</div>
-      <div className="@container/side min-w-0">{side}</div>
+      <div className="min-w-0 @min-[48rem]/play:order-first @min-[48rem]/play:self-stretch @min-[48rem]/play:relative @min-[48rem]/play:min-h-80">{row}</div>
+      <div className={`@container/side min-w-0 @min-[48rem]/play:col-span-2 ${app ? '@min-[100rem]/play:col-span-1' : '@min-[64rem]/play:col-span-1'}`}>{side}</div>
     </div>
   </div>
 );
@@ -79,6 +81,7 @@ export function PlayGame({ run, looks, calm, onScreen }: { run: GameRun; looks: 
   const tool = id === undefined ? null : (doc.names?.[id] ?? id);
   return (
     <Around
+      row={<SceneRow doc={doc} looks={looks} now={st.scene} />}
       side={
         <Panel
           kind="game"
@@ -114,6 +117,7 @@ export function PlayApp({ run }: { run: AppRun }) {
   return (
     <Around
       app={doc.device !== 'phone'}
+      row={<SceneRow doc={doc} looks={null} now={st.screen} />}
       side={
         <Panel
           kind="app"

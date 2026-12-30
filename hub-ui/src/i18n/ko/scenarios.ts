@@ -45,6 +45,28 @@ export const scenarios = {
     older: (n: number, now: number) => `${n}판을 보고 있습니다. 지금 판은 ${now}판입니다.`,
     openNewest: '지금 판 열기',
   },
+  /** 한 시나리오를 보는 세 모습 */
+  ways: { label: '보는 방법', run: '실행', map: '장면 지도', objects: '오브젝트' },
+  scenes: { scenes: '장면 목록', screens: '화면 목록' },
+  map: {
+    game: '초록 테두리가 처음 장면입니다. 선 위의 글은 무엇을 지나 가는지입니다.',
+    app: '초록 테두리가 처음 화면입니다. 선 위의 글은 무엇을 눌러 가는지입니다.',
+    menu: '허브 틀의 메뉴로는 어느 화면이든 갈 수 있어서 선으로 긋지 않았습니다.',
+    picture: '장면을 이은 그림',
+    /** 화면 읽기용 — "문 → 2 할아버지의 동굴" */
+    leads: (by: string, to: string) => `${by} → ${to}`,
+    back: (to: string) => `되돌아가면 → ${to}`,
+  },
+  objects: {
+    none: '이 시나리오는 오브젝트를 쓰지 않습니다. 웹앱의 글과 단추와 입력 칸은 허브가 그립니다.',
+    samples: '대시보드에 함께 들어 있는 그림입니다.',
+    missing: '아직 그림 없음',
+    how: (how: 'pixels' | 'sheet', n: number) => `${how === 'pixels' ? '글자' : 'PNG'} · 그림 ${n}장`,
+    letters: (name: string) => `글자로 적은 ${name}`,
+    cells: (name: string) => `PNG에서 가져온 ${name}`,
+    sheet: (image: string, w: number, h: number) => `이미지 ${image} · 한 칸 ${w}×${h}`,
+    from: (where: string) => `어디서 — ${where}`,
+  },
   /** 실행 — 시연 · 직접 해보기 · 게임 화면 */
   play: {
     who: '누가 하나',

@@ -14,42 +14,47 @@ import { AppRun } from './appRun';
 import type { LookObject, ScenarioDoc } from './engine';
 import { GameRun } from './gameRun';
 import type { GameScreen } from './gameScreen';
+import { ObjectList } from './ObjectList';
 import { PlayApp, PlayGame } from './Play';
 import { SAMPLES, sampleDemo, sampleSheet } from './samples';
-import { hubSheet, scenarioUrl, setArchived } from './scenarioData';
+import { hubSheet, scenarioUrl, setArchived, type Detail } from './scenarioData';
 import { DemoLine } from './ScenarioList';
-import { demoText, hashForScenario, kindText, type Route } from './scenarioView';
+import { segment, segments } from './scenarioStyle';
+import { demoText, hashForScenario, kindText, WAYS, type Route } from './scenarioView';
+import { SceneMap } from './SceneMap';
 import { useLooks } from './useLooks';
-import type { DemoResult, ScenarioDetail } from './wire';
+import type { DemoResult } from './wire';
 
 /** What the parts of the screen need to know about the scenario, stored or not */
-export interface Shown {
+interface Shown {
   doc: ScenarioDoc;
   objects: LookObject[];
   sheetUrl: (image: string) => string;
   demo: DemoResult | null;
+  /** the names of objects nobody has drawn yet */
+  missing: readonly string[];
+  /** where an object came from · `note` = said once for all of them */
+  from: (object: string) => string | null;
+  note?: string;
 }
+const NONE: readonly string[] = [];
 
 /** One of the two that come with the dashboard */
 export function SampleScreen({ route }: { route: Route }) {
   const s = SAMPLES.find((x) => x.name === route.name);
   if (!s) return <NotThere />;
-  return (
-    <>
-      <Head doc={s.doc} demo={sampleDemo(s)} tags={[t().scenarios.list.sampleTag]} />
-      <Body doc={s.doc} objects={s.objects} sheetUrl={sampleSheet} demo={sampleDemo(s)} />
-    </>
-  );
+  const L = t().scenarios;
+  return <Opened shown={{ doc: s.doc, objects: s.objects, sheetUrl: sampleSheet, demo: sampleDemo(s), missing: NONE, from: () => null, note: L.objects.samples }} route={route} head={{ tags: [L.list.sampleTag] }} />;
 }
 
 export function StoredScreen({ workspace, route }: { workspace: string; route: Route }) {
   const L = t().scenarios.head;
-  const { data, error, reload } = usePolledResource<ScenarioDetail>(scenarioUrl(workspace, route.name, route.version), {
+  const { data, error, reload } = usePolledResource<Detail>(scenarioUrl(workspace, route.name, route.version), {
     errorMessage: L.notThere,
     live: { workspace, tables: LIVE_DEPS.scenarios },
   });
   // A newer version does not push the open one away: someone may be in the middle of it. It says so and waits.
-  const [shown, setShown] = useState<ScenarioDetail['version'] | null>(null);
+  const [shown, setShown] = useState<Detail['version'] | null>(null);
   if (data && shown === null) setShown(data.version);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -72,16 +77,21 @@ export function StoredScreen({ workspace, route }: { workspace: string; route: R
   const goTo = (version: number) => {
     window.location.hash = hashForScenario(s.name, { ...route, workspace, version: version === s.version ? null : version });
   };
+  const from = (object: string): string | null => {
+    const o = shown.origins?.[object];
+    return o ? [shortAgent(o.agent, workspace), o.source].filter(Boolean).join(' · ') : null;
+  };
   return (
-    <>
-      <Head
-        doc={shown.doc}
-        demo={shown.demo}
-        tags={archived ? [t().scenarios.list.archivedTag] : []}
-        by={shortAgent(shown.agent, workspace)}
-        note={shown.note}
-        at={shown.createdAt}
-        versions={
+    <Opened
+      key={shown.number}
+      shown={{ doc: shown.doc, objects: shown.objects, sheetUrl: hubSheet, demo: shown.demo, missing: shown.missing, from }}
+      route={{ ...route, workspace }}
+      head={{
+        tags: archived ? [t().scenarios.list.archivedTag] : [],
+        by: shortAgent(shown.agent, workspace),
+        note: shown.note,
+        at: shown.createdAt,
+        versions: (
           // the number alone, and the whole line of each version in the menu that opens
           <span className={`${tag} relative inline-flex items-center gap-1 border border-control-line text-frame-primary has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent`}>
             {t().scenarios.version(shown.number)}
@@ -95,13 +105,14 @@ export function StoredScreen({ workspace, route }: { workspace: string; route: R
               ))}
             </select>
           </span>
-        }
-        actions={
+        ),
+        actions: (
           <button type="button" disabled={busy} onClick={() => void archive()} className={btnQuiet}>
             {archived ? L.unarchive : L.archive}
           </button>
-        }
-      />
+        ),
+      }}
+    >
       {refused && <p className="px-4 md:px-6 pb-3 text-sm text-red-400">{refused}</p>}
       {shown.number < s.version && (
         <Band text={route.version === null ? L.newer(s.version) : L.older(shown.number, s.version)}>
@@ -110,8 +121,7 @@ export function StoredScreen({ workspace, route }: { workspace: string; route: R
           </button>
         </Band>
       )}
-      <Body key={shown.number} doc={shown.doc} objects={shown.objects} sheetUrl={hubSheet} demo={shown.demo} />
-    </>
+    </Opened>
   );
 }
 
@@ -140,26 +150,17 @@ function NotThere() {
   );
 }
 
-/** Title, kind, who wrote it and how its demo went. Opens with the focus on the title. */
-function Head({
-  doc,
-  demo,
-  tags,
-  by,
-  at,
-  note,
-  versions,
-  actions,
-}: {
-  doc: ScenarioDoc;
-  demo: DemoResult | null;
+interface HeadProps {
   tags: string[];
   by?: string;
   at?: string;
   note?: string | null;
   versions?: ReactNode;
   actions?: ReactNode;
-}) {
+}
+
+/** Title, kind, who wrote it and how its demo went; on the right what to look at. Opens with the focus on the title. */
+function Head({ doc, demo, tags, by, at, note, versions, actions, tools }: HeadProps & { doc: ScenarioDoc; demo: DemoResult | null; tools: ReactNode }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus({ preventScroll: true }), []);
   return (
@@ -169,34 +170,53 @@ function Head({
         <span className="flex-1" />
         {actions}
       </div>
-      <div className="min-w-0">
-        <h2 ref={title} tabIndex={-1} className="text-2xl md:text-[28px] leading-tight font-bold text-frame-strong break-keep wrap-anywhere outline-none">
-          {doc.title}
-        </h2>
-        {doc.about && <p className="mt-1.5 max-w-[80ch] text-[15px] leading-6 text-frame-secondary break-keep wrap-anywhere">{doc.about}</p>}
-        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-frame-muted">
-          <span className={tag}>{kindText({ kind: doc.kind, device: doc.kind === 'app' ? doc.device : undefined })}</span>
-          {versions}
-          {tags.map((x) => (
-            <span key={x} className={tag}>
-              {x}
-            </span>
-          ))}
-          <DemoLine {...demoText(demo)} />
-          {by && (
-            <span className="wrap-anywhere">
-              {by}
-              {at && <span className="tabular-nums"> · {fmtDateTime(at)}</span>}
-            </span>
-          )}
-        </p>
-        {note && <p className="mt-1.5 text-sm text-frame-secondary break-keep wrap-anywhere">{note}</p>}
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-[1_1_24rem]">
+          <h2 ref={title} tabIndex={-1} className="text-2xl md:text-[28px] leading-tight font-bold text-frame-strong break-keep wrap-anywhere outline-none">
+            {doc.title}
+          </h2>
+          {doc.about && <p className="mt-1.5 max-w-[80ch] text-[15px] leading-6 text-frame-secondary break-keep wrap-anywhere">{doc.about}</p>}
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-frame-muted">
+            <span className={tag}>{kindText({ kind: doc.kind, device: doc.kind === 'app' ? doc.device : undefined })}</span>
+            {versions}
+            {tags.map((x) => (
+              <span key={x} className={tag}>
+                {x}
+              </span>
+            ))}
+            <DemoLine {...demoText(demo)} />
+            {by && (
+              <span className="wrap-anywhere">
+                {by}
+                {at && <span className="tabular-nums"> · {fmtDateTime(at)}</span>}
+              </span>
+            )}
+          </p>
+          {note && <p className="mt-1.5 text-sm text-frame-secondary break-keep wrap-anywhere">{note}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">{tools}</div>
       </div>
     </header>
   );
 }
 
-function Body({ doc, objects, sheetUrl }: Shown) {
+/** Play it, its map, its drawings. Each has an address, so "back" leads through them and a link opens the same one. */
+function Ways({ route }: { route: Route }) {
+  const L = t().scenarios.ways;
+  return (
+    <nav aria-label={L.label} className={segments}>
+      {WAYS.map((way) => (
+        <a key={way} href={hashForScenario(route.name, { ...route, way })} aria-current={way === route.way ? 'page' : undefined} className={segment(way === route.way)}>
+          {L[way]}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/** An open scenario. What is being played stays as it is while a person looks at the map or the objects. */
+function Opened({ shown, route, head, children }: { shown: Shown; route: Route; head: HeadProps; /** between the head and the scenario */ children?: ReactNode }) {
+  const { doc, objects, sheetUrl } = shown;
   const looks = useLooks(doc.kind === 'game' ? objects : null, sheetUrl);
   const calm = useReducedMotion();
   // it begins with its demo — unless the person wants less motion, then nothing moves before they press something
@@ -205,5 +225,19 @@ function Body({ doc, objects, sheetUrl }: Shown) {
     return doc.kind === 'game' ? new GameRun(doc, mode, calm) : new AppRun(doc, mode);
   });
   const [, setScreen] = useState<GameScreen | null>(null);
-  return run instanceof GameRun ? <PlayGame run={run} looks={looks} calm={calm} onScreen={setScreen} /> : <PlayApp run={run} />;
+  return (
+    <>
+      <Head {...head} doc={doc} demo={shown.demo} tools={<Ways route={route} />} />
+      {children}
+      {route.way === 'map' ? (
+        <SceneMap doc={doc} looks={looks} />
+      ) : route.way === 'objects' ? (
+        <ObjectList objects={objects} missing={shown.missing} looks={looks} from={shown.from} note={shown.note} />
+      ) : run instanceof GameRun ? (
+        <PlayGame run={run} looks={looks} calm={calm} onScreen={setScreen} />
+      ) : (
+        <PlayApp run={run} />
+      )}
+    </>
+  );
 }

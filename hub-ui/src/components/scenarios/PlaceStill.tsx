@@ -1,6 +1,6 @@
 // A scene or a screen as it stands at first, as a picture that fills its box — for the list, the row of scenes and the map. Only one canvas ever
 // moves: the running game's.
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { useWidth } from '../../hooks/useWidth';
 import { tone } from './appStyle';
 import { AppView, type Hands } from './AppView';
@@ -10,14 +10,15 @@ import { placeName } from './scenarioView';
 import { ShadowBox } from './ShadowBox';
 import { drawStill } from './drawStill';
 
-/** `ratio` = width by height of the box · `zoom` = canvas points for one point of a drawing, 2 where the picture is shown large */
-export function PlaceStill({ doc, looks, place, ratio, zoom = 1 }: { doc: ScenarioDoc; looks: Looks | null; place: string; ratio: number; zoom?: number }) {
+/** `ratio` = width by height of the box · `zoom` = canvas points for one point of a drawing, 2 where the picture is shown large. Not drawn again
+ *  while the scenario beside it runs. */
+export const PlaceStill = memo(function PlaceStill({ doc, looks, place, ratio, zoom = 1 }: { doc: ScenarioDoc; looks: Looks | null; place: string; ratio: number; zoom?: number }) {
   return (
     <span className="block w-full overflow-hidden bg-frame-base" style={{ aspectRatio: ratio }}>
       {doc.kind === 'game' ? looks && <SceneStill doc={doc} looks={looks} scene={place} zoom={zoom} /> : <ScreenStill doc={doc} screen={place} ratio={ratio} />}
     </span>
   );
-}
+});
 
 function SceneStill({ doc, looks, scene, zoom }: { doc: GameDoc; looks: Looks; scene: string; zoom: number }) {
   const ref = useRef<HTMLCanvasElement>(null);

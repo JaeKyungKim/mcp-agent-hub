@@ -1,15 +1,15 @@
 // Scenarios tab — what is worked out without a page (../src/components/scenarios/scenarioView.ts) · mutations scenario-view.
 //   ① addresses: the list, one scenario, its workspace, version and way — there and back; an address that names nothing is the list
-//   ② the words of a list line: the kind, how the demo went, in both languages
+//   ② the words of a list line: the kind, how the demo went, in both languages · the lines of the objects
 //   ③ the scene that stands for a whole game
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { setLang } from '../src/i18n';
 import { tabFromHash } from '../src/nav/menu';
-import { demoText, hashForScenario, kindText, liveliest, placeName, scenarioFromHash, type Route } from '../src/components/scenarios/scenarioView';
-import type { GameDoc } from '../src/components/scenarios/engine';
-import { GAMES, TWELVE } from './scenario-kit';
+import { demoText, hashForScenario, kindText, liveliest, objectLines, placeName, ratioOf, scenarioFromHash, type Route } from '../src/components/scenarios/scenarioView';
+import type { GameDoc, LookObject } from '../src/components/scenarios/engine';
+import { APPS, GAMES, TWELVE } from './scenario-kit';
 
 after(() => setLang('ko'));
 
@@ -63,6 +63,23 @@ describe('② the words of a line', () => {
     assert.equal(demoText({ seen, secs: 3, ok: false, at: 2, cmd: 'fight', why: ['heroFell'] }).text, 'Demo stops at line 2 fight — the hero fell');
     assert.equal(demoText({ seen, secs: 1, ok: true, taps: 1 }).text, 'Demo runs to the end · 1 tap');
     await setLang('ko');
+  });
+
+  test('an object: letters or a PNG, all its pictures counted, then those nobody has drawn — with where each came from', () => {
+    const objects: LookObject[] = [
+      { name: 'hero', label: 'Hero', how: 'pixels', palette: {}, poses: { down: [['a'], ['a']], up: [['a']] } },
+      { name: 'wall', how: 'sheet', image: 'i', cell: [16, 16], poses: { idle: [[0, 0]] } },
+    ];
+    assert.deepEqual(objectLines(objects, ['ghost'], (n) => (n === 'wall' ? 'api-a' : null)), [
+      { name: 'hero', label: 'Hero', how: 'pixels', frames: 3, from: null },
+      { name: 'wall', label: undefined, how: 'sheet', frames: 1, from: 'api-a' },
+      { name: 'ghost', how: null, frames: 0, from: null },
+    ]);
+  });
+
+  test('a small picture has the shape of the map of a game; every app has the same', () => {
+    assert.deepEqual(APPS.map((s) => ratioOf(s.doc)), APPS.map(() => 16 / 11));
+    assert.equal(ratioOf({ ...GAMES[0].doc, size: [20, 10] }), 2);
   });
 
   test('a scene or screen is called by its name, else by its id', () => {
