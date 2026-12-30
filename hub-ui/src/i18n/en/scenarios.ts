@@ -58,7 +58,8 @@ export const scenarios: Dict['scenarios'] = {
   },
   objects: {
     none: 'This scenario uses no objects. The hub draws the texts, buttons and inputs of a web app.',
-    samples: 'These drawings come with the dashboard.',
+    samples: 'All of these drawings come with the dashboard.',
+    sampleFrom: 'comes with the dashboard',
     missing: 'Not drawn yet',
     how: (how, n) => `${how === 'pixels' ? 'Letters' : 'PNG'} · ${n} ${pl(n, 'picture', 'pictures')}`,
     letters: (name) => `${name}, written in letters`,

@@ -37,7 +37,7 @@ export interface ObjectsProps {
   looks: Looks | null;
   /** where one came from — null when it is not known */
   from: (name: string) => string | null;
-  /** said once for all of them */
+  /** said once for all of them, and then not on every picture again */
   note?: string;
 }
 
@@ -73,7 +73,7 @@ export function ObjectList({ objects, missing, looks, from, note }: ObjectsProps
                 <b className="text-[15px] leading-5 text-frame-strong break-keep wrap-anywhere">{o.label ?? o.name}</b>
                 {o.label && <span className="max-w-full font-mono text-xs leading-4 wrap-anywhere">{o.name}</span>}
                 <span className="break-keep">{o.how === null ? L.missing : L.how(o.how, o.frames)}</span>
-                {o.from && <span className="max-w-full break-keep wrap-anywhere">{o.from}</span>}
+                {o.from && !note && <span className="max-w-full break-keep wrap-anywhere">{o.from}</span>}
               </button>
               {!beside && o.name === open && (
                 <div ref={intoSight} className="col-span-full min-w-0">

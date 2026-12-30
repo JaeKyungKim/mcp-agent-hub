@@ -59,7 +59,8 @@ export const scenarios = {
   },
   objects: {
     none: '이 시나리오는 오브젝트를 쓰지 않습니다. 웹앱의 글과 단추와 입력 칸은 허브가 그립니다.',
-    samples: '대시보드에 함께 들어 있는 그림입니다.',
+    samples: '모두 대시보드와 함께 온 그림입니다.',
+    sampleFrom: '대시보드와 함께 온 그림',
     missing: '아직 그림 없음',
     how: (how: 'pixels' | 'sheet', n: number) => `${how === 'pixels' ? '글자' : 'PNG'} · 그림 ${n}장`,
     letters: (name: string) => `글자로 적은 ${name}`,

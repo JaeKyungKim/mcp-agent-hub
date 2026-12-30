@@ -9,6 +9,7 @@ import { setLang } from '../src/i18n';
 import type { LookObject } from '../src/components/scenarios/engine';
 import { ObjectList, type ObjectsProps } from '../src/components/scenarios/ObjectList';
 import { SceneMap } from '../src/components/scenarios/SceneMap';
+import { SampleScreen } from '../src/components/scenarios/ScenarioScreen';
 import { SceneRow } from '../src/components/scenarios/SceneRow';
 import { screenWith, TWELVE } from './scenario-kit';
 
@@ -75,6 +76,17 @@ describe('the objects', () => {
     assert.ok(words(h).includes('글자 · 그림 8장|api-a · 직접 그림|'));
     assert.ok(words(h).includes('어디서 — api-a · 직접 그림'));
     assert.match(h, /<button type="button" disabled="" class="[^"]*"><span[^>]*><\/span><b[^>]*>ghost<\/b><span[^>]*>아직 그림 없음<\/span><\/button>/);
+  });
+
+  test('the drawings of a sample come with the dashboard: said once above them and for the open one, not on every picture', async () => {
+    const sample = () => words(renderToStaticMarkup(createElement(SampleScreen, { route: { name: 'sample:our-game', workspace: null, version: null, way: 'objects' } })));
+    const h = sample();
+    assert.ok(h.includes('|모두 대시보드와 함께 온 그림입니다.|') && h.includes('|어디서 — 대시보드와 함께 온 그림|'));
+    assert.equal(h.split('대시보드와 함께 온 그림').length - 1, 2);
+    await setLang('en');
+    const en = sample();
+    await setLang('ko');
+    assert.ok(en.includes('|All of these drawings come with the dashboard.|') && en.includes('|From — comes with the dashboard|'));
   });
 
   test('beside the list one is open: its letters and its colours, or the cells of its PNG', () => {

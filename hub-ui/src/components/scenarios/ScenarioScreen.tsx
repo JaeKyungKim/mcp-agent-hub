@@ -47,7 +47,7 @@ export function SampleScreen({ route }: { route: Route }) {
   const s = SAMPLES.find((x) => x.name === route.name);
   if (!s) return <NotThere />;
   const L = t().scenarios;
-  return <Opened shown={{ doc: s.doc, objects: s.objects, sheetUrl: sampleSheet, demo: sampleDemo(s), missing: NONE, from: () => null, note: L.objects.samples }} route={route} version={null} head={{ tags: [L.list.sampleTag] }} />;
+  return <Opened shown={{ doc: s.doc, objects: s.objects, sheetUrl: sampleSheet, demo: sampleDemo(s), missing: NONE, from: () => L.objects.sampleFrom, note: L.objects.samples }} route={route} version={null} head={{ tags: [L.list.sampleTag] }} />;
 }
 
 export function StoredScreen({ workspace, route }: { workspace: string; route: Route }) {
