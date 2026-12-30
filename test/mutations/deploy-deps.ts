@@ -156,7 +156,14 @@ export default {
     {
       id: 'D12',
       name: 'a change in the scenario engine restarts the hub but does not build the dashboard, which contains it too',
-      edits: [{ file: 'scripts/deploy-live.sh', from: 'changed hub-ui src/scenarios/engine "$NOT_CODE" && NEED_UI=1', to: 'changed hub-ui "$NOT_CODE" && NEED_UI=1' }],
+      edits: [{ file: 'scripts/deploy-live.sh', from: 'changed hub-ui src/scenarios/engine src/scenarios/samples', to: 'changed hub-ui src/scenarios/samples' }],
+      tests: ['test/deploy-live.test.ts'],
+      expect: [/^⑯ /, /^⑰ /],
+    },
+    {
+      id: 'D13',
+      name: 'new samples, or a new contract between the hub and the dashboard, stay in the old build of the dashboard',
+      edits: [{ file: 'scripts/deploy-live.sh', from: 'src/scenarios/engine src/scenarios/samples src/scenarios/wire.ts "$NOT_CODE"', to: 'src/scenarios/engine "$NOT_CODE"' }],
       tests: ['test/deploy-live.test.ts'],
       expect: [/^⑯ /],
     },

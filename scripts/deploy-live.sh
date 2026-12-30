@@ -371,9 +371,10 @@ fi
 BACKUP="hub.db.pre-$SHORT"
 if [ -e "$REPO/$BACKUP" ]; then BACKUP="hub.db.pre-$SHORT-r$(date +%Y%m%d-%H%M%S)"; fi
 NEED_UI=0
-# The dashboard is built from hub-ui and from the scenario engine, which it shares with the hub (hub-ui/src/components/scenarios/engine.ts): with only
-# the hub restarted, the two would play a scenario by different rules.
-changed hub-ui src/scenarios/engine "$NOT_CODE" && NEED_UI=1
+# The dashboard is built from hub-ui and from what it shares with the hub (hub-ui/src/components/scenarios: engine.ts · samples.ts · wire.ts) — the
+# scenario engine, the two samples, and what the two sides exchange. With only the hub restarted, the two would play a scenario by different rules.
+# The same list is in init.sh (ui_built); test/deploy-live.test.ts ⑰ compares both with what hub-ui/src imports.
+changed hub-ui src/scenarios/engine src/scenarios/samples src/scenarios/wire.ts "$NOT_CODE" && NEED_UI=1
 if ! git cat-file -e "$FULL:src/boot/live-bundle.cjs" 2> /dev/null; then BUNDLE_PLAN="없음(이 커밋)"
 elif [ "$NO_BUNDLE" = 1 ]; then BUNDLE_PLAN="지운다(--no-bundle)"
 else BUNDLE_PLAN="만든다"; fi

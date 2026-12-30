@@ -14,7 +14,8 @@
 //   ⑬ 대시보드 운영 서버가 뜰 때만 읽는 파일(hub-ui/ui-server-files.txt · 11-26 D8)이 바뀌면 경고 한 줄 — --dry-run 에도 · 멈추지 않는다 ·
 //      hub-ui 를 건드리지 않는다 · 목록 밖은 조용 · 넷 이상은 셋 + 외 N · hub-ui 의존성 배포는 그 말 · 목표에 목록이 없으면 바탕의 목록
 //   ⑮ a lock that changed only in this package's own version is not a dependency change — no npm ci, no node_modules swap
-//   ⑯ the scenario engine is part of the dashboard too — a change there builds it as well as restarting the hub
+//   ⑯ the scenario engine, the samples and what the two sides exchange are part of the dashboard too — a change there builds it as well as
+//      restarting the hub · ⑰ whatever else the dashboard takes from src/ has to be in that list, and in the one of init.sh
 // ⛔ 진짜 pm2 를 부르지 않는다(Windows 는 PM2_HOME 을 바꿔도 라이브 데몬에 닿는다) — PATH 맨 앞의 가짜 pm2 만. 허브 포트는 빈 포트를
 //   실행 폴더 .env(PORT_MCP · PORT_API)로 준다 — 고친 스크립트는 4000 · 4001 을 글자로 보지 않는다.
 // 예행 기동 · 쥔 잠금 확인 · 옆 폴더 npm ci 는 그 시험(warm-boot · held-locks · stage-deps)이 진짜로 돈다 — 여기선 부른 것만 적는 대역.
@@ -22,10 +23,10 @@
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { freePort } from './tls-helper';
 
@@ -733,17 +734,45 @@ describe('deploy-live.sh — what counts as a dependency change', { skip: WIN_ON
 });
 
 describe('deploy-live.sh — code the dashboard shares with the hub', { skip: WIN_ONLY }, () => {
-  test('⑯ a change in the scenario engine restarts the hub and builds the dashboard too · its CLAUDE.md does neither · other hub code does not build the dashboard', async () => {
+  test('⑯ a change in the scenario engine, the samples or what the two sides exchange restarts the hub and builds the dashboard too · a CLAUDE.md does neither · other hub code does not build the dashboard', async () => {
     const b = await box();
-    const plan = async (msg: string, files: Record<string, string>) => {
-      const r = await deploy(b, [commit(b, msg, files), '--dry-run']);
+    /** What a deploy of this one file would do: restart the hub · build the dashboard */
+    const plan = async (file: string) => {
+      git(b.dev, 'reset', '-q', '--hard', b.c.A); // each change by itself: a deploy compares with what is live
+      const r = await deploy(b, [commit(b, file, { [file]: 'v1\n' }), '--dry-run']);
       assert.equal(r.code, 0, r.out);
       return /재기동 필요=(\d).* · UI 빌드 필요=(\d)/.exec(r.out)?.slice(1).join('');
     };
-    // each commit is compared with the live folder, so the changes add up — the ones that ask for less come first
-    assert.equal(await plan('notes', { 'src/scenarios/engine/CLAUDE.md': 'notes\n' }), '00');
-    assert.equal(await plan('hub only', { 'src/scenarios/store.ts': '// v1\n' }), '10');
-    assert.equal(await plan('engine', { 'src/scenarios/engine/game.ts': '// v1\n' }), '11');
+    const want = {
+      'src/scenarios/engine/CLAUDE.md': '00',
+      'src/scenarios/store.ts': '10',
+      'src/scenarios/engine/game.ts': '11',
+      'src/scenarios/samples/tiles.png': '11',
+      'src/scenarios/wire.ts': '11',
+    };
+    const got: Record<string, string | undefined> = {};
+    for (const file of Object.keys(want)) got[file] = await plan(file);
+    assert.deepEqual(got, want);
+  });
+});
+
+describe('what the dashboard is built from', () => {
+  test('⑰ whatever hub-ui/src takes from the folder of the hub is in both lists — deploy-live.sh and init.sh', () => {
+    const src = join(REAL, 'hub-ui', 'src');
+    const taken = new Set<string>();
+    for (const f of readdirSync(src, { recursive: true, encoding: 'utf8' })) {
+      if (!/\.tsx?$/.test(f)) continue;
+      for (const [, to] of readFileSync(join(src, f), 'utf8').matchAll(/['"]((?:\.\.\/)+src\/[^'"]+)['"]/g)) {
+        const path = fwd(relative(REAL, resolve(src, f, '..', to)));
+        if (path.startsWith('src/')) taken.add(path);
+      }
+    }
+    assert.ok(taken.has('src/scenarios/engine'), `the dashboard takes nothing from the engine any more? ${[...taken].join(' ')}`);
+    for (const [script, list] of [['scripts/deploy-live.sh', /^changed hub-ui (.+) "\$NOT_CODE" && NEED_UI=1$/m], ['init.sh', /\$\(find hub-ui\/src (.+) -newer /]] as const) {
+      const names = list.exec(readFileSync(join(REAL, script), 'utf8'))?.[1].split(' ') ?? [];
+      const missing = [...taken].filter((t) => !names.some((n) => t === n || `${t}.ts` === n || t.startsWith(`${n}/`)));
+      assert.deepEqual(missing, [], `${script} would keep an old dashboard when these change`);
+    }
   });
 });
 

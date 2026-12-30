@@ -189,8 +189,14 @@ export default {
     {
       id: 'I28',
       name: 'a newer scenario engine does not make the build stale — the hub and the dashboard play by different rules',
-      edits: [{ file: 'init.sh', from: 'hub-ui/package-lock.json src/scenarios/engine -newer', to: 'hub-ui/package-lock.json -newer' }],
-      expect: [/the scenario engine counts as a source of the dashboard/],
+      edits: [{ file: 'init.sh', from: 'hub-ui/package-lock.json src/scenarios/engine src/scenarios/samples', to: 'hub-ui/package-lock.json src/scenarios/samples' }],
+      expect: [/what the dashboard shares with the hub counts as a source of it/],
+    },
+    {
+      id: 'I29',
+      name: 'newer samples, or a newer contract with the dashboard, do not make the build stale',
+      edits: [{ file: 'init.sh', from: 'src/scenarios/engine src/scenarios/samples src/scenarios/wire.ts -newer', to: 'src/scenarios/engine -newer' }],
+      expect: [/what the dashboard shares with the hub counts as a source of it/],
     },
   ],
 } satisfies MutationBundle;

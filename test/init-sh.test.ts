@@ -667,10 +667,17 @@ describe('init.sh', () => {
       }
     });
 
-    test('⑨ ⑤ the scenario engine counts as a source of the dashboard: a build older than either of them is stale', () => {
+    test('⑨ ⑤ what the dashboard shares with the hub counts as a source of it — the scenario engine, the samples, the contract: a build older than any of them is stale', () => {
       // the function itself, in a small tree of its own: the files of this repository keep their times
       const root = join(T, 'built');
-      const files = { ui: join(root, 'hub-ui', 'src', 'App.tsx'), engine: join(root, 'src', 'scenarios', 'engine', 'game.ts'), other: join(root, 'src', 'index.ts'), dist: join(root, 'dist', 'index.html') };
+      const files = {
+        ui: join(root, 'hub-ui', 'src', 'App.tsx'),
+        engine: join(root, 'src', 'scenarios', 'engine', 'game.ts'),
+        samples: join(root, 'src', 'scenarios', 'samples', 'tiles.png'),
+        wire: join(root, 'src', 'scenarios', 'wire.ts'),
+        store: join(root, 'src', 'scenarios', 'store.ts'),
+        dist: join(root, 'dist', 'index.html'),
+      };
       for (const f of Object.values(files)) {
         mkdirSync(join(f, '..'), { recursive: true });
         writeFileSync(f, '');
@@ -682,7 +689,8 @@ describe('init.sh', () => {
         for (const [k, f] of Object.entries(files)) utimesSync(f, OLD, k === newer ? new Date('2001-01-01T00:00:00Z') : OLD);
         return spawnSync('bash', ['-c', `${fn}\nUI_DIST=dist\nui_built`], { cwd: root, encoding: 'utf8' }).status === 0;
       };
-      assert.deepEqual({ dist: fresh('dist'), ui: fresh('ui'), engine: fresh('engine'), other: fresh('other') }, { dist: true, ui: false, engine: false, other: true });
+      const got = Object.fromEntries((Object.keys(files) as (keyof typeof files)[]).map((k) => [k, fresh(k)]));
+      assert.deepEqual(got, { ui: false, engine: false, samples: false, wire: false, store: true, dist: true });
     });
 
     describe('③ 새로 생긴 drizzle 파일', () => {
