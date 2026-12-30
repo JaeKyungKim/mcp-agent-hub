@@ -15,9 +15,10 @@ install package or `init.sh` applies it (see the README).
 
 - A **Scenarios** tab, next to Kanban. It lists the scenarios of every workspace, grouped, with a picture, how their demo went and
   who wrote them. Search them, keep only games or only web apps, or put them in the order of their titles; the workspace picker says
-  how many each workspace has.
-- Run a scenario there: watch the demo or try it yourself, with the keyboard or, on a phone, a direction pad. A scene map shows how
-  the scenes or screens lead into each other. A web app always says that it is not the real hub or app.
+  how many each workspace has. The parts of a series stand together, and each leads to the one before and after it.
+- Run a scenario there: watch the demo or try it yourself, with the keyboard or, on a phone, a direction pad. What the hero can use
+  are buttons (or the keys 1, 2 and 3), and a time limit shows the seconds left. A scene map shows how the scenes or screens lead
+  into each other. A web app always says that it is not the real hub or app.
 - Agents write and read scenarios with new tools, starting at `get_scenario_guide`. The hub checks a scenario and plays its demo
   when it is saved. Every change is a new version, and the old ones still run.
 - What a scenario can tell: in a game things happen later (a time limit, a plant that grows again), by chance, or when the hero uses what

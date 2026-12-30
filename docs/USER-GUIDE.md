@@ -421,6 +421,8 @@ and plays the **demo** the agent wrote with it (orders to walk and press, one af
 - Each line has a picture, the title, game or web app, how the demo went and which agent wrote it. A demo that stopped half way says
   at which line and why, in amber. New scenarios appear without reloading the page. When you come back from a scenario with **All
   scenarios**, the list is as you left it, at the same place.
+- A story in several parts stands together under its name, the first part first. Open one, and **Previous part** and **Next part** are
+  above its title; **Next part** is below the scenario too once it has come to its end.
 - When you are done with one, click **Archive** on its page. It is folded at the bottom of the list and not deleted. An archived
   scenario can still be run and captured, but agents cannot change it.
 
@@ -433,6 +435,11 @@ A game opens with **Watch the demo**: the hero carries out the demo by itself. *
 a phone, use the direction pad and the round button on the screen. The scenes are listed on the left (under the game on a phone),
 and the current scene, what you carry, the steps of the demo and what happened are on the right. When your browser asks for reduced
 motion, the demo does not start by itself.
+
+Some games have things to use, such as a potion. They are buttons under the picture (on a phone, beside the direction pad), and the
+keys 1, 2 and 3 press them too. One that cannot be used now is faint and says what it needs, or in how many seconds it can be used
+again. When there is a time limit, the seconds left are at the top of the picture and change colour from 10 on. What is left to
+chance always goes the same way in the demo, and differs every time you play yourself.
 
 ### Scene map and objects
 
@@ -449,6 +456,10 @@ drawing nobody has made yet shows as a box with its name.
 Watch the demo press one thing after another, or press and type yourself at any time. A band above the screen always says that it is
 **drawn by a scenario** and is not the real thing. Even when it looks like the hub, pressing changes only the values inside that
 scenario: no report is confirmed and no card is approved.
+
+A picture such as a map knows where on it you pressed, and markers on it can move to a new place. Before the demo presses a picture,
+a ring shows where. What takes time really takes that long; the clock stands still while the capture window is open or you look at
+another tab of the browser.
 
 ### Capture
 
