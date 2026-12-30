@@ -320,6 +320,14 @@ function probeFor(t: WatchedTable): Probe {
         remove: () => run('DELETE FROM hub_file_tags WHERE file_id = ? AND tag = ?', FIX_FILE, 'wg-probe2'),
       };
     }
+    case 'scenarios': {
+      // Scenarios (0055) — created = INSERT · a new version and archiving = UPDATE · never deleted by the code, but AD is there too
+      return {
+        insert: () => run("INSERT INTO scenarios (workspace_id, name, kind, version, created_at, updated_at) VALUES (?, 'wg-story', 'game', 1, ?, ?)", FIX_WS, NOW_SQL, NOW_SQL),
+        update: () => run("UPDATE scenarios SET version = 2 WHERE workspace_id = ? AND name = 'wg-story'", FIX_WS),
+        remove: () => run("DELETE FROM scenarios WHERE workspace_id = ? AND name = 'wg-story'", FIX_WS),
+      };
+    }
     default: {
       // WATCHED_TABLES 에 표를 더하면 여기서 컴파일이 깨진다 — 프로브 없는 표가 생기지 않게.
       const never: never = t;

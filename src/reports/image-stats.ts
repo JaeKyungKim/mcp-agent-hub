@@ -67,6 +67,8 @@ export interface ImageRow {
   latestRefVersions: number[];
   /** 이 그림이 붙은 칸반 카드 번호(kanban_cards.images · 0053) */
   cards: number[];
+  /** The scenario objects drawn from this picture, "<workspace>/<name>" — any version of them: old versions of a scenario still use theirs (0055) */
+  objects: string[];
   /** ref 는 아니지만 글 어딘가에 id 가 적힌 판(예: 본문에 /images/<id> 링크) — 고아 판정과 별개로 보여 준다 */
   mentionedIn: number[];
 }
@@ -82,7 +84,7 @@ export interface ImageStats {
   /** data 가 JSON 으로 안 읽힌 판(있으면 그 판의 ref 는 못 셌다) */
   unparsedReports: number[];
   rows: ImageRow[];
-  /** 어느 판도 ref 로 가리키지 않고 칸반 카드에도 없는 그림 */
+  /** 어느 판도 ref 로 가리키지 않고 칸반 카드 · 시나리오 오브젝트에도 없는 그림 */
   orphans: string[];
   /** 옛 판만 가리키는 그림(최신본에서는 빠졌다 — 고아가 아니다) */
   onlyOldVersions: string[];
@@ -101,7 +103,7 @@ export function imageTotals(sqlite: Database.Database, cfg: ReportImagesConfig =
 }
 
 const IMAGE_ID_RE = /img_[0-9a-f]{24}/g;
-const push = (m: Map<string, number[]>, k: string, v: number) => {
+const push = <T>(m: Map<string, T[]>, k: string, v: T) => {
   const a = m.get(k);
   if (a) a.push(v);
   else m.set(k, [v]);
@@ -115,7 +117,7 @@ export function imageStats(sqlite: Database.Database, cfg: ReportImagesConfig = 
               workspace_id AS workspaceId, created_at AS createdAt
          FROM report_images ORDER BY created_at, id`,
     )
-    .all() as Omit<ImageRow, 'refVersions' | 'latestRefVersions' | 'mentionedIn' | 'cards'>[];
+    .all() as Omit<ImageRow, 'refVersions' | 'latestRefVersions' | 'mentionedIn' | 'cards' | 'objects'>[];
   const latest = new Set(
     (
       sqlite
@@ -154,9 +156,17 @@ export function imageStats(sqlite: Database.Database, cfg: ReportImagesConfig = 
     for (const r of sqlite.prepare("SELECT id, images FROM kanban_cards WHERE images <> '[]' ORDER BY id").iterate() as Iterable<{ id: number; images: string }>)
       for (const id of new Set(r.images.match(IMAGE_ID_RE) ?? [])) push(cards, id, r.id);
 
+  // The PNG sheets of scenario objects (0055) — a copy of an older DB has no such table
+  const objects = new Map<string, string[]>();
+  if (sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'scenario_objects'").get())
+    for (const r of sqlite
+      .prepare("SELECT DISTINCT workspace_id || '/' || name AS name, json_extract(data, '$.image') AS image FROM scenario_objects WHERE json_extract(data, '$.how') = 'sheet' ORDER BY 1")
+      .iterate() as Iterable<{ name: string; image: string }>)
+      push(objects, r.image, r.name);
+
   const rows: ImageRow[] = imgs.map((i) => {
     const v = refs.get(i.id) ?? [];
-    return { ...i, refVersions: v, latestRefVersions: v.filter((id) => latest.has(id)), mentionedIn: mentions.get(i.id) ?? [], cards: cards.get(i.id) ?? [] };
+    return { ...i, refVersions: v, latestRefVersions: v.filter((id) => latest.has(id)), mentionedIn: mentions.get(i.id) ?? [], cards: cards.get(i.id) ?? [], objects: objects.get(i.id) ?? [] };
   });
   return {
     images: rows.length,
@@ -166,8 +176,8 @@ export function imageStats(sqlite: Database.Database, cfg: ReportImagesConfig = 
     reportsScanned: scanned,
     unparsedReports: unparsed,
     rows,
-    orphans: rows.filter((r) => r.refVersions.length === 0 && r.cards.length === 0).map((r) => r.id),
-    onlyOldVersions: rows.filter((r) => r.refVersions.length > 0 && r.latestRefVersions.length === 0 && r.cards.length === 0).map((r) => r.id),
+    orphans: rows.filter((r) => r.refVersions.length === 0 && r.cards.length === 0 && r.objects.length === 0).map((r) => r.id),
+    onlyOldVersions: rows.filter((r) => r.refVersions.length > 0 && r.latestRefVersions.length === 0 && r.cards.length === 0 && r.objects.length === 0).map((r) => r.id),
     brokenRefs: [...refs]
       .filter(([ref]) => !known.has(ref))
       .map(([ref, versions]) => ({ ref, versions }))

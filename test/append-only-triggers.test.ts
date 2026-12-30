@@ -69,6 +69,18 @@ const SPECS: Spec[] = [
     remove: /kanban_board_event_delete_forbidden/,
   },
   {
+    table: 'scenario_versions',
+    insert: `INSERT INTO scenario_versions (scenario_id, number, agent_id, created_at, title, places, objects, doc) VALUES (1, (SELECT COALESCE(MAX(number), 0) + 1 FROM scenario_versions), 'ao-agent', '${AT}', 'ti', 1, '{}', '{}')`,
+    update: /scenario_version_immutable/,
+    remove: /scenario_version_delete_forbidden/,
+  },
+  {
+    table: 'scenario_objects',
+    insert: `INSERT INTO scenario_objects (workspace_id, name, version, agent_id, created_at, data) VALUES ('ao', 'key', (SELECT COALESCE(MAX(version), 0) + 1 FROM scenario_objects), 'ao-agent', '${AT}', '{}')`,
+    update: /scenario_object_immutable/,
+    remove: /scenario_object_delete_forbidden/,
+  },
+  {
     table: 'report_status_events',
     insert: `INSERT INTO report_status_events (workspace_id, name, at, actor, via, report_id) VALUES ('ao', 'ao-n', '${AT}', 'ao-agent', 'mcp', 1)`,
     update: /report_status_event_immutable/,

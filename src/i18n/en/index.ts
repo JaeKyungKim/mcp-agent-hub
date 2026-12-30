@@ -20,12 +20,13 @@ import { auth } from './auth';
 import { search } from './search';
 import { scripts } from './scripts';
 import { kanban } from './kanban';
+import { scenarios } from './scenarios';
 
 export type Msg = string | ((...args: (string | number)[]) => string);
 export type Msgs = Readonly<Record<string, Msg>>;
 
 /** 영역 → 표(시험이 영역끼리 겹치는 키를 잡는다) */
-export const EN_AREAS: Readonly<Record<string, Msgs>> = { mcp, messaging, common, tools, agents, context, entries, reports, reportCatalog, guides, tech, files, machines, rest, auth, search, scripts, kanban };
+export const EN_AREAS: Readonly<Record<string, Msgs>> = { mcp, messaging, common, tools, agents, context, entries, reports, reportCatalog, guides, tech, files, machines, rest, auth, search, scripts, kanban, scenarios };
 
 /** 모든 영역을 합친 표(원형 없는 객체 — 키가 __proto__ 여도 안전) */
 export const EN_MSGS: Msgs = Object.assign(Object.create(null) as Record<string, Msg>, ...Object.values(EN_AREAS));

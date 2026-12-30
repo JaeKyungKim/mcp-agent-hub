@@ -80,6 +80,8 @@ export const WATCHED_TABLES = [
   'report_categories',
   // Kanban boards (drizzle/0051) — a member or event change touches the board row in the same transaction
   'kanban_boards',
+  // Scenarios (drizzle/0055) — a new version changes the scenario's row in the same transaction; versions and objects never change
+  'scenarios',
 ] as const;
 
 export type WatchedTable = (typeof WATCHED_TABLES)[number];

@@ -175,6 +175,13 @@ describe('B. 통계 — 고아 · 옛 판만 · 깨진 ref', () => {
     const withCard = imageStats(sqlite);
     assert.deepEqual(withCard.rows.find((r) => r.id === ids.orphan)?.cards, [card]);
     assert.ok(!withCard.orphans.includes(ids.orphan), '카드에 붙은 그림');
+    // 시나리오 오브젝트의 그림도(0055) — 옛 판만 가리켜도(시나리오의 옛 판이 그 그림으로 실행된다)
+    const object = sqlite.prepare("INSERT INTO scenario_objects (workspace_id, name, version, agent_id, created_at, data) VALUES ('img-kb', 'grass', ?, 'a', ?, ?)");
+    object.run(1, at, JSON.stringify({ name: 'grass', how: 'sheet', image: ids.mention, cell: [16, 16], poses: { idle: [[0, 0]] } }));
+    object.run(2, at, JSON.stringify({ name: 'grass', how: 'pixels', palette: { a: '#102030' }, poses: { idle: [['a']] } }));
+    const withObject = imageStats(sqlite);
+    assert.deepEqual(withObject.rows.find((r) => r.id === ids.mention)?.objects, ['img-kb/grass']);
+    assert.ok(!withObject.orphans.includes(ids.mention), '시나리오 오브젝트의 그림');
     assert.deepEqual(s.brokenRefs.find((b) => b.ref === 'img_000000000000000000000000')?.versions, [t]);
 
     assert.equal(s.images, count());

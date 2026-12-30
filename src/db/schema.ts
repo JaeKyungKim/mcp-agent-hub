@@ -849,3 +849,55 @@ export const kanbanBoardEvents = sqliteTable('kanban_board_events', {
   note: text('note'),
   who: text('who'),
 }); // index kanban_board_events_board(board_id, id) is in SQL only
+
+// ─── 30. scenarios · scenario_versions · scenario_objects · scenario_captures (drizzle/0055) ──
+// Games and apps that agents write as data (src/scenarios). Service = src/scenarios/store.ts.
+// ⚠️ Versions and objects are append-only by DB triggers (scenario_versions_no_update · _no_delete · scenario_objects_no_update · _no_delete);
+//    those, the write_gen triggers of `scenarios` and all indexes are in SQL only.
+export const scenarios = sqliteTable('scenarios', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: text('workspace_id').notNull().references(() => workspaces.id),
+  name: text('name').notNull(),                       // unique in the workspace (index scenarios_ws_name)
+  kind: text('kind').notNull(),                       // game | app
+  version: integer('version').notNull(),              // the newest one
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),            // when the newest version was saved
+  archivedAt: text('archived_at'),
+});
+
+export const scenarioVersions = sqliteTable('scenario_versions', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  scenarioId: integer('scenario_id').notNull().references(() => scenarios.id),
+  number: integer('number').notNull(),                // 1, 2, 3 … (index scenario_versions_number)
+  agentId: text('agent_id').notNull(),
+  createdAt: text('created_at').notNull(),
+  title: text('title').notNull(),                     // title · about · device · places: what the document says, for lists
+  about: text('about'),
+  device: text('device'),
+  places: integer('places').notNull(),
+  note: text('note'),
+  demo: text('demo'),                                 // JSON DemoResult (src/scenarios/wire.ts)
+  objects: text('objects').notNull(),                 // JSON { "<object>": version | null }
+  doc: text('doc').notNull(),                         // JSON ScenarioDoc — the last column: lists do not read past it
+});
+
+export const scenarioObjects = sqliteTable('scenario_objects', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  workspaceId: text('workspace_id').notNull().references(() => workspaces.id),
+  name: text('name').notNull(),
+  version: integer('version').notNull(),              // index scenario_objects_version(workspace_id, name, version)
+  agentId: text('agent_id').notNull(),
+  createdAt: text('created_at').notNull(),
+  source: text('source'),                             // where the drawing comes from
+  data: text('data').notNull(),                       // JSON LookObject
+});
+
+// The moment a person captured. Its row goes when a person deletes the file (src/files/store.ts).
+export const scenarioCaptures = sqliteTable('scenario_captures', {
+  fileId: text('file_id').primaryKey().references(() => hubFiles.id),
+  scenarioId: integer('scenario_id').notNull().references(() => scenarios.id),
+  version: integer('version').notNull(),
+  place: text('place').notNull(),                     // the scene or screen
+  createdAt: text('created_at').notNull(),
+  state: text('state').notNull(),                     // JSON GameState | AppState
+});

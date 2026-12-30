@@ -460,6 +460,17 @@ function drawings(poses: Record<string, unknown>, palette: Record<string, unknow
 // ─── the meaning: a game ─────────────────────────────────────────────
 
 const effectsOf = (s: Scene): Effect[] => (s.rules ?? []).flatMap((x) => x.do);
+/** The names of the objects a document is drawn with, each once: the letters of the maps, the cast with what it throws and swings, and what a
+ *  rule turns something into. An app is drawn without objects. For a document whose shape is right. */
+export function looksOf(doc: ScenarioDoc): string[] {
+  if (doc.kind === 'app') return [];
+  const used = [
+    ...Object.values(doc.tiles),
+    ...Object.values(doc.cast).flatMap((c) => [c.look, c.throws, c.blade]),
+    ...doc.scenes.flatMap((s) => effectsOf(s).flatMap((e) => ('look' in e ? [e.as] : []))),
+  ];
+  return [...new Set(used)].filter((l) => l !== undefined);
+}
 const condNames = (c: Cond | undefined): string[] => (c === undefined ? [] : (Array.isArray(c) ? c : [c]).flatMap((x) => Object.keys(x)));
 
 function checkGame(doc: GameDoc, looks: Set<string>, r: Report): void {
@@ -558,12 +569,7 @@ function checkGame(doc: GameDoc, looks: Set<string>, r: Report): void {
     }
   }
 
-  const used = [
-    ...Object.values(doc.tiles),
-    ...Object.values(doc.cast).flatMap((c) => [c.look, c.throws, c.blade]),
-    ...doc.scenes.flatMap((s) => effectsOf(s).flatMap((e) => ('look' in e ? [e.as] : []))),
-  ];
-  const boxes = [...new Set(used)].filter((l) => l !== undefined && !looks.has(l));
+  const boxes = looksOf(doc).filter((l) => !looks.has(l));
   if (boxes.length) r.note('objects', ['notUploaded', boxes.join(' · ')]);
   unreached(doc, (id) => [...(scene.get(id)?.doors ?? []).map((d) => d.to), ...Object.values(scene.get(id)?.sides ?? {})], r);
 }
@@ -756,6 +762,18 @@ export function check(doc: unknown, objects: unknown = []): Checked {
     else checkApp(d, r);
     if (!d.demo?.length) r.note('demo', ['noDemo']);
   }
+  return answer(r, 'scenario');
+}
+
+/** The objects by themselves, before any document uses them */
+export function checkLooks(objects: unknown): Checked {
+  const r = new Report();
+  checkObjects(objects, r);
+  return answer(r, 'objects');
+}
+
+/** The first problems, and how many more there are */
+function answer(r: Report, at: string): Checked {
   const over = r.bad.length - MOST.answers;
-  return { bad: over > 0 ? [...r.bad.slice(0, MOST.answers), { at: 'scenario', note: ['more', over] }] : r.bad, warn: r.warn };
+  return { bad: over > 0 ? [...r.bad.slice(0, MOST.answers), { at, note: ['more', over] }] : r.bad, warn: r.warn };
 }

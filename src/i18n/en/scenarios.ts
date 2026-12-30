@@ -1,0 +1,58 @@
+// English — scenarios (src/scenarios/* · scenario tools and routes). What the engine says about a document is not here: src/scenarios/engine/words.ts.
+// Keys = the Korean originals (tr`…` · {0} {1} … = values) · check = npx tsx scripts/i18n-msgs.ts check.
+import type { Msgs } from '.';
+
+export const scenarios: Msgs = {
+  // src/scenarios/change.ts
+  "remove_scenes 는 뺄 장면의 id 를 적은 배열입니다.":
+    "remove_scenes is an array of the ids of the scenes to take out.",
+  "이 시나리오에 장면 \"{0}\" 이 없습니다.":
+    "This scenario has no scene \"{0}\".",
+  "scenes 는 장면(웹앱은 화면)을 통째로 적은 배열입니다 — 장면마다 id 가 있어야 합니다.":
+    "scenes is an array of whole scenes (screens of an app) — each needs its id.",
+  "장면 \"{0}\" 이 scenes 와 remove_scenes 에 함께 있습니다.":
+    "Scene \"{0}\" is in both scenes and remove_scenes.",
+  "set 은 장면 밖의 칸을 적은 객체입니다 — 예: { \"title\": \"새 제목\", \"demo\": [\"tap start\"] }.":
+    "set is an object with what stands beside the scenes — for example { \"title\": \"New title\", \"demo\": [\"tap start\"] }.",
+  "종류(kind)는 바꿀 수 없습니다 — 새 이름으로 만듭니다.":
+    "The kind cannot be changed — create it under a new name.",
+  "장면은 set 이 아니라 scenes 와 remove_scenes 로 고칩니다.":
+    "Scenes are changed with scenes and remove_scenes, not with set.",
+  // src/scenarios/store.ts
+  "워크스페이스 {0} 에 시나리오 \"{1}\" 가 없습니다.":
+    "Workspace {0} has no scenario \"{1}\".",
+  "시나리오 {0} 에 판 {1} 이 없습니다 — 지금 판은 {2} 입니다.":
+    "Scenario {0} has no version {1} — the newest is {2}.",
+  "시나리오 {0} 는 보관되어 있습니다 — 사람이 대시보드에서 꺼내면 고칠 수 있습니다.":
+    "Scenario {0} is archived — it can be changed again once a person takes it out on the dashboard.",
+  "시나리오에 틀린 곳이 있어 저장하지 않았습니다 — problems 에 어디가 왜 틀렸는지 있습니다.":
+    "The scenario has mistakes and was not saved — problems says where and why.",
+  "오브젝트에 틀린 곳이 있어 하나도 저장하지 않았습니다 — problems 에 어디가 왜 틀렸는지 있습니다.":
+    "The objects have mistakes and none was saved — problems says where and why.",
+  "note 는 {0}자까지의 글입니다.":
+    "note is a text of at most {0} characters.",
+  "시나리오 \"{0}\" 는 이미 있습니다(지금 판 {1}) — 고치려면 update_scenario, 다른 이야기면 다른 이름으로 만듭니다.":
+    "Scenario \"{0}\" already exists (newest version {1}) — update_scenario changes it; a different story takes a different name.",
+  "시나리오 \"{0}\" 는 이미 있고 보관되어 있습니다 — 다른 이름으로 만듭니다.":
+    "Scenario \"{0}\" already exists and is archived — take a different name.",
+  "시나리오 {0} 의 지금 판은 {1} 입니다({2} 가 씀) — base_version {3} 를 바탕으로는 저장하지 않습니다. 지금 판을 get_scenario 로 읽고 그 위에 고칩니다.":
+    "The newest version of scenario {0} is {1} (written by {2}) — nothing is saved on top of base_version {3}. Read the newest with get_scenario and make the change on it.",
+  "이름은 영어 소문자 · 숫자 · - 로 2 ~ 60자이고 처음과 끝은 글자나 숫자입니다(주소에 쓰입니다) — \"{0}\".":
+    "A name is 2 to 60 small letters, digits and \"-\", with a letter or digit at both ends (it is part of the address) — \"{0}\".",
+  "판 {0} 와 다른 곳이 없어 새 판을 만들지 않았습니다.":
+    "Nothing is different from version {0}, so no new version was made.",
+  "archived 는 true 나 false 입니다.":
+    "archived is true or false.",
+  "{0}.image: 허브에 없는 이미지 \"{1}\" — 먼저 POST /images 로 올리고 받은 image_id 를 적는다":
+    "{0}.image: the hub has no image \"{1}\" — upload it with POST /images first and write the image_id it answers",
+  "{0}.image: PNG 여야 한다 — 이 이미지는 {1}":
+    "{0}.image: has to be a PNG — this image is {1}",
+  "{0}.{1}[{2}]: 칸 [{3}, {4}] 이 그림 밖이다 — 그림은 {5}×{6}점":
+    "{0}.{1}[{2}]: cell [{3}, {4}] is outside the picture — it has {5}×{6} points",
+  "source 는 {0}자까지의 글입니다.":
+    "source is a text of at most {0} characters.",
+  "objects 가 비었습니다.":
+    "objects is empty.",
+  "다른 에이전트가 올린 오브젝트와 이름이 같습니다 — 하나도 저장하지 않았습니다. 다른 그림이면 다른 이름을 쓰고, 그 그림을 고치는 것이면 replace 에 이름을 적습니다: {0}":
+    "Another agent put objects under these names — none was saved. A different drawing takes a different name; to change that drawing, write its name in replace: {0}",
+};
