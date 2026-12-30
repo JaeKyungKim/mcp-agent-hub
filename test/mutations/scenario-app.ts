@@ -302,5 +302,11 @@ export default {
       edits: [{ file: D, from: '<Pin key={`${numberOf(c.data)}-${keyOf(k)}`}', to: '<Pin key={`${numberOf({})}-${keyOf(k)}`}' }],
       expect: [/keeps its element/],
     },
+    {
+      id: 'SA49',
+      name: 'what is inside of something faint gets fainter with every box around it',
+      edits: [{ file: S, from: '.dim .dim { opacity: 1; }\n', to: '' }],
+      expect: [/is not fainter still/],
+    },
   ],
 } satisfies MutationBundle;

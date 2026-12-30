@@ -177,7 +177,6 @@ export const APP_CSS = `
 .sheet > .picture, .sheet > .image { width: 100%; height: 100%; }
 .pin { position: absolute; display: grid; width: max-content; max-width: 100%; transform: translate(-50%, -50%); }
 .pin.scaled > * { width: 100% !important; height: 100% !important; aspect-ratio: auto !important; }
-.pinboard.dim .pin .dim { opacity: 1; }
 .spot { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; border: 3px solid ${tone('accent')}; border-radius: 50%; background: radial-gradient(${tone('accent')} 0 2.5px, transparent 3px); box-shadow: 0 0 0 2px ${tone('base')}, inset 0 0 0 2px ${tone('base')}; pointer-events: none; }
 .meter { display: flex; gap: 2px; }
 .meter i { border-radius: 4px; }
@@ -187,6 +186,8 @@ export const APP_CSS = `
 .press:hover { filter: brightness(1.12); }
 .dim { opacity: .45; cursor: not-allowed; }
 .dim:hover { filter: none; }
+/* what is inside of something faint is as faint as that, not fainter still: it has to be read */
+.dim .dim { opacity: 1; }
 .narrow .button, .narrow .tag { white-space: normal; overflow-wrap: anywhere; }
 .narrow .button { min-height: 44px; }
 /* a phone zooms into an input with smaller letters */

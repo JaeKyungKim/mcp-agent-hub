@@ -586,3 +586,8 @@ describe('what an agent wrote is never HTML', () => {
     assert.match(view, /<img [^>]*\bsrc=\{src\}/);
   });
 });
+
+test('what is inside of something faint is not fainter still', () => {
+  assert.match(APP_CSS, /\n\.dim \{ opacity: \.45;/);
+  assert.match(APP_CSS, /\n\.dim \.dim \{ opacity: 1; \}/);
+});

@@ -344,7 +344,7 @@ export interface UseSeen {
   ready: boolean;
   /** seconds until it can be used again */
   rest: number;
-  /** names of what the hero has not enough of */
+  /** what the hero has not enough of, as `has` calls it */
   lacks: string[];
 }
 export const usesNow = (doc: GameDoc, st: GameState): UseSeen[] =>

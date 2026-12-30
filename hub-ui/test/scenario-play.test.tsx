@@ -149,6 +149,16 @@ describe('a running scenario without looking at it', () => {
     assert.match(at(wrong), /<p role="status"[^>]*>시연이 여기서 멈췄습니다 — [^<]*nowhere/);
   });
 
+  test('who takes over a demo that has stopped reads how it is done, and no longer that it stopped', () => {
+    const run = new AppRun({ ...APPS.find((s) => s.name === 'our-app')!.doc, demo: ['tap nothing-there'] }, 'demo');
+    const drawn = () => renderToStaticMarkup(createElement(PlayApp, { run }));
+    run.next();
+    assert.ok(run.stuck);
+    assert.match(drawn(), /<p id="scenario-how" class="sr-only">/);
+    run.setMode('play');
+    assert.doesNotMatch(drawn(), /<p id="scenario-how" class="sr-only">/);
+  });
+
   test('when the story has been told the next part of it is one press away — for an app and for a game, and not before', async () => {
     const next = { ...line(APPS[0]), name: 'part-two', title: 'The <second> part' };
     const at = (of: ReactElement, to: typeof next | null = next) => renderToStaticMarkup(createElement(Extras, { value: { ...NO_EXTRAS, next: to } }, of));

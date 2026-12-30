@@ -29,7 +29,8 @@ function Controls({ run, orders, how, onPick }: { run: GameRun | AppRun; orders:
     run.setMode(mode);
     onPick();
   };
-  const state = run.stuck ? L.stuck(tell(run.stuck, lang())) : run.mode === 'demo' && run.demoOver ? L.demoOver : null;
+  // to whoever has taken over it says how it is done again
+  const state = run.mode !== 'demo' ? null : run.stuck ? L.stuck(tell(run.stuck, lang())) : run.demoOver ? L.demoOver : null;
   return (
     // on a phone above the scenario: what is right under it there is the pad
     <div className="max-md:order-first flex flex-wrap items-center gap-x-3 gap-y-2">
