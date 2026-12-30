@@ -1,0 +1,244 @@
+{
+ "scenario": {
+  "kind": "app",
+  "title": "Files 용량 정리",
+  "about": "판이 많은 파일을 찾아 최신 3판만 남기고 용량을 줄인다",
+  "device": "hub",
+  "workspace": "shop-app",
+  "data": {"used": 820, "free": 180, "vers": 12, "size": 480, "bulky": 1, "ask": false, "cleaned": false},
+  "badges": {"files": "bulky"},
+  "start": "list",
+  "screens": [
+   {
+    "id": "list",
+    "tab": "files",
+    "name": "파일 목록",
+    "about": "사용량을 보고 판이 많은 파일을 고른다",
+    "body": {
+     "col": [
+      {
+       "row": [{"text": "파일", "size": "xl", "bold": true, "tone": "strong"}, {"gap": 1, "grow": 1}, {"text": "1000MB 중 {used}MB 사용", "tone": "secondary"}],
+       "align": "middle"
+      },
+      {
+       "col": [
+        {"row": [{"text": "저장 공간", "bold": true}, {"gap": 1, "grow": 1}, {"text": "남은 공간 {free}MB", "tone": "muted", "size": "s"}], "align": "middle"},
+        {"meter": [["used", "action"], ["free", "raised"]]},
+        {"text": "판이 많은 파일이 {bulky}개 있습니다. 열어서 오래된 판을 정리해 보세요.", "tone": "noticeText", "size": "s", "if": {"cleaned": false}},
+        {"text": "정리할 파일이 없습니다.", "tone": "good", "size": "s", "if": {"cleaned": true}}
+       ],
+       "gap": 10,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 6
+      },
+      {
+       "id": "file-video",
+       "row": [
+        {"icon": "files"},
+        {"col": [{"text": "상품-소개-영상.mp4", "bold": true}, {"text": "{vers}판 · 올린 쪽 web-a", "tone": "muted", "size": "s"}], "gap": 4, "grow": 1},
+        {"tag": "판 많음", "look": "warn", "if": {"cleaned": false}},
+        {"tag": "정리됨", "if": {"cleaned": true}},
+        {"text": "{size}MB", "bold": true, "w": 80}
+       ],
+       "align": "middle",
+       "gap": 14,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 6,
+       "tap": [{"go": "history"}]
+      },
+      {
+       "id": "file-design",
+       "row": [
+        {"icon": "files"},
+        {"col": [{"text": "결제-화면-시안.fig", "bold": true}, {"text": "3판 · 올린 쪽 design-a", "tone": "muted", "size": "s"}], "gap": 4, "grow": 1},
+        {"text": "210MB", "bold": true, "w": 80}
+       ],
+       "align": "middle",
+       "gap": 14,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 6,
+       "tap": [{"toast": "3판뿐이라 정리할 것이 없습니다"}]
+      },
+      {
+       "id": "file-catalog",
+       "row": [
+        {"icon": "files"},
+        {"col": [{"text": "상품-목록.csv", "bold": true}, {"text": "2판 · 올린 쪽 api-a", "tone": "muted", "size": "s"}], "gap": 4, "grow": 1},
+        {"text": "130MB", "bold": true, "w": 80}
+       ],
+       "align": "middle",
+       "gap": 14,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 6,
+       "tap": [{"toast": "2판뿐이라 정리할 것이 없습니다"}]
+      }
+     ],
+     "gap": 14,
+     "pad": 24
+    }
+   },
+   {
+    "id": "history",
+    "tab": "files",
+    "name": "판 이력",
+    "about": "판을 살펴보고 최신 3판만 남긴다",
+    "body": {
+     "col": [
+      {
+       "row": [
+        {"id": "back", "button": "목록으로", "look": "ghost", "tap": [{"set": {"ask": false}}, {"go": "list"}]},
+        {"text": "상품-소개-영상.mp4", "size": "l", "bold": true, "tone": "strong"},
+        {"gap": 1, "grow": 1},
+        {"text": "{vers}판 · {size}MB", "tone": "secondary"}
+       ],
+       "align": "middle",
+       "gap": 12
+      },
+      {
+       "row": [
+        {
+         "col": [
+          {"text": "판 이력", "bold": true},
+          {
+           "row": [{"text": "12판", "bold": true, "w": 80}, {"text": "자막 고침", "grow": 1}, {"tag": "최신"}, {"text": "40MB", "tone": "muted", "size": "s"}],
+           "align": "middle",
+           "gap": 12,
+           "pad": [10, 14],
+           "fill": "surface",
+           "line": true,
+           "round": 6
+          },
+          {
+           "row": [{"text": "11판", "bold": true, "w": 80}, {"text": "끝 장면 바꿈", "grow": 1}, {"text": "40MB", "tone": "muted", "size": "s"}],
+           "align": "middle",
+           "gap": 12,
+           "pad": [10, 14],
+           "fill": "surface",
+           "line": true,
+           "round": 6
+          },
+          {
+           "row": [{"text": "10판", "bold": true, "w": 80}, {"text": "배경 음악 넣음", "grow": 1}, {"text": "40MB", "tone": "muted", "size": "s"}],
+           "align": "middle",
+           "gap": 12,
+           "pad": [10, 14],
+           "fill": "surface",
+           "line": true,
+           "round": 6
+          },
+          {
+           "row": [{"text": "9판", "bold": true, "w": 80}, {"text": "색 보정", "tone": "muted", "grow": 1}, {"text": "40MB", "tone": "muted", "size": "s"}],
+           "align": "middle",
+           "gap": 12,
+           "pad": [10, 14],
+           "fill": "base",
+           "line": true,
+           "round": 6,
+           "if": {"cleaned": false}
+          },
+          {
+           "row": [{"text": "8판", "bold": true, "w": 80}, {"text": "첫 장면 줄임", "tone": "muted", "grow": 1}, {"text": "40MB", "tone": "muted", "size": "s"}],
+           "align": "middle",
+           "gap": 12,
+           "pad": [10, 14],
+           "fill": "base",
+           "line": true,
+           "round": 6,
+           "if": {"cleaned": false}
+          },
+          {
+           "row": [{"text": "1~7판", "bold": true, "w": 80}, {"text": "이전 판 7개", "tone": "muted", "grow": 1}, {"text": "280MB", "tone": "muted", "size": "s"}],
+           "align": "middle",
+           "gap": 12,
+           "pad": [10, 14],
+           "fill": "base",
+           "line": true,
+           "round": 6,
+           "if": {"cleaned": false}
+          },
+          {"text": "오래된 판 9개를 지웠습니다.", "tone": "muted", "size": "s", "if": {"cleaned": true}}
+         ],
+         "gap": 10,
+         "grow": 1
+        },
+        {
+         "col": [
+          {"text": "용량 정리", "bold": true},
+          {"text": "전체 사용량 {used}MB", "tone": "secondary"},
+          {"meter": [["used", "action"], ["free", "raised"]]},
+          {"text": "최신 3판만 남기면 360MB가 비워집니다.", "tone": "muted", "size": "s", "if": {"cleaned": false}},
+          {"id": "trim", "button": "최신 3판만 남기기", "look": "main", "tap": [{"set": {"ask": true}}], "if": {"cleaned": false}},
+          {"row": [{"icon": "check"}, {"text": "정리를 마쳤습니다", "tone": "good", "bold": true}], "align": "middle", "gap": 8, "if": {"cleaned": true}}
+         ],
+         "w": 300,
+         "stretch": true,
+         "gap": 14,
+         "pad": 16,
+         "fill": "surface",
+         "line": true,
+         "round": 6
+        }
+       ],
+       "align": "fill",
+       "gap": 20
+      }
+     ],
+     "gap": 16,
+     "pad": 24
+    },
+    "over": [
+     {
+      "col": [
+       {"text": "오래된 판 9개를 지울까요?", "size": "l", "bold": true, "tone": "strong"},
+       {"text": "상품-소개-영상.mp4의 1~9판을 지우고 10~12판만 남깁니다."},
+       {"text": "360MB가 비워집니다. 지운 판은 되돌릴 수 없습니다.", "tone": "noticeText", "size": "s"},
+       {
+        "row": [
+         {"gap": 1, "grow": 1},
+         {"id": "cancel", "button": "취소", "look": "plain", "tap": [{"set": {"ask": false}}, {"toast": "취소했습니다. 지운 판이 없습니다"}]},
+         {
+          "id": "confirm",
+          "button": "9판 지우기",
+          "look": "main",
+          "tap": [
+           {"set": {"ask": false, "cleaned": true, "vers": 3, "size": 120}},
+           {"add": {"used": -360, "free": 360, "bulky": -1}},
+           {"toast": "오래된 판 9개를 지워 360MB를 비웠습니다"}
+          ]
+         }
+        ],
+        "align": "middle",
+        "gap": 10
+       }
+      ],
+      "w": 460,
+      "pad": 24,
+      "gap": 16,
+      "fill": "surface",
+      "line": true,
+      "round": 8,
+      "if": {"ask": true}
+     }
+    ]
+   }
+  ],
+  "goal": {"used": 460, "free": 540, "vers": 3, "size": 120, "bulky": 0, "ask": false, "cleaned": true},
+  "demo": [
+   "tap file-video",
+   "tap trim",
+   "tap cancel",
+   "tap trim",
+   "tap confirm",
+   "tap back"
+  ]
+ },
+ "objects": []
+}

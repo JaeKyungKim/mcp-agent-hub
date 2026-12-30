@@ -354,7 +354,7 @@ db.close();
 # 빌드가 있고 대시보드 소스보다 새것이면 0
 ui_built() {
   [ -f "$UI_DIST/index.html" ] || return 1
-  [ -z "$(find hub-ui/src hub-ui/public hub-ui/index.html hub-ui/vite.config.ts hub-ui/package-lock.json -newer "$UI_DIST/index.html" -print -quit 2> /dev/null)" ]
+  [ -z "$(find hub-ui/src hub-ui/public hub-ui/index.html hub-ui/vite.config.ts hub-ui/package-lock.json src/scenarios/engine -newer "$UI_DIST/index.html" -print -quit 2> /dev/null)" ]
 }
 
 # start_app 앱 상태 기다릴포트 — 이미 떠 있으면 그대로 · 멈춰 있으면 pm2 start <앱>(저장된 env) · 없으면 ecosystem 으로

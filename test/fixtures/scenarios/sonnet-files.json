@@ -1,0 +1,228 @@
+{
+ "scenario": {
+  "kind": "app",
+  "title": "Files 용량 정리",
+  "about": "판이 많이 쌓인 파일에서 최신 3판만 남겨 사용량을 줄인다",
+  "device": "hub",
+  "workspace": "shop-app",
+  "data": {"used": 820, "free": 180, "count": 12, "size": 340, "ask": false, "done": false},
+  "start": "list",
+  "screens": [
+   {
+    "id": "list",
+    "tab": "files",
+    "name": "파일 목록",
+    "about": "사용량과 파일별 판 수를 본다",
+    "body": {
+     "col": [
+      {
+       "row": [
+        {"text": "Files", "size": "xl", "bold": true, "tone": "strong"},
+        {"gap": 1, "grow": 1},
+        {"text": "{used}MB / 1000MB 사용 중", "tone": "primary", "bold": true}
+       ],
+       "align": "middle"
+      },
+      {"col": [{"meter": [["used", "action"], ["free", "subtle"]]}, {"text": "남은 공간 {free}MB", "size": "s", "tone": "muted"}], "gap": 8},
+      {"text": "판이 많은 순", "size": "s", "tone": "muted"},
+      {
+       "id": "file-report",
+       "row": [
+        {"icon": "files"},
+        {
+         "col": [{"text": "결제-연동-보고서.pdf", "bold": true, "tone": "strong"}, {"text": "최근 수정 오늘 · api-a", "size": "s", "tone": "muted"}],
+         "gap": 4,
+         "grow": 1
+        },
+        {"tag": "판 많음", "look": "warn", "unless": {"done": true}},
+        {"tag": "정리됨", "if": {"done": true}},
+        {"text": "{count}판", "w": 70},
+        {"text": "{size}MB", "w": 80, "bold": true}
+       ],
+       "align": "middle",
+       "gap": 14,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 6,
+       "tap": [{"go": "history"}]
+      },
+      {
+       "row": [
+        {"icon": "files"},
+        {"col": [{"text": "화면-시안.fig", "bold": true}, {"text": "최근 수정 어제 · web-b", "size": "s", "tone": "muted"}], "gap": 4, "grow": 1},
+        {"text": "4판", "w": 70},
+        {"text": "210MB", "w": 80}
+       ],
+       "align": "middle",
+       "gap": 14,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 6
+      },
+      {
+       "row": [
+        {"icon": "files"},
+        {"col": [{"text": "오류-로그-모음.zip", "bold": true}, {"text": "최근 수정 3일 전 · api-a", "size": "s", "tone": "muted"}], "gap": 4, "grow": 1},
+        {"text": "2판", "w": 70},
+        {"text": "180MB", "w": 80}
+       ],
+       "align": "middle",
+       "gap": 14,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 6
+      }
+     ],
+     "gap": 14,
+     "pad": 24
+    }
+   },
+   {
+    "id": "history",
+    "tab": "files",
+    "name": "판 이력",
+    "about": "파일의 판을 보고 오래된 판을 지운다",
+    "body": {
+     "col": [
+      {
+       "row": [
+        {"id": "back", "button": "목록으로", "look": "ghost", "tap": [{"set": {"ask": false}}, {"go": "list"}]},
+        {"text": "결제-연동-보고서.pdf", "size": "l", "bold": true, "tone": "strong"},
+        {"gap": 1, "grow": 1},
+        {"text": "{count}판 · {size}MB", "tone": "primary"}
+       ],
+       "align": "middle",
+       "gap": 12
+      },
+      {
+       "row": [
+        {"text": "전체 사용량 {used}MB / 1000MB", "size": "s", "tone": "muted", "grow": 1},
+        {"id": "keep3", "button": "최신 3판만 남기기", "look": "main", "unless": {"done": true}, "tap": [{"set": {"ask": true}}]},
+        {"tag": "정리 완료 · 255MB 확보", "if": {"done": true}}
+       ],
+       "align": "middle",
+       "gap": 12
+      },
+      {"meter": [["used", "action"], ["free", "subtle"]]},
+      {
+       "col": [
+        {
+         "row": [{"text": "v12", "bold": true, "w": 60}, {"text": "오늘 14:20 · 표 수정", "grow": 1}, {"tag": "최신"}, {"text": "30MB", "w": 70}],
+         "align": "middle",
+         "gap": 12,
+         "pad": [10, 14],
+         "fill": "surface",
+         "line": true,
+         "round": 6
+        },
+        {
+         "row": [{"text": "v11", "bold": true, "w": 60}, {"text": "오늘 11:05 · 검토 반영", "grow": 1}, {"text": "28MB", "w": 70}],
+         "align": "middle",
+         "gap": 12,
+         "pad": [10, 14],
+         "fill": "surface",
+         "line": true,
+         "round": 6
+        },
+        {
+         "row": [{"text": "v10", "bold": true, "w": 60}, {"text": "어제 18:40 · 그림 추가", "grow": 1}, {"text": "27MB", "w": 70}],
+         "align": "middle",
+         "gap": 12,
+         "pad": [10, 14],
+         "fill": "surface",
+         "line": true,
+         "round": 6
+        },
+        {
+         "row": [
+          {"text": "v9", "w": 60, "tone": "muted"},
+          {"text": "어제 09:15 · 초안 정리", "grow": 1, "tone": "muted"},
+          {"text": "30MB", "w": 70, "tone": "muted"}
+         ],
+         "align": "middle",
+         "gap": 12,
+         "pad": [10, 14],
+         "line": true,
+         "round": 6,
+         "unless": {"done": true}
+        },
+        {
+         "row": [
+          {"text": "v8", "w": 60, "tone": "muted"},
+          {"text": "12월 27일 · 문구 수정", "grow": 1, "tone": "muted"},
+          {"text": "30MB", "w": 70, "tone": "muted"}
+         ],
+         "align": "middle",
+         "gap": 12,
+         "pad": [10, 14],
+         "line": true,
+         "round": 6,
+         "unless": {"done": true}
+        },
+        {
+         "row": [{"text": "v1–v7", "w": 60, "tone": "muted"}, {"text": "이전 판 7개", "grow": 1, "tone": "muted"}, {"text": "195MB", "w": 70, "tone": "muted"}],
+         "align": "middle",
+         "gap": 12,
+         "pad": [10, 14],
+         "line": true,
+         "round": 6,
+         "unless": {"done": true}
+        }
+       ],
+       "gap": 8
+      }
+     ],
+     "gap": 14,
+     "pad": 24
+    },
+    "over": [
+     {
+      "col": [
+       {"text": "오래된 판 9개를 지울까요?", "size": "l", "bold": true, "tone": "strong"},
+       {"text": "v1–v9를 지우고 v10–v12만 남깁니다. 255MB가 확보됩니다."},
+       {"text": "지운 판은 되돌릴 수 없습니다.", "tone": "noticeText", "fill": "notice", "pad": 10, "round": 6},
+       {
+        "row": [
+         {"gap": 1, "grow": 1},
+         {"id": "cancel", "button": "취소", "look": "ghost", "tap": [{"set": {"ask": false}}]},
+         {
+          "id": "confirm",
+          "button": "9개 판 지우기",
+          "look": "main",
+          "tap": [
+           {"set": {"ask": false, "done": true}},
+           {"add": {"used": -255, "free": 255, "count": -9, "size": -255}},
+           {"toast": "판 9개를 지워 255MB를 확보했습니다"}
+          ]
+         }
+        ],
+        "gap": 10,
+        "align": "middle"
+       }
+      ],
+      "w": 460,
+      "pad": 24,
+      "gap": 16,
+      "fill": "surface",
+      "line": true,
+      "round": 8,
+      "if": {"ask": true}
+     }
+    ]
+   }
+  ],
+  "goal": {"used": 565, "free": 435, "count": 3, "size": 85, "done": true, "ask": false},
+  "demo": [
+   "tap file-report",
+   "tap keep3",
+   "tap cancel",
+   "tap keep3",
+   "tap confirm",
+   "tap back"
+  ]
+ },
+ "objects": []
+}

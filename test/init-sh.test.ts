@@ -667,6 +667,24 @@ describe('init.sh', () => {
       }
     });
 
+    test('⑨ ⑤ the scenario engine counts as a source of the dashboard: a build older than either of them is stale', () => {
+      // the function itself, in a small tree of its own: the files of this repository keep their times
+      const root = join(T, 'built');
+      const files = { ui: join(root, 'hub-ui', 'src', 'App.tsx'), engine: join(root, 'src', 'scenarios', 'engine', 'game.ts'), other: join(root, 'src', 'index.ts'), dist: join(root, 'dist', 'index.html') };
+      for (const f of Object.values(files)) {
+        mkdirSync(join(f, '..'), { recursive: true });
+        writeFileSync(f, '');
+      }
+      for (const f of Object.values(files)) utimesSync(join(f, '..'), OLD, OLD); // find looks at the folders too
+      const fn = /^ui_built\(\) \{[\s\S]*?^\}/m.exec(readFileSync(SCRIPT, 'utf8'))?.[0];
+      assert.ok(fn, 'ui_built is not in init.sh any more');
+      const fresh = (newer: keyof typeof files) => {
+        for (const [k, f] of Object.entries(files)) utimesSync(f, OLD, k === newer ? new Date('2001-01-01T00:00:00Z') : OLD);
+        return spawnSync('bash', ['-c', `${fn}\nUI_DIST=dist\nui_built`], { cwd: root, encoding: 'utf8' }).status === 0;
+      };
+      assert.deepEqual({ dist: fresh('dist'), ui: fresh('ui'), engine: fresh('engine'), other: fresh('other') }, { dist: true, ui: false, engine: false, other: true });
+    });
+
     describe('③ 새로 생긴 drizzle 파일', () => {
       const files = readdirSync(join(REPO, 'drizzle'))
         .filter((f) => /^0.*\.sql$/.test(f))

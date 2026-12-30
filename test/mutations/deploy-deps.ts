@@ -153,5 +153,12 @@ export default {
       tests: ['test/deploy-live.test.ts'],
       expect: [/^⑮ /],
     },
+    {
+      id: 'D12',
+      name: 'a change in the scenario engine restarts the hub but does not build the dashboard, which contains it too',
+      edits: [{ file: 'scripts/deploy-live.sh', from: 'changed hub-ui src/scenarios/engine "$NOT_CODE" && NEED_UI=1', to: 'changed hub-ui "$NOT_CODE" && NEED_UI=1' }],
+      tests: ['test/deploy-live.test.ts'],
+      expect: [/^⑯ /],
+    },
   ],
 } satisfies MutationBundle;

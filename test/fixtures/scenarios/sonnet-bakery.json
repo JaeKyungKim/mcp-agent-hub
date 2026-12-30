@@ -1,0 +1,324 @@
+{
+ "scenario": {
+  "kind": "app",
+  "title": "동네 빵집 예약",
+  "about": "빵을 고르고 찾으러 갈 날을 정해 예약하고, 필요하면 취소하는 폰 앱",
+  "device": "phone",
+  "workspace": "shop-app",
+  "data": {"salt": 0, "cro": 0, "bagel": 0, "items": 0, "price": 0, "day": "", "who": "", "booked": false, "ask": false},
+  "start": "bread",
+  "screens": [
+   {
+    "id": "bread",
+    "tab": "flow",
+    "name": "빵 고르기",
+    "about": "빵과 개수를 고른다",
+    "body": {
+     "col": [
+      {"text": "동네 빵집", "size": "xl", "bold": true, "tone": "strong"},
+      {"text": "먹고 싶은 빵을 골라 주세요", "tone": "muted"},
+      {
+       "col": [
+        {"text": "이미 예약한 빵이 있습니다", "bold": true, "tone": "noticeText"},
+        {"id": "bread-see", "button": "내 예약 보기", "look": "plain", "tap": [{"go": "mine"}]}
+       ],
+       "gap": 8,
+       "pad": 16,
+       "fill": "notice",
+       "round": 8,
+       "if": {"booked": true}
+      },
+      {
+       "row": [
+        {"col": [{"text": "소금빵", "bold": true}, {"text": "3,000원", "size": "s", "tone": "muted"}], "gap": 4, "grow": 1},
+        {
+         "id": "minus-salt",
+         "button": "−",
+         "look": "plain",
+         "w": 44,
+         "tap": [{"add": {"salt": -1, "items": -1, "price": -3000}}],
+         "if": {"salt": ">=1"},
+         "unless": {"booked": true}
+        },
+        {"text": "{salt}개", "bold": true},
+        {
+         "id": "plus-salt",
+         "button": "+",
+         "look": "plain",
+         "w": 44,
+         "tap": [{"add": {"salt": 1, "items": 1, "price": 3000}}],
+         "unless": {"booked": true}
+        }
+       ],
+       "align": "middle",
+       "gap": 12,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 8
+      },
+      {
+       "row": [
+        {"col": [{"text": "크루아상", "bold": true}, {"text": "4,000원", "size": "s", "tone": "muted"}], "gap": 4, "grow": 1},
+        {
+         "id": "minus-cro",
+         "button": "−",
+         "look": "plain",
+         "w": 44,
+         "tap": [{"add": {"cro": -1, "items": -1, "price": -4000}}],
+         "if": {"cro": ">=1"},
+         "unless": {"booked": true}
+        },
+        {"text": "{cro}개", "bold": true},
+        {
+         "id": "plus-cro",
+         "button": "+",
+         "look": "plain",
+         "w": 44,
+         "tap": [{"add": {"cro": 1, "items": 1, "price": 4000}}],
+         "unless": {"booked": true}
+        }
+       ],
+       "align": "middle",
+       "gap": 12,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 8
+      },
+      {
+       "row": [
+        {"col": [{"text": "플레인 베이글", "bold": true}, {"text": "3,500원", "size": "s", "tone": "muted"}], "gap": 4, "grow": 1},
+        {
+         "id": "minus-bagel",
+         "button": "−",
+         "look": "plain",
+         "w": 44,
+         "tap": [{"add": {"bagel": -1, "items": -1, "price": -3500}}],
+         "if": {"bagel": ">=1"},
+         "unless": {"booked": true}
+        },
+        {"text": "{bagel}개", "bold": true},
+        {
+         "id": "plus-bagel",
+         "button": "+",
+         "look": "plain",
+         "w": 44,
+         "tap": [{"add": {"bagel": 1, "items": 1, "price": 3500}}],
+         "unless": {"booked": true}
+        }
+       ],
+       "align": "middle",
+       "gap": 12,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 8
+      },
+      {"row": [{"text": "모두 {items}개", "grow": 1}, {"text": "{price}원", "size": "l", "bold": true, "tone": "action"}], "align": "middle"},
+      {"text": "빵을 하나 이상 담아 주세요", "size": "s", "tone": "muted", "if": {"items": 0}},
+      {"id": "to-date", "button": "찾으러 갈 날 고르기", "look": "main", "tap": [{"go": "date"}], "if": {"items": ">=1"}, "unless": {"booked": true}},
+      {"id": "menu-mine", "button": "내 예약", "look": "ghost", "tap": [{"go": "mine"}], "unless": {"booked": true}}
+     ],
+     "gap": 14,
+     "pad": 20
+    }
+   },
+   {
+    "id": "date",
+    "tab": "flow",
+    "name": "날짜 고르기",
+    "about": "찾으러 갈 날을 고른다",
+    "body": {
+     "col": [
+      {"id": "date-back", "button": "이전", "look": "ghost", "tap": [{"go": "bread"}]},
+      {"text": "언제 찾으러 오시나요?", "size": "l", "bold": true, "tone": "strong"},
+      {"text": "1월 1일은 쉽니다", "size": "s", "tone": "muted"},
+      {
+       "id": "day-1",
+       "row": [{"text": "12월 31일 (목)", "bold": true, "grow": 1}, {"icon": "check", "if": {"day": "12월 31일 (목)"}}],
+       "align": "middle",
+       "pad": 18,
+       "fill": "surface",
+       "line": true,
+       "round": 8,
+       "tap": [{"set": {"day": "12월 31일 (목)"}}]
+      },
+      {
+       "id": "day-2",
+       "row": [{"text": "1월 2일 (토)", "bold": true, "grow": 1}, {"icon": "check", "if": {"day": "1월 2일 (토)"}}],
+       "align": "middle",
+       "pad": 18,
+       "fill": "surface",
+       "line": true,
+       "round": 8,
+       "tap": [{"set": {"day": "1월 2일 (토)"}}]
+      },
+      {
+       "id": "day-3",
+       "row": [{"text": "1월 3일 (일)", "bold": true, "grow": 1}, {"icon": "check", "if": {"day": "1월 3일 (일)"}}],
+       "align": "middle",
+       "pad": 18,
+       "fill": "surface",
+       "line": true,
+       "round": 8,
+       "tap": [{"set": {"day": "1월 3일 (일)"}}]
+      },
+      {"text": "날짜를 눌러 골라 주세요", "size": "s", "tone": "muted", "if": {"day": ""}},
+      {"id": "to-name", "button": "다음", "look": "main", "tap": [{"go": "name"}], "unless": {"day": ""}}
+     ],
+     "gap": 12,
+     "pad": 20
+    }
+   },
+   {
+    "id": "name",
+    "tab": "flow",
+    "name": "이름 적기",
+    "about": "예약 내용을 확인하고 이름을 적는다",
+    "body": {
+     "col": [
+      {"id": "name-back", "button": "이전", "look": "ghost", "tap": [{"go": "date"}]},
+      {"text": "예약하시는 분", "size": "l", "bold": true, "tone": "strong"},
+      {
+       "col": [
+        {"text": "찾는 날: {day}", "bold": true},
+        {"text": "소금빵 {salt}개", "if": {"salt": ">=1"}},
+        {"text": "크루아상 {cro}개", "if": {"cro": ">=1"}},
+        {"text": "플레인 베이글 {bagel}개", "if": {"bagel": ">=1"}},
+        {"text": "합계 {price}원", "bold": true, "tone": "action"}
+       ],
+       "gap": 8,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 8
+      },
+      {"id": "who", "input": "이름을 적어 주세요", "value": "{who}"},
+      {"text": "이름을 적으면 예약할 수 있습니다", "size": "s", "tone": "muted", "if": {"who": ""}},
+      {
+       "id": "reserve",
+       "button": "예약하기",
+       "look": "main",
+       "tap": [{"set": {"booked": true}}, {"toast": "예약했습니다"}, {"go": "done"}],
+       "unless": {"who": ""}
+      }
+     ],
+     "gap": 14,
+     "pad": 20
+    }
+   },
+   {
+    "id": "done",
+    "tab": "flow",
+    "name": "예약 완료",
+    "about": "예약이 끝났음을 알린다",
+    "body": {
+     "col": [
+      {"icon": "check"},
+      {"text": "예약이 끝났습니다", "size": "xl", "bold": true, "tone": "good"},
+      {"text": "{who} 님, {day}에 찾으러 오세요"},
+      {"text": "결제는 가게에서 {price}원", "tone": "muted"},
+      {"id": "done-mine", "button": "내 예약 보기", "look": "main", "tap": [{"go": "mine"}]},
+      {"id": "done-home", "button": "처음으로", "look": "ghost", "tap": [{"go": "bread"}]}
+     ],
+     "gap": 14,
+     "pad": [60, 24],
+     "align": "middle"
+    }
+   },
+   {
+    "id": "mine",
+    "tab": "flow",
+    "name": "내 예약",
+    "about": "예약을 확인하고 취소한다",
+    "body": {
+     "col": [
+      {"id": "mine-back", "button": "빵 목록", "look": "ghost", "tap": [{"go": "bread"}]},
+      {"text": "내 예약", "size": "l", "bold": true, "tone": "strong"},
+      {"text": "아직 예약이 없습니다", "tone": "muted", "if": {"booked": false}},
+      {
+       "col": [
+        {"row": [{"text": "{day}", "bold": true, "grow": 1}, {"tag": "예약됨"}], "align": "middle"},
+        {"text": "예약자 {who}"},
+        {"text": "소금빵 {salt}개", "if": {"salt": ">=1"}},
+        {"text": "크루아상 {cro}개", "if": {"cro": ">=1"}},
+        {"text": "플레인 베이글 {bagel}개", "if": {"bagel": ">=1"}},
+        {"text": "합계 {price}원", "bold": true, "tone": "action"}
+       ],
+       "gap": 8,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 8,
+       "if": {"booked": true}
+      },
+      {"id": "cancel", "button": "예약 취소", "look": "plain", "tap": [{"set": {"ask": true}}], "if": {"booked": true}}
+     ],
+     "gap": 14,
+     "pad": 20
+    },
+    "over": [
+     {
+      "col": [
+       {"text": "예약을 취소할까요?", "size": "l", "bold": true, "tone": "strong"},
+       {"text": "{day} 예약이 사라집니다", "tone": "muted"},
+       {
+        "id": "cancel-yes",
+        "button": "네, 취소합니다",
+        "look": "main",
+        "tap": [
+         {"set": {"ask": false, "booked": false, "salt": 0, "cro": 0, "bagel": 0, "items": 0, "price": 0, "day": "", "who": ""}},
+         {"toast": "예약을 취소했습니다"},
+         {"go": "cancelled"}
+        ]
+       },
+       {"id": "cancel-no", "button": "그대로 둘게요", "look": "ghost", "tap": [{"set": {"ask": false}}]}
+      ],
+      "w": 320,
+      "pad": 24,
+      "gap": 14,
+      "fill": "surface",
+      "line": true,
+      "round": 8,
+      "if": {"ask": true}
+     }
+    ]
+   },
+   {
+    "id": "cancelled",
+    "tab": "flow",
+    "name": "취소 완료",
+    "about": "취소가 끝났음을 알린다",
+    "body": {
+     "col": [
+      {"text": "예약을 취소했습니다", "size": "xl", "bold": true, "tone": "strong"},
+      {"text": "다음에 또 들러 주세요", "tone": "muted"},
+      {"id": "again", "button": "빵 다시 고르기", "look": "main", "tap": [{"go": "bread"}]}
+     ],
+     "gap": 14,
+     "pad": [60, 24],
+     "align": "middle"
+    }
+   }
+  ],
+  "goal": {"booked": false, "items": 0, "price": 0, "ask": false},
+  "demo": [
+   "tap plus-salt",
+   "tap plus-salt",
+   "tap plus-cro",
+   "tap to-date",
+   "tap day-2",
+   "tap to-name",
+   "type who 김하늘",
+   "tap reserve",
+   "tap done-mine",
+   "tap cancel",
+   "tap cancel-no",
+   "tap cancel",
+   "tap cancel-yes",
+   "tap again"
+  ]
+ },
+ "objects": []
+}

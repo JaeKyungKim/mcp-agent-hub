@@ -1,0 +1,982 @@
+{
+ "scenario": {
+  "kind": "game",
+  "title": "아침 빵 배달",
+  "about": "갓 구운 빵 셋을 세 집에 배달하고 빵집으로 돌아오는 아침 산책",
+  "size": [16, 11],
+  "tiles": {
+   ".": "grass",
+   ",": "path",
+   "#": "tree",
+   "A": "roof_orange",
+   "B": "roof_blue",
+   "N": "roof_brown",
+   "G": "roof_green",
+   "W": "wall",
+   "O": "window",
+   "D": "door_wood",
+   "S": "sign_bread",
+   "~": "water",
+   "=": "dock",
+   "*": "flower"
+  },
+  "solid": "#ABNGWODS~",
+  "names": {
+   "basket": "빵 바구니",
+   "delivered": "배달한 집",
+   "got_grandma": "할머니 댁 완료",
+   "got_painter": "화가네 완료",
+   "got_fisher": "낚시꾼네 완료",
+   "baker": "빵집 아주머니",
+   "grandma": "국화 할머니",
+   "painter": "화가 언니",
+   "fisher": "낚시꾼 아저씨"
+  },
+  "cast": {
+   "hero": {"look": "hero", "hearts": 3, "speed": 4.5},
+   "baker": {"look": "baker", "solid": true},
+   "grandma": {"look": "grandma", "solid": true},
+   "painter": {"look": "painter", "solid": true},
+   "fisher": {"look": "fisher", "solid": true},
+   "easel": {"look": "easel", "solid": true},
+   "bun": {"look": "bun"},
+   "cream": {"look": "cream_bread"},
+   "rye": {"look": "rye_bread"}
+  },
+  "has": {"basket": false, "delivered": 0, "got_grandma": false, "got_painter": false, "got_fisher": false},
+  "start": {"scene": "bakery", "at": [5, 7]},
+  "scenes": [
+   {
+    "id": "bakery",
+    "name": "빵집 앞",
+    "about": "고소한 냄새가 나는 아침의 빵집",
+    "map": [
+     "#######,########",
+     "#.AAAAA,......*#",
+     "#.AAAAA,.......#",
+     "#.WOSDO,..*....#",
+     "#....,,,.......#",
+     "#......,.......#",
+     "#......,...##..#",
+     "#......,,,,,,,,,",
+     "#..*...........#",
+     "#*....##......*#",
+     "################"
+    ],
+    "doors": [],
+    "sides": {"north": "fisher_home", "east": "grandma_home"},
+    "things": [{"cast": "baker", "id": "baker", "at": [4, 4]}],
+    "rules": [
+     {"on": "enter", "do": [{"say": "좋은 아침! 빵이 막 다 구워졌단다. 이리 와 보렴.", "by": "baker"}]},
+     {"on": "enter", "once": false, "if": {"delivered": ">=3"}, "do": [{"say": "어머, 벌써 다녀왔니? 어서 이리 오렴.", "by": "baker"}]},
+     {
+      "on": "touch baker",
+      "once": false,
+      "if": {"delivered": ">=3"},
+      "do": [{"say": "세 집 모두 따끈할 때 받았겠구나. 수고했어! 네 몫의 우유식빵은 여기 있단다.", "by": "baker"}, {"win": "배달 끝! 갓 구운 빵 냄새와 함께 마을의 아침이 시작되었어요."}]
+     },
+     {
+      "on": "touch baker",
+      "once": false,
+      "if": {"basket": true},
+      "unless": {"delivered": ">=3"},
+      "do": [{"say": "동쪽엔 국화 할머니, 북쪽엔 낚시꾼 아저씨, 그 사이 언덕엔 화가 언니가 있어. 세 집 다 들르고 오렴.", "by": "baker"}]
+     },
+     {
+      "on": "touch baker",
+      "once": false,
+      "if": {"basket": false},
+      "do": [{"say": "단팥빵은 국화 할머니, 크림빵은 화가 언니, 호밀빵은 낚시꾼 아저씨 거야. 다 전하고 꼭 돌아와야 한다!", "by": "baker"}, {"give": "basket"}]
+     }
+    ]
+   },
+   {
+    "id": "grandma_home",
+    "name": "국화 할머니 댁",
+    "about": "파란 지붕 집과 꽃밭",
+    "map": [
+     "########,#######",
+     "#.......,.BBBBB#",
+     "#..**...,.BBBBB#",
+     "#..**...,.WODOW#",
+     "#.......,,,,,..#",
+     "#.......,......#",
+     "#.**....,......#",
+     ",,,,,,,,,......#",
+     "#..........**..#",
+     "#.##...........#",
+     "################"
+    ],
+    "doors": [],
+    "sides": {"west": "bakery", "north": "painter_home"},
+    "things": [{"cast": "grandma", "id": "grandma", "at": [11, 4]}],
+    "rules": [
+     {"on": "touch grandma", "once": false, "if": {"got_grandma": true}, "do": [{"say": "단팥이 아주 달구나. 차 한 잔이랑 천천히 먹으마.", "by": "grandma"}]},
+     {"on": "touch grandma", "once": false, "if": {"basket": false}, "do": [{"say": "아이고, 일찍 일어났구나. 빵집에는 들렀다 오는 게냐?", "by": "grandma"}]},
+     {
+      "on": "touch grandma",
+      "once": false,
+      "if": {"basket": true, "got_grandma": false},
+      "do": [
+       {"say": "우리 강아지가 왔구나! 아직 따뜻하네. 이 할미는 단팥빵이 제일 좋단다. 고맙다.", "by": "grandma"},
+       {"give": "got_grandma"},
+       {"give": "delivered", "count": 1},
+       {"put": {"cast": "bun", "id": "bun1", "at": [12, 4]}}
+      ]
+     }
+    ]
+   },
+   {
+    "id": "painter_home",
+    "name": "화가 언니네",
+    "about": "이젤이 놓인 언덕 위의 집",
+    "map": [
+     "################",
+     "#..NNNNN......##",
+     "#..NNNNN..*....#",
+     "#..WODOW.......#",
+     "#....,.....**..#",
+     ",,,,,,,,,......#",
+     "#.......,......#",
+     "#.*.....,...#..#",
+     "#.......,......#",
+     "##......,.....##",
+     "########,#######"
+    ],
+    "doors": [],
+    "sides": {"south": "grandma_home", "west": "fisher_home"},
+    "things": [{"cast": "painter", "id": "painter", "at": [6, 4]}, {"cast": "easel", "id": "easel", "at": [10, 4]}],
+    "rules": [
+     {"on": "touch painter", "once": false, "if": {"got_painter": true}, "do": [{"say": "크림이 구름 같아. 다음 그림엔 빵을 그려 볼까?", "by": "painter"}]},
+     {"on": "touch painter", "once": false, "if": {"basket": false}, "do": [{"say": "쉿, 지금 아침 햇살을 그리는 중이야. 빈손이면 구경만 해.", "by": "painter"}]},
+     {
+      "on": "touch painter",
+      "once": false,
+      "if": {"basket": true, "got_painter": false},
+      "do": [
+       {"say": "와, 크림빵! 밤새 그림 그리느라 배고파 죽는 줄 알았어. 너는 내 은인이야!", "by": "painter"},
+       {"give": "got_painter"},
+       {"give": "delivered", "count": 1},
+       {"put": {"cast": "cream", "id": "cream1", "at": [4, 4]}}
+      ]
+     }
+    ]
+   },
+   {
+    "id": "fisher_home",
+    "name": "낚시꾼 아저씨네",
+    "about": "연못가의 초록 지붕 집",
+    "map": [
+     "################",
+     "#~~~~~....GGGGG#",
+     "#~~~~~~...GGGGG#",
+     "#~~~~~~...WODOW#",
+     "#~~~~==.....,..#",
+     "#~~~~~.,,,,,,,,,",
+     "#.~~~..,.......#",
+     "#......,...*...#",
+     "#..#...,.......#",
+     "#......,....##.#",
+     "#######,########"
+    ],
+    "doors": [],
+    "sides": {"east": "painter_home", "south": "bakery"},
+    "things": [{"cast": "fisher", "id": "fisher", "at": [7, 4]}],
+    "rules": [
+     {"on": "touch fisher", "once": false, "if": {"got_fisher": true}, "do": [{"say": "든든하군. 오늘은 큰 놈이 낚일 것 같아.", "by": "fisher"}]},
+     {"on": "touch fisher", "once": false, "if": {"basket": false}, "do": [{"say": "조용히 걸어라. 물고기 도망간다.", "by": "fisher"}]},
+     {
+      "on": "touch fisher",
+      "once": false,
+      "if": {"basket": true, "got_fisher": false},
+      "do": [
+       {"say": "음, 호밀빵이군. 씹을수록 고소해서 낚시할 때 딱이지. 아주머니께 잘 먹겠다고 전해 다오.", "by": "fisher"},
+       {"give": "got_fisher"},
+       {"give": "delivered", "count": 1},
+       {"put": {"cast": "rye", "id": "rye1", "at": [8, 4]}}
+      ]
+     }
+    ]
+   }
+  ],
+  "goal": "빵 셋을 세 집에 배달하고 빵집으로 돌아온다",
+  "demo": [
+   "touch baker",
+   "leave east",
+   "touch grandma",
+   "leave north",
+   "touch painter",
+   "leave west",
+   "touch fisher",
+   "leave south",
+   "touch baker"
+  ]
+ },
+ "objects": [
+  {
+   "name": "grass",
+   "label": "풀밭",
+   "how": "pixels",
+   "palette": {"g": "#7cc36a", "d": "#68ad58"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "gggggggggggggggg",
+      "gggggggggggggggg",
+      "ggdggggggggggggg",
+      "gdgdgggggggggggg",
+      "gggggggggggggggg",
+      "gggggggggggdgggg",
+      "ggggggggggdgdggg",
+      "gggggggggggggggg",
+      "gggggggggggggggg",
+      "gggggdgggggggggg",
+      "ggggdgdggggggggg",
+      "gggggggggggggggg",
+      "gggggggggggggdgg",
+      "ggggggggggggdgdg",
+      "gggggggggggggggg",
+      "gggggggggggggggg"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "path",
+   "label": "흙길",
+   "how": "pixels",
+   "palette": {"p": "#d9b77c", "q": "#c29e66"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "pppppppppppppppp",
+      "pppqpppppppppppp",
+      "pppppppppppqqppp",
+      "pppppppppppppppp",
+      "pppppppqpppppppp",
+      "pppppppppppppppp",
+      "pqqppppppppppppp",
+      "pppppppppppppqpp",
+      "pppppppppppppppp",
+      "ppppppppqppppppp",
+      "pppppppppppppppp",
+      "ppqpppppppppqqpp",
+      "pppppppppppppppp",
+      "ppppppqqpppppppp",
+      "pppppppppppppppp",
+      "pppppppppppqpppp"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "tree",
+   "label": "나무",
+   "how": "pixels",
+   "palette": {"g": "#7cc36a", "k": "#2f5d34", "l": "#3f8a46", "h": "#5aad54", "t": "#7a5230"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "ggggggkkkkgggggg",
+      "ggggkkllllkkgggg",
+      "gggkllhhllllkggg",
+      "ggkllhhlllllllkg",
+      "ggklhllllllllkgg",
+      "gkllllllllhhllkg",
+      "gklllllllhllllkg",
+      "gkllhhlllllllkgg",
+      "ggkllllllllllkgg",
+      "ggkklllllllkkggg",
+      "ggggkkllllkkgggg",
+      "ggggggkttkgggggg",
+      "ggggggkttkgggggg",
+      "gggggkkttkkggggg",
+      "gggggggggggggggg",
+      "gggggggggggggggg"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "roof_orange",
+   "label": "주황 지붕",
+   "how": "pixels",
+   "palette": {"r": "#e98a3c", "s": "#b9622a"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "ssssssssssssssss",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "ssssssssssssssss",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs",
+      "ssssssssssssssss",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "ssssssssssssssss",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "roof_blue",
+   "label": "파란 지붕",
+   "how": "pixels",
+   "palette": {"r": "#5a86c9", "s": "#3d5f99"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "ssssssssssssssss",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "ssssssssssssssss",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs",
+      "ssssssssssssssss",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "ssssssssssssssss",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "roof_brown",
+   "label": "갈색 지붕",
+   "how": "pixels",
+   "palette": {"r": "#a8583f", "s": "#7a3d2c"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "ssssssssssssssss",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "ssssssssssssssss",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs",
+      "ssssssssssssssss",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "ssssssssssssssss",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "roof_green",
+   "label": "초록 지붕",
+   "how": "pixels",
+   "palette": {"r": "#4f9c8a", "s": "#356f62"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "ssssssssssssssss",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "ssssssssssssssss",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs",
+      "ssssssssssssssss",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "rrrsrrrrrrrsrrrr",
+      "ssssssssssssssss",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs",
+      "rrrrrrrsrrrrrrrs"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "wall",
+   "label": "벽",
+   "how": "pixels",
+   "palette": {"w": "#f3e3c3", "m": "#d8c29a"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "mmmmmmmmmmmmmmmm",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "mmmmmmmmmmmmmmmm"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "window",
+   "label": "창문",
+   "how": "pixels",
+   "palette": {"w": "#f3e3c3", "k": "#6b4a32", "b": "#9fd8f0", "h": "#ffffff"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwkkkkkkkkkkkkww",
+      "wwkbbbbkkbbbbkww",
+      "wwkbhbbkkbhbbkww",
+      "wwkhbbbkkhbbbkww",
+      "wwkbbbbkkbbbbkww",
+      "wwkkkkkkkkkkkkww",
+      "wwkbbbbkkbbbbkww",
+      "wwkbbbbkkbbbbkww",
+      "wwkbbbbkkbbbbkww",
+      "wwkbbbbkkbbbbkww",
+      "wwkkkkkkkkkkkkww",
+      "wkkkkkkkkkkkkkkw",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "door_wood",
+   "label": "나무 현관",
+   "how": "pixels",
+   "palette": {"w": "#f3e3c3", "k": "#5a3a24", "t": "#9a6a3f", "y": "#f9d24f"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "wwwwwwwwwwwwwwww",
+      "wwwkkkkkkkkkkwww",
+      "wwkttttttttttkww",
+      "wwkttkttttkttkww",
+      "wwkttkttttkttkww",
+      "wwkttkttttkttkww",
+      "wwkttkttttkttkww",
+      "wwkttkttttkttkww",
+      "wwkttkttttkyykww",
+      "wwkttkttttkyykww",
+      "wwkttkttttkttkww",
+      "wwkttkttttkttkww",
+      "wwkttkttttkttkww",
+      "wwkttkttttkttkww",
+      "wwkttkttttkttkww",
+      "wwkttkttttkttkww"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "sign_bread",
+   "label": "빵집 간판",
+   "how": "pixels",
+   "palette": {"w": "#f3e3c3", "k": "#5a3a24", "s": "#fff4da", "o": "#d9913d", "c": "#f4c56a", "m": "#b08a62"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wkkkkkkkkkkkkkkw",
+      "wksssssssssssskw",
+      "wkssssoooosssskw",
+      "wkssoccoccocsskw",
+      "wksoocoocoocoskw",
+      "wksooooooooooskw",
+      "wkssoooooooosskw",
+      "wksssssssssssskw",
+      "wkkkkkkkkkkkkkkw",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "mmmmmmmmmmmmmmmm"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "water",
+   "label": "연못물",
+   "how": "pixels",
+   "palette": {"a": "#5bb8e8", "b": "#a9e0f7", "c": "#3f9bd0"},
+   "fps": 2,
+   "poses": {
+    "idle": [
+     [
+      "aaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaa",
+      "aabbbaaaaaaaaaaa",
+      "abaaabaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaccaaaa",
+      "aaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaa",
+      "aaaaaaaaaabbbaaa",
+      "aaaaaaaaabaaabaa",
+      "aaaaaaaaaaaaaaaa",
+      "aaccaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaa",
+      "aaaaaaccaaaaaaaa",
+      "aaaaaaaaaaaaaaaa"
+     ],
+     [
+      "aaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaa",
+      "aaaabbbaaaaaaaaa",
+      "aaabaaabaaaaaaaa",
+      "aaaaaaaaaaaaaaaa",
+      "aaaaaaaaccaaaaaa",
+      "aaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaabbba",
+      "aaaaaaaaaaabaaab",
+      "aaaaaaaaaaaaaaaa",
+      "aaaaccaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaa",
+      "aaaaccaaaaaaaaaa",
+      "aaaaaaaaaaaaaaaa"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "dock",
+   "label": "나루 판자",
+   "how": "pixels",
+   "palette": {"t": "#b98a55", "k": "#7a5230"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "kkkkkkkkkkkkkkkk",
+      "tttttttttttttttt",
+      "tkttttttttttttkt",
+      "tttttttttttttttt",
+      "kkkkkkkkkkkkkkkk",
+      "tttttttttttttttt",
+      "tkttttttttttttkt",
+      "tttttttttttttttt",
+      "kkkkkkkkkkkkkkkk",
+      "tttttttttttttttt",
+      "tkttttttttttttkt",
+      "tttttttttttttttt",
+      "kkkkkkkkkkkkkkkk",
+      "tttttttttttttttt",
+      "tkttttttttttttkt",
+      "tttttttttttttttt"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "flower",
+   "label": "꽃",
+   "how": "pixels",
+   "palette": {"g": "#7cc36a", "d": "#4f9446", "r": "#f06c8a", "y": "#f9d24f", "w": "#ffffff"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "gggggggggggggggg",
+      "gggrgggggggggggg",
+      "ggryrggggggggggg",
+      "gggrgggggggwgggg",
+      "gggdggggggwywggg",
+      "ggggggggggggwggg",
+      "gggggggggggdgggg",
+      "gggggggggggggggg",
+      "gggggggggggggggg",
+      "gggggwgggggggggg",
+      "ggggwywggggggrgg",
+      "gggggwgggggrrygr",
+      "gggggdgggggggrgg",
+      "gggggggggggggdgg",
+      "gggggggggggggggg",
+      "gggggggggggggggg"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "hero",
+   "label": "배달하는 아이",
+   "how": "pixels",
+   "palette": {"k": "#2a1f1a", "h": "#7a4a2a", "s": "#ffd2a8", "r": "#e8634f", "b": "#3b5a9a"},
+   "fps": 6,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      ".....kkkkkk.....",
+      "....khhhhhhk....",
+      "...khhhhhhhhk...",
+      "...khsssssshk...",
+      "...kssksskssk...",
+      "...kssssssssk...",
+      "....kssssssk....",
+      "....krrrrrrk....",
+      "...krrrrrrrrk...",
+      "..kskrrrrrrksk..",
+      "...kkrrrrrrkk...",
+      "....kbbbbbbk....",
+      "....kbbkkbbk....",
+      "....kkk..kkk....",
+      "................"
+     ]
+    ],
+    "down": [
+     [
+      "................",
+      ".....kkkkkk.....",
+      "....khhhhhhk....",
+      "...khhhhhhhhk...",
+      "...khsssssshk...",
+      "...kssksskssk...",
+      "...kssssssssk...",
+      "....kssssssk....",
+      "....krrrrrrk....",
+      "...krrrrrrrrk...",
+      "..kskrrrrrrksk..",
+      "...kkrrrrrrkk...",
+      "....kbbbbbbk....",
+      "....kbbkkbbk....",
+      "....kkk..kkk....",
+      "................"
+     ]
+    ],
+    "up": [
+     [
+      "................",
+      ".....kkkkkk.....",
+      "....khhhhhhk....",
+      "...khhhhhhhhk...",
+      "...khhhhhhhhk...",
+      "...khhhhhhhhk...",
+      "...khhhhhhhhk...",
+      "....khhhhhhk....",
+      "....krrrrrrk....",
+      "...krrrrrrrrk...",
+      "..kskrrrrrrksk..",
+      "...kkrrrrrrkk...",
+      "....kbbbbbbk....",
+      "....kbbkkbbk....",
+      "....kkk..kkk....",
+      "................"
+     ]
+    ],
+    "left": [
+     [
+      "................",
+      ".....kkkkkk.....",
+      "....khhhhhhk....",
+      "...khhhhhhhhk...",
+      "...kssshhhhhk...",
+      "...kskshhhhhk...",
+      "...kssssshhhk...",
+      "....kssssshk....",
+      "....krrrrrrk....",
+      "....krrrrrrk....",
+      "....krrsrrrk....",
+      "....krrrrrrk....",
+      "....kbbbbbbk....",
+      "....kbbkkbbk....",
+      "....kkk..kkk....",
+      "................"
+     ]
+    ],
+    "right": [
+     [
+      "................",
+      ".....kkkkkk.....",
+      "....khhhhhhk....",
+      "...khhhhhhhhk...",
+      "...khhhhhsssk...",
+      "...khhhhhsksk...",
+      "...khhhsssssk...",
+      "....khsssssk....",
+      "....krrrrrrk....",
+      "....krrrrrrk....",
+      "....krrrsrrk....",
+      "....krrrrrrk....",
+      "....kbbbbbbk....",
+      "....kbbkkbbk....",
+      "....kkk..kkk....",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "baker",
+   "label": "빵집 아주머니",
+   "how": "pixels",
+   "palette": {"k": "#2a1f1a", "w": "#ffffff", "s": "#ffd2a8", "m": "#d9706a", "a": "#e9a65a", "b": "#6a4a3a"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "......kkkk......",
+      ".....kwwwwk.....",
+      "....kwwwwwwk....",
+      "....kwwwwwwk....",
+      ".....kwwwwk.....",
+      "....kssssssk....",
+      "....kskssksk....",
+      "....kssmmssk....",
+      ".....kssssk.....",
+      "...kkwwwwwwkk...",
+      "..kswwwwwwwwsk..",
+      "..kkkwaaaawkkk..",
+      "....kwaaaawk....",
+      "....kbbbbbbk....",
+      "....kkk..kkk....",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "grandma",
+   "label": "국화 할머니",
+   "how": "pixels",
+   "palette": {"k": "#2a1f1a", "g": "#cfd0d8", "s": "#f6c9a0", "p": "#d9706a", "v": "#8e6bb0"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "......kkkk......",
+      ".....kggggk.....",
+      "....kkggggkk....",
+      "...kggggggggk...",
+      "...kgssssssgk...",
+      "...kssksskssk...",
+      "...kssssssssk...",
+      "....kssppssk....",
+      ".....kkkkkk.....",
+      "....kvvvvvvk....",
+      "...kvvvvvvvvk...",
+      "..kskvvvvvvksk..",
+      "...kvvvvvvvvk...",
+      "..kvvvvvvvvvvk..",
+      "..kkkkkkkkkkkk.."
+     ]
+    ]
+   }
+  },
+  {
+   "name": "painter",
+   "label": "화가 언니",
+   "how": "pixels",
+   "palette": {"k": "#2a1f1a", "r": "#d94a45", "h": "#4a2f22", "s": "#ffd2a8", "g": "#6fae8f", "y": "#f9d24f", "b": "#4a78c9"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      ".......k........",
+      "....kkkrkkk.....",
+      "...krrrrrrrrk...",
+      "..krrrrrrrrrrk..",
+      "...kkhhhhhhkk...",
+      "...khsssssshk...",
+      "...kssksskssk...",
+      "....kssssssk....",
+      ".....kssssk.....",
+      "....kggggggk....",
+      "...kgyggggrgk...",
+      "..kskggbgggksk..",
+      "....kggggggk....",
+      "....kbbkkbbk....",
+      "....kkk..kkk...."
+     ]
+    ]
+   }
+  },
+  {
+   "name": "fisher",
+   "label": "낚시꾼 아저씨",
+   "how": "pixels",
+   "palette": {"k": "#2a1f1a", "y": "#e8c15a", "s": "#e9b58a", "d": "#8a8a92", "b": "#3f6f9f", "n": "#5a5248"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      ".....kkkkkk.....",
+      "....kyyyyyyk....",
+      "....kyyyyyyk....",
+      "..kkkkkkkkkkkk..",
+      "..kyyyyyyyyyyk..",
+      "...kkkkkkkkkk...",
+      "...kssksskssk...",
+      "...kdssssssdk...",
+      "....kddddddk....",
+      "...kbbddddbbk...",
+      "..kskbbbbbbksk..",
+      "..kkkbbbbbbkkk..",
+      "....knnnnnnk....",
+      "....knnkknnk....",
+      "....kkk..kkk...."
+     ]
+    ]
+   }
+  },
+  {
+   "name": "easel",
+   "label": "이젤",
+   "how": "pixels",
+   "palette": {"k": "#5a3a24", "t": "#9a6a3f", "w": "#ffffff", "y": "#f9d24f", "g": "#6fbf6a"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      ".......tt.......",
+      "..kkkkkkkkkkkk..",
+      "..kwwwwwwwwwwk..",
+      "..kwwyywwwwwwk..",
+      "..kwyyyywwwwwk..",
+      "..kwwyywwwggwk..",
+      "..kwwwwwwggggk..",
+      "..kwgggwgggggk..",
+      "..kggggggggggk..",
+      "..kkkkkkkkkkkk..",
+      "....t..tt..t....",
+      "...t...tt...t...",
+      "..t....tt....t..",
+      "..t..........t..",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "bun",
+   "label": "단팥빵",
+   "how": "pixels",
+   "palette": {"k": "#5a3420", "o": "#c97a32", "s": "#2a1f1a", "d": "#a85f28"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      ".....kkkkkk.....",
+      "...kkookkookk...",
+      "..koooossooook..",
+      "..kooooooooook..",
+      "..kddddddddddk..",
+      "...kkkkkkkkkk...",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "cream_bread",
+   "label": "크림빵",
+   "how": "pixels",
+   "palette": {"k": "#8a5a2a", "o": "#f0b85a", "w": "#fff6dc", "d": "#d4943c"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      ".....kkkkkk.....",
+      "...kkookkookk...",
+      "..kooooooooook..",
+      "..kwwwwwwwwwwk..",
+      "..kddddddddddk..",
+      "...kkkkkkkkkk...",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "rye_bread",
+   "label": "호밀빵",
+   "how": "pixels",
+   "palette": {"k": "#3d2416", "o": "#8c5a34", "c": "#d6a873", "d": "#6e4426"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      ".....kkkkkk.....",
+      "...kkoocooockk..",
+      "..koocooocoook..",
+      "..kocooocooook..",
+      "..kddddddddddk..",
+      "...kkkkkkkkkk...",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    ]
+   }
+  }
+ ]
+}

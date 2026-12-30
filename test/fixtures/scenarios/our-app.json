@@ -1,0 +1,528 @@
+{
+ "scenario": {
+  "kind": "app",
+  "device": "hub",
+  "workspace": "shop-app",
+  "title": "아침에 결정 두 건을 처리한다",
+  "about": "Flow에서 기다리는 결정을 열어 리포트를 확정하고 칸반 카드를 승인한다.",
+  "data": {
+   "wait": 2,
+   "plan": "wait",
+   "k1": "doing",
+   "k2": "review",
+   "open": false,
+   "ask": false,
+   "why": "",
+   "lane": "review",
+   "n_todo": 2,
+   "n_doing": 1,
+   "n_review": 1,
+   "n_done": 1,
+   "pct": "20%"
+  },
+  "badges": {"flow": "wait", "kanban": "n_review"},
+  "start": "flow",
+  "screens": [
+   {
+    "id": "flow",
+    "tab": "flow",
+    "name": "Flow — 내가 정할 것",
+    "about": "기다리는 결정이 두 건 있다.",
+    "body": {
+     "row": [
+      {
+       "col": [
+        {"text": "AGENTS", "tone": "muted", "size": "s", "bold": true},
+        {
+         "col": [{"text": "api-a", "bold": true, "tone": "strong"}, {"text": "backend", "size": "s", "tone": "accent"}, {"tag": "카드 1장 결정 대기"}],
+         "gap": 4,
+         "pad": [12, 16],
+         "line": true
+        },
+        {
+         "col": [{"text": "web-b", "bold": true, "tone": "strong"}, {"text": "frontend", "size": "s", "tone": "accent"}, {"tag": "안 읽음 1"}],
+         "gap": 4,
+         "pad": [12, 16],
+         "line": true
+        },
+        {
+         "col": [{"text": "qa-c", "bold": true, "tone": "strong"}, {"text": "qa", "size": "s", "tone": "accent"}, {"tag": "쉬는 중"}],
+         "gap": 4,
+         "pad": [12, 16],
+         "line": true
+        }
+       ],
+       "w": 200,
+       "gap": 10,
+       "pad": 14,
+       "fill": "surface",
+       "stretch": true,
+       "line": true
+      },
+      {
+       "col": [
+        {
+         "row": [
+          {"text": "내가 정할 것", "bold": true, "size": "l", "tone": "strong"},
+          {"text": "결정 대기 리포트 · 칸반 카드 · 오래된 순서", "tone": "muted", "size": "s"},
+          {"gap": 1, "grow": 1},
+          {"text": "{wait}", "bold": true, "tone": "action", "size": "l"}
+         ],
+         "gap": 12,
+         "align": "middle"
+        },
+        {
+         "id": "row-plan",
+         "row": [
+          {
+           "col": [
+            {"row": [{"tag": "리포트"}, {"text": "결제 v2 — API 설계", "bold": true, "tone": "strong"}], "gap": 10, "align": "middle"},
+            {"text": "판매가 끝난 상품에 어떤 오류를 줄지 정해 주세요", "tone": "muted", "size": "s"}
+           ],
+           "gap": 6,
+           "grow": 1
+          },
+          {"text": "방금", "tone": "muted", "size": "s"}
+         ],
+         "pad": [14, 18],
+         "line": true,
+         "fill": "surface",
+         "round": 6,
+         "tap": [{"go": "report"}],
+         "if": {"plan": "wait"}
+        },
+        {
+         "id": "row-k2",
+         "row": [
+          {
+           "col": [
+            {"row": [{"tag": "칸반"}, {"text": "K-2 결제 오류 코드 표", "bold": true, "tone": "strong"}], "gap": 10, "align": "middle"},
+            {"text": "api-a · 승인 요청", "tone": "muted", "size": "s"}
+           ],
+           "gap": 6,
+           "grow": 1
+          },
+          {"text": "방금", "tone": "muted", "size": "s"}
+         ],
+         "pad": [14, 18],
+         "line": true,
+         "fill": "surface",
+         "round": 6,
+         "tap": [{"set": {"lane": "review", "open": true}}, {"go": "board"}],
+         "if": {"k2": "review"}
+        },
+        {
+         "col": [{"text": "기다리는 결정이 없습니다.", "bold": true, "tone": "strong"}, {"text": "새 결정이 오면 여기에 나타납니다.", "tone": "muted", "size": "s"}],
+         "gap": 6,
+         "pad": 24,
+         "line": true,
+         "round": 6,
+         "fill": "surface",
+         "if": {"wait": 0}
+        },
+        {"gap": 8},
+        {"text": "지금 기다리는 것", "bold": true, "size": "l", "tone": "strong"},
+        {
+         "row": [{"tag": "질문", "look": "warn"}, {"text": "qa-c → api-a · 오류 문구는 어디서 정하나요?", "grow": 1}, {"text": "47분째", "tone": "muted", "size": "s"}],
+         "gap": 12,
+         "pad": [12, 18],
+         "line": true,
+         "round": 6,
+         "align": "middle"
+        }
+       ],
+       "grow": 1,
+       "gap": 12,
+       "pad": 20
+      },
+      {
+       "col": [
+        {"text": "실행 히스토리", "bold": true, "tone": "strong"},
+        {"text": "19:58  api-a 리포트 2판", "tone": "muted", "size": "s"},
+        {"text": "19:41  api-a 카드 K-2 결정 대기", "tone": "muted", "size": "s"},
+        {"text": "19:20  qa-c 질문", "tone": "muted", "size": "s"},
+        {"text": "18:22  web-b 카드 K-1 시작", "tone": "muted", "size": "s"}
+       ],
+       "w": 250,
+       "gap": 12,
+       "pad": 16,
+       "fill": "surface",
+       "stretch": true,
+       "line": true
+      }
+     ],
+     "align": "fill"
+    }
+   },
+   {
+    "id": "report",
+    "tab": "reports",
+    "name": "Reports — 결제 v2 설계",
+    "about": "리포트를 읽고 확정한다.",
+    "body": {
+     "col": [
+      {
+       "row": [
+        {"tag": "결정 대기", "look": "warn", "if": {"plan": "wait"}},
+        {"tag": "확정", "if": {"plan": "done"}},
+        {"text": "2판 · api-a", "tone": "muted", "size": "s"},
+        {"gap": 1, "grow": 1},
+        {
+         "id": "confirm",
+         "button": "확정",
+         "look": "main",
+         "tap": [{"set": {"plan": "done"}}, {"add": {"wait": -1}}, {"toast": "리포트를 확정했습니다"}],
+         "if": {"plan": "wait"}
+        }
+       ],
+       "gap": 12,
+       "align": "middle"
+      },
+      {"text": "결제 v2 — API 설계", "size": "xl", "bold": true, "tone": "strong"},
+      {"text": "판매가 끝난 상품을 결제하려 하면 409를 준다. 화면은 까닭과 할 일을 함께 보여 준다.", "size": "l"},
+      {
+       "row": [
+        {
+         "col": [{"text": "12", "size": "xl", "bold": true, "tone": "strong"}, {"text": "오류 코드", "tone": "muted", "size": "s"}],
+         "pad": 16,
+         "line": true,
+         "grow": 1
+        },
+        {
+         "col": [{"text": "31 / 31", "size": "xl", "bold": true, "tone": "good"}, {"text": "시험 통과", "tone": "muted", "size": "s"}],
+         "pad": 16,
+         "line": true,
+         "grow": 1
+        },
+        {
+         "col": [{"text": "0", "size": "xl", "bold": true, "tone": "strong"}, {"text": "고객에게 보인 변경", "tone": "muted", "size": "s"}],
+         "pad": 16,
+         "line": true,
+         "grow": 1
+        }
+       ],
+       "gap": 12
+      },
+      {
+       "col": [{"text": "확인할 일", "bold": true, "tone": "noticeText"}, {"text": "이미 팔린 상품에도 409를 주면 되는지 정해 주세요. 권고는 \"예\"입니다.", "tone": "noticeText"}],
+       "gap": 6,
+       "pad": 16,
+       "fill": "notice",
+       "line": "noticeLine",
+       "round": 6
+      }
+     ],
+     "gap": 18,
+     "pad": 28
+    }
+   },
+   {
+    "id": "board",
+    "tab": "kanban",
+    "name": "Kanban — 결제 v2 출시",
+    "about": "카드를 읽고 승인하거나 반려한다.",
+    "body": {
+     "row": [
+      {
+       "col": [
+        {
+         "row": [
+          {
+           "col": [{"text": "결제 v2 출시", "size": "xl", "bold": true, "tone": "strong"}, {"text": "주인 api-a · 참여자 api-a, web-b", "tone": "muted", "size": "s"}],
+           "gap": 4,
+           "grow": 1
+          },
+          {
+           "col": [
+            {"text": "{pct}  승인 완료", "bold": true, "tone": "strong"},
+            {"meter": [["n_done", "good"], ["n_review", "action"], ["n_doing", "primary"], ["n_todo", "line"]], "w": 240, "h": 12}
+           ],
+           "gap": 8
+          }
+         ],
+         "gap": 20,
+         "align": "middle"
+        },
+        {
+         "row": [
+          {
+           "id": "lane-todo",
+           "row": [
+            {"text": "등록/대기", "bold": false, "tone": "secondary", "nowrap": true},
+            {"text": "{n_todo}", "bold": true, "tone": "muted", "nowrap": true}
+           ],
+           "gap": 10,
+           "pad": [9, 16],
+           "round": 5,
+           "fill": "surface",
+           "line": true,
+           "tap": [{"set": {"lane": "todo"}}],
+           "unless": {"lane": "todo"}
+          },
+          {
+           "id": "lane-todo",
+           "row": [
+            {"text": "등록/대기", "bold": true, "tone": "noticeText", "nowrap": true},
+            {"text": "{n_todo}", "bold": true, "tone": "action", "nowrap": true}
+           ],
+           "gap": 10,
+           "pad": [9, 16],
+           "round": 5,
+           "fill": "notice",
+           "line": "accent",
+           "tap": [{"set": {"lane": "todo"}}],
+           "if": {"lane": "todo"}
+          },
+          {
+           "id": "lane-doing",
+           "row": [
+            {"text": "실행 중", "bold": false, "tone": "secondary", "nowrap": true},
+            {"text": "{n_doing}", "bold": true, "tone": "muted", "nowrap": true}
+           ],
+           "gap": 10,
+           "pad": [9, 16],
+           "round": 5,
+           "fill": "surface",
+           "line": true,
+           "tap": [{"set": {"lane": "doing"}}],
+           "unless": {"lane": "doing"}
+          },
+          {
+           "id": "lane-doing",
+           "row": [
+            {"text": "실행 중", "bold": true, "tone": "noticeText", "nowrap": true},
+            {"text": "{n_doing}", "bold": true, "tone": "action", "nowrap": true}
+           ],
+           "gap": 10,
+           "pad": [9, 16],
+           "round": 5,
+           "fill": "notice",
+           "line": "accent",
+           "tap": [{"set": {"lane": "doing"}}],
+           "if": {"lane": "doing"}
+          },
+          {
+           "id": "lane-review",
+           "row": [
+            {"text": "결정 대기", "bold": false, "tone": "secondary", "nowrap": true},
+            {"text": "{n_review}", "bold": true, "tone": "muted", "nowrap": true}
+           ],
+           "gap": 10,
+           "pad": [9, 16],
+           "round": 5,
+           "fill": "surface",
+           "line": true,
+           "tap": [{"set": {"lane": "review"}}],
+           "unless": {"lane": "review"}
+          },
+          {
+           "id": "lane-review",
+           "row": [
+            {"text": "결정 대기", "bold": true, "tone": "noticeText", "nowrap": true},
+            {"text": "{n_review}", "bold": true, "tone": "action", "nowrap": true}
+           ],
+           "gap": 10,
+           "pad": [9, 16],
+           "round": 5,
+           "fill": "notice",
+           "line": "accent",
+           "tap": [{"set": {"lane": "review"}}],
+           "if": {"lane": "review"}
+          },
+          {
+           "id": "lane-done",
+           "row": [
+            {"text": "승인 완료", "bold": false, "tone": "secondary", "nowrap": true},
+            {"text": "{n_done}", "bold": true, "tone": "muted", "nowrap": true}
+           ],
+           "gap": 10,
+           "pad": [9, 16],
+           "round": 5,
+           "fill": "surface",
+           "line": true,
+           "tap": [{"set": {"lane": "done"}}],
+           "unless": {"lane": "done"}
+          },
+          {
+           "id": "lane-done",
+           "row": [
+            {"text": "승인 완료", "bold": true, "tone": "noticeText", "nowrap": true},
+            {"text": "{n_done}", "bold": true, "tone": "action", "nowrap": true}
+           ],
+           "gap": 10,
+           "pad": [9, 16],
+           "round": 5,
+           "fill": "notice",
+           "line": "accent",
+           "tap": [{"set": {"lane": "done"}}],
+           "if": {"lane": "done"}
+          }
+         ],
+         "gap": 8
+        },
+        {
+         "id": "card-k2",
+         "col": [
+          {"row": [{"text": "결제 오류 코드 표", "bold": true, "tone": "strong", "size": "l", "grow": 1}, {"tag": "승인 요청"}], "align": "middle"},
+          {"text": "K-2 · 맡은 쪽 api-a", "tone": "muted", "size": "s"},
+          {"text": "오류 코드 12개와 화면 문구를 나눴습니다.", "tone": "secondary"}
+         ],
+         "gap": 8,
+         "pad": 18,
+         "w": 460,
+         "round": 6,
+         "fill": "surface",
+         "line": "accent",
+         "tap": [{"set": {"open": true}}],
+         "if": {"lane": "review", "k2": "review"}
+        },
+        {
+         "id": "card-k2",
+         "col": [
+          {"row": [{"text": "결제 오류 코드 표", "bold": true, "tone": "strong", "size": "l", "grow": 1}], "align": "middle"},
+          {"text": "K-2 · 맡은 쪽 api-a", "tone": "muted", "size": "s"},
+          {"text": "오류 코드 12개와 화면 문구를 나눴습니다.", "tone": "secondary"}
+         ],
+         "gap": 8,
+         "pad": 18,
+         "w": 460,
+         "round": 6,
+         "fill": "surface",
+         "line": true,
+         "tap": [{"set": {"open": true}}],
+         "if": {"lane": "done", "k2": "done"}
+        },
+        {
+         "id": "card-k2",
+         "col": [
+          {"row": [{"text": "결제 오류 코드 표", "bold": true, "tone": "strong", "size": "l", "grow": 1}], "align": "middle"},
+          {"text": "K-2 · 맡은 쪽 api-a", "tone": "muted", "size": "s"},
+          {"text": "오류 코드 12개와 화면 문구를 나눴습니다.", "tone": "secondary"}
+         ],
+         "gap": 8,
+         "pad": 18,
+         "w": 460,
+         "round": 6,
+         "fill": "surface",
+         "line": true,
+         "tap": [{"set": {"open": true}}],
+         "if": {"lane": "doing", "k2": "doing"}
+        },
+        {
+         "id": "card-k1",
+         "col": [
+          {"row": [{"text": "주문 목록 커서 페이징", "bold": true, "tone": "strong", "size": "l", "grow": 1}], "align": "middle"},
+          {"text": "K-1 · 맡은 쪽 api-a", "tone": "muted", "size": "s"},
+          {"text": "목록을 8초에서 0.9초로 줄입니다.", "tone": "secondary"}
+         ],
+         "gap": 8,
+         "pad": 18,
+         "w": 460,
+         "round": 6,
+         "fill": "surface",
+         "line": true,
+         "if": {"lane": "doing", "k1": "doing"}
+        },
+        {"col": [{"text": "이 칸에 카드가 없습니다.", "tone": "muted"}], "pad": 24, "line": true, "round": 6, "w": 460, "if": {"lane": "review", "n_review": 0}}
+       ],
+       "grow": 1,
+       "gap": 18,
+       "pad": 24
+      },
+      {
+       "col": [
+        {
+         "row": [
+          {"text": "K-2", "bold": true, "tone": "secondary"},
+          {"tag": "결정 대기", "look": "warn"},
+          {"gap": 1, "grow": 1},
+          {"id": "close", "icon": "close", "size": 20, "tap": [{"set": {"open": false}}]}
+         ],
+         "gap": 10,
+         "align": "middle"
+        },
+        {"text": "결제 오류 코드 표", "size": 20, "bold": true, "tone": "strong"},
+        {"row": [{"text": "만든 쪽", "tone": "muted", "size": "s", "w": 90}, {"text": "shop-app-api-a", "grow": 1}]},
+        {"row": [{"text": "까닭", "tone": "muted", "size": "s", "w": 90}, {"text": "결제가 왜 실패했는지 화면이 알려 줘야 한다", "grow": 1}]},
+        {"row": [{"text": "결과", "tone": "muted", "size": "s", "w": 90}, {"text": "오류 코드 12개와 화면 문구", "grow": 1}]},
+        {"row": [{"tag": "시험 31/31 통과"}, {"tag": "화면 팀 확인 받음"}], "gap": 8},
+        {"gap": 1, "grow": 1},
+        {"text": "이 결과를 받아들일까요?", "bold": true, "tone": "strong"},
+        {
+         "row": [
+          {
+           "id": "approve",
+           "button": "승인",
+           "look": "main",
+           "grow": 1,
+           "h": 44,
+           "tap": [
+            {"set": {"k2": "done", "open": false, "lane": "done", "pct": "40%"}},
+            {"add": {"n_review": -1, "n_done": 1, "wait": -1}},
+            {"toast": "K-2를 승인했습니다"}
+           ]
+          },
+          {"id": "reject", "button": "반려", "h": 44, "tap": [{"set": {"ask": true, "why": ""}}]},
+          {"button": "폐기", "look": "ghost", "h": 44}
+         ],
+         "gap": 10
+        },
+        {"text": "승인은 이 카드를 끝낸다는 뜻입니다. 배포 승인이 아닙니다.", "tone": "muted", "size": "s"}
+       ],
+       "w": 380,
+       "gap": 14,
+       "pad": 22,
+       "fill": "surface",
+       "line": true,
+       "stretch": true,
+       "if": {"open": true}
+      }
+     ],
+     "align": "fill"
+    },
+    "over": [
+     {
+      "col": [
+       {"text": "무엇을 고쳐야 하나요?", "size": "l", "bold": true, "tone": "strong"},
+       {"id": "why", "input": "고칠 것을 적어 주세요", "value": "{why}", "h": 44},
+       {
+        "row": [
+         {"gap": 1, "grow": 1},
+         {"id": "cancel", "button": "취소", "tap": [{"set": {"ask": false}}]},
+         {
+          "id": "send",
+          "button": "반려 보내기",
+          "look": "main",
+          "tap": [
+           {"set": {"ask": false, "open": false, "k2": "doing", "lane": "doing"}},
+           {"add": {"n_review": -1, "n_doing": 1, "wait": -1}},
+           {"toast": "K-2를 반려했습니다"}
+          ]
+         }
+        ],
+        "gap": 10
+       }
+      ],
+      "gap": 16,
+      "pad": 24,
+      "w": 480,
+      "fill": "surface",
+      "line": true,
+      "round": 8,
+      "if": {"ask": true}
+     }
+    ]
+   }
+  ],
+  "goal": {"wait": 0},
+  "demo": [
+   "tap row-plan",
+   "tap confirm",
+   "tap nav-flow",
+   "tap row-k2",
+   "tap approve",
+   "tap nav-flow"
+  ]
+ },
+ "objects": []
+}

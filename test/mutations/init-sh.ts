@@ -186,5 +186,11 @@ export default {
       edits: [{ file: 'init.sh', from: 'VITE_CONFIG_NATIVE_IGNORE_WARNING=true $NPM run build', to: '$NPM run build' }],
       expect: [/^① 엔터/],
     },
+    {
+      id: 'I28',
+      name: 'a newer scenario engine does not make the build stale — the hub and the dashboard play by different rules',
+      edits: [{ file: 'init.sh', from: 'hub-ui/package-lock.json src/scenarios/engine -newer', to: 'hub-ui/package-lock.json -newer' }],
+      expect: [/the scenario engine counts as a source of the dashboard/],
+    },
   ],
 } satisfies MutationBundle;

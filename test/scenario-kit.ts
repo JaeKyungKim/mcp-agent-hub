@@ -1,0 +1,55 @@
+// Shared by the scenario tests: the samples, the examples of the guides, and a one-room game to try a rule in. Not a test file.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { GAME_GUIDE_KO, APP_GUIDE_KO } from '../src/scenarios/guide-ko';
+import type { AppDoc, GameDoc, LookObject, Rule, Scene, ScenarioDoc } from '../src/scenarios/engine';
+
+const DIR = join(__dirname, 'fixtures', 'scenarios');
+
+/** The twelve scenarios of the trial, as they were written: two by hand (our-*), ten by models that had read nothing but the guide */
+export const SAMPLES = readdirSync(DIR)
+  .filter((f) => f.endsWith('.json'))
+  .map((f) => f.replace(/\.json$/, ''))
+  .sort();
+
+export const sampleText = (name: string): string => readFileSync(join(DIR, `${name}.json`), 'utf8');
+export const sample = (name: string): { scenario: ScenarioDoc; objects: LookObject[] } => JSON.parse(sampleText(name));
+
+/** The whole example inside a guide — without the remarks behind the lines */
+export function example(guide: string): ScenarioDoc {
+  const from = guide.indexOf('\n{\n') + 1;
+  const to = guide.indexOf('\n}\n', from) + 2;
+  return JSON.parse(guide.slice(from, to).replace(/ \/\/ .*$/gm, ''));
+}
+export const guideGame = (): GameDoc => example(GAME_GUIDE_KO) as GameDoc;
+export const guideApp = (): AppDoc => example(APP_GUIDE_KO) as AppDoc;
+
+/** One room of 10 × 7 with the hero in the middle, a lamp to the right and whatever a test adds */
+export function room(rules: Rule[], more: Partial<Scene> = {}, doc: Partial<GameDoc> = {}): GameDoc {
+  return {
+    kind: 'game',
+    title: 'room',
+    size: [10, 7],
+    tiles: { '.': 'floor', '#': 'wall', '~': 'water', L: 'gate_shut', D: 'gate' },
+    solid: '#~L',
+    cast: {
+      hero: { look: 'hero', needs: 'sword', blade: 'sword' },
+      lamp: { look: 'lamp_off' },
+      coin: { look: 'coin' },
+      crab: { look: 'crab', role: 'enemy', move: 'still' },
+    },
+    has: { sword: true, coin: 0 },
+    start: { scene: 'room', at: [4, 3] },
+    ...doc,
+    scenes: [
+      {
+        id: 'room',
+        map: ['##########', '#........#', '#........#', '#........#', '#........#', '#........#', '##########'],
+        things: [{ cast: 'lamp', id: 'lamp', at: [7, 3] }],
+        rules,
+        ...more,
+      },
+      ...(doc.scenes ?? []),
+    ],
+  };
+}

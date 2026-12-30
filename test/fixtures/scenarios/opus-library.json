@@ -1,0 +1,769 @@
+{
+ "scenario": {
+  "kind": "game",
+  "title": "잠든 도서관",
+  "about": "사서가 등불 셋을 정해진 차례로 켜고 비밀 문을 열어 도서관을 깨운다",
+  "size": [16, 11],
+  "tiles": {".": "floor", "c": "carpet", "#": "wall", "l": "wall", "B": "shelf", "S": "secret", "D": "doorway"},
+  "solid": "#BS",
+  "names": {
+   "hero": "사서",
+   "cat": "도서관 고양이",
+   "reader": "잠든 손님",
+   "book": "등불의 책",
+   "bell": "아침 종",
+   "star_off": "별 등불",
+   "star_on": "별 등불",
+   "moon_off": "달 등불",
+   "moon_on": "달 등불",
+   "sun_off": "해 등불",
+   "sun_on": "해 등불",
+   "read": "등불의 차례",
+   "opened": "열린 비밀 문"
+  },
+  "cast": {
+   "hero": {"look": "librarian", "hearts": 3, "speed": 4.5},
+   "cat": {"look": "cat", "solid": true},
+   "reader": {"look": "reader", "solid": true},
+   "book": {"look": "book", "solid": true},
+   "bell": {"look": "bell", "solid": true},
+   "star_off": {"look": "star_off", "solid": true},
+   "star_on": {"look": "star_on", "solid": true},
+   "moon_off": {"look": "moon_off", "solid": true},
+   "moon_on": {"look": "moon_on", "solid": true},
+   "sun_off": {"look": "sun_off", "solid": true},
+   "sun_on": {"look": "sun_on", "solid": true}
+  },
+  "has": {"read": false, "opened": false},
+  "start": {"scene": "hall", "at": [7, 7]},
+  "scenes": [
+   {
+    "id": "hall",
+    "name": "큰 열람실",
+    "about": "벽에 달 · 해 · 별 등불이 걸린 방",
+    "map": [
+     "################",
+     "###l##l##l##S###",
+     "#..............#",
+     "#..............#",
+     "#.BB.cccccc.BB.#",
+     "#....cccccc....#",
+     "#.BB.cccccc.BB.#",
+     "#....cccccc....#",
+     "#.BB........BB.#",
+     "#..............#",
+     "#######D########"
+    ],
+    "doors": [{"at": [7, 10], "to": "study", "arrive": [7, 1]}, {"at": [12, 1], "to": "vault", "arrive": [7, 9]}],
+    "things": [
+     {"cast": "cat", "id": "cat", "at": [9, 8]},
+     {"cast": "moon_off", "id": "moon0", "at": [3, 1]},
+     {"cast": "sun_off", "id": "sun0", "at": [6, 1]},
+     {"cast": "star_off", "id": "star0", "at": [9, 1]}
+    ],
+    "rules": [
+     {"on": "enter", "do": [{"say": "도서관이 통째로 잠들었어. 벽의 등불도 모두 꺼졌네.", "by": "hero"}]},
+     {
+      "on": "touch cat",
+      "once": false,
+      "if": {"read": false, "opened": false},
+      "do": [{"say": "냐아… 등불 셋에는 켜는 차례가 있어. 아래쪽 서재의 책에 적혀 있지.", "by": "cat"}]
+     },
+     {"on": "touch cat", "once": false, "if": {"read": true, "opened": false}, "do": [{"say": "책을 읽었구나. 차례가 틀리면 모두 꺼지니 조심해, 냐아.", "by": "cat"}]},
+     {"on": "touch cat", "once": false, "if": {"opened": true}, "do": [{"say": "비밀 문이 열렸어! 안에서 아침 종을 울려 줘.", "by": "cat"}]},
+     {"on": "touch moon0", "once": false, "do": [{"say": "달 등불이 깜박이다 꺼졌다. 첫 번째가 아닌 것 같다."}]},
+     {"on": "touch sun0", "once": false, "do": [{"say": "해 등불이 깜박이다 꺼졌다. 첫 번째가 아닌 것 같다."}]},
+     {
+      "on": "touch star0",
+      "once": false,
+      "do": [
+       {"remove": "star0"},
+       {"remove": "moon0"},
+       {"remove": "sun0"},
+       {"put": {"cast": "star_on", "id": "star_lit", "at": [9, 1]}},
+       {"put": {"cast": "moon_off", "id": "moon1", "at": [3, 1]}},
+       {"put": {"cast": "sun_off", "id": "sun1", "at": [6, 1]}},
+       {"say": "별 등불이 켜졌다."}
+      ]
+     },
+     {
+      "on": "touch sun1",
+      "once": false,
+      "do": [
+       {"remove": "star_lit"},
+       {"remove": "moon1"},
+       {"remove": "sun1"},
+       {"put": {"cast": "star_off", "id": "star0", "at": [9, 1]}},
+       {"put": {"cast": "moon_off", "id": "moon0", "at": [3, 1]}},
+       {"put": {"cast": "sun_off", "id": "sun0", "at": [6, 1]}},
+       {"say": "차례가 틀렸다! 등불이 모두 꺼졌다."}
+      ]
+     },
+     {
+      "on": "touch moon1",
+      "once": false,
+      "do": [
+       {"remove": "moon1"},
+       {"remove": "sun1"},
+       {"put": {"cast": "moon_on", "id": "moon_lit", "at": [3, 1]}},
+       {"put": {"cast": "sun_off", "id": "sun2", "at": [6, 1]}},
+       {"say": "달 등불이 켜졌다."}
+      ]
+     },
+     {
+      "on": "touch sun2",
+      "do": [
+       {"remove": "sun2"},
+       {"put": {"cast": "sun_on", "id": "sun_lit", "at": [6, 1]}},
+       {"give": "opened"},
+       {"open": [12, 1], "as": "D"},
+       {"say": "해 등불까지 켜졌다. 오른쪽 책장이 스르르 물러나며 비밀 문이 열렸다!"}
+      ]
+     }
+    ]
+   },
+   {
+    "id": "study",
+    "name": "낡은 서재",
+    "about": "등불의 차례가 적힌 책이 있는 방",
+    "map": [
+     "#######D########",
+     "#..............#",
+     "#.BBBB....BBBB.#",
+     "#..............#",
+     "#.BBB.cccc.BBB.#",
+     "#.....cccc.....#",
+     "#.BBB.cccc.BBB.#",
+     "#.....cccc.....#",
+     "#.BBBB....BBBB.#",
+     "#..............#",
+     "################"
+    ],
+    "doors": [{"at": [7, 0], "to": "hall", "arrive": [7, 9]}],
+    "things": [{"cast": "book", "id": "book", "at": [7, 6]}, {"cast": "reader", "id": "reader", "at": [12, 5]}],
+    "rules": [
+     {"on": "touch book", "once": false, "if": {"read": true}, "do": [{"say": "별이 먼저, 달이 다음, 해가 마지막.", "by": "book"}]},
+     {
+      "on": "touch book",
+      "unless": {"read": true},
+      "do": [{"say": "밤의 첫머리에 별이 눈뜨고, 달이 그 뒤를 따르며, 해가 마지막에 떠올라 문을 연다.", "by": "book"}, {"give": "read"}, {"say": "별, 달, 해. 이 차례로 켜면 되겠어.", "by": "hero"}]
+     },
+     {"on": "touch reader", "once": false, "do": [{"say": "쿨… 한 쪽만 더 읽고… 쿨…", "by": "reader"}]}
+    ]
+   },
+   {
+    "id": "vault",
+    "name": "비밀 서고",
+    "about": "아침 종이 잠들어 있는 숨은 방",
+    "map": [
+     "################",
+     "#BBBBBB..BBBBBB#",
+     "#..............#",
+     "#.B..cccccc..B.#",
+     "#....cccccc....#",
+     "#.B..cccccc..B.#",
+     "#....cccccc....#",
+     "#.B..........B.#",
+     "#..............#",
+     "#..............#",
+     "#######D########"
+    ],
+    "doors": [{"at": [7, 10], "to": "hall", "arrive": [12, 2]}],
+    "things": [{"cast": "bell", "id": "bell", "at": [7, 4]}],
+    "rules": [
+     {"on": "enter", "do": [{"say": "이런 방이 숨어 있었다니. 저건… 아침 종?", "by": "hero"}]},
+     {"on": "touch bell", "do": [{"say": "댕— 맑은 종소리가 책장 사이로 퍼져 나간다."}, {"win": "손님도 고양이도 책들도 눈을 떴다. 도서관에 다시 아침이 왔다."}]}
+    ]
+   }
+  ],
+  "goal": "등불을 바른 차례로 켜고 비밀 서고의 아침 종을 울린다",
+  "demo": [
+   "touch cat",
+   "door study",
+   "touch book",
+   "door hall",
+   "touch star0",
+   "touch sun1",
+   "touch star0",
+   "touch moon1",
+   "touch sun2",
+   "door vault",
+   "touch bell"
+  ]
+ },
+ "objects": [
+  {
+   "name": "floor",
+   "label": "나무 바닥",
+   "how": "pixels",
+   "palette": {"a": "#6b4a35", "b": "#5a3d2c", "c": "#7a563e"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "caccaaabccaaacca",
+      "aaaaaaabaaaaaaaa",
+      "aaaccaabaaaccaaa",
+      "bbbbbbbbbbbbbbbb",
+      "aaabaaaaaaabaaaa",
+      "caabaccaaaabacca",
+      "aaabaaaaaaabaaaa",
+      "bbbbbbbbbbbbbbbb",
+      "caccaaabccaaacca",
+      "aaaaaaabaaaaaaaa",
+      "aaaccaabaaaccaaa",
+      "bbbbbbbbbbbbbbbb",
+      "aaabaaaaaaabaaaa",
+      "caabaccaaaabacca",
+      "aaabaaaaaaabaaaa",
+      "bbbbbbbbbbbbbbbb"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "carpet",
+   "label": "양탄자",
+   "how": "pixels",
+   "palette": {"r": "#7b2d43", "d": "#6a2438", "g": "#a8553f"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "drrrrrrrrrrrrrrd",
+      "rrrrrrrrrrrrrrrr",
+      "rrrrrrrrrrrrrrrr",
+      "rrrrrrrrrrrrrrrr",
+      "rrrrrrrddrrrrrrr",
+      "rrrrrrdggdrrrrrr",
+      "rrrrrdgrrgdrrrrr",
+      "rrrrdgrrrrgdrrrr",
+      "rrrrrdgrrgdrrrrr",
+      "rrrrrrdggdrrrrrr",
+      "rrrrrrrddrrrrrrr",
+      "rrrrrrrrrrrrrrrr",
+      "rrrrrrrrrrrrrrrr",
+      "rrrrrrrrrrrrrrrr",
+      "rrrrrrrrrrrrrrrr",
+      "drrrrrrrrrrrrrrd"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "wall",
+   "label": "돌벽",
+   "how": "pixels",
+   "palette": {"m": "#3b3a5a", "n": "#2c2b45", "l": "#4a4970"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "lllllllnllllllln",
+      "mmmmmmmnmmmmmmmn",
+      "mmmmmmmnmmmmmmmn",
+      "nnnnnnnnnnnnnnnn",
+      "lllnlllllllnllll",
+      "mmmnmmmmmmmnmmmm",
+      "mmmnmmmmmmmnmmmm",
+      "nnnnnnnnnnnnnnnn",
+      "lllllllnllllllln",
+      "mmmmmmmnmmmmmmmn",
+      "mmmmmmmnmmmmmmmn",
+      "nnnnnnnnnnnnnnnn",
+      "lllnlllllllnllll",
+      "mmmnmmmmmmmnmmmm",
+      "mmmnmmmmmmmnmmmm",
+      "nnnnnnnnnnnnnnnn"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shelf",
+   "label": "책장",
+   "how": "pixels",
+   "palette": {"w": "#5b3a22", "d": "#3a2416", "r": "#b5483f", "g": "#4f8a5b", "b": "#4a6fa8", "y": "#d9a441"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "wwwwwwwwwwwwwwww",
+      "wddddddddddddddw",
+      "wrrdbbgdyyrrdbbw",
+      "wrrgbbgdyyrrgbbw",
+      "wrrgbbgryyrrgbbw",
+      "wrrgbbgryyrrgbbw",
+      "wwwwwwwwwwwwwwww",
+      "wddddddddddddddw",
+      "wdyybbrrdggbbyyw",
+      "wgyybbrrdggbbyyw",
+      "wgyybbrrrggbbyyw",
+      "wgyybbrrrggbbyyw",
+      "wwwwwwwwwwwwwwww",
+      "wddddddddddddddw",
+      "wwwwwwwwwwwwwwww",
+      "dddddddddddddddd"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "secret",
+   "label": "수상한 책장",
+   "how": "pixels",
+   "palette": {"v": "#4a3a6a", "d": "#241c36", "p": "#6d5aa0", "y": "#d9a441"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "vvvvvvvvvvvvvvvv",
+      "vddddddddddddddv",
+      "vppdppdppdppdppv",
+      "vppdppdppdppdppv",
+      "vppdppdppdppdppv",
+      "vppdppdppdppdppv",
+      "vvvvvvvvvvvvvvvv",
+      "vdddddyyyydddddv",
+      "vddddyddddyddddv",
+      "vddddyddddyddddv",
+      "vdddddyyyydddddv",
+      "vvvvvvvvvvvvvvvv",
+      "vppdppdppdppdppv",
+      "vppdppdppdppdppv",
+      "vvvvvvvvvvvvvvvv",
+      "dddddddddddddddd"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "doorway",
+   "label": "문",
+   "how": "pixels",
+   "palette": {"w": "#8a6238", "k": "#15131f", "s": "#2a2638"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "wwwwwwwwwwwwwwww",
+      "wwwkkkkkkkkkkwww",
+      "wwkkkkkkkkkkkkww",
+      "wwkkkkkkkkkkkkww",
+      "wwkkkkkkkkkkkkww",
+      "wwkkkkkkkkkkkkww",
+      "wwkkkkkkkkkkkkww",
+      "wwkkkkkkkkkkkkww",
+      "wwkkkkkkkkkkkkww",
+      "wwkkkkkkkkkkkkww",
+      "wwkkkkkkkkkkkkww",
+      "wwssssssssssssww",
+      "wwkkkkkkkkkkkkww",
+      "wwssssssssssssww",
+      "wwkkkkkkkkkkkkww",
+      "wwssssssssssssww"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "librarian",
+   "label": "사서",
+   "how": "pixels",
+   "palette": {"h": "#5a3a2a", "f": "#f0c49a", "k": "#1f1a2b", "c": "#3f6b63", "d": "#2f504b", "w": "#f3ead6"},
+   "fps": 6,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      ".....hhhhhh.....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hffffffh....",
+      "....fkffffkf....",
+      "....ffffffff....",
+      ".....ffffff.....",
+      "....ccwwwwcc....",
+      "...cccwwwwccc...",
+      "...cccccccccc...",
+      "...fccccccccf...",
+      "....cccccccc....",
+      "....dddddddd....",
+      ".....kk..kk.....",
+      "................"
+     ]
+    ],
+    "down": [
+     [
+      "................",
+      ".....hhhhhh.....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hffffffh....",
+      "....fkffffkf....",
+      "....ffffffff....",
+      ".....ffffff.....",
+      "....ccwwwwcc....",
+      "...cccwwwwccc...",
+      "...cccccccccc...",
+      "...fccccccccf...",
+      "....cccccccc....",
+      "....dddddddd....",
+      ".....kk..kk.....",
+      "................"
+     ]
+    ],
+    "up": [
+     [
+      "................",
+      ".....hhhhhh.....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      ".....hhhhhh.....",
+      "....cccccccc....",
+      "...cccccccccc...",
+      "...cccccccccc...",
+      "...fccccccccf...",
+      "....cccccccc....",
+      "....dddddddd....",
+      ".....kk..kk.....",
+      "................"
+     ]
+    ],
+    "left": [
+     [
+      "................",
+      ".....hhhhhh.....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....ffffhhhh....",
+      "....fkffhhhh....",
+      "....fffffhhh....",
+      ".....ffffhh.....",
+      "....wwcccccc....",
+      "....wccccccc....",
+      "....cccccccc....",
+      "....cccffccc....",
+      "....cccccccc....",
+      "....dddddddd....",
+      ".....kkk.kk.....",
+      "................"
+     ]
+    ],
+    "right": [
+     [
+      "................",
+      ".....hhhhhh.....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhffff....",
+      "....hhhhffkf....",
+      "....hhhfffff....",
+      ".....hhffff.....",
+      "....ccccccww....",
+      "....cccccccw....",
+      "....cccccccc....",
+      "....cccffccc....",
+      "....cccccccc....",
+      "....dddddddd....",
+      ".....kk.kkk.....",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "cat",
+   "label": "도서관 고양이",
+   "how": "pixels",
+   "palette": {"o": "#d98a3d", "q": "#b56a28", "k": "#1f1a2b", "w": "#f3ead6"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "...o..o.........",
+      "...oooo.........",
+      "..oooooo.ooo....",
+      "..okookooooooo..",
+      "..oowwooqooqoo..",
+      "...ooooooqooqoo.",
+      "..ooooooooooooo.",
+      ".ooqqqqqqqqqqoo.",
+      "..qqqqqqqqqqqq..",
+      "................",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "reader",
+   "label": "잠든 손님",
+   "how": "pixels",
+   "palette": {"h": "#8d8fa8", "f": "#f0c49a", "k": "#1f1a2b", "b": "#7a4b6b", "t": "#8a5a34", "u": "#63401f", "w": "#f3ead6"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "...........www..",
+      "............w...",
+      "...........www..",
+      "................",
+      ".....hhhhh......",
+      "....hhhhhhh.....",
+      "....hhhhhff.....",
+      "...bhhhfkkf.....",
+      "..bbbffffffb....",
+      "..bbbbbbbbbbb...",
+      "tttttttttttttttt",
+      "tttttttttttttttt",
+      "uuuuuuuuuuuuuuuu",
+      ".uu..........uu.",
+      ".uu..........uu.",
+      ".uu..........uu."
+     ]
+    ]
+   }
+  },
+  {
+   "name": "book",
+   "label": "등불의 책",
+   "how": "pixels",
+   "palette": {"w": "#f3ead6", "l": "#8a8296", "r": "#b5483f", "t": "#8a5a34", "u": "#63401f"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "................",
+      "..wwwww..wwwww..",
+      ".rwwwwwwwwwwwwr.",
+      ".rwlllwwwwlllwr.",
+      ".rwwwwwllwwwwwr.",
+      ".rwlllwllwlllwr.",
+      ".rwwwwwllwwwwwr.",
+      ".rrrrrrrrrrrrrr.",
+      "..tttttttttttt..",
+      "....uttttttu....",
+      "......uttu......",
+      "......uttu......",
+      "......uttu......",
+      "....tttttttt....",
+      "...uuuuuuuuuu..."
+     ]
+    ]
+   }
+  },
+  {
+   "name": "bell",
+   "label": "아침 종",
+   "how": "pixels",
+   "palette": {"y": "#f2c14e", "o": "#c98a2b", "h": "#fff1b0", "t": "#8a5a34", "u": "#63401f"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "..tttttttttttt..",
+      "..t....oo....t..",
+      "..t...yyyy...t..",
+      "..t..yhyyyo..t..",
+      "..t..yhyyyo..t..",
+      "..t..yhyyyo..t..",
+      "..t.yyhyyyoo.t..",
+      "..t.yyhyyyoo.t..",
+      "..tyyyyyyyyoot..",
+      "..toooooooooot..",
+      "..t....oo....t..",
+      "..t..........t..",
+      "..t..........t..",
+      "..tttttttttttt..",
+      ".uuuuuuuuuuuuuu.",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "star_off",
+   "label": "꺼진 별 등불",
+   "how": "pixels",
+   "palette": {"s": "#8c8ba6", "k": "#1a1b2e", "b": "#8a6238"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      ".......ss.......",
+      ".......ss.......",
+      "...ssssssssss...",
+      "....ssssssss....",
+      ".....ssssss.....",
+      "....sss..sss....",
+      "....s......s....",
+      "................",
+      "................",
+      "................",
+      "................",
+      ".......kk.......",
+      "....bbbbbbbb....",
+      ".....bbbbbb.....",
+      ".......bb.......",
+      "......bbbb......"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "star_on",
+   "label": "켜진 별 등불",
+   "how": "pixels",
+   "palette": {"s": "#fff3a0", "f": "#f0803c", "y": "#f9d24f", "w": "#fffbe6", "b": "#c08a4a"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      ".......ss.......",
+      ".......ss.......",
+      "...ssssssssss...",
+      "....ssssssss....",
+      ".....ssssss.....",
+      "....sss..sss....",
+      "....s......s....",
+      "................",
+      ".......ff.......",
+      "......fyyf......",
+      ".....fyyyyf.....",
+      ".....fywwyf.....",
+      "....bbbbbbbb....",
+      ".....bbbbbb.....",
+      ".......bb.......",
+      "......bbbb......"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "moon_off",
+   "label": "꺼진 달 등불",
+   "how": "pixels",
+   "palette": {"s": "#8c8ba6", "k": "#1a1b2e", "b": "#8a6238"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "......ssss......",
+      "....ssss........",
+      "....sss.........",
+      "...sss..........",
+      "...sss....s.....",
+      "....sssssss.....",
+      "......ssss......",
+      "................",
+      "................",
+      "................",
+      "................",
+      ".......kk.......",
+      "....bbbbbbbb....",
+      ".....bbbbbb.....",
+      ".......bb.......",
+      "......bbbb......"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "moon_on",
+   "label": "켜진 달 등불",
+   "how": "pixels",
+   "palette": {"s": "#bfe0ff", "f": "#f0803c", "y": "#f9d24f", "w": "#fffbe6", "b": "#c08a4a"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "......ssss......",
+      "....ssss........",
+      "....sss.........",
+      "...sss..........",
+      "...sss....s.....",
+      "....sssssss.....",
+      "......ssss......",
+      "................",
+      ".......ff.......",
+      "......fyyf......",
+      ".....fyyyyf.....",
+      ".....fywwyf.....",
+      "....bbbbbbbb....",
+      ".....bbbbbb.....",
+      ".......bb.......",
+      "......bbbb......"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "sun_off",
+   "label": "꺼진 해 등불",
+   "how": "pixels",
+   "palette": {"s": "#8c8ba6", "k": "#1a1b2e", "b": "#8a6238"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      ".......ss.......",
+      "...s..ssss..s...",
+      ".....ssssss.....",
+      "..ssssssssssss..",
+      "..ssssssssssss..",
+      ".....ssssss.....",
+      "...s..ssss..s...",
+      ".......ss.......",
+      "................",
+      "................",
+      "................",
+      ".......kk.......",
+      "....bbbbbbbb....",
+      ".....bbbbbb.....",
+      ".......bb.......",
+      "......bbbb......"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "sun_on",
+   "label": "켜진 해 등불",
+   "how": "pixels",
+   "palette": {"s": "#ffb347", "f": "#f0803c", "y": "#f9d24f", "w": "#fffbe6", "b": "#c08a4a"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      ".......ss.......",
+      "...s..ssss..s...",
+      ".....ssssss.....",
+      "..ssssssssssss..",
+      "..ssssssssssss..",
+      ".....ssssss.....",
+      "...s..ssss..s...",
+      ".......ss.......",
+      ".......ff.......",
+      "......fyyf......",
+      ".....fyyyyf.....",
+      ".....fywwyf.....",
+      "....bbbbbbbb....",
+      ".....bbbbbb.....",
+      ".......bb.......",
+      "......bbbb......"
+     ]
+    ]
+   }
+  }
+ ]
+}

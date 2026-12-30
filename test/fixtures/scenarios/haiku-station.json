@@ -1,0 +1,516 @@
+{
+ "scenario": {
+  "kind": "game",
+  "title": "꺼진 정거장",
+  "about": "불 꺼진 우주 정거장에서 정비사가 발전실 전원을 되살린다.",
+  "size": [16, 11],
+  "tiles": {"#": "wall", ".": "floor", "c": "crate", "L": "locked_door", "O": "open_door", "G": "generator"},
+  "solid": "#cGL",
+  "names": {"baton": "전기 충격봉", "key": "발전실 열쇠", "hero": "정비사", "robot": "고장 난 로봇", "panel": "전원 패널"},
+  "cast": {
+   "hero": {"look": "hero", "hearts": 3, "speed": 4.5, "needs": "baton", "blade": "spark"},
+   "robot": {"look": "robot", "role": "enemy", "hits": 2, "move": "pace", "speed": 1.5},
+   "baton_item": {"look": "baton"},
+   "key": {"look": "key"},
+   "panel": {"look": "panel"}
+  },
+  "has": {"baton": false, "key": 0},
+  "start": {"scene": "corridor", "at": [3, 5]},
+  "scenes": [
+   {
+    "id": "corridor",
+    "name": "어두운 복도",
+    "about": "전기가 끊겨 비상등만 깜빡인다.",
+    "map": [
+     "################",
+     "#..............#",
+     "#...cc.........#",
+     "#..##..........#",
+     "#...........c..#",
+     "#...............",
+     "#..............#",
+     "#.c............#",
+     "#..............#",
+     "#..............#",
+     "################"
+    ],
+    "doors": [],
+    "sides": {"east": "hall"},
+    "things": [{"cast": "baton_item", "id": "baton_item", "at": [9, 7]}],
+    "rules": [
+     {"on": "enter", "do": [{"say": "불이 다 꺼졌다. 뭐든 무기를 찾아야 해.", "by": "hero"}]},
+     {"on": "touch baton_item", "do": [{"say": "전기 충격봉이다. 아직 충전이 남아 있다.", "by": "hero"}, {"give": "baton"}, {"remove": "baton_item"}]}
+    ]
+   },
+   {
+    "id": "hall",
+    "name": "정비 통로",
+    "about": "고장 난 로봇 둘이 통로를 막고 있다.",
+    "map": [
+     "#######L########",
+     "#..............#",
+     "#...#.......#..#",
+     "#...#.......#..#",
+     "#..............#",
+     "...............#",
+     "#..............#",
+     "#.....###......#",
+     "#..............#",
+     "#..............#",
+     "################"
+    ],
+    "doors": [{"at": [7, 0], "to": "generator", "arrive": [7, 9], "needs": {"key": 1}, "as": "O"}],
+    "sides": {"west": "corridor"},
+    "things": [{"cast": "robot", "id": "robot1", "at": [4, 4]}, {"cast": "robot", "id": "robot2", "at": [12, 8]}],
+    "rules": [
+     {"on": "enter", "do": [{"say": "로봇 둘이 아직 움직인다. 전원 쪽 문을 막고 있다.", "by": "hero"}]},
+     {"on": "clear", "do": [{"say": "로봇이 멈췄다. 바닥에 뭔가 떨어졌다.", "by": "hero"}, {"put": {"cast": "key", "id": "key", "at": [8, 5]}}]},
+     {"on": "touch key", "do": [{"say": "발전실 열쇠다. 잠긴 문을 열 수 있겠어.", "by": "hero"}, {"give": "key"}, {"remove": "key"}]}
+    ]
+   },
+   {
+    "id": "generator",
+    "name": "발전실",
+    "about": "전원 패널만 남아 깜빡인다.",
+    "map": [
+     "################",
+     "#..............#",
+     "#.GGG.......GG.#",
+     "#..............#",
+     "#..............#",
+     "#..............#",
+     "#.GG........GG.#",
+     "#..............#",
+     "#..............#",
+     "#..............#",
+     "################"
+    ],
+    "doors": [],
+    "things": [{"cast": "panel", "id": "power", "at": [7, 4]}],
+    "rules": [
+     {"on": "enter", "do": [{"say": "발전기가 식어 있다. 패널을 켜야 한다.", "by": "hero"}]},
+     {"on": "touch power", "do": [{"say": "전원이 다시 들어온다!", "by": "hero"}, {"win": "정거장에 불이 돌아왔다"}]}
+    ]
+   }
+  ],
+  "goal": "발전실 전원을 켠다",
+  "demo": [
+   "touch baton_item",
+   "leave east",
+   "fight",
+   "touch key",
+   "door generator",
+   "touch power"
+  ]
+ },
+ "objects": [
+  {
+   "name": "wall",
+   "label": "벽",
+   "how": "pixels",
+   "palette": {"d": "#2d3748", "m": "#4a5568"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "dddddddddddddddd",
+      "dmmmmmmmmmmmmmmm",
+      "dmmmmmmmmmmmmmmm",
+      "dmmmmmmmmmmmmmmm",
+      "dmmmmmmmmmmmmmmm",
+      "dmmmmmmmmmmmmmmm",
+      "dmmmmmmmmmmmmmmm",
+      "dddddddddddddddd",
+      "mmmmmmmmdmmmmmmm",
+      "mmmmmmmmdmmmmmmm",
+      "mmmmmmmmdmmmmmmm",
+      "mmmmmmmmdmmmmmmm",
+      "mmmmmmmmdmmmmmmm",
+      "mmmmmmmmdmmmmmmm",
+      "mmmmmmmmdmmmmmmm",
+      "dddddddddddddddd"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "floor",
+   "label": "바닥",
+   "how": "pixels",
+   "palette": {"f": "#2b3445", "g": "#3a4558"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "ffffffffffffffff",
+      "ffffgfffffffffff",
+      "ffffffffffffffff",
+      "ffffffffffgfffff",
+      "ffffffffffffffff",
+      "ffffffffffffffff",
+      "fffffffffffffgff",
+      "ffffffffffffffff",
+      "ffgfffffffffffff",
+      "ffffffffffffffff",
+      "ffffffffffffffff",
+      "ffffffffgfffffff",
+      "ffffffffffffffff",
+      "ffffffffffffffff",
+      "ffffffffffffffff",
+      "ffffffffffffffff"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "crate",
+   "label": "상자",
+   "how": "pixels",
+   "palette": {"d": "#5a3a22", "b": "#8b5e3c"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "dddddddddddddddd",
+      "ddbbbbbbbbbbbbdd",
+      "dbdbbbbbbbbbbdbd",
+      "dbbdbbbbbbbbdbbd",
+      "dbbbdbbbbbbdbbbd",
+      "dbbbbdbbbbdbbbbd",
+      "dbbbbbdbbdbbbbbd",
+      "dbbbbbbddbbbbbbd",
+      "dbbbbbbddbbbbbbd",
+      "dbbbbbdbbdbbbbbd",
+      "dbbbbdbbbbdbbbbd",
+      "dbbbdbbbbbbdbbbd",
+      "dbbdbbbbbbbbdbbd",
+      "dbdbbbbbbbbbbdbd",
+      "ddbbbbbbbbbbbbdd",
+      "dddddddddddddddd"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "locked_door",
+   "label": "잠긴 문",
+   "how": "pixels",
+   "palette": {"k": "#1a1b2e", "m": "#4a5568", "l": "#718096", "r": "#e53e3e"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "kkkkkkkkkkkkkkkk",
+      "kmmmmmmmmmmmmmmk",
+      "kmllllllllllllmk",
+      "kmlmmmmmmmmmmlmk",
+      "kmlmmmmmmmmmmlmk",
+      "kmlmmmmmmmmmmlmk",
+      "kmlmmmmmmmmmmlmk",
+      "kmlmmmmmmmmmmlmk",
+      "kmlmmmmmrrmmmlmk",
+      "kmlmmmmmmmmmmlmk",
+      "kmlmmmmmmmmmmlmk",
+      "kmllllllllllllmk",
+      "kmmmmmmmmmmmmmmk",
+      "kmmmmmmmmmmmmmmk",
+      "kmmmmmmmmmmmmmmk",
+      "kkkkkkkkkkkkkkkk"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "open_door",
+   "label": "열린 문",
+   "how": "pixels",
+   "palette": {"k": "#1a1b2e", "m": "#4a5568", "v": "#0b0d14"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "kkkkkkkkkkkkkkkk",
+      "kmmmmmmmmmmmmmmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmmmmmmmmmmmmmmk",
+      "kkkkkkkkkkkkkkkk"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "generator",
+   "label": "발전기",
+   "how": "pixels",
+   "palette": {"k": "#1a1b2e", "m": "#4a5568", "v": "#2d3748", "y": "#d69e2e", "r": "#e53e3e"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "kkkkkkkkkkkkkkkk",
+      "kmmmmmmmmmmmmmmk",
+      "kmyyymyyymyyymmk",
+      "kmmmmmmmmmmmmmmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmvvvvvvvvvvvvmk",
+      "kmmmmmmmmmmmmmmk",
+      "kmmmmmmmmmmmmmmk",
+      "kmyyymyyymyyymmk",
+      "kmmmmmmmmmmmmmmk",
+      "kmmmmmmmmmmmmmmk",
+      "kmrmmmmmmmmmmrmk",
+      "kmmmmmmmmmmmmmmk",
+      "kmmmmmmmmmmmmmmk",
+      "kkkkkkkkkkkkkkkk"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "hero",
+   "label": "정비사",
+   "how": "pixels",
+   "palette": {"k": "#1a1b2e", "h": "#f0b429", "s": "#f2d0a4", "w": "#9ae6ff", "o": "#e4572e", "d": "#8c3a1f", "b": "#4a5568"},
+   "fps": 6,
+   "poses": {
+    "down": [
+     [
+      "................",
+      ".....kkkkkk.....",
+      "....khhhhhhk....",
+      "....khhhhhhk....",
+      "....kswwwwsk....",
+      "....kssssssk....",
+      "....kddooddk....",
+      "...kdoooooodk...",
+      "...kdoooooodk...",
+      "...kdoooooodk...",
+      "...kkooooookk...",
+      "....kkkkkkkk....",
+      "....kbb..bbk....",
+      "....kbb..bbk....",
+      "...kkbb..bbkk...",
+      "...kkk....kkk..."
+     ]
+    ],
+    "up": [
+     [
+      "................",
+      ".....kkkkkk.....",
+      "....khhhhhhk....",
+      "....khhhhhhk....",
+      "....khhhhhhk....",
+      "....khhhhhhk....",
+      "....kddooddk....",
+      "...kdoooooodk...",
+      "...kdoooooodk...",
+      "...kdoooooodk...",
+      "...kkooooookk...",
+      "....kkkkkkkk....",
+      "....kbb..bbk....",
+      "....kbb..bbk....",
+      "...kkbb..bbkk...",
+      "...kkk....kkk..."
+     ]
+    ],
+    "left": [
+     [
+      "................",
+      ".....kkkkkk.....",
+      "....khhhhhhk....",
+      "....khhhhhhk....",
+      "....kswwwwsk....",
+      "....kssssssk....",
+      "....kddooddk....",
+      "..kdoooooodk....",
+      "..kdoooooodk....",
+      "..kdoooooodk....",
+      "..kkooooookk....",
+      "....kkkkkkkk....",
+      "....kbb..bbk....",
+      "....kbb..bbk....",
+      "...kkbb..bbkk...",
+      "...kkk....kkk..."
+     ]
+    ],
+    "right": [
+     [
+      "................",
+      ".....kkkkkk.....",
+      "....khhhhhhk....",
+      "....khhhhhhk....",
+      "....kswwwwsk....",
+      "....kssssssk....",
+      "....kddooddk....",
+      "....kdoooooodk..",
+      "....kdoooooodk..",
+      "....kdoooooodk..",
+      "....kkooooookk..",
+      "....kkkkkkkk....",
+      "....kbb..bbk....",
+      "....kbb..bbk....",
+      "...kkbb..bbkk...",
+      "...kkk....kkk..."
+     ]
+    ]
+   }
+  },
+  {
+   "name": "robot",
+   "label": "고장 난 로봇",
+   "how": "pixels",
+   "palette": {"k": "#1a1b2e", "g": "#8a94a6", "d": "#4a5568", "r": "#e53e3e", "y": "#f6e05e"},
+   "fps": 2,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "......kkkk......",
+      "....kggggggk....",
+      "....kgrggrgk....",
+      "....kggggggk....",
+      "...kkkkkkkkkk...",
+      "..kdgggggggdk...",
+      "..kdgggyygggdk..",
+      "..kdgggggggdk...",
+      "..kdgggggggdk...",
+      "...kkkkkkkkkk...",
+      "....kddk..kddk..",
+      "....kddk..kddk..",
+      "....kddk..kddk..",
+      "...kkkk....kkkk.",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "key",
+   "label": "열쇠",
+   "how": "pixels",
+   "palette": {"k": "#1a1b2e", "y": "#f9d24f", "o": "#c29a1f"},
+   "fps": 4,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      ".....kkkkk......",
+      "....kyyyyyk.....",
+      "...kyo...oyk....",
+      "...kyo...oyk....",
+      "....kyyyyyk.....",
+      ".....kyyyk......",
+      "......kyk.......",
+      "......kyk.......",
+      "......kyk.......",
+      "......kyk.......",
+      "......kyykk.....",
+      "......kyk.......",
+      "......kyyk......",
+      "......kkk.......",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "baton",
+   "label": "전기 충격봉",
+   "how": "pixels",
+   "palette": {"k": "#1a1b2e", "b": "#4fd1ff", "w": "#e6fbff", "g": "#2d3748"},
+   "fps": 6,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "..kkkkkkkkkkkk..",
+      ".kggbbbbbbbbbbk.",
+      ".kggwbbbbbbbbbk.",
+      ".kggbbbbbbbbbbk.",
+      "..kkkkkkkkkkkk..",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "panel",
+   "label": "전원 패널",
+   "how": "pixels",
+   "palette": {"k": "#1a1b2e", "p": "#4a5568", "s": "#2d3748", "r": "#e53e3e", "b": "#48bb78"},
+   "fps": 1,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "...kkkkkkkkk....",
+      "...kpppppppk....",
+      "...kpssssspk....",
+      "...kpssssspk....",
+      "...kpsrsrspk....",
+      "...kpppppppk....",
+      "...kpbbbbbpk....",
+      "...kpbbbbbpk....",
+      "...kpppppppk....",
+      "...kkkkkkkkk....",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "spark",
+   "label": "스파크",
+   "how": "pixels",
+   "palette": {"w": "#ffffff", "y": "#f9d24f"},
+   "fps": 10,
+   "poses": {
+    "idle": [
+     [
+      ".......y........",
+      "......yyy.......",
+      "...y..yyy..y....",
+      "....yyywyyy.....",
+      ".....ywwwwy.....",
+      "..yyywwwwwyyy...",
+      ".....ywwwwy.....",
+      "....yyywyyy.....",
+      "...y..yyy..y....",
+      "......yyy.......",
+      ".......y........",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    ]
+   }
+  }
+ ]
+}

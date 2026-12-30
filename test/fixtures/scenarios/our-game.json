@@ -1,0 +1,724 @@
+{
+ "scenario": {
+  "kind": "game",
+  "title": "작은 검사의 첫 모험",
+  "about": "검 없이 깨어난 아이가 동굴에서 검을 얻고, 호수 유적의 용을 물리쳐 빛의 조각을 찾는다.",
+  "size": [16, 11],
+  "tiles": {
+   ".": "grass",
+   ",": "flowers",
+   "#": "tree",
+   "^": "rock",
+   "~": "water",
+   ":": "sand",
+   "=": "bridge",
+   "O": "cave_mouth",
+   "_": "cave_floor",
+   "%": "cave_wall",
+   "f": "torch",
+   "+": "floor",
+   "W": "wall",
+   "D": "door",
+   "L": "locked",
+   "S": "statue",
+   "R": "ruin"
+  },
+  "solid": "#^~%fWLS",
+  "names": {"sword": "나무 검", "key": "열쇠", "heart": "하트 그릇", "shard": "빛의 조각", "crab": "모래게", "bat": "박쥐", "dragon": "유적의 용", "elder": "할아버지"},
+  "cast": {
+   "hero": {"look": "hero", "hearts": 3, "speed": 4.6, "needs": "sword", "blade": "sword"},
+   "elder": {"look": "elder", "solid": true},
+   "crab": {"look": "crab", "role": "enemy", "hits": 1, "move": "wander", "speed": 1.5, "throws": "pebble", "every": 2.6, "shot": 4.5},
+   "bat": {"look": "bat", "role": "enemy", "hits": 1, "move": "chase", "speed": 1.9, "flies": true},
+   "dragon": {"look": "dragon", "role": "enemy", "hits": 6, "size": 2, "move": "pace", "speed": 1.3, "throws": "flame", "every": 2.4, "shot": 4, "spread": 3},
+   "key": {"look": "key"},
+   "heart": {"look": "heart"},
+   "shard": {"look": "shard"},
+   "sword": {"look": "sword"}
+  },
+  "has": {"sword": false, "key": 0},
+  "start": {"scene": "field", "at": [8, 6]},
+  "scenes": [
+   {
+    "id": "field",
+    "name": "첫 들판",
+    "about": "검 없이 시작한다. 왼쪽 위에 동굴이 있고 동쪽으로 길이 나 있다.",
+    "map": [
+     "^^^^^^^^########",
+     "^^^^O^^^......##",
+     "^^^....,.......#",
+     "^^..........,..#",
+     "#..,...........#",
+     "#...............",
+     "#......,........",
+     "#..............#",
+     "#....,....,....#",
+     "##............##",
+     "################"
+    ],
+    "doors": [{"at": [4, 1], "to": "cave", "arrive": [7, 9]}],
+    "sides": {"east": "beach"},
+    "rules": [{"on": "enter", "do": [{"say": "낯선 들판에서 눈을 떴다. 저 바위에 동굴이 보인다."}]}]
+   },
+   {
+    "id": "cave",
+    "name": "할아버지의 동굴",
+    "about": "할아버지가 나무 검을 준다.",
+    "map": [
+     "%%%%%%%%%%%%%%%%",
+     "%%%__________%%%",
+     "%%____________%%",
+     "%___f______f___%",
+     "%______________%",
+     "%______________%",
+     "%______________%",
+     "%______________%",
+     "%%____________%%",
+     "%%%%%%____%%%%%%",
+     "%%%%%%%DD%%%%%%%"
+    ],
+    "doors": [{"at": [7, 10], "to": "field", "arrive": [4, 2]}, {"at": [8, 10], "to": "field", "arrive": [4, 2]}],
+    "things": [{"cast": "elder", "id": "elder", "at": [7, 3]}],
+    "rules": [{"on": "touch elder", "do": [{"say": "바깥은 거칠단다. 이 검을 가져가거라.", "by": "elder"}, {"give": "sword"}, {"say": "나무 검을 얻었다! 이제 적을 물리칠 수 있다."}]}]
+   },
+   {
+    "id": "beach",
+    "name": "바닷가 길",
+    "about": "모래게 셋이 돌을 던진다. 검이 없으면 돌아가라고 알린다.",
+    "map": [
+     "###########^^^^^",
+     "#....,.......^^^",
+     "#.....::......^^",
+     "#...::::::.....^",
+     "#..::::::::....^",
+     "...:::::::::....",
+     "....::::::::....",
+     "#..::::::::::::^",
+     "#:::::::::::::^^",
+     "~~~~~~~~~~~~~~~~",
+     "~~~~~~~~~~~~~~~~"
+    ],
+    "sides": {"west": "field", "east": "lake"},
+    "things": [{"cast": "crab", "id": "crab-1", "at": [6, 3]}, {"cast": "crab", "id": "crab-2", "at": [9, 6]}, {"cast": "crab", "id": "crab-3", "at": [11, 4]}],
+    "rules": [{"on": "enter", "once": false, "unless": {"sword": true}, "do": [{"say": "맨손으로는 위험하다. 동굴에 먼저 들르자."}]}]
+   },
+   {
+    "id": "lake",
+    "name": "호수의 다리",
+    "about": "다리를 건너면 섬에 유적 입구가 있다.",
+    "map": [
+     "################",
+     "#.....~~~~~~~~~#",
+     "#....~~^^^^~~~~#",
+     "#...~~^^R^^^~~~#",
+     "#...~~......~~~#",
+     "....===.....~~~#",
+     "....===.,...~~~#",
+     "#...~~......~~~#",
+     "#....~~~..~~~~~#",
+     "##....~~~~~~~~##",
+     "################"
+    ],
+    "doors": [{"at": [8, 3], "to": "hall", "arrive": [7, 9]}],
+    "sides": {"west": "beach"}
+   },
+   {
+    "id": "hall",
+    "name": "유적 첫 방",
+    "about": "북쪽 문은 잠겨 있다. 서쪽 방에 열쇠가 있다.",
+    "map": [
+     "WWWWWWWLLWWWWWWW",
+     "W++++++++++++++W",
+     "W+S++++++++++S+W",
+     "W++++++++++++++W",
+     "W++++++++++++++W",
+     "D++++S++++S++++W",
+     "W++++++++++++++W",
+     "W++++++++++++++W",
+     "W+S++++++++++S+W",
+     "W++++++++++++++W",
+     "WWWWWWWDDWWWWWWW"
+    ],
+    "doors": [
+     {"at": [7, 10], "to": "lake", "arrive": [8, 4]},
+     {"at": [8, 10], "to": "lake", "arrive": [8, 4]},
+     {"at": [0, 5], "to": "bats", "arrive": [14, 5], "face": "left"},
+     {"at": [7, 0], "to": "lair", "arrive": [7, 9], "needs": {"key": 1}, "as": "D"},
+     {"at": [8, 0], "to": "lair", "arrive": [8, 9], "needs": {"key": 1}, "as": "D"}
+    ],
+    "rules": [{"on": "enter", "do": [{"say": "북쪽 문이 잠겨 있다. 열쇠를 찾아야 한다."}]}]
+   },
+   {
+    "id": "bats",
+    "name": "박쥐의 방",
+    "about": "박쥐를 모두 물리치면 열쇠가 나타난다.",
+    "map": [
+     "WWWWWWWWWWWWWWWW",
+     "W++++++++++++++W",
+     "W++~~++++++~~++W",
+     "W++~~++++++~~++W",
+     "W++++++++++++++W",
+     "W++++++++++++++D",
+     "W++++++++++++++W",
+     "W++~~++++++~~++W",
+     "W++~~++++++~~++W",
+     "W++++++++++++++W",
+     "WWWWWWWWWWWWWWWW"
+    ],
+    "doors": [{"at": [15, 5], "to": "hall", "arrive": [1, 5], "face": "right"}],
+    "things": [{"cast": "bat", "id": "bat-1", "at": [4, 5]}, {"cast": "bat", "id": "bat-2", "at": [7, 2]}, {"cast": "bat", "id": "bat-3", "at": [8, 8]}],
+    "rules": [{"on": "clear", "do": [{"put": {"cast": "key", "id": "key", "at": [4, 5]}}]}, {"on": "touch key", "do": [{"give": "key"}, {"remove": "key"}]}]
+   },
+   {
+    "id": "lair",
+    "name": "용의 방",
+    "about": "용이 불꽃 세 개를 한꺼번에 뿜는다. 물리치면 북쪽 문이 열린다.",
+    "map": [
+     "WWWWWWWLLWWWWWWW",
+     "W++++++++++++++W",
+     "W++++++++++++++W",
+     "W++++++++++++++W",
+     "W++++++++++++++W",
+     "W+S++++++++++S+W",
+     "W++++++++++++++W",
+     "W++++++++++++++W",
+     "W+S++++++++++S+W",
+     "W++++++++++++++W",
+     "WWWWWWWDDWWWWWWW"
+    ],
+    "doors": [
+     {"at": [7, 10], "to": "hall", "arrive": [7, 1]},
+     {"at": [8, 10], "to": "hall", "arrive": [8, 1]},
+     {"at": [7, 0], "to": "vault", "arrive": [7, 9]},
+     {"at": [8, 0], "to": "vault", "arrive": [8, 9]}
+    ],
+    "things": [{"cast": "dragon", "id": "dragon", "at": [7, 2]}],
+    "rules": [
+     {"on": "enter", "do": [{"say": "유적의 용이 눈을 떴다!"}]},
+     {"on": "clear", "do": [{"put": {"cast": "heart", "id": "heart", "at": [7, 5]}}, {"open": [7, 0], "as": "D"}, {"open": [8, 0], "as": "D"}]},
+     {"on": "touch heart", "do": [{"heal": 4, "more": 1}, {"remove": "heart"}]}
+    ]
+   },
+   {
+    "id": "vault",
+    "name": "빛의 방",
+    "about": "빛의 조각을 얻으면 끝난다.",
+    "map": [
+     "WWWWWWWWWWWWWWWW",
+     "W++++++++++++++W",
+     "W++S++++++++S++W",
+     "W++++++++++++++W",
+     "W+++++S++S+++++W",
+     "W++++++++++++++W",
+     "W+++++S++S+++++W",
+     "W++++++++++++++W",
+     "W++S++++++++S++W",
+     "W++++++++++++++W",
+     "WWWWWWWDDWWWWWWW"
+    ],
+    "doors": [{"at": [7, 10], "to": "lair", "arrive": [7, 1]}, {"at": [8, 10], "to": "lair", "arrive": [8, 1]}],
+    "things": [{"cast": "shard", "id": "shard", "at": [7, 3]}],
+    "rules": [{"on": "touch shard", "do": [{"remove": "shard"}, {"give": "shard"}, {"win": "빛의 조각을 찾았다"}]}]
+   }
+  ],
+  "goal": "shard",
+  "demo": [
+   "door cave",
+   "touch elder",
+   "door field",
+   "leave east",
+   "fight",
+   "leave east",
+   "door hall",
+   "door bats",
+   "fight",
+   "touch key",
+   "door hall",
+   "door lair",
+   "fight",
+   "touch heart",
+   "door vault",
+   "touch shard"
+  ]
+ },
+ "objects": [
+  {
+   "name": "hero",
+   "label": "주인공",
+   "how": "pixels",
+   "palette": {"B": "#2c4a92", "N": "#5b3a22", "O": "#b9551d", "b": "#4a74cf", "k": "#1a1b2e", "o": "#f07f35", "s": "#f2c79b"},
+   "fps": 7,
+   "poses": {
+    "down": [
+     [
+      "......kkkk......",
+      "....kkbbbbkk....",
+      "...kbbbbbbbbk...",
+      "..kbbbbbbbbbbk..",
+      "..kbbssssssbbk..",
+      "..kbssssssssbk..",
+      "..kbskssssksbk..",
+      "..kbskssssksbk..",
+      "...kssssssssk...",
+      "...kkooooookk...",
+      "..kbboOooOobbk..",
+      "..ksbbbbbbbbsk..",
+      "..kkBBBBBBBBkk..",
+      "...kBBBBBBBBk...",
+      "...kNNkkkkNk....",
+      "...kkkk..kk....."
+     ],
+     [
+      "......kkkk......",
+      "....kkbbbbkk....",
+      "...kbbbbbbbbk...",
+      "..kbbbbbbbbbbk..",
+      "..kbbssssssbbk..",
+      "..kbssssssssbk..",
+      "..kbskssssksbk..",
+      "..kbskssssksbk..",
+      "...kssssssssk...",
+      "...kkooooookk...",
+      "..kbboOooOobbk..",
+      "..ksbbbbbbbbsk..",
+      "..kkBBBBBBBBkk..",
+      "...kBBBBBBBBk...",
+      "....kNkkkkNNk...",
+      ".....kk..kkkk..."
+     ]
+    ],
+    "up": [
+     [
+      "......kkkk......",
+      "....kkbbbbkk....",
+      "...kbbbbbbbbk...",
+      "..kbbbbbbbbbbk..",
+      "..kbbbbbbbbbbk..",
+      "..kbbbbBBbbbbk..",
+      "..kbbbBBBBbbbk..",
+      "..kbbbbBBbbbbk..",
+      "...kbbbbbbbbk...",
+      "...kkooooookk...",
+      "..kbbboooobbbk..",
+      "..ksbbboobbbsk..",
+      "..kkBBBBBBBBkk..",
+      "...kBBBBBBBBk...",
+      "...kNNkkkkNk....",
+      "...kkkk..kk....."
+     ],
+     [
+      "......kkkk......",
+      "....kkbbbbkk....",
+      "...kbbbbbbbbk...",
+      "..kbbbbbbbbbbk..",
+      "..kbbbbbbbbbbk..",
+      "..kbbbbBBbbbbk..",
+      "..kbbbBBBBbbbk..",
+      "..kbbbbBBbbbbk..",
+      "...kbbbbbbbbk...",
+      "...kkooooookk...",
+      "..kbbboooobbbk..",
+      "..ksbbboobbbsk..",
+      "..kkBBBBBBBBkk..",
+      "...kBBBBBBBBk...",
+      "....kNkkkkNNk...",
+      ".....kk..kkkk..."
+     ]
+    ],
+    "right": [
+     [
+      "......kkkk......",
+      "....kkbbbbk.....",
+      "...kbbbbbbbk....",
+      "...kbbbbbbbbk...",
+      "..kbbbbbsssk....",
+      "..kbbbbssssk....",
+      "..kbbbbsskssk...",
+      "..kbbbbsskssk...",
+      "...kbbbssssk....",
+      "...kkoooooo.....",
+      "..kookbbbOk.....",
+      "...kkbbssbk.....",
+      "....kBBkkBk.....",
+      "....kBBBBBk.....",
+      "....kNNkkNk.....",
+      "....kkkk.kkk...."
+     ],
+     [
+      "......kkkk......",
+      "....kkbbbbk.....",
+      "...kbbbbbbbk....",
+      "...kbbbbbbbbk...",
+      "..kbbbbbsssk....",
+      "..kbbbbssssk....",
+      "..kbbbbsskssk...",
+      "..kbbbbsskssk...",
+      "...kbbbssssk....",
+      "...kkoooooo.....",
+      "..kookbbbOk.....",
+      "...kkbbssbk.....",
+      "....kBBkkBk.....",
+      "....kBBBBBk.....",
+      ".....kNNNk......",
+      ".....kkkkk......"
+     ]
+    ],
+    "left": [
+     [
+      "......kkkk......",
+      ".....kbbbbkk....",
+      "....kbbbbbbbk...",
+      "...kbbbbbbbbk...",
+      "....ksssbbbbbk..",
+      "....kssssbbbbk..",
+      "...ksskssbbbbk..",
+      "...ksskssbbbbk..",
+      "....kssssbbbk...",
+      ".....ooooookk...",
+      ".....kObbbkook..",
+      ".....kbssbbkk...",
+      ".....kBkkBBk....",
+      ".....kBBBBBk....",
+      ".....kNkkNNk....",
+      "....kkk.kkkk...."
+     ],
+     [
+      "......kkkk......",
+      ".....kbbbbkk....",
+      "....kbbbbbbbk...",
+      "...kbbbbbbbbk...",
+      "....ksssbbbbbk..",
+      "....kssssbbbbk..",
+      "...ksskssbbbbk..",
+      "...ksskssbbbbk..",
+      "....kssssbbbk...",
+      ".....ooooookk...",
+      ".....kObbbkook..",
+      ".....kbssbbkk...",
+      ".....kBkkBBk....",
+      ".....kBBBBBk....",
+      "......kNNNk.....",
+      "......kkkkk....."
+     ]
+    ]
+   }
+  },
+  {
+   "name": "elder",
+   "label": "동굴 할아버지",
+   "how": "pixels",
+   "palette": {"P": "#5e3f8f", "k": "#1a1b2e", "p": "#9a6bd1", "s": "#f2c79b", "w": "#f6f2e7"},
+   "fps": 6,
+   "poses": {
+    "idle": [
+     [
+      "......kkkk......",
+      "....kkPPPPkk....",
+      "...kPPPPPPPPk...",
+      "...kPssssssPk...",
+      "...kssssssssk...",
+      "...kskssssksk...",
+      "...kssssssssk...",
+      "...kwwsssswwk...",
+      "...kwwwwwwwwk...",
+      "..kpwwwwwwwwpk..",
+      ".kppkwwwwwwkppk.",
+      ".kpppkwwwwkpppk.",
+      ".kspppkwwkpppsk.",
+      ".kkppppkkppppkk.",
+      "..kpppPppPpppk..",
+      "..kkkkkkkkkkkk.."
+     ]
+    ]
+   }
+  },
+  {
+   "name": "crab",
+   "label": "모래게",
+   "how": "pixels",
+   "palette": {"R": "#8e2430", "k": "#1a1b2e", "r": "#d9403a", "w": "#f6f2e7"},
+   "fps": 5,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "..kk........kk..",
+      ".krrk......krrk.",
+      ".krkrk....krkrk.",
+      ".kkrk.kkkk.krkk.",
+      "...kk.kwwk.kk...",
+      "....kkkkkkkk....",
+      "...krrrrrrrrk...",
+      "..krrrrrrrrrrk..",
+      "..krRrrrrrrRrk..",
+      "..krrRRRRRRrrk..",
+      "...krrrrrrrrk...",
+      "..kkkkkkkkkkkk..",
+      ".kk.kk.kk.kk.kk.",
+      ".k..k..kk..k..k.",
+      "................"
+     ],
+     [
+      "................",
+      "..kk........kk..",
+      ".krrk......krrk.",
+      ".krkrk....krkrk.",
+      ".kkrk.kkkk.krkk.",
+      "...kk.kwwk.kk...",
+      "....kkkkkkkk....",
+      "...krrrrrrrrk...",
+      "..krrrrrrrrrrk..",
+      "..krRrrrrrrRrk..",
+      "..krrRRRRRRrrk..",
+      "...krrrrrrrrk...",
+      "..kkkkkkkkkkkk..",
+      "..kkkk.kk.kkkk..",
+      "..k.k......k.k..",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "bat",
+   "label": "박쥐",
+   "how": "pixels",
+   "palette": {"P": "#5e3f8f", "k": "#1a1b2e", "p": "#9a6bd1", "w": "#f6f2e7", "y": "#f9d24f"},
+   "fps": 7,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "kk............kk",
+      "kPkk........kkPk",
+      "kPPPkk.kk.kkPPPk",
+      "kPPPPPkppkPPPPPk",
+      ".kPPPPppppPPPPk.",
+      ".kPkPpyppypPkPk.",
+      "..k.kPppppPk.k..",
+      ".....kpwwpk.....",
+      "......kkkk......",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ],
+     [
+      "................",
+      "................",
+      "................",
+      "......kkkk......",
+      ".....kppppk.....",
+      "..kkkPppppPkkk..",
+      ".kPPPpyppypPPPk.",
+      "kPPPPPppppPPPPPk",
+      "kPPkPkpwwpkPkPPk",
+      "kPk.k.kkkk.k.kPk",
+      "kk............kk",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "dragon",
+   "label": "용",
+   "how": "pixels",
+   "palette": {"T": "#23776f", "Y": "#c9952a", "k": "#1a1b2e", "r": "#d9403a", "t": "#3fb6a8", "w": "#f6f2e7", "y": "#f9d24f"},
+   "fps": 6,
+   "poses": {
+    "idle": [
+     [
+      "...kk......................kk...",
+      "..kYyk....................kyYk..",
+      "..kYyk....................kyYk..",
+      "...kYyk....kkkkkkkkkk....kyYk...",
+      "....kYyk.kkttttttttttkk.kyYk....",
+      ".....kYykttttttttttttttkyYk.....",
+      "......kkttttttttttttttttkk......",
+      "......kttttttttttttttttttk......",
+      ".....kttwwttttttttttttwwttk.....",
+      ".....kttwrkttttttttttkrwttk.....",
+      ".....ktttkkttttttttttkktttk.....",
+      ".....kttttttttTTTTttttttttk.....",
+      "......ktttttttkttktttttttk......",
+      "......kTttttttttttttttttTk......",
+      "...kk..kTkwkkwkkkkwkkwkTk..kk...",
+      "..kTTk.krrrrrrrrrrrrrrrrk.kTTk..",
+      ".kTTTTkkTkwkkkwkkwkkkwkTkkTTTTk.",
+      ".kTTTTTkktttttTTTTtttttkkTTTTTk.",
+      "kTTTTTTTkkkkkkkkkkkkkkkkTTTTTTTk",
+      "kTTkTTTTkttttttttttttttkTTTTkTTk",
+      "kTk.kTTkttttyyyyyyyyttttkTTk.kTk",
+      "kk...kkttttyyyyyyyyyyttttkk...kk",
+      "......kttttyYYYYYYYYyttttk......",
+      ".....kttttyyyyyyyyyyyyttttk.....",
+      ".....kttttyYYYYYYYYYYyttttk.....",
+      ".....ktttttyyyyyyyyyytttttk.....",
+      "......kttttyYYYYYYYYyttttk......",
+      ".....kktttttyyyyyyyytttttkk.....",
+      "....kttkttttttyyyyttttttkttk....",
+      "....ktttkTTTTTTTTTTTTTTktttk....",
+      "....kwkwkkkkkkkkkkkkkkkkwkwk....",
+      ".....kkk................kkk....."
+     ]
+    ]
+   }
+  },
+  {
+   "name": "sword",
+   "label": "나무 검",
+   "how": "pixels",
+   "palette": {"N": "#5b3a22", "Y": "#c9952a", "k": "#1a1b2e", "m": "#dfe5ef", "w": "#f6f2e7", "y": "#f9d24f"},
+   "fps": 6,
+   "poses": {
+    "idle": [
+     [
+      ".......kk.......",
+      "......kwmk......",
+      "......kwmk......",
+      "......kwmk......",
+      "......kwmk......",
+      "......kwmk......",
+      "......kwmk......",
+      "......kwmk......",
+      "......kwmk......",
+      "......kwmk......",
+      "....kkkwmkkk....",
+      "....kYyyyyYk....",
+      "....kkkNNkkk....",
+      "......kNNk......",
+      "......kYYk......",
+      ".......kk......."
+     ]
+    ]
+   }
+  },
+  {
+   "name": "key",
+   "label": "열쇠",
+   "how": "pixels",
+   "palette": {"k": "#1a1b2e", "y": "#f9d24f"},
+   "fps": 6,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "................",
+      "......kkkk......",
+      ".....kyyyyk.....",
+      "....kyykkyyk....",
+      "....kyk..kyk....",
+      "....kyykkyyk....",
+      ".....kyyyyk.....",
+      "......kyyk......",
+      "......kyyk......",
+      "......kyykk.....",
+      "......kyyyyk....",
+      "......kyykk.....",
+      "......kyyyyk....",
+      "......kkkkkk....",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "heart",
+   "label": "하트",
+   "how": "pixels",
+   "palette": {"R": "#8e2430", "k": "#1a1b2e", "r": "#d9403a", "w": "#f6f2e7"},
+   "fps": 6,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "................",
+      "..kkkk....kkkk..",
+      ".krrrrk..krrrrk.",
+      "krwwrrrkkrrrrrrk",
+      "krwrrrrrrrrrrrrk",
+      "krrrrrrrrrrrrrrk",
+      "krrrrrrrrrrrrrRk",
+      ".krrrrrrrrrrrRk.",
+      "..krrrrrrrrrRk..",
+      "...krrrrrrrRk...",
+      "....krrrrrRk....",
+      ".....krrrRk.....",
+      "......krRk......",
+      ".......kk.......",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shard",
+   "label": "빛의 조각",
+   "how": "pixels",
+   "palette": {"Y": "#c9952a", "k": "#1a1b2e", "w": "#f6f2e7", "y": "#f9d24f"},
+   "fps": 6,
+   "poses": {
+    "idle": [
+     [
+      ".......kk.......",
+      "......kwyk......",
+      ".....kwwyyk.....",
+      "....kwwyyyyk....",
+      "...kwwyyyyyYk...",
+      "..kwwyyyyyyYYk..",
+      ".kwwyyyyyyyyYYk.",
+      "kkkkkkkkkkkkkkkk",
+      ".kYyyyyyyyyYYYk.",
+      "..kYyyyyyyYYYk..",
+      "...kYyyyyYYYk...",
+      "....kYyyYYYk....",
+      ".....kYyYYk.....",
+      "......kYYk......",
+      ".......kk.......",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "pebble",
+   "label": "돌멩이",
+   "how": "pixels",
+   "palette": {"M": "#7a849b", "k": "#1a1b2e", "m": "#dfe5ef"},
+   "fps": 6,
+   "poses": {"idle": [["..kkkk..", ".kMMMMk.", "kMmmMMMk", "kMmMMMMk", "kMMMMMMk", "kMMMMMMk", ".kMMMMk.", "..kkkk.."]]}
+  },
+  {
+   "name": "flame",
+   "label": "불꽃",
+   "how": "pixels",
+   "palette": {"o": "#f07f35", "r": "#d9403a", "w": "#f6f2e7", "y": "#f9d24f"},
+   "fps": 6,
+   "poses": {"idle": [["...rr...", "..rror..", ".rroorr.", ".royyor.", "rroyyyor", "rooywyor", ".royyor.", "..rrrr.."]]}
+  },
+  {"name": "grass", "label": "풀밭", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[0, 0]]}},
+  {"name": "flowers", "label": "꽃밭", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[1, 0]]}},
+  {"name": "tree", "label": "나무", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[2, 0]]}},
+  {"name": "rock", "label": "바위", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[3, 0]]}},
+  {"name": "water", "label": "물", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 2, "poses": {"idle": [[4, 0], [5, 0]]}},
+  {"name": "sand", "label": "모래", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[6, 0]]}},
+  {"name": "bridge", "label": "다리", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[7, 0]]}},
+  {"name": "cave_mouth", "label": "동굴 입구", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[0, 1]]}},
+  {"name": "cave_floor", "label": "동굴 바닥", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[1, 1]]}},
+  {"name": "cave_wall", "label": "동굴 벽", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[2, 1]]}},
+  {"name": "torch", "label": "횃불", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[3, 1], [4, 1]]}},
+  {"name": "floor", "label": "유적 바닥", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[5, 1]]}},
+  {"name": "wall", "label": "유적 벽", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[6, 1]]}},
+  {"name": "door", "label": "문", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[7, 1]]}},
+  {"name": "locked", "label": "잠긴 문", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[0, 2]]}},
+  {"name": "statue", "label": "석상", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[1, 2]]}},
+  {"name": "ruin", "label": "유적 입구", "how": "sheet", "image": "tiles.png", "cell": [16, 16], "fps": 6, "poses": {"idle": [[2, 2]]}}
+ ]
+}

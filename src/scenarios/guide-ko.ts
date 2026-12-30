@@ -1,0 +1,125 @@
+// What an agent reads before it writes a scenario — the Korean original. The two examples are whole scenarios: the test takes them out of the
+// text, reviews them and plays them, and it looks for every word the checker knows (test/scenario-guide.test.ts).
+import { APP_SECS, MOST, MOST_SECS } from './engine';
+
+export const GAME_GUIDE_KO = `# 게임 시나리오 쓰는 법
+위에서 내려다보는 2D 게임을 JSON 자료로 적는다. 코드는 넣지 않는다. 자리는 모두 [x, y] 칸 번호이고 왼쪽 위가 [0, 0] 이다. 칸 하나는 16×16 점이다.
+
+{
+  "kind": "game", "title": "등대에 불 켜기", "about": "조개를 검과 바꾸고 모래게를 물리쳐 등대에 불을 켠다",
+  "size": [10, 7],                          // 장면의 가로 · 세로 칸 수. 8×6 에서 ${MOST.across}×${MOST.down} 까지 · 모든 장면이 같다
+  "tiles": { ".": "grass", "#": "tree", "L": "gate_shut", "D": "gate" },   // 지도에 쓰는 글자 → 오브젝트 이름
+  "solid": "#L",                            // 지나갈 수 없는 글자들
+  "names": { "sword": "나무 검", "shell": "조개", "key": "열쇠", "crab": "모래게" },   // 화면에 보일 말(가진 것 · 등장인물 · 적)
+  "cast": {
+    "hero":  { "look": "hero", "hearts": 3, "speed": 4.5, "needs": "sword", "blade": "sword" },   // needs = 이것을 가져야 휘두른다 · blade = 휘두를 때 보이는 오브젝트
+    "keeper": { "look": "keeper", "solid": true },                                                // 가만히 있는 것
+    "crab":  { "look": "crab", "role": "enemy", "hits": 1, "move": "wander", "speed": 1.5, "throws": "pebble", "every": 2.5, "shot": 4.5 },
+    "shell": { "look": "shell" }, "key": { "look": "key" }, "lamp": { "look": "lamp_off", "solid": true }
+  },
+  "has": { "sword": false, "shell": 0, "key": 0 },   // 가진 것의 처음 값(있다 · 없다 또는 개수)
+  "start": { "scene": "field", "at": [4, 4] },
+  "scenes": [
+    { "id": "field", "name": "들판", "about": "등대지기가 조개를 찾는다",
+      "map": ["####L#####", "#........#", "#........#", "#.........", "#........#", "#........#", "##########"],   // size 의 세로 줄 수 · 한 줄은 가로 글자 수
+      "doors": [ { "at": [4, 0], "to": "tower", "arrive": [4, 5], "needs": { "key": 1 }, "as": "D" } ],          // 잠긴 문: 그 칸 글자는 solid 여야 하고, 열쇠를 쓰면 as 글자로 바뀐다
+      "sides": { "east": "beach" },         // 그 쪽 끝의 빈 칸으로 걸어 나가면 다음 장면의 반대쪽 같은 줄로 들어간다. 그 칸도 비어 있어야 한다
+      "things": [ { "cast": "keeper", "id": "keeper", "at": [2, 2] }, { "cast": "shell", "id": "shell", "at": [7, 4] } ],
+      "rules": [
+        { "on": "touch shell", "do": [ { "give": "shell" }, { "remove": "shell" } ] },
+        { "on": "touch keeper", "once": false, "if": { "sword": false, "shell": 0 }, "do": [ { "say": "조개를 하나 가져오면 검을 주마.", "by": "keeper" } ] },
+        { "on": "touch keeper", "if": { "shell": ">=1" }, "do": [ { "take": "shell" }, { "give": "sword" }, { "say": "고맙구나. 이 검을 가져가거라.", "by": "keeper" } ] }
+      ] },
+    { "id": "beach", "name": "바닷가", "about": "모래게가 열쇠를 지킨다",
+      "map": ["##########", "#........#", "#........#", ".........#", "#........#", "#........#", "##########"],
+      "sides": { "west": "field" },
+      "things": [ { "cast": "crab", "id": "crab-1", "at": [6, 2] } ],
+      "rules": [
+        { "on": "clear", "do": [ { "put": { "cast": "key", "id": "key", "at": [5, 4] } } ] },
+        { "on": "touch key", "do": [ { "give": "key" }, { "remove": "key" } ] }
+      ] },
+    { "id": "tower", "name": "등대", "about": "꺼진 등이 있다",
+      "map": ["##########", "#........#", "#........#", "#........#", "#........#", "#........#", "####D#####"],
+      "doors": [ { "at": [4, 6], "to": "field", "arrive": [4, 1] } ],
+      "things": [ { "cast": "lamp", "id": "lamp", "at": [4, 2] } ],
+      "rules": [ { "on": "touch lamp", "do": [ { "look": "lamp", "as": "lamp_on" }, { "say": "등에 불이 켜졌다." }, { "win": "배들이 길을 찾았다" } ] } ] }
+  ],
+  "goal": "등대에 불을 켠다",
+  "demo": [ "touch shell", "touch keeper", "leave east", "fight", "touch key", "leave west", "door tower", "touch lamp" ]
+}
+
+- cast 의 적: role 은 "enemy" · hits = 몇 번 맞으면 쓰러지나 · move = wander · chase · pace · still · size 2 = 2×2 칸 · flies true = 막힌 칸 위도 지난다. throws = 던지는 오브젝트 · every = 몇 초마다 · shot = 날아가는 빠르기 · spread 3 = 주인공 쪽으로 세 갈래. 던진 것은 막힌 칸에서 사라지고 물(~)만 넘어간다. 한 장면의 적은 ${MOST.foes}까지다(규칙으로 나타나는 적까지).
+- 문: arrive 는 들어가서 설 칸 · face 는 그때 보는 쪽(up · down · left · right).
+- on: "enter"(장면에 들어올 때) · "clear"(그 장면의 적이 모두 쓰러질 때) · "touch <id>"(그것에 닿을 때).
+- if · unless: { "sword": true } 는 같을 때, { "key": ">=1" } 은 견줄 때(>= · <= · > · <). 여럿이면 모두 맞아야 한다. 배열로 적으면 하나만 맞아도 된다.
+- do 의 일은 한 칸에 하나씩 적는다: say(by 는 말하는 cast) · give(count) · take(가진 것을 줄인다 · count) · heal(하트를 채운다 · more 는 최대 하트를 늘림) · open([x, y], as 글자) · look(id, as 오브젝트 이름 — 그림만 바꾼다) · put({cast, id, at}) · remove(id) · win("끝 글").
+- 줍는 것은 do 에 give 와 remove 를 함께 적는다. 이야기는 win 으로 끝낸다.
+
+# 규칙이 일어나는 차례
+- 일이 하나 일어나면 그 장면의 rules 를 적은 차례대로 모두 본다. 조건은 그 일이 일어난 순간에 가진 것으로 따진다. 앞 규칙이 준 것은 다음 일부터 보인다. 그래서 위의 keeper 규칙 둘은 한꺼번에 일어나지 않는다.
+- do 는 적은 차례대로 한다. say 가 나오면 사람이 넘길 때까지 나머지가 기다린다.
+- 규칙은 한 번만 일어난다. 조건이 안 맞아 지나간 것은 한 번으로 치지 않는다. 할 때마다 일어나게 하려면 "once": false 를 적는다.
+- 나갔다 와도 남는 것: 가진 것 · 없앤 것 · 놓은 것 · 바꾼 그림 · 연 칸 · 쓰러뜨린 적 · 이미 일어난 규칙. 아직 서 있는 적은 처음 자리에서 다시 시작하고, 던진 것은 사라진다.
+
+# 시연
+demo 는 허브가 저장할 때 그대로 해 보는 순서다: door <장면> · leave <north|south|east|west> · touch <id> · fight(적을 모두 쓰러뜨릴 때까지) · wait <초>. 처음부터 win 까지 이어지게 적는다. 문은 그 문이 있는 장면에서만 쓸 수 있다. 처음부터 끝까지 ${MOST_SECS / 60}분을 넘을 수 없다.
+
+# 오브젝트
+tiles · cast 의 look · throws · blade 와 규칙의 look 에 쓴 이름마다 하나씩 그린다. 그림은 글자로 적는다. "." 은 투명이다. 지도 칸으로 쓰는 것은 16×16 을 모두 채운다. 아직 올리지 않은 것은 이름표를 단 네모로 보인다.
+{ "name": "key", "label": "열쇠", "how": "pixels", "palette": { "k": "#1a1b2e", "y": "#f9d24f" }, "fps": 6, "poses": { "idle": [ ["................", ... 16줄, 한 줄 16글자] ] } }
+주인공은 poses 에 down · up · left · right 를 둘 수 있다. size 2 인 것은 2×2 칸을 차지하고 32×32 로 그린다(적이 아니어도 된다). 던지는 것은 8×8 도 된다.
+PNG 로 올릴 때는 "how": "sheet", "image": "올린 이미지의 번호", "cell": [16, 16], "poses": { "idle": [[0, 0]] } 처럼 몇째 칸인지 적는다. 여러 그림을 한 장에 모은다.
+
+바깥 주소는 어디에도 넣을 수 없다. 허브는 틀린 곳을 모두 찾아 어디가 왜 틀렸는지 답한다.
+`;
+
+export const APP_GUIDE_KO = `# 웹앱 시나리오 쓰는 법
+눌러 볼 수 있는 앱 화면을 JSON 자료로 적는다. 코드는 넣지 않는다. 자리(좌표)는 적지 않는다. 줄(row)과 칸(col)을 겹쳐 놓으면 허브가 배치한다.
+
+{
+  "kind": "app", "title": "빵 주문 받기", "about": "빵을 담고 메모를 적어 주문한다",
+  "device": "hub",                          // hub = 이 허브의 틀(메뉴 · 위 막대)을 허브가 그린다 · phone = 폭 390 폰 화면 · window = 틀 없는 빈 창. 뒤의 둘은 메뉴도 직접 그린다
+  "workspace": "shop-app",
+  "data": { "count": 0, "price": 0, "memo": "", "ask": false, "wait": 1,                    // 바뀌는 값. 쓰는 값은 모두 여기에 처음 값을 적는다
+            "orders": [ { "what": "소금빵 2개", "note": "봉투는 하나로", "state": "준비 중" } ] },   // 되풀이할 목록
+  "names": { "count": "담은 빵", "price": "합계", "ask": { "name": "확인 창", "values": { "true": "열림", "false": "닫힘" } } },   // 상태 칸에 보일 이름. 적은 것만 이 차례로 보인다
+  "badges": { "kanban": "wait" },           // 메뉴 배지에 보일 값
+  "start": "shop",
+  "screens": [
+    { "id": "shop", "tab": "kanban", "name": "주문", "about": "빵을 담고 메모를 적는다",   // tab = flow · kanban · scenarios · explorer · reports · files · guides · machines · tech · tools
+      "body": { "col": [
+        { "row": [ { "text": "빵 주문", "size": "xl", "bold": true, "tone": "strong" }, { "gap": 1, "grow": 1 }, { "text": "{price:,}원", "tone": "action", "size": "l" } ], "align": "middle" },
+        { "row": [ { "text": "소금빵 3,000원", "grow": 1 }, { "text": "{count}개" }, { "id": "plus", "button": "담기", "tap": [ { "add": { "count": 1, "price": 3000 } } ] } ], "align": "middle", "gap": 12 },
+        { "id": "memo", "input": "메모를 적어 주세요", "value": "{memo}" },
+        { "text": "지난 주문 {orders}건", "tone": "muted", "size": "s" },
+        { "each": "orders", "show": { "id": "order", "col": [ { "text": "{what}", "bold": true }, { "text": "{note}", "tone": "muted", "unless": { "note": "" } }, { "tag": "{state}" } ],
+            "gap": 6, "pad": 16, "fill": "surface", "line": true, "round": 6, "tap": [ { "set": { "state": "완료" } } ] } }
+      ], "gap": 14, "pad": 24 },
+      "foot": { "row": [ { "id": "ask", "button": "주문하기", "look": "main", "grow": 1, "dim": { "count": 0 }, "tap": [ { "set": { "ask": true } } ] } ], "pad": 16 },   // 화면 아래에 붙는 줄
+      "over": [ { "col": [                  // 앞에 뜨는 창 — if 가 맞는 동안 떠 있고, 그동안 뒤의 것은 눌리지 않는다
+          { "text": "소금빵 {count}개, {price:,}원입니다", "bold": true },
+          { "row": [ { "id": "no", "button": "취소", "tap": [ { "set": { "ask": false } } ] },
+                     { "id": "yes", "button": "주문", "look": "main", "tap": [
+                       { "add": { "orders": { "what": "소금빵 {count}개", "note": "{memo}", "state": "준비 중" }, "wait": 1 } },
+                       { "set": { "ask": false, "count": 0, "price": 0, "memo": "" } }, { "toast": "주문했습니다" }, { "go": "done" } ] } ], "gap": 10 }
+        ], "w": 460, "pad": 24, "gap": 16, "fill": "surface", "line": true, "round": 8, "if": { "ask": true } } ] },
+    { "id": "done", "tab": "kanban", "name": "주문 끝", "about": "주문이 들어갔다",
+      "body": { "col": [ { "icon": "check" }, { "text": "주문을 받았습니다", "size": "l", "bold": true, "tone": "good" }, { "id": "back", "button": "더 주문하기", "tap": [ { "go": "shop" } ] } ], "gap": 14, "pad": 24 } }
+  ],
+  "goal": { "orders": 2, "count": 0 },      // 시연이 끝났을 때 이 값이어야 한다
+  "demo": [ "tap plus", "tap plus", "type memo 봉투는 둘로 주세요", "tap ask", "tap yes", "tap back", "tap order-2" ]
+}
+
+- 부품 하나에는 이 가운데 하나만: text · button(look: main · plain · ghost) · tag(look: warn) · icon(이름 = 메뉴 이름 · search · close · check) · input(안내 글 · id · value 는 "{값 이름}") · meter([["값 이름", "색"], ...]) · image(이름, alt) · gap(빈 자리) · row([...]) · col([...]) · each(목록 이름 · show).
+- 어느 부품에나: id · tap · if · unless · dim · w · h · grow(남는 자리를 차지) · pad(숫자 또는 [위아래, 좌우]) · gap(사이) · fill · line(true 또는 색) · round · align("middle" · "fill") · stretch(true = 높이를 채움).
+- text: size s · m · l · xl · bold · tone · nowrap(줄을 바꾸지 않음). 색 이름(fill · tone · line): base · surface · raised · line · control · strong · primary · secondary · muted · subtle · notice · noticeLine · noticeText · action · onAction · accent · good.
+- 여러 칸으로 나눈 화면은 row 안에 col 을 놓고, 넓은 쪽에 grow: 1 을, 좁은 쪽에 w 와 stretch: true 를 준다. 그 row 에는 align: "fill" 을 준다. 좁은 화면에서는 허브가 줄을 저절로 아래로 쌓는다.
+- 글 속의 {wait} 는 지금 값으로 바뀐다. {price:,} 는 쉼표를 넣고, 목록은 건수로 바뀐다.
+- tap(누르면 차례로 · 한 칸에 한 가지): go(화면) · set({값}) · add({값: 더할 수}) · toast("알림 글"). tap 이 있으면 id 도 적는다. set 에 "{memo}" 를 적으면 그 값을 옮겨 담는다.
+- 목록: each 는 row 나 col 안에 적고, show 를 한 건마다 그린다. show 안의 {what} 은 그 건의 값이고, set 과 add 도 그 건을 바꾼다. 누를 때의 이름은 몇째인지를 붙여 order-1 · order-2 다. 한 건 더하기는 add 에 { "목록 이름": { ... } } 로 적고 맨 뒤에 붙는다.
+- if · unless · dim: { "open": true } 는 같을 때, { "wait": ">=1" } 은 견줄 때. 여럿이면 모두 맞아야 한다. 배열로 적으면 하나만 맞아도 된다: "dim": [ { "who": "" }, { "day": "" } ] 는 둘 중 하나라도 비었으면 흐리다.
+- dim 이 맞는 동안 흐리게 보이고, 누르거나 적을 수 없다. 숨기려면 if 를 쓴다.
+- input 에 사람이 적은 글은 value 의 값에 담긴다. 비밀번호나 인증 번호를 묻는 칸은 만들 수 없다.
+- demo 는 허브가 저장할 때 그대로 눌러 보는 순서다: "tap <id>" · "type <id> <글>". 메뉴는 nav-<tab> 이고, 그 tab 의 화면이 있을 때만 눌린다. 그때 화면에 보이고 흐리지 않은 것만 누를 수 있다. ${Math.floor(MOST_SECS / APP_SECS)}줄까지다.
+- 링크와 바깥 주소는 넣을 수 없다. 글에도 안 된다. 허브는 틀린 곳을 모두 찾아 어디가 왜 틀렸는지 답한다.
+`;

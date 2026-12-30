@@ -1,0 +1,85 @@
+{
+ "scenario": {
+  "kind": "app",
+  "title": "데일리 리포트 묻기",
+  "about": "오늘 리포트를 읽고 모르는 것을 에이전트에게 묻는다",
+  "device": "hub",
+  "workspace": "reports-app",
+  "data": {"q": "", "sent": false, "unread": 2},
+  "badges": {"reports": "unread"},
+  "start": "list",
+  "screens": [
+   {
+    "id": "list",
+    "tab": "reports",
+    "name": "리포트 목록",
+    "about": "오늘 온 데일리 리포트",
+    "body": {
+     "col": [
+      {
+       "row": [{"text": "리포트", "size": "xl", "bold": true, "tone": "strong"}, {"gap": 1, "grow": 1}, {"text": "{unread}건 안 읽음", "tone": "action"}],
+       "align": "middle"
+      },
+      {
+       "id": "card-1",
+       "col": [{"text": "데일리 리포트 · 결제 서버", "bold": true}, {"text": "오늘 (2026-12-30) · 맡은 쪽 api-a", "tone": "muted", "size": "s"}],
+       "gap": 6,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 6,
+       "tap": [{"go": "read"}]
+      },
+      {
+       "id": "card-2",
+       "col": [{"text": "데일리 리포트 · 주문 서버", "bold": true}, {"text": "오늘 (2026-12-30) · 맡은 쪽 api-b", "tone": "muted", "size": "s"}],
+       "gap": 6,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 6,
+       "tap": [{"go": "read"}]
+      }
+     ],
+     "gap": 14,
+     "pad": 24
+    }
+   },
+   {
+    "id": "read",
+    "tab": "reports",
+    "name": "리포트 읽기",
+    "about": "리포트를 읽고 물음을 보낸다",
+    "body": {
+     "col": [
+      {"row": [{"id": "back", "button": "목록으로", "look": "plain", "tap": [{"go": "list"}]}, {"gap": 1, "grow": 1}], "align": "middle"},
+      {"text": "데일리 리포트 · 결제 서버", "size": "xl", "bold": true, "tone": "strong"},
+      {"text": "오늘 (2026-12-30) · 재시도 기준과 실패 건수를 정리했습니다.", "tone": "muted", "size": "s"},
+      {"id": "q", "input": "모르는 것을 글로 적어 주세요", "value": "{q}"},
+      {"id": "send", "button": "에이전트에게 묻기", "look": "main", "unless": {"q": ""}, "tap": [{"set": {"sent": true}}, {"toast": "물음을 보냈습니다"}]},
+      {
+       "id": "asked",
+       "col": [{"text": "보낸 물음", "tone": "muted", "size": "s", "bold": true}, {"text": "{q}"}],
+       "gap": 6,
+       "pad": 16,
+       "fill": "surface",
+       "line": true,
+       "round": 6,
+       "if": {"sent": true}
+      }
+     ],
+     "gap": 14,
+     "pad": 24
+    }
+   }
+  ],
+  "goal": {"sent": true},
+  "demo": [
+   "tap card-1",
+   "type q 결제 로그의 재시도 기준이 어디서 오는지 알려 주세요",
+   "tap send",
+   "tap nav-reports"
+  ]
+ },
+ "objects": []
+}

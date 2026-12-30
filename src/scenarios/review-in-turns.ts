@@ -1,0 +1,29 @@
+// Reviews a scenario without holding up the hub. Playing a demo is plain computing — up to a second for a long one — and while the hub computes
+// it answers nobody. So it plays for a few milliseconds, lets everything that is waiting go first, and goes on.
+//
+// Only for the hub: this file knows a clock and the event loop. The engine it drives knows neither (./engine).
+import { startReview, type Review } from './engine';
+
+/** How long the hub computes before it looks up */
+const TURN_MS = 8;
+/** Steps between two looks at the clock — a fraction of a millisecond */
+const STEPS = 20;
+
+/** Several agents may save at once: their reviews wait for each other instead of sharing every turn of the event loop */
+let last: Promise<unknown> = Promise.resolve();
+
+export function reviewInTurns(doc: unknown, objects: unknown = [], turnMs = TURN_MS): Promise<Review> {
+  const mine = last.then(async () => {
+    const go = startReview(doc, objects);
+    for (;;) {
+      const until = performance.now() + turnMs;
+      do {
+        const r = go(STEPS);
+        if (r) return r;
+      } while (performance.now() < until);
+      await new Promise((next) => setImmediate(next));
+    }
+  });
+  last = mine.catch(() => undefined);
+  return mine;
+}

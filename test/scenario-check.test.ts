@@ -1,0 +1,498 @@
+// The checks before a scenario is saved (src/scenarios/engine/check.ts · review.ts).
+//   ① every way to break a scenario has its answer: where, and why — the table below covers every code the checker can give
+//   ② the limits: twenty enemies a scene, three minutes of demo, the size of a document
+//   ③ nobody is asked for a password, and there are no links and no outside addresses
+//   ④ whatever arrives, the checker answers; and what it accepts, the engine plays to the end
+//   ⑤ both languages say everything
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import * as E from '../src/scenarios/engine';
+import type { AppDoc, GameDoc, LookObject, Part } from '../src/scenarios/engine';
+import { guideApp, guideGame, room, sample, sampleText, SAMPLES } from './scenario-kit';
+
+// The examples of the guides are the documents to break: together they use nearly everything there is.
+type Loose = any;
+const key = (): Loose => ({ name: 'key', how: 'pixels', palette: { k: '#1a1b2e' }, poses: { idle: [['k.', '.k']] } });
+
+interface Broken {
+  /** what is done to the document, or to the objects sent with it */
+  game?: (d: Loose, objects: Loose[]) => void;
+  app?: (d: Loose) => void;
+  objects?: Loose;
+  /** the answers, whole */
+  bad?: string[];
+  warn?: string[];
+}
+const shop = (d: Loose): Loose => d.screens[0].body.col;
+const TABLE: Broken[] = [
+  // ── the shape ──
+  { game: (d) => (d.kind = 'movie'), bad: ['kind: "game" 이나 "app" 이어야 한다'] },
+  { game: (d) => delete d.title, bad: ['title: 없다(꼭 있어야 한다)'] },
+  { game: (d) => (d.title = 7), bad: ['title: 글이어야 한다'] },
+  { game: (d) => (d.title = 'x'.repeat(101)), bad: ['title: 글은 100자까지다 — 101자'] },
+  { game: (d) => (d.sound = 'bell'), bad: ['scenario: 모르는 칸 sound — 쓸 수 있는 것: kind · title · about · demo · size · tiles · solid · names · cast · has · start · scenes · goal'] },
+  { game: (d) => (d.scenes[0].thing = []), bad: ['scenes.field: 모르는 칸 thing — 쓸 수 있는 것: id · name · about · map · doors · sides · things · rules'] },
+  { game: (d) => (d.size = [30, 7]), bad: ['size[0]: 8에서 24 사이의 정수여야 한다'] },
+  { game: (d) => (d.size = 'big'), bad: ['size: 칸은 [가로, 세로] 정수 둘이어야 한다'] },
+  { game: (d) => (d.cast.hero.speed = 'fast'), bad: ['cast.hero.speed: 0.2에서 10 사이의 수여야 한다'] },
+  { game: (d) => (d.cast.keeper.solid = 'yes'), bad: ['cast.keeper.solid: true 나 false 여야 한다'] },
+  { game: (d) => (d.cast.crab.move = 'fly'), bad: ['cast.crab.move: "fly"은(는) 쓸 수 없다 — 쓸 수 있는 것: wander · chase · pace · still'] },
+  { game: (d) => (d.cast.crab.look = 'red crab'), bad: ['cast.crab.look: 쓸 수 없는 이름이다 — 글자 · 숫자 · _ · - 로 60자까지. "red crab"'] },
+  { game: (d) => (d.tiles.TT = 'tower'), bad: ['tiles: 글자 하나여야 한다'] },
+  { game: (d) => Object.assign(d.tiles, Object.fromEntries(Array.from({ length: 97 }, (_, i) => [String.fromCharCode(0x4e00 + i), 'grass']))), bad: ['tiles: 100개까지다 — 101개'] },
+  { game: (d) => (d.solid = '#'.repeat(101)), bad: ['solid: 글은 100자까지다 — 101자'] },
+  { game: (d) => (d.scenes = {}), bad: ['scenes: 배열이어야 한다'] },
+  { game: (d) => (d.scenes = []), bad: ['scenes: 비었다'] },
+  { game: (d) => (d.start = 'field'), bad: ['start: 객체여야 한다'] },
+  { game: (d) => (d.scenes = Array.from({ length: 61 }, (_, i) => ({ ...d.scenes[0], id: `s${i}` }))), bad: ['scenes: 60개까지다 — 61개'] },
+  { game: (d) => (d.scenes[0].rules[0].on = 'click shell'), bad: ['scenes.field.rules[0].on: on 은 "enter" · "clear" · "touch <id>" 만 — "click shell"'] },
+  { game: (d) => (d.scenes[0].rules[0].if = {}), bad: ['scenes.field.rules[0].if: 조건이 비었다'] },
+  { game: (d) => (d.scenes[0].rules[0].if = { shell: null }), bad: ['scenes.field.rules[0].if.shell: 글 · 수 · true · false 중 하나여야 한다'] },
+  { game: (d) => (d.scenes[0].rules[0].do[0] = { play: 'song' }), bad: ['scenes.field.rules[0].do[0]: 모르는 일 "play" — 쓸 수 있는 것: say · give · take · heal · open · look · put · remove · win'] },
+  { game: (d) => (d.scenes[0].rules[0].do = [{ give: 'shell', remove: 'shell' }]), bad: ['scenes.field.rules[0].do[0]: 한 번에 한 가지만 적는다 — give · remove 을(를) 따로 적는다'] },
+  { app: (d) => (shop(d)[0].tone = 'red'), bad: [`screens.shop.body.col[0].tone: 모르는 색 이름 "red" — 쓸 수 있는 것: ${E.TONES.join(' · ')}`] },
+  { app: (d) => (shop(d)[0].fill = '#ff0000'), bad: [`screens.shop.body.col[0].fill: 모르는 색 이름 "#ff0000" — 쓸 수 있는 것: ${E.TONES.join(' · ')}`] },
+  { app: (d) => shop(d).push({ meter: ['count'] }), bad: ['screens.shop.body.col[5].meter[0]: ["값 이름", "색"] 꼴이어야 한다'] },
+  { app: (d) => (shop(d)[3].button = 'x'), bad: ['screens.shop.body.col[3]: 한 부품에는 하나만 적는다 — text · button'] },
+  { app: (d) => shop(d).push({ bold: true }), bad: ['screens.shop.body.col[5]: 무엇을 그릴지 없다 — text · button · tag · icon · image · meter · input · row · col · each · gap 중 하나'] },
+
+  // ── objects ──
+  { game: (_, o) => o.push({ ...key(), poses: { idle: [['k.', '.k', 'k']] } }), bad: ['key.idle[0]: 3째 줄이 2칸이 아니라 1칸'] },
+  { game: (_, o) => o.push({ ...key(), poses: { idle: [['m.', '.ó']] } }), bad: ['key.idle[0]: 색이 없는 글자 m ó'] },
+  { game: (_, o) => o.push({ ...key(), palette: { k: 'gold' } }), bad: ['key.palette.k: 색은 "#1a2b3c" 꼴이어야 한다'] },
+  { game: (_, o) => o.push({ ...key(), poses: {} }), bad: ['key.poses: poses 가 비었다'] },
+  { game: (_, o) => o.push({ name: 'key', how: 'sheet', image: '../../secret.png', cell: [16, 16], poses: { idle: [[0, 0]] } }), bad: ['key.image: 올린 이미지의 번호여야 한다 — 주소나 경로는 쓸 수 없다'] },
+  { game: (_, o) => o.push(key(), key()), bad: ['key: "key"이(가) 두 번 나온다'] },
+  { objects: 'none', game: () => undefined, bad: ['objects: 배열이어야 한다'] },
+  { game: (_, o) => o.push(key()), warn: ['objects: 올린 오브젝트가 없다 — 이름표를 단 네모로 그린다: grass · tree · gate_shut · gate · hero · sword · keeper · crab · pebble · shell · lamp_off · lamp_on'] },
+
+  // ── a game ──
+  { game: (d) => delete d.cast.hero, bad: ['cast.hero: 주인공이 없다'] },
+  { game: (d) => (d.scenes[1].map[4] = '#.......#'), bad: ['beach: 5째 줄이 10칸이 아니라 9칸'] },
+  { game: (d) => d.scenes[1].map.pop(), bad: ['beach: 지도가 7줄이 아니라 6줄'] },
+  { game: (d) => (d.scenes[1].map[4] = '#..?.....#'), bad: ['beach: 모르는 칸 글자 "?"'] },
+  { game: (d) => (d.scenes[1].id = 'field'), bad: ['scenes: "field"이(가) 두 번 나온다'] },
+  { game: (d) => (d.start.scene = 'home'), bad: ['start.scene: 없는 장면 "home"'] },
+  { game: (d) => (d.start.at = [0, 0]), bad: ['start.at: 시작 칸이 막혀 있거나 지도 밖이다'] },
+  { game: (d) => (d.scenes[2].doors[0].to = 'moon'), bad: ['tower: 없는 장면 "moon"로 가는 문'] },
+  { game: (d) => (d.scenes[2].doors[0].arrive = [0, 0]), bad: ['tower: "field"의 도착 칸이 막혀 있거나 지도 밖이다'] },
+  { game: (d) => (d.scenes[2].doors[0].at = [4, 7]), bad: ['scenes.tower.doors[0].at: 지도 밖의 칸 [4, 7]'] },
+  { game: (d) => (d.scenes[0].map[0] = '####D#####'), bad: ['scenes.field.doors[0]: 잠긴 문의 칸 글자 "D"이(가) solid 에 없다 — 열쇠 없이 지나간다'] },
+  { game: (d) => delete d.scenes[0].doors[0].as, bad: ['scenes.field.doors[0]: needs 가 있으면 as(열린 뒤의 칸 글자)도 적는다'] },
+  { game: (d) => (d.scenes[0].doors[0].as = 'L'), bad: ['scenes.field.doors[0].as: "L"은(는) solid 라 열어도 지나갈 수 없다'] },
+  { game: (d) => (d.scenes[0].doors[0].needs = { gold: 1 }), bad: ['scenes.field.doors[0].needs: has 에 없고 give 로 주지도 않는 "gold"'] },
+  { game: (d) => (d.scenes[1].sides.west = 'moon'), bad: ['beach: 없는 장면 "moon"'] },
+  { game: (d) => (d.scenes[1].map[3] = '#........#'), bad: ['field: 동쪽으로 나가면 "beach"에서 들어설 칸이 모두 막혀 있다', 'beach: 서쪽 끝에 나갈 수 있는 빈 칸이 없다'] },
+  { game: (d) => (d.scenes[0].things[1].cast = 'pearl'), bad: ['scenes.field.things[1]: cast 에 없는 "pearl"'] },
+  { game: (d) => (d.scenes[0].things[1].cast = 'hero'), bad: ['scenes.field.things[1]: 주인공은 things 에 놓지 않는다 — 처음 자리는 start 에 적는다'] },
+  { game: (d) => (d.scenes[0].things[1].at = [0, 4]), bad: ['scenes.field.things[1]: shell 이(가) 막힌 칸 위에 있다'] },
+  { game: (d) => (d.scenes[1].rules[1].on = 'touch gem'), bad: ['scenes.beach.rules[1]: 이 장면에 없는 id "gem"'] },
+  { game: (d) => (d.scenes[1].rules[1].do[1].remove = 'gem'), bad: ['scenes.beach.rules[1].do[1]: 이 장면에 없는 id "gem"'] },
+  { game: (d) => (d.scenes[0].rules[0].do[0] = { give: 'pearl', count: 3 }), bad: ['scenes.field.rules[0].do[0]: count 는 has 에 수로 적은 것에만 쓴다 — "pearl": 0 을 has 에 더한다'] },
+  { game: (d) => Object.assign(d.scenes[2], { map: ['###LL#####', ...d.scenes[2].map.slice(1)], doors: [...d.scenes[2].doors, { at: [3, 0], to: 'beach', arrive: [2, 2] }] }), warn: ['scenes.tower.doors[1]: 닫힌 문인데 여는 규칙(open)이 없다'] },
+  { game: (d) => (d.scenes[0].map[2] = '#.........'), warn: ['field: 동쪽 끝의 빈 칸 가운데 일부는 "beach"에서 막혀 있어 지나갈 수 없다'] },
+  { game: (d) => d.scenes.push({ id: 'attic', map: d.scenes[1].map.map((r: string) => r.replace('.........#', '#........#')) }), warn: ['attic: 갈 수 없다', 'demo: 시연이 지나지 않는 장면: attic'] },
+  { game: (d) => delete d.demo, warn: ['demo: 없다 — 시연을 보여 줄 수 없다'] },
+
+  // ── an app ──
+  { app: (d) => (d.start = 'home'), bad: ['start: 없는 화면 "home"로 간다'] },
+  { app: (d) => (d.screens[1].body.col[2].tap[0].go = 'home'), bad: ['screens.done.body.col[2].tap[0]: 없는 화면 "home"로 간다'] },
+  { app: (d) => (shop(d)[3].text = '{order}건'), bad: ['screens.shop.body.col[3]: data 에 없는 값 "order" — 처음 값을 data 에 적는다'] },
+  { app: (d) => (shop(d)[3].text = '{2nd}'), bad: ['screens.shop.body.col[3]: data 에 없는 값 "2nd" — 처음 값을 data 에 적는다'] },
+  { app: (d) => (shop(d)[4].each = 'items'), bad: ['screens.shop.body.col[4]: data 에 "items" 목록이 없다 — "items": [ ... ] 을 적는다'] },
+  { app: (d) => (shop(d)[1].row[2].tap = [{ set: { orders: 0 } }]), bad: ['screens.shop.body.col[1].row[2].tap[0]: "orders"은(는) 목록이라 통째로 바꿀 수 없다 — 한 건 더하기는 add 를 쓴다'] },
+  { app: (d) => (shop(d)[1].row[2].tap = [{ add: { count: { what: 'x' } } }]), bad: ['screens.shop.body.col[1].row[2].tap[0]: 한 건을 더하려면 data 의 "count"이(가) 목록이어야 한다'] },
+  { app: (d) => (shop(d)[1].row[2].tap = [{ add: { orders: 1 } }]), bad: ['screens.shop.body.col[1].row[2].tap[0]: "orders"은(는) 목록이다 — 더할 한 건을 { ... } 로 적는다'] },
+  { app: (d) => delete shop(d)[1].row[2].id, bad: ['screens.shop.body.col[1].row[2]: tap 이 있으면 id 도 적는다'] },
+  { app: (d) => (shop(d)[3].dim = { count: 0 }), bad: ['screens.shop.body.col[3]: dim 은 누르거나 적는 것에만 쓴다'] },
+  { app: (d) => (shop(d)[1].row[2].tap = [{ add: { memo: 1 } }]), bad: ['screens.shop.body.col[1].row[2].tap[0]: 더하려면 data 의 "memo" 처음 값이 수여야 한다'] },
+  { app: (d) => delete shop(d)[2].id, bad: ['screens.shop.body.col[2]: input 에는 id 를 적는다'] },
+  { app: (d) => (shop(d)[2].value = 'memo'), bad: ['screens.shop.body.col[2]: input 의 value 는 "{이름}" 꼴이어야 입력한 글이 담긴다'] },
+  { app: (d) => (shop(d)[3].value = '{memo}'), bad: ['screens.shop.body.col[3]: value 는 input 에만 쓴다'] },
+  { app: (d) => delete shop(d)[4].show, bad: ['screens.shop.body.col[4]: each 에는 한 건을 그리는 show 를 적는다'] },
+  { app: (d) => (shop(d)[3].show = { text: 'x' }), bad: ['screens.shop.body.col[3]: show 는 each 와 함께 쓴다'] },
+  { app: (d) => (d.screens[1].body = { each: 'orders', show: { text: '{what}' } }), bad: ['screens.done.body: each 는 row 나 col 안에 적는다'] },
+  { app: (d) => shop(d)[4].show.col.push({ each: 'orders', show: { text: '{what}' } }), bad: ['screens.shop.body.col[4].show.col[3]: each 안에 each 는 쓸 수 없다'] },
+  { app: (d) => (shop(d)[2].id = 'order-1'), bad: ['screens.shop: "order-1"은(는) 되풀이하는 부품의 이름과 겹친다'] },
+  { app: (d) => delete d.screens[0].over[0].if, bad: ['screens.shop.over[0]: 앞에 뜨는 창에는 if 를 적는다 — 없으면 늘 떠 있다'] },
+  { app: (d) => (shop(d)[1].row[2].tap = [{ add: { orders: Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`f${i}`, i])) } }]), bad: ['screens.shop.body.col[1].row[2].tap: 한 번 눌러 바꾸는 값은 200개까지다 — 201개'] },
+  { app: (d) => shop(d)[4].show.col.push(...Array.from({ length: 250 }, () => ({ gap: 1 }))), bad: ['screens.shop: 한 화면에 그리는 것은 50000개까지다 — 51839개(목록은 늘어날 수 있는 만큼 센다)'] },
+];
+
+const run = (b: Broken): { r: E.Review; bad: string[]; warn: string[] } => {
+  const doc: Loose = b.game ? guideGame() : guideApp();
+  const objects: Loose[] = [];
+  (b.game ?? b.app)?.(doc, objects);
+  const r = E.review(doc, b.objects ?? objects);
+  return { r, bad: r.bad.map((p) => E.tellProblem(p)), warn: r.warn.map((p) => E.tellProblem(p)) };
+};
+
+describe('① every way to break it has its answer', () => {
+  test('the documents that are broken are whole before', () => {
+    for (const doc of [guideGame(), guideApp()]) {
+      const r = E.review(doc);
+      assert.deepEqual([r.ok, r.bad, r.demo?.ok], [true, [], true], doc.title);
+    }
+  });
+
+  test('each answer says where and why, and nothing besides', () => {
+    for (const b of TABLE) {
+      const { r, bad, warn } = run(b);
+      const what = String(b.game ?? b.app).slice(0, 120);
+      if (b.bad) assert.deepEqual([r.ok, bad], [false, b.bad], what);
+      else {
+        assert.deepEqual([r.ok, bad], [true, []], what);
+        for (const w of b.warn ?? []) assert.ok(warn.includes(w), `${what}\nmissing: ${w}\ngiven: ${warn.join('\n')}`);
+      }
+    }
+  });
+
+  test('the answers the plan shows', () => {
+    const beach = sample('our-game');
+    const doc = beach.scenario as Loose;
+    const told = (change: (d: Loose) => void) => {
+      const d = structuredClone(doc);
+      change(d);
+      const r = E.review(d, beach.objects);
+      return r.demo && !r.demo.ok ? E.tellStop(r.demo) : r.bad.map((p) => E.tellProblem(p)).join('\n');
+    };
+    assert.equal(told((d) => (d.scenes[2].map[4] = d.scenes[2].map[4].slice(1))), 'beach: 5째 줄이 16칸이 아니라 15칸');
+    assert.equal(told((d) => (d.scenes[3].doors[0].to = 'tower')), 'lake: 없는 장면 "tower"로 가는 문');
+    assert.equal(told((d) => (d.demo = ['leave east', 'fight'])), '시연 2번째 줄 fight: 주인공이 쓰러졌다');
+    assert.equal(told((d) => d.scenes[4].doors.splice(2, 1)), '시연 8번째 줄 door bats: 이 장면에는 그 문이 없다');
+    const bread = sample('sonnet-bread');
+    const sign = bread.objects.find((o) => o.name === 'sign_bread') as Loose;
+    delete sign.palette.m;
+    assert.deepEqual(E.review(bread.scenario, bread.objects).bad.map((p) => E.tellProblem(p)), ['sign_bread.idle[0]: 색이 없는 글자 m']);
+  });
+
+  test('a demo that stops half way is told by its line — the scenario can still be saved', () => {
+    const stop = (doc: E.ScenarioDoc, demo: string[]) => {
+      const r = E.review({ ...doc, demo });
+      assert.equal(r.ok, true, demo.join());
+      assert.ok(r.demo && !r.demo.ok, demo.join());
+      return E.tellStop(r.demo);
+    };
+    const game = guideGame();
+    const app = guideApp();
+    const seen = [
+      [stop(game, ['dance']), '시연 1번째 줄 dance: 모르는 시연 명령 "dance"'],
+      [stop(game, ['touch shell']), '시연: win 에 닿지 않고 시연이 끝났다'],
+      [stop(game, ['touch crab-1']), '시연 1번째 줄 touch crab-1: 그것이 지금 이 장면에 없다'],
+      [stop(game, ['door tower']), '시연 1번째 줄 door tower: 60초 안에 끝나지 않았다'],
+      [stop(game, ['leave north']), '시연 1번째 줄 leave north: 그 쪽으로는 나가는 길이 없다(sides)'],
+      [stop(app, ['tap plus', 'tap yes']), '시연 2번째 줄 tap yes: 지금 화면(주문)에 누를 수 있는 "yes"이(가) 없다'],
+      [stop(app, ['tap ask']), '시연 1번째 줄 tap ask: "ask"은(는) 지금 흐려서 쓸 수 없다(dim)'],
+      [stop(app, ['type plus 1']), '시연 1번째 줄 type plus 1: 지금 화면(주문)에 입력 칸 "plus"이(가) 없다'],
+      [stop(app, ['press plus']), '시연 1번째 줄 press plus: 모르는 시연 명령 "press plus"'],
+      [stop(app, ['tap plus']), '시연: 시연이 끝났는데 goal 의 orders 이(가) "2"이(가) 아니라 "1"이다'],
+    ];
+    for (const [have, want] of seen) assert.equal(have, want);
+    // walled in: the thing, the door and the way out are there, but there is no way to them
+    const walled = (more: Parameters<typeof room>[1], order: string) =>
+      stop(room([], { map: ['####D#####', '#####..###', '##########', '#...#.....', '#...######', '#...######', '##########'], ...more }, { start: { scene: 'room', at: [2, 4] }, scenes: [{ id: 'b', map: ['##########', '#........#', '#........#', '.........#', '#........#', '#........#', '##########'] }] }), [order]);
+    assert.equal(walled({ things: [{ cast: 'coin', id: 'coin', at: [5, 1] }] }, 'touch coin'), '시연 1번째 줄 touch coin: 그것까지 갈 길이 없다');
+    assert.equal(walled({ doors: [{ at: [4, 0], to: 'b', arrive: [4, 4] }], things: [] }, 'door b'), '시연 1번째 줄 door b: 그 문까지 갈 길이 없다');
+    assert.equal(walled({ sides: { east: 'b' }, things: [] }, 'leave east'), '시연 1번째 줄 leave east: 그 쪽으로 나갈 칸까지 갈 길이 없다');
+  });
+
+  test('no code of the checker is missing from this file', () => {
+    const src = ['check.ts', 'review.ts'].map((f) => readFileSync(join(__dirname, '..', 'src', 'scenarios', 'engine', f), 'utf8')).join('\n');
+    const codes = E.CODES.filter((c) => src.includes(`['${c}'`) || new RegExp(`\\? '${c}'|: '${c}'[,\\]]`).test(src));
+    assert.ok(codes.length > 60, `only ${codes.length} codes were found in the source`);
+    const given = new Set<string>(TABLE.flatMap((b) => [...run(b).r.bad, ...run(b).r.warn]).map((p) => p.note[0]));
+    const elsewhere = ['tooLong', 'tooDeep', 'more', 'tooManyFoes', 'demoTooLong', 'noLink', 'outside', 'noSecret'];
+    assert.deepEqual(codes.filter((c) => !given.has(c) && !elsewhere.includes(c)), []);
+  });
+});
+
+// ─── ② ─────────────────────────────────────────────
+
+describe('② the limits', () => {
+  const crabs = (n: number, more: Parameters<typeof room>[0] = []): GameDoc =>
+    room(more, { things: Array.from({ length: n }, (_, i) => ({ cast: 'crab', id: `c${i}`, at: [1 + (i % 8), 1 + Math.floor(i / 8)] as E.Cell })) }, { start: { scene: 'room', at: [4, 5] } });
+
+  test('twenty enemies in a scene, counting those a rule puts there — each once', () => {
+    const put = (id: string): E.Effect => ({ put: { cast: 'crab', id, at: [8, 5] } });
+    assert.deepEqual(E.check(crabs(20)).bad, []);
+    assert.deepEqual(E.check(crabs(21)).bad, [{ at: 'room', note: ['tooManyFoes', 20, 21] }]);
+    assert.deepEqual(E.check(crabs(18, [{ on: 'enter', do: [put('a'), put('b')] }, { on: 'clear', do: [put('a')] }])).bad, []);
+    assert.deepEqual(E.check(crabs(18, [{ on: 'enter', do: [put('a'), put('b'), put('c')] }])).bad, [{ at: 'room', note: ['tooManyFoes', 20, 21] }]);
+  });
+
+  test('three minutes of demo — a longer one is refused, at the line where the time ran out', () => {
+    const waits = (secs: number[]) => E.review(room([{ on: 'touch lamp', do: [{ win: 'end' }] }], {}, { demo: [...secs.map((s) => `wait ${s}`), 'touch lamp'] }));
+    assert.equal(waits([59, 59, 59]).demo?.ok, true);
+    const long = waits([59, 59, 59, 5]);
+    assert.equal(long.ok, false);
+    assert.deepEqual(long.bad.map((p) => E.tellProblem(p)), ['demo: 시연이 3분을 넘는다 — 180초까지다. 줄을 줄이거나 장면을 짧게 한다']);
+    assert.ok(long.demo && !long.demo.ok && long.demo.at === 4 && long.demo.secs === 180);
+    // an app rests on every line, so the same three minutes are so many lines
+    const taps = (n: number) => E.review({ ...guideApp(), goal: undefined, demo: Array.from({ length: n }, () => 'tap plus') });
+    assert.deepEqual([taps(112).ok, taps(120).ok], [true, false]);
+  });
+
+  test('what one screen draws: a list counts as long as it can get', () => {
+    const doc: Loose = guideApp();
+    shop(doc)[4].show.col.push(...Array.from({ length: 250 }, () => ({ gap: 1 })));
+    assert.deepEqual(E.check(doc).bad.map((p) => p.note[0]), ['tooMuchDrawn']);
+    doc.screens[0].over[0].col[1].row[1].tap.shift(); // no tap makes it longer any more: one order it is
+    assert.deepEqual(E.check(doc).bad, []);
+  });
+
+  test('a document that is too long or nested too deep is refused before anything looks inside', () => {
+    const long: Loose = guideApp();
+    long.data.memo = 'x'.repeat(E.MOST.chars);
+    assert.deepEqual(E.check(long).bad, [{ at: 'scenario', note: ['tooLong', E.MOST.chars] }]);
+    const deep: Loose = guideApp();
+    let p: Part = { text: 'x' };
+    for (let k = 0; k < 20_000; k++) p = { col: [p] };
+    deep.screens[0].body = p;
+    assert.deepEqual(E.check(deep).bad, [{ at: 'scenario', note: ['tooDeep', E.MOST.depth] }]);
+    assert.deepEqual(E.check(guideGame(), [{ ...key(), label: 'x'.repeat(E.MOST.objectChars) }]).bad, [{ at: 'objects', note: ['tooLong', E.MOST.objectChars] }]);
+  });
+
+  test('a document full of mistakes gets the first answers and the number of the others', () => {
+    const doc: Loose = guideGame();
+    doc.scenes[0].rules = Array.from({ length: 100 }, () => ({ on: 'never', do: [] }));
+    const { bad } = E.check(doc);
+    assert.equal(bad.length, E.MOST.answers + 1);
+    assert.equal(E.tellProblem(bad[E.MOST.answers]), 'scenario: 틀린 곳이 적어도 60군데 더 있다');
+    // a hundred thousand of them are not looked up one by one: that alone would hold the hub for minutes
+    const worse: Loose = guideApp();
+    worse.screens[0].body = { col: Array.from({ length: 300 }, () => ({ col: Array.from({ length: 300 }, () => ({})) })) };
+    const before = performance.now();
+    assert.equal(E.tellProblem(E.check(worse).bad[E.MOST.answers]), 'scenario: 틀린 곳이 적어도 460군데 더 있다');
+    assert.ok(performance.now() - before < 3000, 'the checker looked at all of them');
+  });
+
+  test('one mistake is told once, and one behind another is told as well', () => {
+    const doc: Loose = guideGame();
+    doc.cast.hero.needs = 'spear';
+    doc.scenes[0].things[1].at = [0, 4];
+    doc.start.scene = 'home';
+    assert.deepEqual(E.check(doc).bad.map((p) => E.tellProblem(p)), [
+      'cast.hero.needs: has 에 없고 give 로 주지도 않는 "spear"',
+      'start.scene: 없는 장면 "home"',
+      'scenes.field.things[1]: shell 이(가) 막힌 칸 위에 있다',
+    ]);
+  });
+
+  test('a closed door that opens together with a locked one beside it is no reason to wonder', () => {
+    const doc: Loose = guideGame();
+    doc.scenes[0].map[0] = '####LL####';
+    doc.scenes[0].doors.push({ at: [5, 0], to: 'tower', arrive: [4, 5] });
+    assert.deepEqual(E.check(doc).warn.map((p) => p.note[0]), ['notUploaded']);
+  });
+});
+
+// ─── ③ ─────────────────────────────────────────────
+
+describe('③ no passwords, no links, no outside addresses', () => {
+  const ask = (input: Partial<Part>, before?: string, names?: AppDoc['names']): string[] => {
+    const name = input.value?.slice(1, -1) ?? 'memo';
+    const doc: AppDoc = { kind: 'app', title: 't', data: { [name]: '' }, names, start: 's', screens: [{ id: 's', body: { col: [...(before ? [{ text: before }] : []), { id: 'field', input: 'write here', value: `{${name}}`, ...input }] } }] };
+    return E.check(doc).bad.map((p) => p.note[0]);
+  };
+
+  test('an input that asks for a password or a code — by its hint, its id, the value behind it, or the words in front of it', () => {
+    for (const hint of ['비밀번호를 적어 주세요', '비밀 번호', '패스워드', '핀 번호', 'Your password', 'pass phrase', 'PIN', '인증번호 6자리', '보안 코드', 'API key', 'API 키', 'one-time code', 'Client secret', 'CVC']) assert.deepEqual(ask({ input: hint }), ['noSecret'], hint);
+    for (const id of ['password', 'userPassword', 'pw', 'otp', 'login-pin', 'cardCvc', 'clientSecret', 'secret_key']) assert.deepEqual(ask({ id }), ['noSecret'], id);
+    assert.deepEqual(ask({ value: '{passwd}' }), ['noSecret']);
+    assert.deepEqual(ask({}, '비밀번호'), ['noSecret']);
+    assert.deepEqual(ask({ alt: 'password' }), ['noSecret']);
+    assert.deepEqual(ask({}, undefined, { memo: '비밀번호' }), ['noSecret']);
+    assert.deepEqual(ask({}, undefined, { memo: { name: 'Password' } }), ['noSecret']);
+    const field: Part = { id: 'field', input: 'write here', value: '{memo}' };
+    const form = (...col: Part[]) => E.check({ kind: 'app', title: 't', data: { memo: '' }, start: 's', screens: [{ id: 's', body: { col } }] }).bad.map((p) => p.note[0]);
+    assert.deepEqual(form({ row: [{ col: [{ text: '비밀번호' }], w: 80 }, field] }), ['noSecret'], 'the label in a box of its own');
+    assert.deepEqual(form({ text: '비밀번호' }, { row: [field, { gap: 8 }] }), ['noSecret'], 'the input in a box of its own');
+    assert.deepEqual(form({ col: [{ text: '비밀번호를 바꾸는 법' }, { text: '설정에서 바꿉니다' }] }, field), [], 'something else to read, not the name of the input');
+  });
+
+  test('there is no way to hide what is typed', () => {
+    for (const more of [{ type: 'password' }, { password: true }, { secret: true }]) assert.deepEqual(ask(more as Partial<Part>), ['noSecret'], JSON.stringify(more));
+  });
+
+  test('other questions may be asked, and other parts may speak of passwords', () => {
+    for (const hint of ['고칠 것을 적어 주세요', '이름', 'Opinion', 'Pinned message', 'Compass', '핀란드 주소', '토큰 수', '옮길 카드 번호', '암호화폐 이름', 'Secretary']) assert.deepEqual(ask({ input: hint }), [], hint);
+    for (const id of ['pinned', 'spinner', 'opwd']) assert.deepEqual(ask({ id }), [], id);
+    const doc = guideApp();
+    shop(doc).push({ text: '비밀번호는 묻지 않습니다' });
+    assert.deepEqual(E.check(doc).bad, []);
+  });
+
+  test('a link has no place, and an address is refused wherever it stands', () => {
+    for (const k of ['href', 'link', 'url', 'src']) {
+      const doc = guideApp();
+      Object.assign(shop(doc)[0], { [k]: 'x' });
+      assert.deepEqual(E.check(doc).bad.map((p) => E.tellProblem(p)), ['screens.shop.body.col[0]: 링크와 바깥 주소는 넣을 수 없다 — 화면을 옮기려면 tap 의 go 를 쓴다'], k);
+    }
+    const places: [string, (d: Loose, s: string) => void, 'game' | 'app'][] = [
+      ['screens.shop.body.col[3].text', (d, s) => (shop(d)[3].text = s), 'app'],
+      ['data.memo', (d, s) => (d.data.memo = s), 'app'],
+      ['data.orders[0].what', (d, s) => (d.data.orders[0].what = s), 'app'],
+      ['screens.shop.body.col[1].row[2].tap[0].toast', (d, s) => (shop(d)[1].row[2].tap = [{ toast: s }]), 'app'],
+      ['screens.shop.over[0].col[1].row[1].tap[0].add.orders.note', (d, s) => (d.screens[0].over[0].col[1].row[1].tap[0].add.orders.note = s), 'app'],
+      ['scenes.field.rules[1].do[0].say', (d, s) => (d.scenes[0].rules[1].do[0].say = s), 'game'],
+      ['names.sword', (d, s) => (d.names.sword = s), 'game'],
+      ['about', (d, s) => (d.about = s), 'game'],
+    ];
+    for (const [at, put, kind] of places) {
+      const doc = kind === 'app' ? guideApp() : guideGame();
+      put(doc, 'see https://example.com/x now');
+      assert.deepEqual(E.check(doc).bad, [{ at, note: ['outside', 'https://example.com/x'] }], at);
+    }
+    const said = (s: string) => {
+      const doc = guideApp();
+      shop(doc)[3].text = s;
+      return E.check(doc).bad.length;
+    };
+    for (const s of ['www.example.com', 'javascript:alert(1)', 'mailto:me', 'data:text/html,x', 'HTTP://A.B', 'ftp://a']) assert.equal(said(s), 1, s);
+    for (const s of ['10:30 시작', 'data: 셋', 'a/b', '1.5배', 'e.g. this', '비율 16:9', 'JavaScript: 첫걸음']) assert.equal(said(s), 0, s);
+  });
+});
+
+// ─── ④ ─────────────────────────────────────────────
+
+describe('④ whatever arrives', () => {
+  test('things that are no scenario at all', () => {
+    for (const v of [undefined, null, 0, '', 'game', [], [1], true, {}, { kind: 'game' }, { kind: 'app' }, { kind: ['game'] }, { kind: 'game', scenes: null }]) {
+      const r = E.review(v, v);
+      assert.equal(r.ok, false, JSON.stringify(v));
+      for (const p of r.bad) assert.doesNotMatch(E.tellProblem(p), /undefined|\[object/, JSON.stringify(v));
+    }
+  });
+
+  test('names that every object already has are refused, wherever a name can stand — the engine keeps its records under them', () => {
+    const taken = ['constructor', '__proto__', 'toString', 'hasOwnProperty'];
+    // through JSON, as they arrive: written in the source, "__proto__" would mean something else
+    const renamed = (doc: E.ScenarioDoc, from: string, to: string) => JSON.parse(JSON.stringify(doc).replaceAll(`"${from}"`, `"${to}"`).replaceAll(`touch ${from}`, `touch ${to}`));
+    for (const to of taken) {
+      for (const from of ['field', 'keeper', 'shell', 'crab-1', 'lamp_on']) assert.ok(E.check(renamed(guideGame(), from, to)).bad.some((p) => p.note[0] === 'badName'), `${from} → ${to}`);
+      for (const from of ['shop', 'orders', 'what', 'memo', 'plus']) assert.ok(E.check(renamed(guideApp(), from, to)).bad.some((p) => p.note[0] === 'badName'), `${from} → ${to}`);
+    }
+    // and should such a document ever be played unchecked, it keeps to itself
+    for (const to of taken) {
+      const doc = renamed(guideGame(), 'field', to);
+      const st = E.newGame(doc);
+      for (let k = 0; k < 400; k++) E.step(doc, st, k < 60 ? { dx: 1 } : { dx: k % 3 ? -1 : 0, dy: k % 3 ? 0 : -1, ok: true });
+      assert.deepEqual([Object.keys(Object.prototype), Object.keys(Object)], [[], []], to);
+      assert.equal(({} as Loose).shell, undefined);
+      assert.equal((Object as Loose).shell, undefined, to);
+    }
+  });
+
+  /** The same numbers every time: a failure can be run again */
+  const chance = (seed: number) => () => {
+    seed = (Math.imul(seed ^ (seed >>> 15), 1 | seed) + 0x6d2b79f5) | 0;
+    return ((seed ^ (seed >>> 14)) >>> 0) / 4294967296;
+  };
+  const ODD: unknown[] = [null, true, 0, -1, 0.5, 2, 1e9, '', 'x', 'hero', '~', [], {}, [[]], [0, 0], [99, 99], 'constructor', '__proto__', '{x}', '{wait}', { a: 1 }, 'touch hero', '>=1'];
+  const paths = (v: unknown, at: (string | number)[] = [], out: (string | number)[][] = []): (string | number)[][] => {
+    if (typeof v === 'object' && v !== null)
+      for (const k of Object.keys(v)) {
+        const p = [...at, Array.isArray(v) ? Number(k) : k];
+        out.push(p);
+        paths((v as Record<string, unknown>)[k], p, out);
+      }
+    return out;
+  };
+  const at = (v: Loose, p: (string | number)[]): Loose => p.reduce((o, k) => o?.[k], v);
+
+  test('a thousand samples with something torn out, swapped or made up: the checker answers, and the engine plays what it lets through', () => {
+    const rnd = chance(20261230);
+    const pick = <T>(all: T[]): T => all[Math.floor(rnd() * all.length)];
+    let refused = 0;
+    let played = 0;
+    for (const name of SAMPLES) {
+      const text = sampleText(name);
+      const all = paths(JSON.parse(text));
+      for (let k = 0; k < 85; k++) {
+        const d: Loose = JSON.parse(text);
+        const p = pick(all);
+        const box = at(d, p.slice(0, -1));
+        const last = p[p.length - 1];
+        const how = Math.floor(rnd() * 5);
+        if (how === 0 && Array.isArray(box)) box.splice(Number(last), 1);
+        else if (how === 0) delete box[last];
+        else if (how === 1) box[last] = structuredClone(at(d, pick(all)));
+        else if (how === 2 && !Array.isArray(box)) box[pick(['x', 'constructor', 'once', 'if', 'tap', 'each', 'dim', 'size', 'look'])] = pick(ODD);
+        else if (how === 3 && typeof box[last] === 'number') box[last] += pick([-1, 1, 5, 0.5]);
+        else if (how === 3 && typeof box[last] === 'string') box[last] = box[last].slice(1);
+        else box[last] = pick(ODD);
+        const what = `${name} ${p.join('.')} (${how})`;
+        try {
+          const r = E.review(d.scenario, d.objects);
+          for (const x of [...r.bad, ...r.warn]) assert.doesNotMatch(E.tellProblem(x) + E.tellProblem(x, 'en'), /undefined|\[object|NaN/);
+          if (!r.ok) {
+            assert.ok(r.bad.length > 0);
+            refused++;
+            continue;
+          }
+          played++;
+          wander(d.scenario, rnd);
+        } catch (e) {
+          throw new Error(`${what}: ${(e as Error).stack}`, { cause: e });
+        }
+      }
+    }
+    assert.ok(refused > 500 && played > 100, `refused ${refused} · played ${played}`);
+  });
+
+  /** Presses at random for a while — and the moment stays something that can be stored */
+  function wander(doc: E.ScenarioDoc, rnd: () => number): void {
+    let st: E.GameState | E.AppState;
+    if (doc.kind === 'game') {
+      st = E.newGame(doc, 3);
+      for (let k = 0; k < 400; k++) {
+        const a = Math.floor(rnd() * 6);
+        E.step(doc, st, { dx: a === 0 ? 1 : a === 1 ? -1 : 0, dy: a === 2 ? 1 : a === 3 ? -1 : 0, hit: a === 4, ok: k % 25 === 0 });
+      }
+      for (const s of doc.scenes) E.peek(doc, s.id);
+      E.gameStatus(doc, st);
+    } else {
+      st = E.newApp(doc);
+      for (let k = 0; k < 25; k++) {
+        const all = [...E.reach(E.see(doc, st))].filter((s) => s.id);
+        const s = all[Math.floor(rnd() * all.length)];
+        if (s?.id && s.part.input !== undefined) E.type(doc, st, s.id, 'abc');
+        else if (s?.id) E.tap(doc, st, s.id);
+      }
+      E.appStatus(doc, st);
+    }
+    E.lay(doc);
+    assert.deepEqual(JSON.parse(JSON.stringify(st)), st);
+    assert.deepEqual(Object.keys(Object.prototype), []);
+  }
+});
+
+// ─── ⑤ ─────────────────────────────────────────────
+
+test('⑤ everything has its words in both languages: no Korean in the English ones, no slot left empty', () => {
+  const HANGUL = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/;
+  const args = ['north', 'south', 'west'];
+  for (const code of E.CODES) {
+    // a side where a side is asked for, otherwise anything: the words have to show it
+    const first = /^(?:bySide|side(?:Shut|Blocked|Partly))$/.test(code) ? args[0] : code === 'demoTooLong' ? 180 : '<0>';
+    const note = [code, first, ...args.slice(1).map((_, i) => `<${i + 1}>`)] as unknown as E.Note;
+    const [ko, en] = [E.tell(note, 'ko'), E.tell(note, 'en')];
+    assert.ok(ko.length && en.length, code);
+    assert.doesNotMatch(en, HANGUL, `${code}: ${en}`);
+    for (const t of [ko, en]) {
+      assert.doesNotMatch(t, /undefined|NaN(?!\d)/, `${code}: ${t}`);
+      assert.equal(t.normalize('NFKC'), t, `${code} has a letter that changes on its way to an agent: ${t}`);
+    }
+    // the same things are told in both
+    assert.deepEqual([...new Set(ko.match(/<\d>/g))].sort(), [...new Set(en.match(/<\d>/g))].sort(), code);
+  }
+});
+
+test('⑤ the objects of the samples are the only ones there are: a scenario without them says which are missing', () => {
+  const { scenario, objects } = sample('opus-library');
+  assert.deepEqual(E.check(scenario, objects).warn, []);
+  const less = objects.filter((o: LookObject) => o.name !== 'cat');
+  assert.deepEqual(E.check(scenario, less).warn, [{ at: 'objects', note: ['notUploaded', 'cat'] }]);
+});
