@@ -8,23 +8,22 @@ import { NavIcon } from '../../nav/icons';
 import type { AppRun } from './appRun';
 import { NARROW } from './appStyle';
 import { AppView, type Hands } from './AppView';
-import { APP_SECS, see } from './engine';
+import { see } from './engine';
 import { useRun } from './run';
 import { ShadowBox } from './ShadowBox';
 
 export function AppPlay({ run }: { run: AppRun }) {
-  const turn = useRun(run);
+  useRun(run);
   const hidden = usePageHidden();
   const [box, width] = useWidth<HTMLDivElement>(1000);
   const { doc, st } = run;
   const phone = doc.device === 'phone';
 
-  // the demo: one order after another, with time to see what it is about to press
+  // its time goes by while a person can see it: not behind another tab of the browser, and not while its map or its objects stand here
   useEffect(() => {
-    if (run.mode !== 'demo' || run.demoOver || run.paused || hidden) return;
-    const id = setTimeout(() => run.next(), APP_SECS * 1000);
-    return () => clearTimeout(id);
-  }, [run, turn, hidden]);
+    run.watch(!hidden);
+    return () => run.watch(false);
+  }, [run, hidden]);
 
   const hands: Hands = useMemo(() => ({ onTap: (id) => run.tap(id), onType: (id, text) => run.type(id, text) }), [run]);
   return (

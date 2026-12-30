@@ -1,27 +1,37 @@
 // Playing and laying out an app on the Scenarios tab (../src/components/scenarios/appRun.ts · appStyle.ts): the demo a person watches is the one
-// the hub played, a press takes it over, the few words an agent lays a screen out with come out as meant — on a phone too — and nothing of the tab
-// turns what an agent wrote into HTML. Pure (mutations scenario-app). The drawing itself: scenario-app-view.test.tsx.
+// the hub played, also in its time; a press takes it over, and then the time is the real one; the few words an agent lays a screen out with come
+// out as meant — on a phone too — and nothing of the tab turns what an agent wrote into HTML. Pure (mutations scenario-app). The drawing itself:
+// scenario-app-view.test.tsx.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { AppRun, orderOf } from '../src/components/scenarios/appRun';
+import { AppRun, type Clock } from '../src/components/scenarios/appRun';
 import { APP_CSS, holdsControls, layOut, pictureOf, sizeOf, stacks, TOKENS, tone } from '../src/components/scenarios/appStyle';
-import { newApp, rehearse, see, type AppDoc, type Part, type Seen } from '../src/components/scenarios/engine';
+import { APP_SECS, appStatus, firstMoment, newApp, ORDER_SECS, rehearsal, rehearse, see, type AppDoc, type AppState, type Part, type Seen } from '../src/components/scenarios/engine';
+import { newSeed } from '../src/components/scenarios/run';
 import { hasInput, partsOf } from '../src/components/scenarios/scenarioView';
 import { TONES } from '../../src/scenarios/engine/types';
-import { APPS, screenWith } from './scenario-kit';
+import { APPS, BOATS, screenWith } from './scenario-kit';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
+
+/** The moment the hub ended with when it played the demo at saving */
+function hubEnd(doc: AppDoc): AppState {
+  const st = firstMoment(doc) as AppState;
+  const play = rehearsal(doc, undefined, st);
+  while (!play(1000));
+  return st;
+}
 
 const counter = (demo: string[]): AppDoc =>
   screenWith([{ text: '{n}' }, { id: 'more', button: 'More', tap: [{ add: { n: 1 } }] }, { id: 'why', input: 'Why', value: '{why}' }], { data: { n: 0, why: '' }, demo });
 
 describe('an app being played', () => {
-  test('every demo comes to its end as it did at the hub: the same screens, presses and notes', () => {
+  test('every demo comes to its end as it did at the hub: the same moment, to the letter', () => {
     assert.ok(APPS.length >= 6);
-    for (const { name, doc } of APPS) {
+    for (const { name, doc } of [...APPS, { name: 'lake-boats', doc: BOATS }]) {
       const run = new AppRun(doc, 'demo');
       while (!run.demoOver) run.next();
       const hub = rehearse(doc);
@@ -29,11 +39,12 @@ describe('an app being played', () => {
       assert.equal(run.stuck, null, name);
       assert.equal(run.at, doc.demo!.length, name);
       assert.deepEqual({ seen: run.st.seen, taps: run.st.taps, log: run.st.log }, { seen: hub.seen, taps: hub.taps, log: hub.log }, name);
+      assert.deepEqual(run.st, hubEnd(doc), name);
     }
   });
 
   test('an order that cannot be carried out stops the demo there, for the reason the hub gives', () => {
-    for (const demo of [['tap more', 'tap gone', 'tap more'], ['tap more', 'press more'], ['type more x']]) {
+    for (const demo of [['tap more', 'tap gone', 'tap more'], ['tap more', 'press more'], ['type more x'], ['tap more', `wait ${ORDER_SECS + 1}`, 'tap more']]) {
       const doc = counter(demo);
       const run = new AppRun(doc, 'demo');
       for (let i = 0; i < 5; i++) run.next();
@@ -43,20 +54,19 @@ describe('an app being played', () => {
     }
   });
 
-  test('an order is read as the hub reads it: one space after the name, the rest is the text', () => {
-    assert.deepEqual(orderOf('tap card-2'), { verb: 'tap', id: 'card-2', text: '' });
-    assert.deepEqual(orderOf(' type why  두 칸 뒤 '), { verb: 'type', id: 'why', text: ' 두 칸 뒤 ' });
-    assert.deepEqual(orderOf('type why'), { verb: 'type', id: 'why', text: '' });
-    assert.equal(orderOf('tapcard'), null);
-  });
-
-  test('what the demo is about to press is known before it does', () => {
-    const run = new AppRun(counter(['tap more', 'type why late']), 'demo');
-    assert.deepEqual([run.aim, run.st.data.n], ['more', 0]);
+  test('what the demo is about to press is known before it does, and where on a picture', () => {
+    const run = new AppRun(counter(['tap more', 'type why late', 'tap more 40 60.5', 'wait 1']), 'demo');
+    assert.deepEqual([run.aim, run.aimAt, run.st.data.n], ['more', null, 0]);
     run.next();
-    assert.deepEqual([run.aim, run.st.data.n], ['why', 1]);
+    assert.deepEqual([run.aim, run.aimAt, run.st.data.n], ['why', null, 1]);
     run.next();
-    assert.deepEqual([run.aim, run.st.data.why, run.demoOver], [null, 'late', true]);
+    assert.deepEqual([run.aim, run.aimAt, run.st.data.why], ['more', [40, 60.5], 'late']);
+    run.next();
+    assert.deepEqual([run.aim, run.aimAt, run.demoOver], [null, null, false], 'a wait presses nothing');
+    run.next();
+    assert.deepEqual([run.aim, run.aimAt, run.demoOver], [null, null, true]);
+    assert.equal(new AppRun(counter(['tap more 1 2']), 'play').aimAt, null, 'a person presses where they like');
+    assert.deepEqual(new AppRun(counter(['tap more 300 -4']), 'demo').aimAt, [100, 0], 'outside means the edge, as it does for the engine');
   });
 
   test('a person who presses or types goes on from where the demo stands; the demo itself always starts over', () => {
@@ -68,7 +78,7 @@ describe('an app being played', () => {
       run.next();
       assert.deepEqual([run.mode, run.aim, JSON.stringify(run.st)], ['play', null, kept]);
       run.setMode('demo');
-      assert.deepEqual([run.at, run.st], [0, newApp(run.doc)]);
+      assert.deepEqual([run.at, run.st], [0, firstMoment(run.doc)]);
     }
   });
 
@@ -97,6 +107,245 @@ describe('an app being played', () => {
     assert.equal(hasInput(at({})), false);
     for (const more of [{ body: { row: [{ col: [input] }] } }, { foot: { row: [input] } }, { over: [{ col: [{ text: 'y' }] }, { col: [input] }] }, { body: { col: [{ each: 'l', show: { col: [input] } }] } }]) assert.equal(hasInput(at(more)), true, JSON.stringify(more));
     assert.equal(partsOf(at({ foot: { row: [input] } })).length, 3);
+  });
+});
+
+/** A clock that somebody winds. `late` = how much later than it was asked for a call comes, as in a browser that is busy. */
+function handClock(late = 0) {
+  let now = 1000.25; // no round number, but one a computer can write down
+  let calls: { at: number; call: () => void }[] = [];
+  const clock: Clock = {
+    now: () => now,
+    after: (ms, call) => {
+      const one = { at: now + ms + late, call };
+      calls.push(one);
+      return () => {
+        calls = calls.filter((c) => c !== one);
+      };
+    },
+  };
+  return {
+    clock,
+    timers: () => calls.length,
+    /** Lets so many milliseconds go by, and calls what comes on the way */
+    go(ms: number) {
+      const end = now + ms;
+      for (let next = calls.filter((c) => c.at <= end).sort((x, y) => x.at - y.at)[0]; next; next = calls.filter((c) => c.at <= end).sort((x, y) => x.at - y.at)[0]) {
+        calls = calls.filter((c) => c !== next);
+        now = Math.max(now, next.at);
+        next.call();
+      }
+      now = end;
+    },
+  };
+}
+
+/** Presses that put something off, a list that says what has happened, and one thing left to chance */
+const later = (demo: string[] = []): AppDoc =>
+  screenWith(
+    [
+      { id: 'slow', button: 'slow', tap: [{ add: { said: { what: 'pressed' } } }, { wait: 3, do: [{ add: { said: { what: 'three' } } }] }] },
+      { id: 'quick', button: 'quick', tap: [{ wait: 1, do: [{ add: { said: { what: 'one' } } }] }] },
+      { id: 'luck', button: 'luck', tap: [{ chance: 0.5, do: [{ add: { said: { what: 'hit' } } }], else: [{ add: { said: { what: 'missed' } } }] }] },
+      { id: 'why', input: 'Why', value: '{why}' },
+    ],
+    { data: { said: [], why: '' }, demo },
+  );
+const said = (run: AppRun): string => (run.st.data.said as { what: string }[]).map((x) => x.what).join(' ');
+/** An app that a person can see, with a clock in the hand */
+const seenRun = (demo: string[] | undefined, mode: 'demo' | 'play', late = 0) => {
+  const hand = handClock(late);
+  const run = new AppRun(later(demo), mode, { clock: hand.clock, seed: () => 99 });
+  run.watch(true);
+  return { run, ...hand };
+};
+const REST = APP_SECS * 1000;
+
+describe('the time of an app', () => {
+  test('for a person it is the real one: what was put off happens when it is due, and one timer waits for the next thing', () => {
+    const { run, go, timers } = seenRun([], 'play');
+    assert.equal(timers(), 0, 'nothing waits, nobody has to look');
+    go(5000);
+    run.tap('slow');
+    run.tap('quick');
+    assert.equal(timers(), 1);
+    const before = run.count();
+    go(998);
+    assert.deepEqual([said(run), run.count()], ['pressed', before], 'nothing has happened: nothing is drawn');
+    go(3);
+    assert.deepEqual([said(run), run.count(), timers()], ['pressed one', before + 1, 1]);
+    go(1996);
+    assert.equal(said(run), 'pressed one');
+    go(3);
+    assert.deepEqual([said(run), timers()], ['pressed one three', 0]);
+    // a timer that comes a moment too early: nothing is due yet, and the rest of it is waited for
+    const early = seenRun([], 'play', -0.5);
+    early.run.tap('quick');
+    const drawn = early.run.count();
+    early.go(999.75);
+    assert.deepEqual([said(early.run), early.run.count(), early.timers()], ['', drawn, 1]);
+    early.go(1);
+    assert.deepEqual([said(early.run), early.run.count()], ['one', drawn + 1]);
+  });
+
+  test('what has gone by until a press or a letter goes by before it', () => {
+    const { run, go } = seenRun([], 'play');
+    run.tap('quick');
+    go(700);
+    run.tap('slow');
+    assert.deepEqual(run.st.waits!.map((w) => w.left), [0.3, 3], 'the first has less left, the second all of it');
+    go(150.5);
+    run.type('why', 'a');
+    go(0.5);
+    run.type('why', 'ab');
+    assert.deepEqual(run.st.waits!.map((w) => w.left), [0.149, 2.849], 'nothing gets lost of what is less than a thousandth');
+    // the timer is late: what was due happens before what is pressed now
+    const busy = seenRun([], 'play', 400);
+    busy.run.tap('quick');
+    busy.go(1200);
+    assert.equal(said(busy.run), '');
+    busy.run.tap('slow');
+    assert.deepEqual([said(busy.run), busy.run.st.waits!.map((w) => w.left)], ['one pressed', [3]]);
+  });
+
+  test('in a demo it goes by with "wait" only, and that takes as long as it says; what is due in between happens then', () => {
+    const { run, go } = seenRun(['tap slow', 'tap quick', 'wait 3', 'wait 1'], 'demo');
+    go(REST - 1);
+    assert.deepEqual([run.at, said(run)], [0, '']);
+    go(2);
+    assert.deepEqual([run.at, said(run)], [1, 'pressed']);
+    go(REST);
+    assert.deepEqual([run.at, run.st.waits!.map((w) => w.left)], [2, [3, 1]], 'it rests in front of a press, and the app does not hear of that');
+    go(990);
+    assert.equal(said(run), 'pressed');
+    go(15);
+    assert.deepEqual([run.at, said(run)], [2, 'pressed one']);
+    go(1980);
+    assert.deepEqual([run.at, said(run)], [2, 'pressed one']);
+    go(20);
+    assert.deepEqual([run.at, said(run), run.demoOver], [3, 'pressed one three', false]);
+    go(1005);
+    assert.deepEqual([run.at, run.demoOver], [4, true]);
+    assert.deepEqual(run.st, hubEnd(run.doc));
+  });
+
+  test('however late a timer comes and however often somebody looks away, the demo ends with the moment of the hub', () => {
+    const docs = [BOATS, later(['tap slow', 'wait 1.25', 'tap quick', 'miss', 'tap luck', 'wait 0.333', 'wait 0', 'tap luck', 'wait 2.7'])];
+    for (const doc of docs)
+      for (const late of [-0.4, 0, 0.4, 7, 130, 2500]) {
+        const { clock, go } = handClock(late);
+        const run = new AppRun(doc, 'demo', { clock });
+        for (let i = 0; !run.demoOver; i++) {
+          assert.ok(i < 5000, 'it comes to its end');
+          run.watch(i % 7 !== 3);
+          run.pause(i % 11 === 5);
+          go(37.7 * (i % 13));
+        }
+        assert.deepEqual([run.stuck, run.st], [null, hubEnd(doc)], `late by ${late}`);
+      }
+  });
+
+  test('a miss takes no time: the order behind it is the one that is about to be carried out', () => {
+    const { run, go } = seenRun(['miss', 'tap luck', 'miss', 'miss', 'wait 1', 'tap luck', 'miss'], 'demo');
+    assert.deepEqual([run.at, run.aim], [1, 'luck']);
+    go(REST + 1);
+    assert.deepEqual([said(run), run.at, run.aim], ['missed', 4, null]);
+    go(1000);
+    assert.deepEqual([run.at, run.aim], [5, 'luck']);
+    go(REST + 1);
+    assert.deepEqual([said(run), run.at, run.demoOver], ['missed missed', 7, true]);
+    assert.deepEqual(run.st, hubEnd(run.doc));
+  });
+
+  test('it stands still behind a window of the page and where nobody can see it, and goes on with what was left', () => {
+    for (const away of [(r: AppRun, on: boolean) => r.pause(on), (r: AppRun, on: boolean) => r.watch(!on)]) {
+      const { run, go, timers } = seenRun([], 'play');
+      run.tap('slow');
+      go(1234);
+      away(run, true);
+      assert.deepEqual([run.st.waits![0].left, timers()], [1.766, 0], 'what has gone by until then has gone by — a capture of this moment is right');
+      go(60_000);
+      assert.equal(run.st.waits![0].left, 1.766);
+      away(run, false);
+      go(1760);
+      assert.equal(said(run), 'pressed');
+      go(10);
+      assert.equal(said(run), 'pressed three');
+    }
+    // the same in the middle of a wait of the demo: only the rest of it is left
+    const { run, go } = seenRun(['tap slow', 'wait 3', 'tap luck'], 'demo');
+    go(REST + 1000);
+    run.pause(true);
+    go(60_000);
+    run.pause(false);
+    go(1990);
+    assert.deepEqual([run.at, said(run)], [1, 'pressed']);
+    go(12);
+    assert.deepEqual([run.at, said(run), run.aim], [2, 'pressed three', 'luck']);
+    // and in front of a press one sees once more what is about to be pressed
+    go(REST - 10);
+    run.watch(false);
+    run.watch(true);
+    go(REST - 10);
+    assert.equal(run.aim, 'luck');
+    go(20);
+    assert.equal(run.demoOver, true);
+  });
+
+  test('after the demo it stands still, until a person takes it over', () => {
+    const { run, go, timers } = seenRun(['tap quick'], 'demo');
+    go(REST + 1);
+    assert.deepEqual([run.demoOver, timers()], [true, 0]);
+    go(10_000);
+    assert.deepEqual([said(run), run.st.waits![0].left], ['', 1]);
+    run.setMode('play');
+    go(990);
+    assert.equal(said(run), '');
+    go(15);
+    assert.equal(said(run), 'one');
+  });
+
+  test('whoever takes a demo over in the middle of a wait has the time until then behind them, and the rest goes by in earnest', () => {
+    for (const hand of [(r: AppRun) => r.type('why', 'x'), (r: AppRun) => r.setMode('play')]) {
+      const { run, go } = seenRun(['tap slow', 'wait 3', 'tap luck'], 'demo');
+      go(REST + 1000);
+      hand(run);
+      assert.deepEqual([run.mode, run.st.waits![0].left], ['play', 2]);
+      go(1990);
+      assert.equal(said(run), 'pressed');
+      go(15);
+      assert.deepEqual([said(run), run.at], ['pressed three', 1], 'and no order comes any more');
+      go(20_000);
+      assert.equal(said(run), 'pressed three');
+    }
+  });
+
+  test('a demo leaves nothing to chance and begins as at the hub, every time; a person has luck of their own from the first press on', () => {
+    let n = 100;
+    const run = new AppRun(later(['miss', 'miss', 'tap luck']), 'demo', { seed: () => ++n });
+    assert.deepEqual([run.st.demo, run.st.seed, run.st.miss], [true, (firstMoment(run.doc) as AppState).seed, 2]);
+    run.tap('luck');
+    assert.deepEqual([run.st.demo, run.st.miss], [false, 0]);
+    assert.notEqual(run.st.seed, 7);
+    for (let i = 0; i < 40; i++) run.tap('luck');
+    assert.ok(said(run).includes('hit') && said(run).includes('missed'), said(run));
+    const before = n;
+    run.tap('luck');
+    run.setMode('play');
+    assert.equal(n, before, 'only once');
+    run.restart();
+    assert.deepEqual([run.mode, run.st.demo, run.st.seed, n], ['play', false, before + 1, before + 1]);
+    run.setMode('demo');
+    assert.deepEqual([run.st.demo, run.st.seed, run.st.miss, n], [true, 7, 2, before + 1]);
+    assert.deepEqual([new AppRun(later(), 'play', { seed: () => 5 }).st.seed, new AppRun(later(), 'demo', { seed: () => 5 }).st.demo], [5, false], 'and where there is no demo');
+    const seeds = Array.from({ length: 200 }, newSeed);
+    assert.ok(seeds.every((s) => Number.isInteger(s) && s > 0 && s < 2 ** 31) && new Set(seeds).size > 190);
+  });
+
+  test('a moment from before there was any time in it is still understood', () => {
+    const old: AppState = { screen: 'home', seen: ['home'], data: { said: [], why: 'x' }, toast: null, taps: 1, log: [] };
+    assert.equal(see(later(), old).body!.kids.length, 4);
+    assert.deepEqual(appStatus(later(), old).map((l) => l.key), ['said', 'why']);
   });
 });
 

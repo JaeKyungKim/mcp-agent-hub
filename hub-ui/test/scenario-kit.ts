@@ -24,6 +24,9 @@ export const TWELVE: Written[] = DIRS.flatMap((dir) =>
 export const GAMES = TWELVE.filter((s): s is Written & { doc: GameDoc } => s.doc.kind === 'game');
 export const APPS = TWELVE.filter((s): s is Written & { doc: AppDoc } => s.doc.kind === 'app');
 
+/** The web app with every word that came in later: time, chance, places on a picture, one of a series */
+export const BOATS: AppDoc = JSON.parse(readFileSync(new URL('../../test/fixtures/scenarios/words/lake-boats.json', import.meta.url), 'utf8')).scenario;
+
 export const demoOf = (doc: ScenarioDoc): DemoResult => {
   const { seen, secs, ...r } = rehearse(doc);
   return r.ok ? { seen, secs, ok: true, hearts: r.hearts, taps: r.taps } : { seen, secs, ok: false, at: r.at, cmd: r.cmd, why: r.why };

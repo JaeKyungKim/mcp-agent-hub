@@ -1,6 +1,7 @@
 // One scenario of the Scenarios tab: what it is and who wrote it, its versions, and the scenario itself. A person runs it, captures a moment and
 // archives it — there is nothing here to change it with. A change is a new version, and an agent writes that.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { t } from '../../i18n';
 import { fmtDateTime } from '../../i18n/format';
 import { usePolledResource } from '../../hooks/usePolledResource';
@@ -232,10 +233,11 @@ function Opened({ shown, route, version, head, children }: { shown: Shown; route
   const page = useRef<HTMLDivElement>(null);
   const [moment, setMoment] = useState<Moment | null>(null);
   const running = route.way === 'run' && (run instanceof AppRun || screen !== null);
-  // it stands still from the press until the window of the capture is closed
+  // it stands still from the press until the window of the capture is closed · what the last moments have brought is on the page before that is
+  // looked at
   const capture = async () => {
     if (run.paused) return;
-    run.pause(true);
+    flushSync(() => run.pause(true));
     if (run instanceof GameRun) return setMoment(momentOf(run.st, screen?.shot() ?? null));
     const app = page.current?.querySelector('[data-frame] [data-app]')?.shadowRoot?.querySelector<HTMLElement>('.app');
     const taken = momentOf(run.st, null);

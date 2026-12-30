@@ -1,5 +1,5 @@
-// Playing and laying out an app on the Scenarios tab — the demo is the hub's own, a press takes it over, the layout is what the words mean on a
-// desk and on a phone, and nothing an agent wrote becomes HTML.
+// Playing and laying out an app on the Scenarios tab — the demo is the hub's own, also in its time; a press takes it over, and from there on the time
+// is the real one; the layout is what the words mean on a desk and on a phone; and nothing an agent wrote becomes HTML.
 import type { MutationBundle } from './types';
 
 const R = 'hub-ui/src/components/scenarios/appRun.ts';
@@ -9,43 +9,43 @@ const V = 'hub-ui/src/components/scenarios/scenarioView.ts';
 const D = 'hub-ui/src/components/scenarios/AppView.tsx';
 
 export default {
-  about: 'Scenarios tab — an app being played and laid out: demo, taking over, rows and columns on a phone, no HTML from an agent',
+  about: 'Scenarios tab — an app being played and laid out: demo, taking over, its time, rows and columns on a phone, no HTML from an agent',
   tests: ['hub-ui/test/scenario-app.test.ts'],
   mutations: [
     {
       id: 'SA1',
       name: 'an order that fails is passed over',
-      edits: [{ file: R, from: '    if (r.ok) this.at += 1;\n    else this.stuck = r.why;', to: '    this.at += 1;' }],
+      edits: [{ file: R, from: '      if (r.ok) this.at += 1;\n      else this.stuck = r.why;', to: '      void r;\n      this.at += 1;' }],
       expect: [/stops the demo there/],
     },
     {
       id: 'SA2',
-      name: 'the text of an order loses its spaces',
-      edits: [{ file: R, from: "text: m[3] ?? ''", to: "text: (m[3] ?? '').trim()" }],
-      expect: [/read as the hub reads it/],
+      name: 'the demo has luck of its own, and ends as it likes',
+      edits: [{ file: R, from: "this.mode === 'demo' ? (firstMoment(this.doc) as AppState) : newApp(this.doc, this.seed())", to: "void firstMoment ?? newApp(this.doc, this.seed())" }],
+      expect: [/the same moment, to the letter|begins as at the hub/],
     },
     {
       id: 'SA3',
-      name: 'the demo keeps pressing after a person has pressed',
-      edits: [{ file: R, from: "  tap(id: string): void {\n    this.mode = 'play';", to: '  tap(id: string): void {' }],
+      name: 'the demo keeps pressing after a person has pressed or typed',
+      edits: [{ file: R, from: '      this.takeOver();\n      does();', to: '      does();' }],
       expect: [/goes on from where the demo stands/],
     },
     {
       id: 'SA4',
-      name: 'the demo keeps pressing after a person has typed',
-      edits: [{ file: R, from: "  type(id: string, text: string): void {\n    this.mode = 'play';", to: '  type(id: string, text: string): void {' }],
-      expect: [/goes on from where the demo stands/],
+      name: 'whoever takes the demo over is told that everything comes true',
+      edits: [{ file: R, from: '{ demo: false, miss: 0, seed: this.seed() }', to: '{ miss: 0, seed: this.seed() }' }],
+      expect: [/a person has luck of their own/],
     },
     {
       id: 'SA5',
       name: 'from the beginning, but with the values as they were',
-      edits: [{ file: R, from: '    this.st = newApp(this.doc);\n    this.reset();', to: '    this.reset();' }],
+      edits: [{ file: R, from: '    this.st = this.first();\n    this.reset();', to: '    this.reset();' }],
       expect: [/always starts over|starts over in the same mode/],
     },
     {
       id: 'SA6',
-      name: 'the demo goes on behind a window',
-      edits: [{ file: R, from: "if (this.paused || this.mode !== 'demo'", to: "if (this.mode !== 'demo'" }],
+      name: 'an order is carried out behind a window',
+      edits: [{ file: R, from: 'if (!this.paused && this.due !== undefined) this.carryOn();', to: 'if (this.due !== undefined) this.carryOn();' }],
       expect: [/stands still while a window/],
     },
     {
@@ -57,7 +57,7 @@ export default {
     {
       id: 'SA8',
       name: 'what the demo is about to press is not known',
-      edits: [{ file: R, from: '(orderOf(this.order)?.id ?? null)', to: 'null' }],
+      edits: [{ file: R, from: "o && 'id' in o ? o.id : null", to: "o && 'id' in o ? null : null" }],
       expect: [/known before it does/],
     },
     {
@@ -149,6 +149,84 @@ export default {
       name: 'whatever an agent wrote is the address of a picture',
       edits: [{ file: D, from: 'src={src} alt', to: 'src={s.text} alt' }],
       expect: [/without an element that has an address/],
+    },
+    {
+      id: 'SA24',
+      name: 'what has gone by until a press goes by after it',
+      edits: [{ file: R, from: '    this.goBy();\n    happens?.();', to: '    happens?.();\n    this.goBy();' }],
+      expect: [/goes by before it/],
+    },
+    {
+      id: 'SA25',
+      name: 'the time of the app goes by while the demo rests in front of a press',
+      edits: [{ file: R, from: "if (o?.verb === 'wait') this.letBy(by);", to: 'this.letBy(by);' }],
+      expect: [/it goes by with "wait" only/],
+    },
+    {
+      id: 'SA26',
+      name: 'after a pause a wait of the demo begins anew',
+      edits: [{ file: R, from: "      if (this.due?.verb !== 'wait') this.left = inMs(APP_SECS);", to: '      this.begin();' }],
+      expect: [/goes on with what was left|ends with the moment of the hub/],
+    },
+    {
+      id: 'SA27',
+      name: 'the time goes on where nobody can see the app',
+      edits: [{ file: R, from: 'if (!this.watched || this.paused) {', to: 'if (this.paused) {' }],
+      expect: [/stands still behind a window of the page and where nobody can see it/],
+    },
+    {
+      id: 'SA28',
+      name: 'the time goes on behind the window of a capture',
+      edits: [{ file: R, from: 'if (!this.watched || this.paused) {', to: 'if (!this.watched) {' }],
+      expect: [/stands still behind a window of the page and where nobody can see it/],
+    },
+    {
+      id: 'SA29',
+      name: 'the time goes on after the demo, although nobody has taken over',
+      edits: [{ file: R, from: '    if (o === undefined) return;\n    const by', to: '    if (o === undefined) return void this.letBy(ms);\n    const by' }],
+      expect: [/after the demo it stands still/],
+    },
+    {
+      id: 'SA30',
+      name: 'what is less than a thousandth of a second is lost with every letter',
+      edits: [{ file: R, from: '    this.since += ms;', to: '    this.since = this.clock.now();' }],
+      expect: [/goes by before it/],
+    },
+    {
+      id: 'SA31',
+      name: 'a miss takes as long as a press',
+      edits: [{ file: R, from: "while (this.due?.verb === 'miss') {", to: "while (this.due?.verb === 'miss' && this.at < 0) {" }],
+      expect: [/a miss takes no time/],
+    },
+    {
+      id: 'SA32',
+      name: 'what is due in the middle of a wait comes at its end',
+      edits: [{ file: R, from: 'Math.min(soon, this.left) : this.left', to: 'this.left : this.left' }],
+      expect: [/what is due in between happens then/],
+    },
+    {
+      id: 'SA33',
+      name: 'a wait that is too long for the hub is waited for',
+      edits: [{ file: R, from: "    if (o?.verb === 'wait' && o.secs > ORDER_SECS) this.stuck = ['orderTooLong', ORDER_SECS];\n", to: '    void ORDER_SECS;\n' }],
+      expect: [/for the reason the hub gives/],
+    },
+    {
+      id: 'SA34',
+      name: 'the page is drawn again although nothing has happened',
+      edits: [{ file: R, from: 'if (next !== null && inMs(next) <= ms) this.changed();', to: 'if (next !== null) this.changed();' }],
+      expect: [/for a person it is the real one/],
+    },
+    {
+      id: 'SA35',
+      name: 'nobody sees where on the picture the demo is about to press',
+      edits: [{ file: R, from: "o?.verb === 'tap' && o.at ? [on(o.at[0]), on(o.at[1])] : null", to: "o?.verb === 'tap' && o.at ? (void on, null) : null" }],
+      expect: [/and where on a picture/],
+    },
+    {
+      id: 'SA36',
+      name: 'every person has the same luck',
+      edits: [{ file: RUN, from: 'Math.floor(Math.random() * 0x7ffffffe)', to: '6' }],
+      expect: [/a person has luck of their own/],
     },
   ],
 } satisfies MutationBundle;
