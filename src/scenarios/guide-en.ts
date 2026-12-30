@@ -1,6 +1,6 @@
 // What an agent reads before it writes a scenario — the English translation of ./guide-ko.ts, for hubs that answer in English. The examples are the
 // same scenarios with other words in them (test/scenario-guide.test.ts compares the two, and plays this one as well).
-import { APP_SECS, MOST, MOST_SECS } from './engine';
+import { APP_SECS, MOST, MOST_SECS, MOST_WAITS } from './engine';
 
 export const GAME_GUIDE_EN = `# How to write a game scenario
 Write a 2D game seen from above as JSON. No code. Every place is a cell [x, y], and [0, 0] is the top left. One cell is 16×16 points.
@@ -52,7 +52,7 @@ Write a 2D game seen from above as JSON. No code. Every place is a cell [x, y], 
 - A door: arrive is the cell to stand on behind it · face is the way to look there (up · down · left · right).
 - on: "enter" (coming into the scene) · "clear" (all enemies of the scene are beaten) · "touch <id>" (touching that thing — once each time the hero comes up to it; to touch it again, walk away and come back).
 - if · unless: { "sword": true } when it is equal, { "key": ">=1" } to compare (>= · <= · > · <). With several, all have to hold. In an array, one is enough.
-- The things a rule does go into do one by one: say (by is the cast who speaks) · give (count) · take (takes away what is carried · count) · heal (fills hearts · more adds to the most there can be) · open ([x, y], as a letter) · look (id, as the name of an object: only the drawing changes) · put ({cast, id, at}) · remove (id) · win ("last words").
+- The things a rule does go into do one by one: say (by is the cast who speaks) · give (count) · take (takes away what is carried · count) · heal (fills hearts · more adds to the most there can be) · open ([x, y], as a letter) · look (id, as the name of an object: only the drawing changes) · put ({cast, id, at}) · remove (id) · win ("last words"). There are also speed · strike · lose · wait · chance, in a section of their own below. Numbers go up to a billion.
 - For something to pick up, write give and remove together in do. A story ends with win.
 
 # The order in which rules happen
@@ -61,11 +61,44 @@ Write a 2D game seen from above as JSON. No code. Every place is a cell [x, y], 
 - A rule happens once. A rule that was passed over because its condition did not hold has not been used up. Write "once": false to let it happen every time.
 - What stays after leaving a scene: what is carried · removed · put · drawn differently · opened · beaten, and the rules that have happened. Enemies still standing begin again at their first place, and whatever was thrown is gone.
 
+# Time, chance and using what is carried
+This example is a whole game as well.
+
+{
+  "kind": "game", "title": "Before sunset", "about": "Trade berries for a charm and chase the wolf away",
+  "size": [10, 7], "tiles": { ".": "grass", "#": "tree" }, "solid": "#", "names": { "berry": "berry", "charm": "charm", "wolf": "wolf" },
+  "cast": { "hero": { "look": "hero" }, "wolf": { "look": "wolf", "role": "enemy", "hits": 2, "move": "still" }, "berry": { "look": "berry" }, "shrine": { "look": "shrine", "solid": true }, "nest": { "look": "nest" } },
+  "has": { "berry": 1, "charm": false },
+  "use": [                                  // what the hero uses with a button
+    { "id": "eat", "label": "Eat a berry", "needs": { "berry": 1 }, "do": [ { "heal": 1 }, { "speed": 7 }, { "wait": 10, "do": [ { "speed": 4.5 } ] } ] },   // fast for 10 seconds
+    { "id": "charm", "label": "Use the charm", "needs": { "charm": true }, "every": 2, "do": [ { "strike": 3 } ] } ],
+  "start": { "scene": "wood", "at": [2, 3] },
+  "scenes": [
+    { "id": "wood", "name": "Wood", "map": ["##########", "#........#", "#........#", "#........#", "#........#", "#........#", "##########"],
+      "things": [ { "cast": "nest", "at": [4, 0] }, { "cast": "berry", "id": "berry", "at": [3, 1] }, { "cast": "shrine", "id": "shrine", "at": [2, 5] }, { "cast": "wolf", "id": "wolf", "at": [5, 4] } ],
+      "rules": [
+        { "on": "enter", "do": [ { "wait": 90, "show": "Until sunset", "unless": { "charm": true }, "do": [ { "lose": "The sun has set" } ] } ] },          // a time limit: the charm lifts it
+        { "on": "touch berry", "once": false, "do": [ { "give": "berry" }, { "remove": "berry" }, { "wait": 5, "do": [ { "put": { "cast": "berry", "id": "berry", "at": [3, 1] } } ] } ] },   // grows again after 5 seconds
+        { "on": "touch shrine", "once": false, "if": { "berry": ">=1", "charm": false }, "do": [ { "take": "berry" },
+          { "chance": 0.5, "do": [ { "give": "charm" }, { "look": "hero", "as": "hero_charm" } ], "else": [ { "say": "Nothing happens." } ] } ] },
+        { "on": "clear", "do": [ { "win": "The wood is quiet" } ] } ] } ],
+  "goal": "Chase the wolf away before sunset",
+  "demo": [ "use eat", "touch berry", "miss", "touch shrine", "wait 5", "touch berry", "touch shrine", "use charm", "use charm" ]
+}
+
+- Something that comes later, or one way or the other, is written as one step with a do of its own. What is written behind it does not wait for it. Steps inside steps go ${MOST.nested} deep at most.
+- wait: do happens after so many seconds (0.1 to 600). The clock stands still during speech and while the scene changes. With show, the seconds that are left are on the screen under these words. if · unless have to hold all the while: the moment they do not, nothing more comes of the wait. At most ${MOST_WAITS} things wait at once.
+- A wait goes on when the scene is left. What belongs to a scene (open · look · put · remove) happens in the scene whose rule it is, the rest where the hero is.
+- chance: how likely do is, between 0 and 1. When it fails, else happens (may be left out). When trying costs something, write take in front of it.
+- use: at most ${MOST.uses}. needs works as for a door: a number is used up, true only has to be carried. every = seconds until it can be used again. Nothing that belongs to a scene can stand in it.
+- The hero: look with "hero" as the id changes how the hero is drawn, speed how fast it walks. Both stay until the next change, in every scene. strike 3 = hits every enemy within 3 cells once. lose = the story ends badly.
+- Things without a touch rule may stand on blocked cells, like the nest above: they are only there to be looked at.
+
 # Demo
-demo is what the hub plays through when the scenario is saved: door <scene> · leave <north|south|east|west> · touch <id> · fight (until all enemies are beaten) · wait <seconds>. Write it from the beginning all the way to win. The same touch twice in a row touches only once. To change three at a time, write count with take and give in the rule. A door can only be used in the scene it stands in. The whole demo may not take more than ${MOST_SECS / 60} minutes.
+demo is what the hub plays through when the scenario is saved: door <scene> · leave <north|south|east|west> · touch <id> · fight (until all enemies are beaten) · use <id> (waits until it can be used) · wait <seconds> · miss. In a demo a chance always comes true; after miss the very next one does not. Write it from the beginning all the way to win. The same touch twice in a row touches only once. Something that was removed and is put there again needs a wait until then in front of its touch. To change three at a time, write count with take and give in the rule. A door can only be used in the scene it stands in. The whole demo may not take more than ${MOST_SECS / 60} minutes.
 
 # Objects
-Draw one for every name used in tiles · look, throws and blade of the cast · look of a rule. The drawing is written in letters. "." is transparent. A map cell fills all of its 16×16. Whatever has not been uploaded yet is shown as a box with its name on it.
+Draw one for every name used in tiles · look, throws and blade of the cast · look in a rule or in use. The drawing is written in letters. "." is transparent. A map cell fills all of its 16×16. Whatever has not been uploaded yet is shown as a box with its name on it.
 { "name": "key", "label": "key", "how": "pixels", "palette": { "k": "#1a1b2e", "y": "#f9d24f" }, "fps": 6, "poses": { "idle": [ ["................", ... 16 rows of 16 letters] ] } }
 The hero can have down · up · left · right in poses. Something of size 2 takes up 2×2 cells and is drawn with 32×32 (also when it is no enemy). What is thrown may be 8×8.
 To use a PNG, write "how": "sheet", "image": "the number of the uploaded image", "cell": [16, 16], "poses": { "idle": [[0, 0]] }: which cells of it. Put several drawings on one picture.

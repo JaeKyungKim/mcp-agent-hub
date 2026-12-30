@@ -6,13 +6,17 @@
 //   ⑤ doors, sides, enemies and what they throw
 //   ⑥ an app: what is seen is what can be pressed · repeated lists · faint buttons · the row at the bottom · commas · copying a typed text
 //   ⑦ the status panel, the map and the stills
+//   ⑧ a game: what comes later — in its own scene, only as long as its condition holds, and while nobody speaks
+//   ⑨ a game: chance — none in a demo but for what it asks for, by the seed for a person
+//   ⑩ a game: using what is carried · strike · the hero's own look and speed · large numbers
+//   ⑪ no game can keep the hub busy
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as E from '../src/scenarios/engine';
 import type { AppDoc, AppState, GameDoc, GameState, Input, Part, Rule } from '../src/scenarios/engine';
-import { guideApp, guideGame, room, sample } from './scenario-kit';
+import { guideApp, guideGame, hostileGames, room, sample } from './scenario-kit';
 
 const ENGINE = join(__dirname, '..', 'src', 'scenarios', 'engine');
 
@@ -531,5 +535,417 @@ describe('⑦ what the panels and the map are made of', () => {
     const doc = room([{ on: 'enter', do: [{ give: 'coin' }, { put: { cast: 'coin', at: [2, 2] } }, { win: 'end' }] }]);
     const st = E.peek(doc, 'room');
     assert.deepEqual([st.has.coin, st.things.map((t) => t.id), st.over, st.log], [0, ['lamp'], null, []]);
+  });
+});
+
+// ─── ⑧ ─────────────────────────────────────────────
+
+const OPEN = ['##########', '#........#', '#........#', '#.........', '#........#', '#........#', '##########'];
+/** The room of the kit with a second one to the east of it */
+const twoRooms = (rules: Rule[], more: Parameters<typeof room>[1] = {}, doc: Parameters<typeof room>[2] = {}, there: Partial<E.Scene> = {}): GameDoc =>
+  room(rules, { map: OPEN, sides: { east: 'next' }, ...more }, { ...doc, scenes: [{ id: 'next', map: OPEN.map((r, y) => (y === 3 ? '.........#' : r)), sides: { west: 'room' }, ...there }] });
+const demoOf = (doc: GameDoc, demo: string[]): E.Rehearsal => E.rehearse({ ...doc, demo });
+const ended = (doc: GameDoc, demo: string[]): GameState => {
+  const st = E.firstMoment(doc) as GameState;
+  const go = E.rehearsal({ ...doc, demo }, undefined, st);
+  while (!go(1000));
+  return st;
+};
+
+describe('⑧ what comes later', () => {
+  test('it happens after so many seconds, and what is written behind it does not wait for it', () => {
+    const doc = room([{ on: 'enter', do: [{ wait: 2, do: [{ give: 'coin' }] }, { give: 'coin', count: 10 }] }]);
+    const st = E.newGame(doc);
+    assert.equal(st.has.coin, 10);
+    steps(doc, st, 115);
+    assert.equal(st.has.coin, 10);
+    steps(doc, st, 5);
+    assert.deepEqual([st.has.coin, st.waits], [11, []]);
+  });
+
+  test('an order "wait 2" of the demo is long enough for a wait of two, wherever it began', () => {
+    const later = (secs: number): E.Effect => ({ wait: secs, do: [{ put: { cast: 'coin', id: 'coin', at: [2, 2] } }] });
+    const begun: [Rule[], string[], Parameters<typeof room>[1]?][] = [
+      [[], []],
+      [[], ['touch lamp']],
+    ];
+    for (const secs of [0.1, 0.13, 0.5, 1, 2, 7.77, 10, 40, 59])
+      for (const [, before] of begun) {
+        const doc = room([{ on: before.length ? 'touch lamp' : 'enter', do: [later(secs)] }, { on: 'touch coin', do: [{ win: 'found' }] }], {}, { goal: 'find it' });
+        const r = demoOf(doc, [...before, `wait ${secs}`, 'touch coin']);
+        assert.ok(r.ok, `${secs} s after ${before.join() || 'enter'}: ${!r.ok && E.tellStop(r, 'en')}`);
+        const early = demoOf(doc, [...before, `wait ${Math.max(0, secs - 0.1)}`, 'touch coin']);
+        assert.ok(!early.ok && early.why[0] === 'notInScene', `${secs} s: it was there too early`);
+      }
+    // coming into a scene starts it as well
+    const doc = twoRooms([], {}, { goal: 'x' }, { rules: [{ on: 'enter', do: [later(3)] }, { on: 'touch coin', do: [{ win: 'found' }] }] });
+    assert.ok(demoOf(doc, ['leave east', 'wait 3', 'touch coin']).ok);
+  });
+
+  test('the clock stands still while somebody speaks and while the scene changes', () => {
+    const doc = twoRooms([{ on: 'enter', do: [{ wait: 1, do: [{ give: 'coin' }] }, { say: 'listen' }] }]);
+    const st = E.newGame(doc);
+    steps(doc, st, 600);
+    assert.deepEqual([st.has.coin, st.waits?.[0].left], [0, 1]);
+    steps(doc, st, 1, { ok: true });
+    st.hero.x = 9.5;
+    steps(doc, st, 30, { dx: 1 });
+    assert.ok(st.move, 'the scene does not change');
+    const left = st.waits?.[0].left as number;
+    steps(doc, st, 5);
+    assert.equal(st.waits?.[0].left, left);
+    steps(doc, st, 100);
+    assert.deepEqual([st.scene, st.has.coin], ['next', 1]);
+  });
+
+  test('it goes on after the scene has been left: what belongs to a scene happens there, everything else where the hero is', () => {
+    const doc = twoRooms(
+      [{ on: 'enter', do: [{ wait: 5, do: [{ put: { cast: 'coin', id: 'dropped', at: [2, 1] } }, { look: 'lamp', as: 'lamp_on' }, { open: [1, 1], as: 'D' }, { remove: 'old' }, { give: 'coin' }, { heal: 0, more: 1 }, { speed: 7 }, { say: 'It is done.' }] }] }],
+      { things: [{ cast: 'lamp', id: 'lamp', at: [7, 1] }, { cast: 'coin', id: 'old', at: [2, 5] }] },
+    );
+    const st = play(doc, ['leave east']);
+    const there = JSON.stringify([st.things, st.opened.next, st.looks.next]);
+    steps(doc, st, 400);
+    assert.deepEqual([st.scene, st.has.coin, st.hero.max, st.hero.speed, speech(st)], ['next', 1, 4, 7, 'It is done.']);
+    assert.equal(JSON.stringify([st.things, st.opened.next, st.looks.next]), there, 'something of the first room happened in the second');
+    assert.deepEqual(st.log.filter((l) => ['appeared', 'opened', 'got'].includes(l.note[0])).map((l) => `${l.scene} ${l.note[0]}`), ['room appeared', 'room opened', 'next got'], 'the log says where');
+    play(doc, ['leave west'], st);
+    assert.deepEqual(st.things.map((t) => `${t.id} ${t.look}`).sort(), ['dropped coin', 'lamp lamp_on']);
+    assert.equal(E.tileIn(doc, st, 'room', 1, 1), 'D');
+  });
+
+  test('what grows again is there once — after leaving the scene as well, and an enemy too', () => {
+    const again = (cast: string, id: string, at: E.Cell): E.Effect => ({ wait: 3, do: [{ put: { cast, id, at } }] });
+    const doc = twoRooms(
+      [{ on: 'touch berry', once: false, do: [{ give: 'coin' }, { remove: 'berry' }, again('coin', 'berry', [6, 1])] }, { on: 'clear', once: false, do: [again('crab', 'crab', [2, 1])] }],
+      { things: [{ cast: 'coin', id: 'berry', at: [6, 1] }, { cast: 'crab', id: 'crab', at: [2, 5] }] },
+    );
+    const st = play(doc, ['touch berry', 'fight', 'wait 4']);
+    assert.deepEqual([st.things.map((t) => t.id), st.foes.map((f) => f.id)], [['berry'], ['crab']]);
+    play(doc, ['leave east', 'leave west'], st);
+    assert.deepEqual([st.things.map((t) => t.id), st.foes.map((f) => [f.id, f.y])], [['berry'], [['crab', 1.5]]], 'it is there twice, or where it was at first');
+    play(doc, ['touch berry', 'fight', 'leave east', 'wait 4', 'leave west'], st);
+    assert.deepEqual([st.has.coin, st.things.length, st.foes.length], [2, 1, 1]);
+  });
+
+  test('its condition has to hold all the while: the moment it does not, nothing comes of it', () => {
+    const limit: Rule = { on: 'enter', do: [{ wait: 20, show: 'Pick them first', unless: { coin: '>=2' }, do: [{ lose: 'Time is up' }] }] };
+    const pick = (id: string): Rule => ({ on: `touch ${id}`, do: [{ give: 'coin' }, { remove: id }] });
+    const things = [{ cast: 'coin', id: 'a', at: [2, 1] as E.Cell }, { cast: 'coin', id: 'b', at: [7, 5] as E.Cell }];
+    const doc = room([limit, pick('a'), pick('b')], { things });
+    const st = play(doc, ['touch a']);
+    assert.equal(st.waits?.length, 1);
+    play(doc, ['touch b'], st);
+    assert.deepEqual([st.waits, E.countdowns(st)], [[], []]);
+    steps(doc, st, 1500);
+    assert.equal(st.over, null);
+    // it does not come back to life when the condition holds again
+    const both = room([{ on: 'enter', do: [{ wait: 3, if: { sword: true }, do: [{ give: 'coin' }] }] }, { on: 'touch lamp', do: [{ take: 'sword' }, { say: 'gone' }, { give: 'sword' }] }]);
+    const s2 = ended(both, ['touch lamp', 'wait 5']);
+    assert.deepEqual([s2.has.sword, s2.has.coin], [true, 0]);
+    // paying at a door counts like anything else that is given away
+    const door = twoRooms([{ on: 'enter', do: [{ wait: 9, if: { coin: '>=1' }, do: [{ give: 'sword' }] }] }], { map: ['####L#####', ...OPEN.slice(1)], doors: [{ at: [4, 0], to: 'next', arrive: [4, 4], needs: { coin: 1 }, as: 'D' }] }, { has: { coin: 1, sword: false } });
+    assert.deepEqual(play(door, ['door next']).waits, []);
+  });
+
+  test('with show the seconds that are left can be seen, in every scene; without it nobody hears of it', () => {
+    const doc = twoRooms([{ on: 'enter', do: [{ wait: 10, show: 'Until dawn', do: [{ lose: 'The sun is up' }] }, { wait: 5, do: [{ give: 'coin' }] }] }]);
+    const st = E.newGame(doc);
+    const seen = (l: E.Lang) => E.gameStatus(doc, st, l).filter((s) => s.key.startsWith(':wait')).map((s) => `${s.name}: ${s.value}`);
+    assert.deepEqual([seen('ko'), seen('en'), E.countdowns(st)], [['Until dawn: 10초'], ['Until dawn: 10 s'], [{ text: 'Until dawn', secs: 10 }]]);
+    const counted: number[] = [];
+    for (let k = 0; k < 598; k++) {
+      E.step(doc, st, {});
+      const [{ secs }] = E.countdowns(st);
+      if (secs !== counted.at(-1)) counted.push(secs);
+    }
+    assert.deepEqual(counted, [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    steps(doc, st, 1);
+    assert.deepEqual([st.over?.win, st.over?.text, st.hero.hp, said(st).at(-1)], [false, 'The sun is up', 3, 'The sun is up']);
+    const r = demoOf(doc, ['wait 11']);
+    assert.ok(!r.ok && E.tellStop(r) === '시연 1번째 줄 wait 11: 졌다(lose) — The sun is up', JSON.stringify(r));
+  });
+
+  test('forty at once and no more: the one too many is told, and the others go on', () => {
+    const doc = room([{ on: 'touch lamp', once: false, do: Array.from({ length: 21 }, () => ({ wait: 30, do: [{ give: 'coin' }] })) }]);
+    const st = play(doc, ['touch lamp']);
+    steps(doc, st, 60, { dx: -1 });
+    play(doc, ['touch lamp'], st);
+    assert.deepEqual([st.waits?.length, said(st).filter((l) => l.startsWith('Too much is waiting')).length], [40, 2]);
+    steps(doc, st, 60 * 31);
+    assert.deepEqual([st.has.coin, st.waits], [40, []]);
+  });
+
+  test('a moment in the middle of it goes on to the same end after it has been stored', () => {
+    const doc = twoRooms([{ on: 'enter', do: [{ wait: 3, show: 'x', do: [{ chance: 0.5, do: [{ give: 'coin' }], else: [{ take: 'coin' }] }, { say: 'now' }, { put: { cast: 'coin', at: [2, 2] } }] }, { wait: 4, do: [{ speed: 6 }] }] }], {}, { has: { sword: true, coin: 5 } });
+    const st = play(doc, ['leave east', 'wait 1']);
+    const half = JSON.parse(JSON.stringify(st)) as GameState;
+    assert.deepEqual(half, st);
+    const on = (s: GameState) => steps(doc, steps(doc, steps(doc, s, 150), 60, { ok: true }), 200);
+    assert.deepEqual(on(half), on(st));
+    assert.deepEqual([half.waits, half.hero.speed, half.placed.room.coin?.at], [[], 6, [2, 2]]);
+  });
+});
+
+// ─── ⑨ ─────────────────────────────────────────────
+
+describe('⑨ chance', () => {
+  const forge: Rule = { on: 'touch lamp', once: false, do: [{ take: 'coin' }, { chance: 0.75, do: [{ give: 'up' }], else: [{ give: 'down' }] }, { give: 'tries' }] };
+  const has = { sword: true, coin: 9, up: 0, down: 0, tries: 0 };
+  const away = 'touch stool';
+  const smithy = (more: Partial<E.Scene> = {}) => room([forge], { things: [{ cast: 'lamp', id: 'lamp', at: [7, 3] }, { cast: 'coin', id: 'stool', at: [2, 3] }], ...more }, { has });
+
+  test('in a demo it comes true, unless the demo says miss: then the next one does not, and only that', () => {
+    const at = (demo: string[]) => {
+      const { up, down, tries, coin } = ended(smithy(), demo).has;
+      return [up, down, tries, coin];
+    };
+    assert.deepEqual(at(['touch lamp', away, 'touch lamp']), [2, 0, 2, 7]);
+    assert.deepEqual(at(['miss', 'touch lamp', away, 'touch lamp']), [1, 1, 2, 7]);
+    assert.deepEqual(at(['miss', 'miss', 'touch lamp', away, 'touch lamp', away, 'touch lamp']), [1, 2, 3, 6]);
+    // what is written behind a chance comes after what came of it, and what it costs is written once in front of it
+    assert.deepEqual(said(ended(smithy(), ['miss', 'touch lamp'])), ['Lost — coin', 'A chance of 75% — it did not', 'Got — down', 'Got — tries']);
+  });
+
+  test('a demo does not depend on chance: not on the seed, and not on anything in front of it that does', () => {
+    const doc = smithy({ rules: [forge, { on: 'enter', do: [{ chance: 0.01, do: [{ give: 'up', count: 10 }] }] }] });
+    for (let seed = 1; seed < 30; seed++) {
+      const r = E.rehearsal({ ...doc, demo: ['miss', 'touch lamp', away, 'touch lamp'] }, seed)(100_000);
+      assert.deepEqual(r?.log.map((l) => l.note[0]), ['cameTrue', 'got', 'lost', 'cameNot', 'got', 'got', 'lost', 'cameTrue', 'got', 'got'], `seed ${seed}`);
+    }
+  });
+
+  test('for a person it is as likely as it says, whatever the seed is — and the same seed gives the same again', () => {
+    for (const likely of [0.05, 0.5, 0.75]) {
+      const rule = (n: number): Rule => ({ on: 'enter', do: Array.from({ length: n }, () => ({ chance: likely, do: [{ give: 'up' }], else: [{ give: 'down' }] })) });
+      for (const nth of [1, 2, 5]) {
+        const [one, before] = [room([rule(nth)], {}, { has }), room([rule(nth - 1)], {}, { has })];
+        let hits = 0;
+        for (let seed = 1; seed <= 2000; seed++) hits += Number(E.newGame(one, seed).has.up) - Number(E.newGame(before, seed).has.up);
+        assert.ok(Math.abs(hits / 2000 - likely) < 0.035, `number ${nth} of ${likely}: ${hits / 2000}`);
+      }
+    }
+    const doc = room([{ on: 'enter', do: Array.from({ length: 40 }, () => ({ chance: 0.5, do: [{ give: 'up' }] })) }], {}, { has });
+    assert.deepEqual(E.newGame(doc, 5), E.newGame(doc, 5));
+    assert.ok(new Set([1, 2, 3, 4, 5, 6].map((seed) => E.newGame(doc, seed).has.up)).size > 3);
+  });
+
+  test('whoever takes a demo over plays by chance from there on', () => {
+    const doc = smithy();
+    const st = E.firstMoment(doc) as GameState;
+    assert.equal(st.demo, true);
+    st.demo = false;
+    for (let k = 0; k < 60; k++) {
+      steps(doc, st, 60, { dx: 1 });
+      steps(doc, st, 30, { dx: -1 });
+    }
+    assert.ok(Number(st.has.up) > 30 && Number(st.has.down) > 5, JSON.stringify(st.has));
+    assert.equal(E.newGame(doc).demo, false, 'a person plays unless it is said otherwise');
+    steps(doc, st, 1, { miss: true });
+    assert.equal(st.miss, 0, 'only a demo can ask for a miss');
+  });
+});
+
+// ─── ⑩ ─────────────────────────────────────────────
+
+describe('⑩ using what is carried', () => {
+  const potion = (over: Partial<E.Use> = {}): GameDoc => room([], {}, { has: { potion: 2, charm: true, coin: 0 }, use: [{ id: 'drink', label: 'Potion', needs: { potion: 1 }, every: 1, do: [{ heal: 2 }, { give: 'coin' }], ...over }] });
+  const press = (doc: GameDoc, st: GameState, id = 'drink') => steps(doc, st, 1, { use: id });
+
+  test('a number is used up, true only has to be there; without enough of it nothing happens, and it takes a while until the next time', () => {
+    const doc = potion({ needs: { potion: 1, charm: true } });
+    const st = E.newGame(doc);
+    st.hero.hp = 1;
+    press(doc, st);
+    assert.deepEqual([st.hero.hp, st.has.potion, st.has.charm, st.used], [3, 1, true, { drink: 1 }]);
+    press(doc, st);
+    assert.equal(st.has.potion, 1, 'used again at once');
+    const [seen] = E.usesNow(doc, st);
+    assert.deepEqual([seen.label, seen.ready, seen.lacks, Math.round(seen.rest * 10) / 10], ['Potion', false, [], 1]);
+    steps(doc, st, 58);
+    press(doc, st);
+    assert.deepEqual([st.has.potion, st.used], [0, { drink: 2 }]);
+    steps(doc, st, 60);
+    assert.deepEqual(E.usesNow(doc, st), [{ id: 'drink', label: 'Potion', ready: false, rest: 0, lacks: ['potion'] }]);
+    press(doc, st);
+    press(doc, st, 'nothing like it');
+    assert.deepEqual([st.used, st.has.coin, said(st).filter((l) => l === 'Used — Potion').length], [{ drink: 2 }, 2, 2]);
+    st.has = { potion: 5, charm: false, coin: 0 };
+    press(doc, st);
+    assert.equal(st.has.potion, 5, 'the charm is not there');
+    const free = potion({ needs: undefined, every: undefined });
+    const s2 = E.newGame(free);
+    for (let k = 0; k < 3; k++) press(free, s2);
+    assert.equal(s2.has.coin, 3);
+  });
+
+  test('the demo uses it as a person would: it waits until it can, and stops where something is missing', () => {
+    const doc = potion({ every: 4 });
+    const twice = demoOf(doc, ['use drink', 'use drink']);
+    assert.ok(twice.ok && twice.secs > 3.9 && twice.secs < 4.2, JSON.stringify(twice));
+    const stop = (demo: string[]) => {
+      const r = demoOf(doc, demo);
+      return r.ok ? 'ok' : E.tellStop(r);
+    };
+    assert.equal(stop(['use drink', 'use drink', 'use drink']), '시연 3번째 줄 use drink: "Potion"을(를) 쓸 수 없다 — 모자란 것: potion');
+    assert.equal(stop(['use sword']), '시연 1번째 줄 use sword: use 에 "sword"이(가) 없다');
+  });
+
+  test('while somebody speaks nothing is used, and what is used can speak, wait and strike in any scene', () => {
+    const doc = twoRooms([{ on: 'touch lamp', do: [{ say: 'hm' }] }], {}, { has: { coin: 0, sword: true }, use: [{ id: 'run', label: 'Run', do: [{ speed: 9 }, { look: 'hero', as: 'hero_fast' }, { wait: 6, do: [{ speed: 4.5 }, { look: 'hero', as: 'hero' }] }] }] });
+    const st = steps(doc, E.newGame(doc), 60, { dx: 1 });
+    assert.equal(speech(st), 'hm');
+    press(doc, st, 'run');
+    assert.deepEqual(st.used, {});
+    steps(doc, st, 1, { ok: true });
+    press(doc, st, 'run');
+    assert.deepEqual([st.hero.speed, st.hero.look], [9, 'hero_fast']);
+    play(doc, ['leave east'], st);
+    assert.deepEqual([st.scene, st.hero.speed, st.hero.look], ['next', 9, 'hero_fast'], 'both stay when the scene changes');
+    steps(doc, st, 400);
+    assert.deepEqual([st.scene, st.hero.speed, st.hero.look], ['next', 4.5, 'hero']);
+  });
+});
+
+describe('⑩ strike', () => {
+  const den = (at: E.Cell[], r: number, more: Rule[] = [], hits = 1): GameDoc => {
+    const doc = room([...more], { things: at.map((c, i) => ({ cast: 'crab', id: `c${i}`, at: c })) }, { has: { sword: false, coin: 0 }, use: [{ id: 'bang', label: 'Bang', do: [{ strike: r }] }], start: { scene: 'room', at: [2, 3] } });
+    doc.cast.crab.hits = hits;
+    return doc;
+  };
+  const bang = (doc: GameDoc, st = E.newGame(doc)) => steps(doc, st, 1, { use: 'bang' });
+
+  test('it hits every enemy that is near enough, once, and leaves it where it is', () => {
+    // the hero stands in the middle of cell 2, 3: the near side of an enemy in cell 5, 3 is two and a half cells away
+    for (const [r, standing] of [[0.5, ['c1', 'c2', 'c3']], [2, ['c1', 'c2']], [2.5, ['c2']], [5, []]] as [number, string[]][]) {
+      const st = bang(den([[1, 3], [5, 3], [7, 3], [2, 5]], r));
+      assert.deepEqual(st.foes.map((f) => f.id), r < 1 ? ['c1', 'c2', 'c3'] : standing, `${r} cells`);
+    }
+    const doc = den([[4, 3]], 3, [], 3);
+    const st = bang(doc);
+    assert.deepEqual([st.foes[0].hits, st.foes[0].x, st.foes[0].hurt > 0.3, st.fx.at(-1)?.kind], [2, 4.5, true, 'strike']);
+    const large = den([[4, 2]], 1.5);
+    large.cast.crab.size = 2;
+    assert.equal(bang(large).foes.length, 0, 'the near side of a large one counts, not its middle');
+  });
+
+  test('that the last one fell is told with the next step — once, and not when others have come', () => {
+    const doc = den([[3, 3]], 3, [{ on: 'clear', once: false, do: [{ give: 'coin' }] }]);
+    const st = bang(doc);
+    assert.deepEqual([st.foes, st.has.coin, st.clear], [[], 0, true]);
+    steps(doc, st, 1);
+    assert.equal(st.has.coin, 1);
+    bang(doc, st);
+    steps(doc, st, 20);
+    assert.equal(st.has.coin, 1, 'a strike at nobody clears nothing');
+    const next = den([[3, 3]], 3, [{ on: 'enter', do: [{ strike: 3 }, { put: { cast: 'crab', id: 'boss', at: [7, 5] } }] }, { on: 'clear', once: false, do: [{ give: 'coin' }] }]);
+    const s2 = steps(next, E.newGame(next), 20);
+    assert.deepEqual([s2.foes.map((f) => f.id), s2.has.coin], [['boss'], 0], 'the scene is not clear: another one has come');
+  });
+
+  test('a demo that ends with the blow that fells the last one reaches its goal', () => {
+    const doc = den([[3, 3]], 3, [{ on: 'clear', do: [{ say: 'Well done.' }, { win: 'It is quiet' }] }]);
+    const r = demoOf({ ...doc, goal: 'quiet' }, ['use bang']);
+    assert.ok(r.ok, !r.ok ? E.tellStop(r, 'en') : '');
+    // the same when a rule struck, and not the hero
+    const bell = room([{ on: 'touch lamp', do: [{ strike: 5 }] }, { on: 'clear', do: [{ win: 'quiet' }] }], { things: [{ cast: 'lamp', id: 'lamp', at: [5, 3] }, { cast: 'crab', id: 'c', at: [5, 1] }] }, { goal: 'quiet' });
+    assert.ok(demoOf(bell, ['touch lamp']).ok);
+  });
+
+  test('nobody leaves the scene before its rules have heard that it is clear', () => {
+    const doc = twoRooms([{ on: 'touch bell', do: [{ strike: 5 }] }, { on: 'clear', do: [{ give: 'coin' }] }], { things: [{ cast: 'crab', id: 'c', at: [7, 1] }, { cast: 'coin', id: 'bell', at: [8, 3] }] }, { start: { scene: 'room', at: [5, 3] } });
+    const st = E.newGame(doc);
+    for (let k = 0; k < 200 && st.scene === 'room'; k++) E.step(doc, st, { dx: 1 });
+    assert.deepEqual([st.scene, st.has.coin], ['next', 1]);
+  });
+});
+
+describe('⑩ the hero, and large numbers', () => {
+  test('look with "hero" is the hero — but for a scene that has something of its own that is called that', () => {
+    const doc = twoRooms([{ on: 'enter', do: [{ look: 'hero', as: 'hero_sword' }] }], {}, {}, { things: [{ cast: 'lamp', id: 'hero', at: [5, 1] }], rules: [{ on: 'enter', do: [{ look: 'hero', as: 'lamp_on' }] }] });
+    const st = E.newGame(doc);
+    assert.deepEqual([st.hero.look, st.looks], ['hero_sword', {}]);
+    play(doc, ['leave east'], st);
+    assert.deepEqual([st.hero.look, st.things[0].look], ['hero_sword', 'lamp_on']);
+    assert.deepEqual(E.check(doc).bad, []);
+    assert.ok(E.looksOf(doc).includes('hero_sword'), 'nobody is asked to draw it');
+  });
+
+  test('a hero that a rule has made fast still finds its way in a demo', () => {
+    const maze = ['##########', '#...#....#', '#.#.#.##.#', '#.#...#...', '#.#####.##', '#........#', '##########'];
+    for (const speed of [0.5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10]) {
+      const doc = twoRooms([{ on: 'enter', do: [{ speed }] }], { map: maze, things: [{ cast: 'lamp', id: 'lamp', at: [8, 1] }] }, { start: { scene: 'room', at: [1, 5] } });
+      const r = demoOf(doc, ['touch lamp', 'leave east', 'leave west', 'touch lamp']);
+      assert.ok(r.ok, `speed ${speed}: ${!r.ok && E.tellStop(r, 'en')}`);
+    }
+  });
+
+  test('up to a thousand million of anything, and never more', () => {
+    const doc = room([{ on: 'enter', do: [{ give: 'gold', count: 999_999_999 }] }, { on: 'touch lamp', do: [{ give: 'gold', count: 1_000_000_000 }] }], {}, { has: { sword: true, gold: 0 }, use: [{ id: 'pay', label: 'Pay', needs: { gold: 123_456_789 }, do: [] }] });
+    assert.deepEqual(E.check(doc).bad, []);
+    const st = E.newGame(doc);
+    assert.equal(st.has.gold, 999_999_999);
+    play(doc, ['touch lamp'], st);
+    assert.equal(st.has.gold, E.MOST_HELD);
+    steps(doc, st, 1, { use: 'pay' });
+    assert.equal(st.has.gold, 876_543_211);
+  });
+});
+
+// ─── ⑪ ─────────────────────────────────────────────
+
+describe('⑪ no game can keep the hub busy', () => {
+  for (const [name, doc] of Object.entries(hostileGames()))
+    test(name, () => {
+      assert.deepEqual(E.check(doc).bad, []);
+      const st = E.firstMoment(doc) as GameState;
+      const go = E.rehearsal(doc, undefined, st);
+      let [longest, all] = [0, 0];
+      for (let r: E.Rehearsal | null = null; !r; ) {
+        const since = performance.now();
+        r = go(20);
+        const took = performance.now() - since;
+        longest = Math.max(longest, took);
+        all += took;
+        if (r) assert.ok(!r.ok && ['tooMuchLater', 'orderTooLong'].includes(r.why[0]), JSON.stringify({ ...r, log: undefined }));
+      }
+      // far more than it takes: a machine that has other things to do as well must not make this fail
+      assert.ok(longest < 500 && all < 20_000, `${Math.round(longest)} ms at once, ${Math.round(all)} ms in all`);
+      assert.ok(JSON.stringify(st).length < 1_000_000, 'the moment has grown too large to be captured');
+      assert.deepEqual(JSON.parse(JSON.stringify(st)), st);
+    });
+
+  test('a lot that is due at once is spread over the next steps, in the order it was put off', () => {
+    const doc = room([{ on: 'enter', do: Array.from({ length: 40 }, (_, i) => ({ wait: 1, do: Array.from({ length: 30 }, () => ({ give: 'coin', count: i < 20 ? 1 : 1000 })) })) }]);
+    const st = E.newGame(doc);
+    steps(doc, st, 58);
+    assert.equal(st.has.coin, 0);
+    const got: number[] = [];
+    for (let k = 0; k < 12; k++) got.push(Number(steps(doc, st, 1).has.coin));
+    assert.deepEqual([got[0] > 0 && got[0] <= 300, got.at(-1), st.waits], [true, 20 * 30 * 1001, []]);
+    const [cheap, dear] = [got.filter((n) => n <= 600), got.filter((n) => n > 600)];
+    assert.ok(cheap.length > 1 && dear.length > 1 && got.join() === [...got].sort((a, b) => a - b).join(), got.join());
+  });
+
+  test('a step in which a lot happens counts for more, so that the hub comes to its other work', () => {
+    const busy = room([{ on: 'enter', do: [{ wait: 1, do: Array.from({ length: 60 }, () => ({ give: 'coin' })) }, { wait: 1, do: Array.from({ length: 60 }, () => ({ give: 'coin' })) }] }], {}, { demo: ['wait 9'] });
+    const quiet = room([{ on: 'enter', do: [] }], {}, { demo: ['wait 9'] });
+    const [a, b] = [busy, quiet].map((doc) => {
+      const st = E.firstMoment(doc) as GameState;
+      E.rehearsal(doc, undefined, st)(60);
+      return Math.round(st.t * E.HZ);
+    });
+    assert.deepEqual([a < 60, b], [true, 60]);
+  });
+
+  test('a game in which a lot is put off goes through', () => {
+    const things = Array.from({ length: 30 }, (_, i) => ({ cast: 'coin', id: `c${i}`, at: [1 + (i % 8), 1 + Math.floor(i / 8)] as E.Cell }));
+    const doc = room(
+      things.map((t): Rule => ({ on: `touch ${t.id}`, once: false, do: [{ give: 'coin' }, { remove: t.id }, { wait: 2, do: [{ put: t }] }] })),
+      { things },
+      { demo: Array.from({ length: 120 }, (_, i) => `touch c${(i * 7) % 30}`) },
+    );
+    const r = E.review(doc);
+    assert.ok(r.demo?.ok, r.demo && !r.demo.ok ? E.tellStop(r.demo, 'en') : 'no demo');
   });
 });

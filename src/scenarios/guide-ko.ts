@@ -1,6 +1,6 @@
-// What an agent reads before it writes a scenario — the Korean original. The two examples are whole scenarios: the test takes them out of the
-// text, reviews them and plays them, and it looks for every word the checker knows (test/scenario-guide.test.ts).
-import { APP_SECS, MOST, MOST_SECS } from './engine';
+// What an agent reads before it writes a scenario — the Korean original. The examples are whole scenarios: the test takes them out of the text,
+// reviews them and plays them, and it looks for every word the checker knows (test/scenario-guide.test.ts).
+import { APP_SECS, MOST, MOST_SECS, MOST_WAITS } from './engine';
 
 export const GAME_GUIDE_KO = `# 게임 시나리오 쓰는 법
 위에서 내려다보는 2D 게임을 JSON 자료로 적는다. 코드는 넣지 않는다. 자리는 모두 [x, y] 칸 번호이고 왼쪽 위가 [0, 0] 이다. 칸 하나는 16×16 점이다.
@@ -52,7 +52,7 @@ export const GAME_GUIDE_KO = `# 게임 시나리오 쓰는 법
 - 문: arrive 는 들어가서 설 칸 · face 는 그때 보는 쪽(up · down · left · right).
 - on: "enter"(장면에 들어올 때) · "clear"(그 장면의 적이 모두 쓰러질 때) · "touch <id>"(그것에 닿을 때 — 한 번 다가서면 한 번이다. 떨어졌다가 다시 가야 또 닿는다).
 - if · unless: { "sword": true } 는 같을 때, { "key": ">=1" } 은 견줄 때(>= · <= · > · <). 여럿이면 모두 맞아야 한다. 배열로 적으면 하나만 맞아도 된다.
-- do 의 일은 한 칸에 하나씩 적는다: say(by 는 말하는 cast) · give(count) · take(가진 것을 줄인다 · count) · heal(하트를 채운다 · more 는 최대 하트를 늘림) · open([x, y], as 글자) · look(id, as 오브젝트 이름 — 그림만 바꾼다) · put({cast, id, at}) · remove(id) · win("끝 글").
+- do 의 일은 한 칸에 하나씩 적는다: say(by 는 말하는 cast) · give(count) · take(가진 것을 줄인다 · count) · heal(하트를 채운다 · more 는 최대 하트를 늘림) · open([x, y], as 글자) · look(id, as 오브젝트 이름 — 그림만 바꾼다) · put({cast, id, at}) · remove(id) · win("끝 글"). 아래 절의 speed · strike · lose · wait · chance 도 있다. 개수는 10억까지다.
 - 줍는 것은 do 에 give 와 remove 를 함께 적는다. 이야기는 win 으로 끝낸다.
 
 # 규칙이 일어나는 차례
@@ -61,11 +61,44 @@ export const GAME_GUIDE_KO = `# 게임 시나리오 쓰는 법
 - 규칙은 한 번만 일어난다. 조건이 안 맞아 지나간 것은 한 번으로 치지 않는다. 할 때마다 일어나게 하려면 "once": false 를 적는다.
 - 나갔다 와도 남는 것: 가진 것 · 없앤 것 · 놓은 것 · 바꾼 그림 · 연 칸 · 쓰러뜨린 적 · 이미 일어난 규칙. 아직 서 있는 적은 처음 자리에서 다시 시작하고, 던진 것은 사라진다.
 
+# 시간 · 확률 · 가진 것 쓰기
+이 보기도 그대로 저장되는 게임이다.
+
+{
+  "kind": "game", "title": "해 지기 전에", "about": "산딸기를 바쳐 부적을 얻고 늑대를 쫓는다",
+  "size": [10, 7], "tiles": { ".": "grass", "#": "tree" }, "solid": "#", "names": { "berry": "산딸기", "charm": "부적", "wolf": "늑대" },
+  "cast": { "hero": { "look": "hero" }, "wolf": { "look": "wolf", "role": "enemy", "hits": 2, "move": "still" }, "berry": { "look": "berry" }, "shrine": { "look": "shrine", "solid": true }, "nest": { "look": "nest" } },
+  "has": { "berry": 1, "charm": false },
+  "use": [                                  // 주인공이 단추로 쓰는 것
+    { "id": "eat", "label": "산딸기 먹기", "needs": { "berry": 1 }, "do": [ { "heal": 1 }, { "speed": 7 }, { "wait": 10, "do": [ { "speed": 4.5 } ] } ] },   // 10초 동안만 빠르다
+    { "id": "charm", "label": "부적 쓰기", "needs": { "charm": true }, "every": 2, "do": [ { "strike": 3 } ] } ],
+  "start": { "scene": "wood", "at": [2, 3] },
+  "scenes": [
+    { "id": "wood", "name": "숲", "map": ["##########", "#........#", "#........#", "#........#", "#........#", "#........#", "##########"],
+      "things": [ { "cast": "nest", "at": [4, 0] }, { "cast": "berry", "id": "berry", "at": [3, 1] }, { "cast": "shrine", "id": "shrine", "at": [2, 5] }, { "cast": "wolf", "id": "wolf", "at": [5, 4] } ],
+      "rules": [
+        { "on": "enter", "do": [ { "wait": 90, "show": "해 지기까지", "unless": { "charm": true }, "do": [ { "lose": "해가 졌다" } ] } ] },          // 제한 시간: 부적을 얻으면 풀린다
+        { "on": "touch berry", "once": false, "do": [ { "give": "berry" }, { "remove": "berry" }, { "wait": 5, "do": [ { "put": { "cast": "berry", "id": "berry", "at": [3, 1] } } ] } ] },   // 5초 뒤 다시 열린다
+        { "on": "touch shrine", "once": false, "if": { "berry": ">=1", "charm": false }, "do": [ { "take": "berry" },
+          { "chance": 0.5, "do": [ { "give": "charm" }, { "look": "hero", "as": "hero_charm" } ], "else": [ { "say": "아무 일도 없다." } ] } ] },
+        { "on": "clear", "do": [ { "win": "숲이 조용해졌다" } ] } ] } ],
+  "goal": "해 지기 전에 늑대를 쫓는다",
+  "demo": [ "use eat", "touch berry", "miss", "touch shrine", "wait 5", "touch berry", "touch shrine", "use charm", "use charm" ]
+}
+
+- 나중에 하거나 갈라지는 일은 자기 do 를 가진 일 하나로 적는다. 그 뒤에 적은 일은 기다리지 않고 바로 한다. 일 안에 일은 ${MOST.nested}겹까지 적는다.
+- wait: 몇 초(0.1 ~ 600) 뒤에 do 를 한다. 말이 떠 있거나 장면이 바뀌는 동안에는 시계가 멈춘다. show 를 적으면 남은 초가 그 글과 함께 보인다. if · unless 는 기다리는 내내 맞아야 하고, 어긋나는 순간 그 기다림은 사라진다. 한꺼번에 ${MOST_WAITS}개까지 기다린다.
+- 장면을 떠나도 기다림은 이어진다. 장면에 매인 일(open · look · put · remove)은 그 규칙이 적힌 장면에, 나머지는 주인공이 있는 곳에 일어난다.
+- chance: do 가 일어날 확률(0 과 1 사이). 빗나가면 else 를 한다(없어도 된다). 무엇을 쓰고 해 보는 일이면 take 를 그 앞에 적는다.
+- use: ${MOST.uses}개까지. needs 는 문과 같다: 수는 쓴 만큼 줄고 true 는 가지고만 있으면 된다. every = 다시 쓰기까지의 초. 장면에 매인 일은 쓸 수 없다.
+- 주인공: look 의 id 로 "hero" 를 적으면 주인공의 그림이, speed 를 적으면 빠르기가 바뀐다. 둘 다 다음에 바꿀 때까지 장면이 바뀌어도 남는다. strike 3 = 둘레 3칸 안의 적을 한 번씩 때린다. lose = 진 끝.
+- touch 규칙이 없는 things 는 막힌 칸 위에도 놓을 수 있다. 위의 nest 같은 장식이다.
+
 # 시연
-demo 는 허브가 저장할 때 그대로 해 보는 순서다: door <장면> · leave <north|south|east|west> · touch <id> · fight(적을 모두 쓰러뜨릴 때까지) · wait <초>. 처음부터 win 까지 이어지게 적는다. 같은 touch 를 바로 이어 적어도 한 번만 닿는다. 셋을 한꺼번에 바꿀 때는 규칙의 take 와 give 에 count 를 적는다. 문은 그 문이 있는 장면에서만 쓸 수 있다. 처음부터 끝까지 ${MOST_SECS / 60}분을 넘을 수 없다.
+demo 는 허브가 저장할 때 그대로 해 보는 순서다: door <장면> · leave <north|south|east|west> · touch <id> · fight(적을 모두 쓰러뜨릴 때까지) · use <id>(쓸 수 있을 때까지 기다렸다가 쓴다) · wait <초> · miss. 시연에서 chance 는 늘 맞고, miss 를 적으면 바로 다음 하나가 빗나간다. 처음부터 win 까지 이어지게 적는다. 같은 touch 를 바로 이어 적어도 한 번만 닿는다. 없앴다가 다시 놓는 것은 그때까지 wait 를 적은 뒤에 touch 한다. 셋을 한꺼번에 바꿀 때는 규칙의 take 와 give 에 count 를 적는다. 문은 그 문이 있는 장면에서만 쓸 수 있다. 처음부터 끝까지 ${MOST_SECS / 60}분을 넘을 수 없다.
 
 # 오브젝트
-tiles · cast 의 look · throws · blade 와 규칙의 look 에 쓴 이름마다 하나씩 그린다. 그림은 글자로 적는다. "." 은 투명이다. 지도 칸으로 쓰는 것은 16×16 을 모두 채운다. 아직 올리지 않은 것은 이름표를 단 네모로 보인다.
+tiles · cast 의 look · throws · blade 와 규칙 · use 의 look 에 쓴 이름마다 하나씩 그린다. 그림은 글자로 적는다. "." 은 투명이다. 지도 칸으로 쓰는 것은 16×16 을 모두 채운다. 아직 올리지 않은 것은 이름표를 단 네모로 보인다.
 { "name": "key", "label": "열쇠", "how": "pixels", "palette": { "k": "#1a1b2e", "y": "#f9d24f" }, "fps": 6, "poses": { "idle": [ ["................", ... 16줄, 한 줄 16글자] ] } }
 주인공은 poses 에 down · up · left · right 를 둘 수 있다. size 2 인 것은 2×2 칸을 차지하고 32×32 로 그린다(적이 아니어도 된다). 던지는 것은 8×8 도 된다.
 PNG 로 올릴 때는 "how": "sheet", "image": "올린 이미지의 번호", "cell": [16, 16], "poses": { "idle": [[0, 0]] } 처럼 몇째 칸인지 적는다. 여러 그림을 한 장에 모은다.

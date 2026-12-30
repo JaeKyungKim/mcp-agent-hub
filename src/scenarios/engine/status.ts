@@ -1,6 +1,6 @@
 // What the panel beside a running scenario shows: hearts, what the hero carries and the enemies left — or the values of an app, called by the
 // names the agent gave them.
-import { nameOf } from './game';
+import { countdowns, nameOf } from './game';
 import { tell, type Lang } from './words';
 import type { AppDoc, AppState, GameDoc, GameState, Row, Value } from './types';
 
@@ -26,6 +26,7 @@ export function gameStatus(doc: GameDoc, st: GameState, lang: Lang = 'ko'): Stat
   });
   return [
     { key: ':hearts', name: tell(['hearts'], lang), value: `${st.hero.hp} / ${st.hero.max}` },
+    ...countdowns(st).map(({ text, secs }, i): StatusLine => ({ key: `:wait-${i + 1}`, name: text, value: tell(['secsLeft', secs], lang) })),
     ...carried,
     { key: ':foes', name: tell(['foesLeft'], lang), value: String(st.foes.length) },
   ];

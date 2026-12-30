@@ -13,6 +13,24 @@ export type Value = string | number | boolean;
 export type Row = Record<string, Value>;
 /** All of the pairs have to hold: a plain value is equal, a string such as ">=1" compares. In a list of these, one is enough. */
 export type Cond = Record<string, Value> | Record<string, Value>[];
+/**
+ * A step that has steps of its own, for something that comes later or one way or the other. It has the same shape wherever steps can be written,
+ * and whatever is written behind it does not wait for it.
+ */
+export interface Later<Step> {
+  /** seconds until `do` happens */
+  wait: number;
+  /** has to hold all the while: the moment it does not, nothing more comes of it */
+  if?: Cond;
+  unless?: Cond;
+  do: Step[];
+}
+export interface Chance<Step> {
+  /** how likely `do` is, between 0 and 1 */
+  chance: number;
+  do: Step[];
+  else?: Step[];
+}
 
 // ─── a game ─────────────────────────────────────────────
 
@@ -31,6 +49,8 @@ export interface GameDoc {
   cast: { hero: Cast } & Record<string, Cast>;
   /** what the hero carries at the start: there or not, or how many */
   has?: Record<string, boolean | number>;
+  /** what the hero can do with what is carried: up to three buttons */
+  use?: Use[];
   start: { scene: string; at: Cell };
   scenes: Scene[];
   /** in words — when it is there, the demo has to end with a win */
@@ -93,6 +113,18 @@ export interface Thing {
   at: Cell;
 }
 
+export interface Use {
+  id: string;
+  /** the words on its button */
+  label: string;
+  /** as for a door: a number is used up, true only has to be carried. Left out = it can always be used. */
+  needs?: Record<string, number | boolean>;
+  /** seconds until it can be used again */
+  every?: number;
+  /** nothing in here can belong to a scene */
+  do: Effect[];
+}
+
 export interface Rule {
   /** "enter" · "clear" · "touch <id>" */
   on: string;
@@ -109,11 +141,22 @@ export type Effect =
   | { give: string; count?: number }
   | { take: string; count?: number }
   | { heal: number; more?: number }
-  | { open: Cell; as: string }
+  /** the hero walks this fast from now on, and with "hero" as the id of look is drawn like this: both until the next change, in every scene */
+  | { speed: number }
   | { look: string; as: string }
+  /** hits every enemy this near to the hero once */
+  | { strike: number }
+  | { open: Cell; as: string }
   | { put: Thing }
   | { remove: string }
-  | { win: string };
+  | { win: string }
+  | { lose: string }
+  /** with `show`, the seconds left are on the screen under these words */
+  | (Later<Effect> & { show?: string })
+  | Chance<Effect>;
+/** An effect that waits its turn. `scene` = the one it belongs to, when it stood inside a wait or a chance: the hero may be somewhere else by
+ *  then. '' = to none: it is something the hero uses. */
+export type Due = Effect & { scene?: string };
 
 /** What is pressed during one step */
 export interface Input {
@@ -121,6 +164,10 @@ export interface Input {
   dy?: number;
   hit?: boolean;
   ok?: boolean;
+  /** the id of something in `use` */
+  use?: string;
+  /** only in a demo: the next thing left to chance goes wrong */
+  miss?: boolean;
 }
 
 export interface Item {
@@ -150,21 +197,40 @@ export interface Shot {
   by: string;
 }
 
-/** A moment of a game. Plain JSON: a capture stores it, and playing on from it gives the same result again. */
+/** Something put off until later */
+export interface Waiting {
+  /** the scene whose rule put it off — what belongs to a scene happens there, wherever the hero is · '' = something the hero used */
+  scene: string;
+  /** seconds left, and how many there were at first. They only run while the hero can move: not during speech or a change of scene. */
+  left: number;
+  secs: number;
+  show?: string;
+  if?: Cond;
+  unless?: Cond;
+  do: Effect[];
+}
+
+/** A moment of a game. Plain JSON: a capture stores it, and playing on from it gives the same result again. What has a "?" came in later: a
+ *  moment that was captured before does not have it. */
 export interface GameState {
   t: number;
   seed: number;
+  /** a demo is playing: whatever is left to chance comes true, but for the next `miss` times */
+  demo?: boolean;
+  miss?: number;
   scene: string;
   /** the scenes seen so far, in order */
   seen: string[];
   has: Record<string, boolean | number>;
-  hero: { x: number; y: number; dir: Dir; hp: number; max: number; safe: number; swing: number; walk: number; struck: string[] };
+  /** `look` and `speed` = what a rule has changed */
+  hero: { x: number; y: number; dir: Dir; hp: number; max: number; safe: number; swing: number; walk: number; struck: string[]; look?: string; speed?: number };
   foes: Foe[];
   shots: Shot[];
   things: Item[];
   /** what stays the way it is after leaving a scene — by scene, then by id or cell */
   gone: Record<string, Record<string, true>>;
-  placed: Record<string, Record<string, Thing>>;
+  /** `instead` = in the place of the one that the scene has had under this id from the start */
+  placed: Record<string, Record<string, Thing & { instead?: true }>>;
   looks: Record<string, Record<string, string>>;
   opened: Record<string, Record<string, string>>;
   done: Record<string, Record<string, true>>;
@@ -173,12 +239,19 @@ export interface GameState {
   /** the things the hero stands on, so that one visit is one touch */
   near: Record<string, { x: number; y: number; half: number }>;
   say: { text: string; by?: string; t: number } | null;
-  queue: Effect[];
+  queue: Due[];
+  /** what has been put off, in the order it was */
+  waits?: Waiting[];
+  /** how often each thing was used, and the seconds until it can be used again */
+  used?: Record<string, number>;
+  rest?: Record<string, number>;
+  /** a strike has felled the last enemy: the rules hear of it with the next step */
+  clear?: boolean;
   move: { to: string; at: Cell; t: number; secs: number; how: 'fade' | 'slide'; dir?: Dir; face?: Dir } | null;
   over: { win: boolean; text: string; t: number } | null;
   log: LogLine[];
   /** short-lived marks for the drawing */
-  fx: ({ kind: 'give'; what: string; t: number } | { kind: 'puff'; x: number; y: number; size: number; t: number })[];
+  fx: ({ kind: 'give'; what: string; t: number } | { kind: 'puff'; x: number; y: number; size: number; t: number } | { kind: 'strike'; x: number; y: number; r: number; t: number })[];
 }
 
 // ─── an app ─────────────────────────────────────────────

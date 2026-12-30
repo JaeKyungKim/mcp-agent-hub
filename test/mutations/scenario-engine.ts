@@ -1,6 +1,7 @@
 // The scenario engine (src/scenarios/engine · review-in-turns.ts) — test/scenario-engine.test.ts · scenario-samples.test.ts · hub-ui/test/scenario-engine.test.ts
 // Guards: the same input gives the same result everywhere · the order of rules, once, and what stays after leaving · take · look · doors, sides, enemies ·
-//   lists, faint buttons, the bottom row, commas, copied texts · the review that lets other work in between · one engine for the hub and the dashboard
+//   lists, faint buttons, the bottom row, commas, copied texts · the review that lets other work in between · one engine for the hub and the dashboard ·
+//   what comes later, chance, using what is carried, strike, the hero's look and speed · no game can keep the hub busy
 // Run = npm run mutate -- scenario-engine
 import type { MutationBundle } from './types';
 
@@ -10,6 +11,7 @@ const V = 'src/scenarios/engine/values.ts';
 const P = 'src/scenarios/engine/pilot.ts';
 const R = 'src/scenarios/engine/rehearse.ts';
 const T = 'src/scenarios/review-in-turns.ts';
+const C = 'src/scenarios/engine/chance.ts';
 
 export default {
   about: 'The scenario engine — the same result everywhere, the rules of a game and an app, one code for the hub and the dashboard',
@@ -18,7 +20,7 @@ export default {
     {
       id: 'SE1',
       name: 'an enemy walks by chance instead of by the seed',
-      edits: [{ file: G, from: '  st.seed = s || 1;\n  return st.seed / 4294967296;', to: '  st.seed = s || 1;\n  return Math.random();' }],
+      edits: [{ file: C, from: '  st.seed = s || 1;\n  return st.seed / 4294967296;', to: '  st.seed = s || 1;\n  return Math.random();' }],
       expect: [/^① /, /in one go and in slices of any size/],
     },
     {
@@ -48,7 +50,7 @@ export default {
     {
       id: 'SE6',
       name: 'what one rule gives is already seen by the next rule',
-      edits: [{ file: G, from: '    done[i] = true;\n    st.queue.push(...r.do);\n  }\n  drain(doc, st);', to: '    done[i] = true;\n    st.queue.push(...r.do);\n    drain(doc, st);\n  }' }],
+      edits: [{ file: G, from: '    st.queue.push(...(late ? due(r.do, st.scene) : r.do));\n  }\n  drain(doc, st);', to: '    st.queue.push(...(late ? due(r.do, st.scene) : r.do));\n    drain(doc, st);\n  }' }],
       expect: [/every rule is judged by what the hero carried/],
     },
     {
@@ -80,7 +82,7 @@ export default {
     {
       id: 'SE11',
       name: 'what a rule put there is gone after leaving the scene',
-      edits: [{ file: G, from: '  for (const t of Object.values(st.placed[id] ?? {})) spawn(doc, st, t);\n', to: '' }],
+      edits: [{ file: G, from: '  for (const t of Object.values(put)) spawn(doc, st, t);\n', to: '' }],
       expect: [/what stays after leaving/],
     },
     {
@@ -104,7 +106,7 @@ export default {
     {
       id: 'SE15',
       name: 'look changes the drawing only after the hero comes back',
-      edits: [{ file: G, from: '      for (const x of [...st.things, ...st.foes]) if (x.id === e.look) x.look = e.as;\n', to: '' }],
+      edits: [{ file: G, from: '        if (here === st.scene) for (const x of [...st.things, ...st.foes]) if (x.id === e.look) x.look = e.as;\n', to: '' }],
       expect: [/look changes the drawing and nothing else/],
     },
     {
@@ -116,7 +118,7 @@ export default {
     {
       id: 'SE17',
       name: 'a locked door does not use up its key',
-      edits: [{ file: G, from: "    for (const [k, v] of needs) if (typeof v === 'number') st.has[k] = Number(st.has[k]) - v;\n", to: '' }],
+      edits: [{ file: G, from: '    pay(st, d.needs);\n', to: '' }],
       expect: [/a locked door stays shut without the key/],
     },
     {
@@ -301,9 +303,136 @@ export default {
       expect: [/a thing of two by two cells takes up all four/],
     },
     {
+      id: 'SE50',
+      name: 'the clock runs on while somebody speaks',
+      edits: [{ file: G, from: '    st.say.t += DT;\n', to: '    st.say.t += DT;\n    for (const w of st.waits ?? []) w.left -= DT;\n' }],
+      expect: [/the clock stands still/],
+    },
+    {
+      id: 'SE51',
+      name: 'what belongs to a scene happens wherever the hero is by then',
+      edits: [{ file: G, from: 'const here = e.scene ?? st.scene;', to: "const here = e.scene === '' ? '' : st.scene;" }],
+      expect: [/it goes on after the scene has been left/],
+    },
+    {
+      id: 'SE52',
+      name: 'something happens although its condition did not hold any more on the way',
+      edits: [{ file: G, from: '  st.waits = st.waits.filter((w) => suits(w, get));\n', to: '  if (!get) st.waits = [];\n' }],
+      expect: [/its condition has to hold all the while/],
+    },
+    {
+      id: 'SE53',
+      name: 'any number of things can be put off',
+      edits: [{ file: G, from: "  if (st.waits.length >= MOST_WAITS) return log(st, ['waitsFull', MOST_WAITS]);\n", to: '' }],
+      expect: [/forty at once and no more/],
+    },
+    {
+      id: 'SE54',
+      name: 'an order "wait 2" of the demo is at times too short for a wait of two',
+      edits: [{ file: G, from: 'const SOON = 1.5 * DT;', to: 'const SOON = 0.01 * DT;' }],
+      expect: [/an order "wait 2" of the demo is long enough/],
+    },
+    {
+      id: 'SE55',
+      name: 'what grows again is there twice after the hero has been away',
+      edits: [{ file: G, from: 'if (!put[idOf(t, i)]?.instead) spawn(doc, st, { ...t, id: idOf(t, i) });', to: 'spawn(doc, st, { ...t, id: idOf(t, i) });' }],
+      expect: [/what grows again is there once/],
+    },
+    {
+      id: 'SE56',
+      name: 'a demo depends on chance',
+      edits: [{ file: C, from: '    if (!st.miss) return true;\n    st.miss -= 1;\n    return false;', to: '    if (st.miss) {\n      st.miss -= 1;\n      return false;\n    }' }],
+      expect: [/a demo does not depend on chance/],
+    },
+    {
+      id: 'SE57',
+      name: 'after one miss everything goes wrong',
+      edits: [{ file: C, from: '    st.miss -= 1;\n', to: '' }],
+      expect: [/in a demo it comes true, unless/],
+    },
+    {
+      id: 'SE58',
+      name: 'the first chance of a game depends on how large its seed is',
+      edits: [{ file: C, from: 'return ((s.seed % PRIME) * 48271) % PRIME < likely * PRIME;', to: 'return s.seed / 4294967296 < likely && PRIME > 0;' }],
+      expect: [/for a person it is as likely as it says/],
+    },
+    {
+      id: 'SE59',
+      name: 'a strike tells the rules at once that the scene is clear — a rule that strikes then never ends',
+      edits: [{ file: G, from: '  if (felled(doc, st)) st.clear = true;', to: "  if (felled(doc, st)) fire(doc, st, 'clear');" }],
+      expect: [/no game can keep the hub busy/],
+    },
+    {
+      id: 'SE60',
+      name: 'the demo ends before the rules have heard that its last strike has cleared the scene',
+      edits: [{ file: P, from: '  if (st.move || st.clear) return {};', to: '  if (st.move) return {};' }],
+      expect: [/a demo that ends with the blow/],
+    },
+    {
+      id: 'SE61',
+      name: 'something can be used again at once',
+      edits: [{ file: G, from: '  if (u.every !== undefined) (st.rest ??= {})[id] = u.every;\n', to: '' }],
+      expect: [/a number is used up, true only has to be there/],
+    },
+    {
+      id: 'SE62',
+      name: 'something can be used without what it needs',
+      edits: [{ file: G, from: 'if (!u || restOf(st, id) > 0 || lacking(st, u.needs).length) return;', to: 'if (!u || restOf(st, id) > 0) return;' }],
+      expect: [/a number is used up, true only has to be there/],
+    },
+    {
+      id: 'SE63',
+      name: 'whatever is due at once happens in one step, however much it is',
+      edits: [{ file: G, from: 'if (st.say || st.over || doneIn(st).all - before > MOST_AT_ONCE) return;', to: 'if (st.say || st.over || doneIn(st).all < before) return;' }],
+      expect: [/a lot that is due at once is spread/],
+    },
+    {
+      id: 'SE64',
+      name: 'the hub plays rules that call each other for as long as the demo may last',
+      edits: [{ file: R, from: "      if (now.late > MOST_LATE) return stop(['tooMuchLater', MOST_LATE]);\n", to: '' }],
+      expect: [/no game can keep the hub busy/],
+    },
+    {
+      id: 'SE65',
+      name: 'a step in which a lot happens counts like any other',
+      edits: [{ file: R, from: '      k += Math.floor((now.all - before.all) / AS_A_STEP);\n', to: '      if (now.all < before.all) k += AS_A_STEP;\n' }],
+      expect: [/a step in which a lot happens counts for more/],
+    },
+    {
+      id: 'SE66',
+      name: 'a strike reaches only as far as the middle of an enemy',
+      edits: [{ file: G, from: 'const half = sizeOf(doc, f.cast) / 2;\n    if (far2(', to: 'const half = 0 * sizeOf(doc, f.cast);\n    if (far2(' }],
+      expect: [/it hits every enemy that is near enough/],
+    },
+    {
+      id: 'SE67',
+      name: 'the hero is drawn as something of the scene that has the same name',
+      edits: [{ file: G, from: 'if (e.look === HERO && (!here || !ownsHero(sceneOf(doc, here)))) st.hero.look = e.as;', to: 'if (e.look === HERO) st.hero.look = e.as;' }],
+      expect: [/look with "hero" is the hero/],
+    },
+    {
+      id: 'SE68',
+      name: 'a hero that a rule has made fast goes to and fro over its place in a demo',
+      edits: [{ file: P, from: 'st.hero.speed === undefined ? least : Math.max(least, st.hero.speed * DT * 0.51)', to: 'st.hero.speed === undefined ? least : least' }],
+      expect: [/a hero that a rule has made fast still finds its way/],
+    },
+    {
+      id: 'SE69',
+      name: 'more and more is carried until the number is no longer exact',
+      edits: [{ file: G, from: 'Math.min(MOST_HELD, Number(st.has[e.give] ?? 0) + (e.count ?? 1))', to: 'Number(st.has[e.give] ?? 0) + (e.count ?? 1)' }],
+      expect: [/up to a thousand million/],
+    },
+    {
+      id: 'SE70',
+      name: 'a moment from before the new fields cannot be played on',
+      edits: [{ file: G, from: '  const waits = st.waits ?? [];\n', to: '  const waits = st.waits as NonNullable<GameState[\'waits\']>;\n' }],
+      expect: [/a moment that was captured then goes on/],
+      tests: ['test/scenario-samples.test.ts'],
+    },
+    {
       id: 'SE37',
       name: 'the hero walks a little faster — every saved scenario ends differently',
-      edits: [{ file: G, from: 'const v = (me.speed ?? 4.5) * DT;', to: 'const v = (me.speed ?? 4.5) * 1.02 * DT;' }],
+      edits: [{ file: G, from: 'const v = (h.speed ?? me.speed ?? 4.5) * DT;', to: 'const v = (h.speed ?? me.speed ?? 4.5) * 1.02 * DT;' }],
       expect: [/our-game/, /sonnet-bread/],
       tests: ['test/scenario-samples.test.ts'],
     },

@@ -1,5 +1,5 @@
 // The guides an agent reads before it writes a scenario (src/scenarios/guide-ko.ts · guide-en.ts). It reads nothing else, so they have to be right.
-//   ① the example in each guide is a whole scenario: accepted, and its demo plays through every scene
+//   ① every example in a guide is a whole scenario: accepted, and its demo plays through every scene
 //   ② every word the checker knows is explained, and every limit is the engine's own
 //   ③ what the guide says about the order of rules is what happens
 //   ④ the two languages teach the same: the same example but for the words a person reads, and as many paragraphs
@@ -9,13 +9,15 @@ import assert from 'node:assert/strict';
 import * as E from '../src/scenarios/engine';
 import type { GameDoc, Input, LookObject } from '../src/scenarios/engine';
 import { blank, drawMoment, fromLetters, type Picture } from '../src/scenarios/still';
-import { example, guideGame, GUIDES, room } from './scenario-kit';
+import { examples, guideGame, GUIDES, room } from './scenario-kit';
 
 const { ko: KO, en: EN } = GUIDES;
 const ALL = [KO.game, KO.app, EN.game, EN.app];
 
 test('① the examples are whole scenarios that can be saved as they stand', () => {
-  for (const doc of ALL.map(example)) {
+  // one example shows how a scenario is built, another what the newer words are for
+  assert.deepEqual([KO.game, EN.game].map((g) => examples(g).length), [2, 2]);
+  for (const doc of ALL.flatMap(examples)) {
     const r = E.review(doc);
     assert.deepEqual([r.ok, r.bad], [true, []]);
     assert.ok(r.demo?.ok, r.demo && !r.demo.ok ? E.tellStop(r.demo) : 'no demo');
@@ -38,7 +40,7 @@ describe('② nothing is left out', () => {
 
   test('every name to choose from: colours, icons, menus, frames, sizes, ways to move, orders of the demo', () => {
     for (const w of [...E.TONES, ...E.ICONS, ...E.HUB_TABS, ...E.DEVICES, 's', 'm', 'l', 'xl', 'middle', 'fill', 'main', 'plain', 'ghost', 'warn', 'tap', 'type']) assert.ok(has(KO.app, w) && has(EN.app, w), w);
-    for (const w of ['wander', 'chase', 'pace', 'still', 'enemy', 'enter', 'clear', 'touch', 'door', 'leave', 'fight', 'wait', 'north', 'south', 'east', 'west', 'up', 'down', 'left', 'right', 'pixels', 'sheet', 'palette', 'poses', 'fps', 'label', 'image', 'cell']) assert.ok(has(KO.game, w) && has(EN.game, w), w);
+    for (const w of ['wander', 'chase', 'pace', 'still', 'enemy', 'enter', 'clear', 'touch', 'door', 'leave', 'fight', 'use', 'miss', 'wait', 'north', 'south', 'east', 'west', 'up', 'down', 'left', 'right', 'pixels', 'sheet', 'palette', 'poses', 'fps', 'label', 'image', 'cell']) assert.ok(has(KO.game, w) && has(EN.game, w), w);
   });
 
   test('the limits are the numbers the engine uses', () => {
@@ -53,6 +55,26 @@ describe('② nothing is left out', () => {
     assert.match(EN.game, new RegExp(`more than ${E.MOST_SECS / 60} minutes`));
     assert.match(EN.game, new RegExp(`at most ${E.MOST.points}×${E.MOST.points} points, and a pose at most ${E.MOST.frames} drawings`));
     assert.match(EN.app, new RegExp(`At most ${lines} lines`));
+  });
+
+  test('what it says of time and chance is what the checker takes', () => {
+    const takes = (e: unknown) => E.check(room([{ on: 'enter', do: [e as E.Effect] }])).bad.length === 0;
+    const deep = (n: number): E.Effect => ({ wait: 1, do: n > 1 ? [deep(n - 1)] : [] });
+    const uses = (n: number) => E.check(room([], {}, { use: Array.from({ length: n }, (_, i) => ({ id: `u${i}`, label: 'x', do: [] })) })).bad.length === 0;
+    assert.match(KO.game, /몇 초\(0\.1 ~ 600\) 뒤에/);
+    assert.match(EN.game, /so many seconds \(0\.1 to 600\)/);
+    assert.deepEqual([0.1, 600, 0.09, 601].map((wait) => takes({ wait, do: [] })), [true, true, false, false]);
+    assert.match(KO.game, new RegExp(`일 안에 일은 ${E.MOST.nested}겹까지`));
+    assert.match(EN.game, new RegExp(`inside steps go ${E.MOST.nested} deep`));
+    assert.deepEqual([E.MOST.nested, E.MOST.nested + 1].map((n) => takes(deep(n))), [true, false]);
+    assert.match(KO.game, new RegExp(`한꺼번에 ${E.MOST_WAITS}개까지`));
+    assert.match(EN.game, new RegExp(`At most ${E.MOST_WAITS} things wait at once`));
+    assert.match(KO.game, new RegExp(`- use: ${E.MOST.uses}개까지`));
+    assert.match(EN.game, new RegExp(`- use: at most ${E.MOST.uses}\\.`));
+    assert.deepEqual([E.MOST.uses, E.MOST.uses + 1].map(uses), [true, false]);
+    assert.match(KO.game, /개수는 10억까지다/);
+    assert.match(EN.game, /up to a billion/);
+    assert.equal(E.MOST_HELD, 1e9);
   });
 
   test('no letter in them changes on its way to an agent', () => {
@@ -82,16 +104,17 @@ test('③ the two rules of the keeper never happen at the same time, and a rule 
 });
 
 describe('④ the two languages teach the same', () => {
-  /** Everything that is not for a person to read: the words of the format, the names, the numbers. A demo types what a person would. */
+  /** Everything that is not for a person to read: the words of the format, the names, the numbers. A demo types what a person would, and `show`
+   *  is a part in an app and words in a game. */
   const bones = (v: unknown): unknown => {
     if (Array.isArray(v)) return v.map(bones);
-    if (typeof v !== 'object' || v === null) return typeof v === 'string' && / /.test(v) && !/^(?:touch|leave|door|tap) \S+$/.test(v) ? (/^type \S+/.exec(v)?.[0] ?? 'words') : v;
-    const read = new Set(['title', 'name', 'about', 'text', 'button', 'tag', 'toast', 'win', 'say', 'goal', 'what', 'note', 'state', 'names', 'input', 'alt', 'label']);
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, read.has(k) && typeof x !== 'boolean' ? (typeof x === 'object' ? Object.keys(x as object) : 'words') : bones(x)]));
+    if (typeof v !== 'object' || v === null) return typeof v === 'string' && / /.test(v) && !/^(?:touch|leave|door|tap|use|wait) \S+$/.test(v) ? (/^type \S+/.exec(v)?.[0] ?? 'words') : v;
+    const read = new Set(['title', 'name', 'about', 'text', 'button', 'tag', 'toast', 'win', 'lose', 'say', 'goal', 'what', 'note', 'state', 'names', 'input', 'alt', 'label']);
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, (read.has(k) && typeof x !== 'boolean') || (k === 'show' && typeof x === 'string') ? (typeof x === 'object' ? Object.keys(x as object) : 'words') : bones(x)]));
   };
 
   test('the examples are the same scenarios', () => {
-    for (const kind of ['game', 'app'] as const) assert.deepEqual(bones(example(EN[kind])), bones(example(KO[kind])), kind);
+    for (const kind of ['game', 'app'] as const) assert.deepEqual(bones(examples(EN[kind])), bones(examples(KO[kind])), kind);
   });
 
   test('neither has a paragraph the other has not', () => {

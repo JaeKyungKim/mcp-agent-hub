@@ -17,15 +17,19 @@ export const SAMPLES = DIRS.flatMap((d) => readdirSync(d))
 export const sampleText = (name: string): string => readFileSync(join(DIRS[name.startsWith('our-') ? 0 : 1], `${name}.json`), 'utf8');
 export const sample = (name: string): { scenario: ScenarioDoc; objects: LookObject[] } => JSON.parse(sampleText(name));
 
+/** Scenarios that use every word that came in with version 0.8, written for the tests — in a folder of their own, because the twelve are what they
+ *  are: written before these words were there */
+const WORDS_DIR = join(__dirname, 'fixtures', 'scenarios', 'words');
+export const WORDS = readdirSync(WORDS_DIR).map((f) => f.replace(/\.json$/, '')).sort();
+export const words = (name: string): { scenario: ScenarioDoc; objects: LookObject[] } => JSON.parse(readFileSync(join(WORDS_DIR, `${name}.json`), 'utf8'));
+
 /** What agents read, in the two languages of the hub */
 export const GUIDES = { ko: { game: GAME_GUIDE_KO, app: APP_GUIDE_KO }, en: { game: GAME_GUIDE_EN, app: APP_GUIDE_EN } };
 
-/** The whole example inside a guide — without the remarks behind the lines */
-export function example(guide: string): ScenarioDoc {
-  const from = guide.indexOf('\n{\n') + 1;
-  const to = guide.indexOf('\n}\n', from) + 2;
-  return JSON.parse(guide.slice(from, to).replace(/ \/\/ .*$/gm, ''));
-}
+/** The whole examples inside a guide — without the remarks behind the lines */
+export const examples = (guide: string): ScenarioDoc[] => [...guide.matchAll(/^\{\n[\s\S]*?\n\}$/gm)].map(([text]) => JSON.parse(text.replace(/ \/\/ .*$/gm, '')));
+/** The first of them */
+export const example = (guide: string): ScenarioDoc => examples(guide)[0];
 export const guideGame = (): GameDoc => example(GAME_GUIDE_KO) as GameDoc;
 export const guideApp = (): AppDoc => example(APP_GUIDE_KO) as AppDoc;
 
@@ -56,6 +60,51 @@ export function room(rules: Rule[], more: Partial<Scene> = {}, doc: Partial<Game
       },
       ...(doc.scenes ?? []),
     ],
+  };
+}
+
+/** Games that would keep a hub busy for as long as they can: rules that set each other off, as much as a document can hold */
+export function hostileGames(): Record<string, GameDoc> {
+  const foe = { put: { cast: 'crab', id: 'foe', at: [5, 3] as [number, number] } };
+  const rest = ['wait 59', 'wait 59', 'wait 59'];
+  const often = { on: 'clear', once: false };
+  const many = <T>(n: number, one: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => one(i));
+  /** as many steps as fit into a document, in rules of sixty */
+  const crowd = (rules: number) => many(rules, () => ({ ...often, do: many(60, () => ({ take: 'coin' })) }));
+  return {
+    'a strike that clears the scene for a rule that strikes': room([{ on: 'enter', do: [foe, { strike: 5 }] }, { ...often, do: [foe, { strike: 5 }] }], {}, { demo: rest }),
+    'the same with everything a document can hold behind it': room([{ on: 'enter', do: [foe, { strike: 5 }] }, ...crowd(190), { ...often, do: [foe, { strike: 5 }] }], {}, { demo: rest }),
+    'the same with a word in between': room([{ on: 'enter', do: [foe, { strike: 5 }] }, { ...often, do: [{ say: 'again' }] }, ...crowd(190), { ...often, do: [foe, { strike: 5 }] }], {}, { demo: rest }),
+    'waits that start waits, forty at a time': room(
+      [
+        { on: 'enter', do: [foe, { wait: 0.1, do: [{ strike: 5 }] }] },
+        { ...often, do: [foe, ...many(50, () => ({ wait: 0.1, do: [{ wait: 0.1, do: [{ strike: 5 }] }] }))] },
+      ],
+      {},
+      { demo: rest },
+    ),
+    'forty that come at once, in a scene full of things': room(
+      [
+        { on: 'enter', do: [foe, { wait: 0.1, do: [{ strike: 5 }] }] },
+        { ...often, do: [foe, { wait: 0.1, do: [{ strike: 5 }] }] },
+        ...many(39, (i) => ({ ...often, do: [{ wait: 0.1, do: many(60, (k) => ({ put: { cast: 'coin', id: `c${(i * 60 + k) % 900}`, at: [1 + (k % 8), 1 + (i % 5)] as [number, number] } })) }] })),
+      ],
+      {},
+      { demo: rest },
+    ),
+    'chances inside chances': room(
+      [{ on: 'enter', do: [foe, { strike: 5 }] }, ...many(20, () => ({ ...often, do: many(60, () => ({ chance: 0.5, do: [{ chance: 0.5, do: [{ take: 'coin' }] }] })) })), { ...often, do: [foe, { strike: 5 }] }],
+      {},
+      { demo: rest },
+    ),
+    'conditions that are looked at whenever something changes': room(
+      [
+        { on: 'enter', do: [foe, { strike: 5 }, ...many(40, () => ({ wait: 600, if: Object.fromEntries(many(20, (i) => [`h${i}`, '>=0'])), unless: many(1, () => Object.fromEntries(many(20, (i) => [`h${i}`, '<0']))), do: [] }))] },
+        { ...often, do: [{ take: 'coin' }, foe, { strike: 5 }] },
+      ],
+      {},
+      { has: { sword: true, coin: 0, ...Object.fromEntries(many(20, (i) => [`h${i}`, 1])) }, demo: rest },
+    ),
   };
 }
 

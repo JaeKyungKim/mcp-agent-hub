@@ -1,6 +1,6 @@
 // The demo of a game: short orders that the engine carries out by itself, the way a person would — by walking, reading and swinging.
-//   door <scene> · leave <north|south|east|west> · touch <thing> · fight · wait <seconds>
-import { cellsFrom, DIRS, DT, SIDE_DIR, sceneOf, solidAt } from './game';
+//   door <scene> · leave <north|south|east|west> · touch <thing> · fight · use <id> · miss · wait <seconds>
+import { cellsFrom, DIRS, DT, lacking, nameOf, restOf, SIDE_DIR, sceneOf, solidAt } from './game';
 import type { Cell, GameDoc, GameState, Input, Item, Side } from './types';
 import type { Note } from './words';
 
@@ -10,6 +10,8 @@ export interface Memory {
   scene?: string;
   waited?: number;
   touched?: number;
+  used?: number;
+  missed?: boolean;
 }
 
 export type Next = Input | { done: true } | { stuck: Note };
@@ -53,21 +55,26 @@ function route(doc: GameDoc, st: GameState, goals: Cell[]): Cell | null {
   return null;
 }
 
+/** So near to a place is there. A hero that a rule has made fast takes steps that are longer than that, and would go to and fro over it. */
+const near = (st: GameState, least: number): number => (st.hero.speed === undefined ? least : Math.max(least, st.hero.speed * DT * 0.51));
+
 /** One step toward the middle of a cell — the smaller distance first, so that corners stay clear */
 function toward(st: GameState, [x, y]: Cell): Input {
   const dx = x + 0.5 - st.hero.x;
   const dy = y + 0.5 - st.hero.y;
   const ax = Math.abs(dx);
   const ay = Math.abs(dy);
-  if (ax < 0.06 && ay < 0.06) return {};
-  if (ax > 0.06 && (ax <= ay || ay <= 0.06)) return { dx: Math.sign(dx) };
+  const there = near(st, 0.06);
+  if (ax < there && ay < there) return {};
+  if (ax > there && (ax <= ay || ay <= there)) return { dx: Math.sign(dx) };
   return { dy: Math.sign(dy) };
 }
 
 /** What to press next for the order `cmd` — or that it is done, or why it cannot be done */
 export function pilot(doc: GameDoc, st: GameState, cmd: string, mem: Memory): Next {
   if (st.say) return st.say.t > (mem.fast ? 0.3 : 0.9 + st.say.text.length * 0.045) ? { ok: true } : {};
-  if (st.move) return {};
+  // no order is over before the rules have heard that a strike has cleared the scene: it may be the last one, and the goal in what they do
+  if (st.move || st.clear) return {};
   mem.scene ??= st.scene;
   const [verb, arg = ''] = cmd.trim().split(/\s+/);
   if (verb === 'wait' && Number(arg) >= 0) {
@@ -78,7 +85,25 @@ export function pilot(doc: GameDoc, st: GameState, cmd: string, mem: Memory): Ne
   if (verb === 'leave' && Object.hasOwn(SIDE_DIR, arg)) return walkOff(doc, st, arg as Side, mem);
   if (verb === 'touch') return goTouch(doc, st, arg, mem);
   if (verb === 'fight') return fight(doc, st);
+  if (verb === 'use') return useThing(doc, st, arg, mem);
+  if (verb === 'miss') {
+    if (mem.missed) return { done: true };
+    mem.missed = true;
+    return { miss: true };
+  }
   return { stuck: ['badOrder', cmd] };
+}
+
+/** Waits until it can be used again, as a person would. What it needs has to be there. */
+function useThing(doc: GameDoc, st: GameState, id: string, mem: Memory): Next {
+  const u = doc.use?.find((x) => x.id === id);
+  if (!u) return { stuck: ['noUse', id] };
+  const used = st.used && Object.hasOwn(st.used, id) ? st.used[id] : 0;
+  mem.used ??= used;
+  if (used > mem.used) return { done: true };
+  const lacks = lacking(st, u.needs);
+  if (lacks.length) return { stuck: ['cannotUse', u.label, lacks.map((k) => nameOf(doc, k)).join(' · ')] };
+  return restOf(st, id) > 0 ? {} : { use: id };
 }
 
 function goThrough(doc: GameDoc, st: GameState, to: string, mem: Memory): Next {
@@ -104,7 +129,7 @@ function walkOff(doc: GameDoc, st: GameState, side: Side, mem: Memory): Next {
   const y = Math.floor(st.hero.y);
   if (open.some((c) => c[0] === x && c[1] === y)) {
     const off = ux ? y + 0.5 - st.hero.y : x + 0.5 - st.hero.x;
-    if (Math.abs(off) > 0.08) return ux ? { dy: Math.sign(off) } : { dx: Math.sign(off) };
+    if (Math.abs(off) > near(st, 0.08)) return ux ? { dy: Math.sign(off) } : { dx: Math.sign(off) };
     return ux ? { dx: ux } : { dy: uy };
   }
   const n = route(doc, st, open);

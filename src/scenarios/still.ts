@@ -103,7 +103,7 @@ export function drawMoment(to: Picture, left: number, top: number, cell: number,
       if (look) show(look, 'idle', x + 0.5, y + 0.5);
     }
   for (const t of [...st.things, ...st.foes]) show(t.look, 'idle', t.x, t.y, doc.cast[t.cast].size);
-  show(doc.cast.hero.look, st.hero.dir, st.hero.x, st.hero.y - 0.1);
+  show(st.hero.look ?? doc.cast.hero.look, st.hero.dir, st.hero.x, st.hero.y - 0.1);
   for (const s of st.shots) show(s.look, 'idle', s.x, s.y);
 }
 

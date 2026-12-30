@@ -1,0 +1,977 @@
+{
+ "scenario": {
+  "kind": "game",
+  "title": "새벽이 오기 전에",
+  "about": "별꽃을 우물에 띄워 종을 얻고, 새벽이 오기 전에 헛간의 안개를 걷는다",
+  "size": [12, 8],
+  "tiles": {
+   ".": "moon-grass",
+   "#": "moon-tree",
+   "~": "moon-pond"
+  },
+  "solid": "#~",
+  "names": {
+   "flower": "별꽃",
+   "dust": "별가루",
+   "tea": "별차",
+   "bell": "종",
+   "fog": "안개",
+   "scarecrow": "허수아비"
+  },
+  "cast": {
+   "hero": {
+    "look": "shepherd",
+    "hearts": 3,
+    "speed": 4.5
+   },
+   "flower": {
+    "look": "star-flower"
+   },
+   "well": {
+    "look": "moon-well",
+    "solid": true
+   },
+   "kettle": {
+    "look": "kettle"
+   },
+   "owl": {
+    "look": "owl"
+   },
+   "lily": {
+    "look": "lily"
+   },
+   "fog": {
+    "look": "fog",
+    "role": "enemy",
+    "hits": 3,
+    "move": "still"
+   },
+   "scarecrow": {
+    "look": "scarecrow",
+    "solid": true
+   }
+  },
+  "has": {
+   "flower": 0,
+   "dust": 0,
+   "tea": 0,
+   "bell": false
+  },
+  "use": [
+   {
+    "id": "tea",
+    "label": "별차 마시기",
+    "needs": {
+     "tea": 1
+    },
+    "do": [
+     {
+      "heal": 1
+     },
+     {
+      "speed": 7
+     },
+     {
+      "wait": 8,
+      "do": [
+       {
+        "speed": 4.5
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "bell",
+    "label": "종 울리기",
+    "needs": {
+     "bell": true
+    },
+    "every": 1.5,
+    "do": [
+     {
+      "strike": 2.5
+     }
+    ]
+   },
+   {
+    "id": "dust",
+    "label": "별가루 뿌리기",
+    "needs": {
+     "dust": 1000000
+    },
+    "every": 30,
+    "do": [
+     {
+      "heal": 4,
+      "more": 1
+     }
+    ]
+   }
+  ],
+  "start": {
+   "scene": "meadow",
+   "at": [2, 3]
+  },
+  "scenes": [
+   {
+    "id": "meadow",
+    "name": "달빛 풀밭",
+    "about": "별꽃은 꺾어도 다시 핀다. 우물이 종을 품고 있다",
+    "map": [
+     "############",
+     "#..........#",
+     "#..........#",
+     "#...........",
+     "#..........#",
+     "#....~~....#",
+     "#..........#",
+     "############"
+    ],
+    "sides": {
+     "east": "barn"
+    },
+    "things": [
+     {
+      "cast": "flower",
+      "id": "flower-1",
+      "at": [3, 1]
+     },
+     {
+      "cast": "flower",
+      "id": "flower-2",
+      "at": [8, 2]
+     },
+     {
+      "cast": "kettle",
+      "id": "kettle",
+      "at": [2, 6]
+     },
+     {
+      "cast": "well",
+      "id": "well",
+      "at": [5, 3]
+     },
+     {
+      "cast": "owl",
+      "at": [6, 0]
+     },
+     {
+      "cast": "lily",
+      "at": [6, 5]
+     }
+    ],
+    "rules": [
+     {
+      "on": "enter",
+      "do": [
+       {
+        "wait": 120,
+        "show": "새벽까지",
+        "unless": {
+         "bell": true
+        },
+        "do": [
+         {
+          "lose": "날이 밝아 안개가 헛간을 삼켰다"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "on": "touch flower-1",
+      "once": false,
+      "do": [
+       {
+        "give": "flower"
+       },
+       {
+        "give": "dust",
+        "count": 750000
+       },
+       {
+        "remove": "flower-1"
+       },
+       {
+        "wait": 6,
+        "do": [
+         {
+          "put": {
+           "cast": "flower",
+           "id": "flower-1",
+           "at": [3, 1]
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "on": "touch flower-2",
+      "once": false,
+      "do": [
+       {
+        "give": "flower"
+       },
+       {
+        "give": "dust",
+        "count": 750000
+       },
+       {
+        "remove": "flower-2"
+       },
+       {
+        "wait": 6,
+        "do": [
+         {
+          "put": {
+           "cast": "flower",
+           "id": "flower-2",
+           "at": [8, 2]
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "on": "touch kettle",
+      "do": [
+       {
+        "give": "tea",
+        "count": 2
+       },
+       {
+        "remove": "kettle"
+       }
+      ]
+     },
+     {
+      "on": "touch well",
+      "once": false,
+      "if": {
+       "flower": "<2",
+       "bell": false
+      },
+      "do": [
+       {
+        "say": "우물이 별꽃 두 송이를 기다린다."
+       }
+      ]
+     },
+     {
+      "on": "touch well",
+      "once": false,
+      "if": {
+       "flower": ">=2",
+       "bell": false
+      },
+      "do": [
+       {
+        "take": "flower",
+        "count": 2
+       },
+       {
+        "wait": 1,
+        "show": "우물이 일렁인다",
+        "do": [
+         {
+          "chance": 0.6,
+          "do": [
+           {
+            "give": "bell"
+           },
+           {
+            "look": "hero",
+            "as": "shepherd-bell"
+           },
+           {
+            "say": "종이 떠올랐다!"
+           }
+          ],
+          "else": [
+           {
+            "say": "물결만 일다 말았다."
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "barn",
+    "name": "헛간 앞",
+    "about": "허수아비를 건드리면 안개가 몰려온다",
+    "map": [
+     "############",
+     "#..........#",
+     "#..........#",
+     "...........#",
+     "#..........#",
+     "#..........#",
+     "#..........#",
+     "############"
+    ],
+    "sides": {
+     "west": "meadow"
+    },
+    "things": [
+     {
+      "cast": "scarecrow",
+      "id": "scarecrow",
+      "at": [6, 4]
+     }
+    ],
+    "rules": [
+     {
+      "on": "touch scarecrow",
+      "if": {
+       "bell": true
+      },
+      "do": [
+       {
+        "say": "안개가 온다. 종을 울려라!",
+        "by": "scarecrow"
+       },
+       {
+        "wait": 1.5,
+        "do": [
+         {
+          "put": {
+           "cast": "fog",
+           "id": "fog-1",
+           "at": [5, 2]
+          }
+         },
+         {
+          "put": {
+           "cast": "fog",
+           "id": "fog-2",
+           "at": [7, 6]
+          }
+         },
+         {
+          "strike": 2.5
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "on": "clear",
+      "do": [
+       {
+        "look": "scarecrow",
+        "as": "scarecrow-lit"
+       },
+       {
+        "wait": 2,
+        "do": [
+         {
+          "win": "안개가 걷히고 헛간에 불이 켜졌다"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "goal": "새벽이 오기 전에 헛간의 안개를 걷는다",
+  "demo": [
+   "touch kettle",
+   "use tea",
+   "touch flower-1",
+   "touch flower-2",
+   "miss",
+   "touch well",
+   "wait 6",
+   "touch flower-1",
+   "touch flower-2",
+   "use dust",
+   "touch well",
+   "wait 1",
+   "leave east",
+   "touch scarecrow",
+   "wait 1.5",
+   "use bell",
+   "use bell",
+   "wait 2"
+  ]
+ },
+ "objects": [
+  {
+   "name": "moon-grass",
+   "label": "풀밭",
+   "how": "pixels",
+   "palette": {
+    "g": "#24513f",
+    "G": "#2f6650",
+    "d": "#1b3d30"
+   },
+   "poses": {
+    "idle": [
+     [
+      "gggggggggggggggg",
+      "gggggggggggggggg",
+      "gggGgggggggggggg",
+      "ggGggggggggggggg",
+      "ggdgggggggGggggg",
+      "gggggggggGgggggg",
+      "gggggggggdgggggg",
+      "gggggggggggggggg",
+      "gggggggggggggggg",
+      "gggggggggggggggg",
+      "gggggggggggggggg",
+      "ggggggGggggggGgg",
+      "gggggGgggggggdgg",
+      "gggggdgggggggggg",
+      "gggggggggggggggg",
+      "gggggggggggggggg"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "moon-tree",
+   "label": "나무",
+   "how": "pixels",
+   "palette": {
+    "g": "#24513f",
+    "G": "#2f6650",
+    "d": "#1b3d30",
+    "t": "#173a2c",
+    "T": "#1f4c3a",
+    "b": "#4a3527"
+   },
+   "poses": {
+    "idle": [
+     [
+      "ggggttttttttgggg",
+      "gggttTTTtttttggg",
+      "ggtTTTTTTTttttgg",
+      "ggtTTTTTTTttttgg",
+      "gttTTTTTTTtttttg",
+      "gttTTTTTTTtttttg",
+      "gttTTTTTTTtttttg",
+      "gttTTTTTTTtttttg",
+      "gttttTTTtttttttg",
+      "ggttttttttttttgg",
+      "ggttttttttttttgg",
+      "gggttttttttttggg",
+      "ggggtttbbtttgggg",
+      "gggggggbbggggggg",
+      "gggggggbbggggggg",
+      "gggggggbbggggggg"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "moon-pond",
+   "label": "연못",
+   "how": "pixels",
+   "palette": {
+    "w": "#1c3a66",
+    "W": "#4d7ab8"
+   },
+   "poses": {
+    "idle": [
+     [
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwWWwwwwwwwwwww",
+      "wwWwwWwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwWWwwww",
+      "wwwwwwwwwWwwWwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwWwwwwwwwwww",
+      "wwwwWwWwwwwwwwww",
+      "wwwwwwwwwwwwwwww",
+      "wwwwwwwwwwwwwwww"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shepherd",
+   "label": "양치기",
+   "how": "pixels",
+   "palette": {
+    "s": "#f0c79a",
+    "h": "#5a3b28",
+    "c": "#7a5bd0",
+    "k": "#1a1530",
+    "y": "#f7cf52",
+    "Y": "#b98520"
+   },
+   "poses": {
+    "down": [
+     [
+      "................",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....ssssssss....",
+      "....ssksskss....",
+      ".....ssssss.....",
+      ".....ssssss.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....kk..kk.....",
+      ".....kk..kk....."
+     ]
+    ],
+    "up": [
+     [
+      "................",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      ".....ssssss.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....kk..kk.....",
+      ".....kk..kk....."
+     ]
+    ],
+    "left": [
+     [
+      "................",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....sssshhhh....",
+      "....sksshhhh....",
+      ".....ssshhhh....",
+      ".....ssssss.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....kk..kk.....",
+      ".....kk..kk....."
+     ]
+    ],
+    "right": [
+     [
+      "................",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhssss....",
+      "....hhhhssks....",
+      "....hhhhsss.....",
+      ".....ssssss.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....kk..kk.....",
+      ".....kk..kk....."
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shepherd-bell",
+   "label": "종을 단 양치기",
+   "how": "pixels",
+   "palette": {
+    "s": "#f0c79a",
+    "h": "#5a3b28",
+    "c": "#7a5bd0",
+    "k": "#1a1530",
+    "y": "#f7cf52",
+    "Y": "#b98520"
+   },
+   "poses": {
+    "down": [
+     [
+      "................",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....ssssssss....",
+      "....ssksskss....",
+      ".....ssssss.....",
+      ".....ssssss.....",
+      ".....cccccc.....",
+      ".....ccyycc.....",
+      ".....ccyycc.....",
+      ".....ccyycc.....",
+      ".....ccYYcc.....",
+      ".....kk..kk.....",
+      ".....kk..kk....."
+     ]
+    ],
+    "up": [
+     [
+      "................",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      ".....ssssss.....",
+      ".....cccccc.....",
+      ".....ccyycc.....",
+      ".....ccyycc.....",
+      ".....ccyycc.....",
+      ".....ccYYcc.....",
+      ".....kk..kk.....",
+      ".....kk..kk....."
+     ]
+    ],
+    "left": [
+     [
+      "................",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....sssshhhh....",
+      "....sksshhhh....",
+      ".....ssshhhh....",
+      ".....ssssss.....",
+      ".....cccccc.....",
+      ".....ccyycc.....",
+      ".....ccyycc.....",
+      ".....ccyycc.....",
+      ".....ccYYcc.....",
+      ".....kk..kk.....",
+      ".....kk..kk....."
+     ]
+    ],
+    "right": [
+     [
+      "................",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhhhhh....",
+      "....hhhhssss....",
+      "....hhhhssks....",
+      "....hhhhsss.....",
+      ".....ssssss.....",
+      ".....cccccc.....",
+      ".....ccyycc.....",
+      ".....ccyycc.....",
+      ".....ccyycc.....",
+      ".....ccYYcc.....",
+      ".....kk..kk.....",
+      ".....kk..kk....."
+     ]
+    ]
+   }
+  },
+  {
+   "name": "star-flower",
+   "label": "별꽃",
+   "how": "pixels",
+   "palette": {
+    "n": "#4f9a57",
+    "f": "#9fc4ff",
+    "y": "#ffe07a"
+   },
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "................",
+      "......fff.......",
+      ".....ffffff.....",
+      "....fffyfff.....",
+      "....ffyyyff.....",
+      "....ffyyyff.....",
+      "....fffyfff.....",
+      ".....ffffff.....",
+      "......fff.......",
+      ".......n........",
+      ".......n.n......",
+      ".......nn.......",
+      ".......n........",
+      ".......n........",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "moon-well",
+   "label": "우물",
+   "how": "pixels",
+   "palette": {
+    "o": "#6d7387",
+    "O": "#565b6d",
+    "w": "#2c5fa8",
+    "b": "#6b4a31",
+    "B": "#87603f"
+   },
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "..BBBBBBBBBBBB..",
+      "..BBBBBBBBBBBB..",
+      "...b........b...",
+      "...b........b...",
+      "...b........b...",
+      "...b........b...",
+      "..oboooooooobo..",
+      "..owwwwwwwwwwo..",
+      "..owwwwwwwwwwo..",
+      "..oooooooooooo..",
+      "..oOoooooOoooo..",
+      "..ooooOoooooOo..",
+      "..ooOoooooOooo..",
+      "..oooooooooooo..",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "kettle",
+   "label": "찻주전자",
+   "how": "pixels",
+   "palette": {
+    "m": "#b8683c",
+    "M": "#e09a6a",
+    "v": "#d9e2f2"
+   },
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "................",
+      ".......vv.......",
+      ".......vv.......",
+      "......mmmm......",
+      "......mmmm......",
+      ".....mmmmm....m.",
+      "....mmMmmmm..m..",
+      "...mmMmmmmmm.m..",
+      "...mmMmmmmmm....",
+      "...mmmmmmmmm....",
+      "...mmmmmmmmm....",
+      "....mmmmmmm.....",
+      ".....mmmmm......",
+      "................",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "owl",
+   "label": "부엉이",
+   "how": "pixels",
+   "palette": {
+    "b": "#7c6248",
+    "e": "#f4ead2",
+    "k": "#1a1530",
+    "y": "#f0a93b"
+   },
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "................",
+      "................",
+      "................",
+      "....b.bbbb.b....",
+      ".....bebbeb.....",
+      ".....eeeeee.....",
+      "....bekeekeb....",
+      "....bbebbebb....",
+      "....bbbbybbb....",
+      "....bbbbbbbb....",
+      ".....bbbbbb.....",
+      ".....bbbbbb.....",
+      "......bbbb......",
+      "................",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "lily",
+   "label": "수련",
+   "how": "pixels",
+   "palette": {
+    "n": "#3d8a55",
+    "p": "#f2a6c8"
+   },
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      ".....pp.........",
+      "....ppppnnn.....",
+      "....ppppnnnn....",
+      "...nnppnnnnnn...",
+      "...nnnnn...nn...",
+      "....nnnnnnnn....",
+      ".....nnnnnn.....",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "fog",
+   "label": "안개",
+   "how": "pixels",
+   "palette": {
+    "f": "#8d9bb8",
+    "F": "#b6c1d8",
+    "k": "#1a1530"
+   },
+   "fps": 3,
+   "poses": {
+    "idle": [
+     [
+      "................",
+      "................",
+      "................",
+      "...FFFFffff.....",
+      "..FFFFFFfFFFF...",
+      "..FFFFFFFFFFFF..",
+      "..FFFFFFFFFFFF..",
+      "..FFFFFFFFFFFF..",
+      "..fFFFkfFFkFFF..",
+      "..fffffffFFFFf..",
+      "..ffffffffffff..",
+      "...ffffffffff...",
+      ".....ffffff.....",
+      "................",
+      "................",
+      "................"
+     ],
+     [
+      "................",
+      "................",
+      "................",
+      "................",
+      "...FFFFffff.....",
+      "..FFFFFFfFFFF...",
+      "..FFFFFFFFFFFF..",
+      "..FFFFFFFFFFFF..",
+      "..FFFFFFFFFFFF..",
+      "..fFFFkfFFkFFF..",
+      "..fffffffFFFFf..",
+      "..ffffffffffff..",
+      "...ffffffffff...",
+      ".....ffffff.....",
+      "................",
+      "................"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "scarecrow",
+   "label": "허수아비",
+   "how": "pixels",
+   "palette": {
+    "b": "#6b4a31",
+    "s": "#d8bd8a",
+    "h": "#4d3a2a",
+    "k": "#1a1530",
+    "c": "#5d6b8a"
+   },
+   "poses": {
+    "idle": [
+     [
+      ".....hhhhhh.....",
+      ".....hhhhhh.....",
+      ".....ssssss.....",
+      ".....ssssss.....",
+      ".....ssksks.....",
+      ".....ssssss.....",
+      "......ssss......",
+      "..bbbbbbbbbbbb..",
+      "..bbbccccccbbb..",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".....cccccc.....",
+      ".......bb.......",
+      ".......bb.......",
+      ".......bb.......",
+      ".......bb......."
+     ]
+    ]
+   }
+  },
+  {
+   "name": "scarecrow-lit",
+   "label": "불 밝힌 허수아비",
+   "how": "pixels",
+   "palette": {
+    "b": "#6b4a31",
+    "y": "#ffe07a",
+    "h": "#4d3a2a",
+    "k": "#1a1530",
+    "o": "#d9822b"
+   },
+   "poses": {
+    "idle": [
+     [
+      ".....hhhhhh.....",
+      "..y..hhhhhh..y..",
+      ".....yyyyyy.....",
+      ".y...yyyyyy...y.",
+      ".....yykyky.....",
+      ".....yyyyyy.....",
+      "......yyyy......",
+      "..bbbbbbbbbbbb..",
+      "..bbboooooobbb..",
+      ".....oooooo.....",
+      ".....oooooo.....",
+      ".....oooooo.....",
+      ".......bb.......",
+      ".......bb.......",
+      ".......bb.......",
+      ".......bb......."
+     ]
+    ]
+   }
+  }
+ ]
+}

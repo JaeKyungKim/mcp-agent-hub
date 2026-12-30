@@ -37,6 +37,9 @@ export function holds(cond: Cond | undefined, get: Get): boolean {
   return Array.isArray(cond) ? cond.some(all) : all(cond);
 }
 
+/** What `if` and `unless` say together */
+export const suits = (x: { if?: Cond; unless?: Cond }, get: Get): boolean => holds(x.if, get) && !(x.unless !== undefined && holds(x.unless, get));
+
 /** 12000 → "12,000" */
 export function commas(n: number): string {
   const [whole, rest] = String(n).split('.');

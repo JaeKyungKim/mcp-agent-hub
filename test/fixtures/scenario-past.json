@@ -1,0 +1,2182 @@
+{
+ "runs": {
+  "haiku-ask": {
+   "ok": true,
+   "secs": 6.4,
+   "taps": 3,
+   "seen": [
+    "list",
+    "read"
+   ],
+   "log": [
+    {
+     "note": [
+      "screen",
+      "리포트 읽기"
+     ]
+    },
+    {
+     "id": "q",
+     "note": [
+      "typed",
+      "결제 로그의 재시도 기준이 어디서 오는지 알려 주세요"
+     ]
+    },
+    {
+     "note": [
+      "told",
+      "물음을 보냈습니다"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "리포트 목록"
+     ]
+    }
+   ],
+   "end": "f03e794a6070d136defd",
+   "hands": "2e9fd431b17ad9a77fc4"
+  },
+  "haiku-files": {
+   "ok": true,
+   "secs": 4.8,
+   "taps": 3,
+   "seen": [
+    "list",
+    "detail",
+    "done"
+   ],
+   "log": [
+    {
+     "note": [
+      "screen",
+      "판 이력"
+     ]
+    },
+    {
+     "note": [
+      "told",
+      "4판을 지워 13GB를 되찾았습니다"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "정리 끝"
+     ]
+    }
+   ],
+   "end": "b78c0f1199495d20c278",
+   "hands": "ee31be1b39e4eae450e5"
+  },
+  "haiku-station": {
+   "ok": true,
+   "secs": 15.2,
+   "hearts": 3,
+   "seen": [
+    "corridor",
+    "hall",
+    "generator"
+   ],
+   "log": [
+    {
+     "t": 2.3,
+     "scene": "corridor",
+     "note": [
+      "got",
+      "전기 충격봉"
+     ]
+    },
+    {
+     "t": 5.1,
+     "scene": "hall",
+     "note": [
+      "scene",
+      "정비 통로"
+     ]
+    },
+    {
+     "t": 6.4,
+     "scene": "hall",
+     "note": [
+      "beat",
+      "고장 난 로봇"
+     ]
+    },
+    {
+     "t": 9.7,
+     "scene": "hall",
+     "note": [
+      "beat",
+      "고장 난 로봇"
+     ]
+    },
+    {
+     "t": 10.1,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "발전실 열쇠"
+     ]
+    },
+    {
+     "t": 11.7,
+     "scene": "hall",
+     "note": [
+      "got",
+      "발전실 열쇠"
+     ]
+    },
+    {
+     "t": 13.1,
+     "scene": "hall",
+     "note": [
+      "unlocked"
+     ]
+    },
+    {
+     "t": 13.6,
+     "scene": "generator",
+     "note": [
+      "scene",
+      "발전실"
+     ]
+    },
+    {
+     "t": 15.2,
+     "scene": "generator",
+     "note": [
+      "won",
+      "정거장에 불이 돌아왔다"
+     ]
+    }
+   ],
+   "seed": 470389255,
+   "end": "dc97d27f545e75e86151",
+   "hands": "80988850c3a6a298a3a7"
+  },
+  "opus-files": {
+   "ok": true,
+   "secs": 9.6,
+   "taps": 6,
+   "seen": [
+    "list",
+    "history"
+   ],
+   "log": [
+    {
+     "note": [
+      "screen",
+      "판 이력"
+     ]
+    },
+    {
+     "note": [
+      "told",
+      "취소했습니다. 지운 판이 없습니다"
+     ]
+    },
+    {
+     "note": [
+      "told",
+      "오래된 판 9개를 지워 360MB를 비웠습니다"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "파일 목록"
+     ]
+    }
+   ],
+   "end": "7a305d033396cb1d04e0",
+   "hands": "94fedfd50e9fa51951ed"
+  },
+  "opus-library": {
+   "ok": true,
+   "secs": 16.2,
+   "hearts": 3,
+   "seen": [
+    "hall",
+    "study",
+    "vault"
+   ],
+   "log": [
+    {
+     "t": 2.3,
+     "scene": "study",
+     "note": [
+      "scene",
+      "낡은 서재"
+     ]
+    },
+    {
+     "t": 3.5,
+     "scene": "study",
+     "note": [
+      "got",
+      "등불의 차례"
+     ]
+    },
+    {
+     "t": 5.4,
+     "scene": "hall",
+     "note": [
+      "scene",
+      "큰 열람실"
+     ]
+    },
+    {
+     "t": 7.4,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "별 등불"
+     ]
+    },
+    {
+     "t": 7.4,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "달 등불"
+     ]
+    },
+    {
+     "t": 7.4,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "해 등불"
+     ]
+    },
+    {
+     "t": 8.5,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "별 등불"
+     ]
+    },
+    {
+     "t": 8.5,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "달 등불"
+     ]
+    },
+    {
+     "t": 8.5,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "해 등불"
+     ]
+    },
+    {
+     "t": 9.5,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "별 등불"
+     ]
+    },
+    {
+     "t": 9.5,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "달 등불"
+     ]
+    },
+    {
+     "t": 9.5,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "해 등불"
+     ]
+    },
+    {
+     "t": 11.2,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "달 등불"
+     ]
+    },
+    {
+     "t": 11.2,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "해 등불"
+     ]
+    },
+    {
+     "t": 12.3,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "해 등불"
+     ]
+    },
+    {
+     "t": 12.3,
+     "scene": "hall",
+     "note": [
+      "got",
+      "열린 비밀 문"
+     ]
+    },
+    {
+     "t": 12.3,
+     "scene": "hall",
+     "note": [
+      "opened"
+     ]
+    },
+    {
+     "t": 14.6,
+     "scene": "vault",
+     "note": [
+      "scene",
+      "비밀 서고"
+     ]
+    },
+    {
+     "t": 16.2,
+     "scene": "vault",
+     "note": [
+      "won",
+      "손님도 고양이도 책들도 눈을 떴다. 도서관에 다시 아침이 왔다."
+     ]
+    }
+   ],
+   "seed": 7,
+   "end": "6d2d7f0a9fe3a9ad5084",
+   "hands": "e7ac71dbea0dae641320"
+  },
+  "opus-station": {
+   "ok": true,
+   "secs": 14.2,
+   "hearts": 4,
+   "seen": [
+    "dock",
+    "hall",
+    "power"
+   ],
+   "log": [
+    {
+     "t": 3.4,
+     "scene": "dock",
+     "note": [
+      "got",
+      "전기 충격봉"
+     ]
+    },
+    {
+     "t": 5.9,
+     "scene": "hall",
+     "note": [
+      "scene",
+      "중앙 복도"
+     ]
+    },
+    {
+     "t": 7.2,
+     "scene": "hall",
+     "note": [
+      "beat",
+      "고장 난 청소 로봇"
+     ]
+    },
+    {
+     "t": 8.6,
+     "scene": "hall",
+     "note": [
+      "beat",
+      "고장 난 경비 로봇"
+     ]
+    },
+    {
+     "t": 8.6,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "발전실 열쇠"
+     ]
+    },
+    {
+     "t": 10,
+     "scene": "hall",
+     "note": [
+      "got",
+      "발전실 열쇠"
+     ]
+    },
+    {
+     "t": 11.5,
+     "scene": "hall",
+     "note": [
+      "unlocked"
+     ]
+    },
+    {
+     "t": 12.1,
+     "scene": "power",
+     "note": [
+      "scene",
+      "발전실"
+     ]
+    },
+    {
+     "t": 13.9,
+     "scene": "power",
+     "note": [
+      "appeared",
+      "발전기"
+     ]
+    },
+    {
+     "t": 13.9,
+     "scene": "power",
+     "note": [
+      "opened"
+     ]
+    },
+    {
+     "t": 13.9,
+     "scene": "power",
+     "note": [
+      "opened"
+     ]
+    },
+    {
+     "t": 14.2,
+     "scene": "power",
+     "note": [
+      "won",
+      "발전기가 힘차게 돌고, 정거장의 불이 하나씩 켜졌다. 정비사는 창밖의 별을 보며 숨을 돌렸다."
+     ]
+    }
+   ],
+   "seed": 2854842367,
+   "end": "153699134f5aae39359c",
+   "hands": "21d13f15f148e8e7a4ea"
+  },
+  "our-app": {
+   "ok": true,
+   "secs": 9.6,
+   "taps": 6,
+   "seen": [
+    "flow",
+    "report",
+    "board"
+   ],
+   "log": [
+    {
+     "note": [
+      "screen",
+      "Reports — 결제 v2 설계"
+     ]
+    },
+    {
+     "note": [
+      "told",
+      "리포트를 확정했습니다"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "Flow — 내가 정할 것"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "Kanban — 결제 v2 출시"
+     ]
+    },
+    {
+     "note": [
+      "told",
+      "K-2를 승인했습니다"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "Flow — 내가 정할 것"
+     ]
+    }
+   ],
+   "end": "fcf628fa43f654bd3bce",
+   "hands": "3f41a978a51455347bfd"
+  },
+  "our-game": {
+   "ok": true,
+   "secs": 38.2,
+   "hearts": 4,
+   "seen": [
+    "field",
+    "cave",
+    "beach",
+    "lake",
+    "hall",
+    "bats",
+    "lair",
+    "vault"
+   ],
+   "log": [
+    {
+     "t": 2.6,
+     "scene": "cave",
+     "note": [
+      "scene",
+      "할아버지의 동굴"
+     ]
+    },
+    {
+     "t": 4.1,
+     "scene": "cave",
+     "note": [
+      "got",
+      "나무 검"
+     ]
+    },
+    {
+     "t": 6.2,
+     "scene": "field",
+     "note": [
+      "scene",
+      "첫 들판"
+     ]
+    },
+    {
+     "t": 10,
+     "scene": "beach",
+     "note": [
+      "scene",
+      "바닷가 길"
+     ]
+    },
+    {
+     "t": 11.1,
+     "scene": "beach",
+     "note": [
+      "beat",
+      "모래게"
+     ]
+    },
+    {
+     "t": 11.3,
+     "scene": "beach",
+     "note": [
+      "hurt",
+      "모래게"
+     ]
+    },
+    {
+     "t": 13,
+     "scene": "beach",
+     "note": [
+      "beat",
+      "모래게"
+     ]
+    },
+    {
+     "t": 15,
+     "scene": "beach",
+     "note": [
+      "beat",
+      "모래게"
+     ]
+    },
+    {
+     "t": 17.9,
+     "scene": "lake",
+     "note": [
+      "scene",
+      "호수의 다리"
+     ]
+    },
+    {
+     "t": 20.4,
+     "scene": "hall",
+     "note": [
+      "scene",
+      "유적 첫 방"
+     ]
+    },
+    {
+     "t": 23.5,
+     "scene": "bats",
+     "note": [
+      "scene",
+      "박쥐의 방"
+     ]
+    },
+    {
+     "t": 24.6,
+     "scene": "bats",
+     "note": [
+      "beat",
+      "박쥐"
+     ]
+    },
+    {
+     "t": 25.4,
+     "scene": "bats",
+     "note": [
+      "beat",
+      "박쥐"
+     ]
+    },
+    {
+     "t": 25.8,
+     "scene": "bats",
+     "note": [
+      "beat",
+      "박쥐"
+     ]
+    },
+    {
+     "t": 25.8,
+     "scene": "bats",
+     "note": [
+      "appeared",
+      "열쇠"
+     ]
+    },
+    {
+     "t": 27.2,
+     "scene": "bats",
+     "note": [
+      "got",
+      "열쇠"
+     ]
+    },
+    {
+     "t": 29.8,
+     "scene": "hall",
+     "note": [
+      "scene",
+      "유적 첫 방"
+     ]
+    },
+    {
+     "t": 32,
+     "scene": "hall",
+     "note": [
+      "unlocked"
+     ]
+    },
+    {
+     "t": 32.6,
+     "scene": "lair",
+     "note": [
+      "scene",
+      "용의 방"
+     ]
+    },
+    {
+     "t": 34.5,
+     "scene": "lair",
+     "note": [
+      "hurt",
+      "유적의 용"
+     ]
+    },
+    {
+     "t": 35.4,
+     "scene": "lair",
+     "note": [
+      "beat",
+      "유적의 용"
+     ]
+    },
+    {
+     "t": 35.4,
+     "scene": "lair",
+     "note": [
+      "appeared",
+      "하트 그릇"
+     ]
+    },
+    {
+     "t": 35.4,
+     "scene": "lair",
+     "note": [
+      "opened"
+     ]
+    },
+    {
+     "t": 35.4,
+     "scene": "lair",
+     "note": [
+      "opened"
+     ]
+    },
+    {
+     "t": 35.4,
+     "scene": "lair",
+     "note": [
+      "healed"
+     ]
+    },
+    {
+     "t": 37,
+     "scene": "vault",
+     "note": [
+      "scene",
+      "빛의 방"
+     ]
+    },
+    {
+     "t": 38.2,
+     "scene": "vault",
+     "note": [
+      "got",
+      "빛의 조각"
+     ]
+    },
+    {
+     "t": 38.2,
+     "scene": "vault",
+     "note": [
+      "won",
+      "빛의 조각을 찾았다"
+     ]
+    }
+   ],
+   "seed": 2490013090,
+   "end": "b6cd3bbcd884f7de47c3",
+   "hands": "0bd3706174afbc0c8032"
+  },
+  "sonnet-bakery": {
+   "ok": true,
+   "secs": 22.4,
+   "taps": 13,
+   "seen": [
+    "bread",
+    "date",
+    "name",
+    "done",
+    "mine",
+    "cancelled"
+   ],
+   "log": [
+    {
+     "note": [
+      "screen",
+      "날짜 고르기"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "이름 적기"
+     ]
+    },
+    {
+     "id": "who",
+     "note": [
+      "typed",
+      "김하늘"
+     ]
+    },
+    {
+     "note": [
+      "told",
+      "예약했습니다"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "예약 완료"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "내 예약"
+     ]
+    },
+    {
+     "note": [
+      "told",
+      "예약을 취소했습니다"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "취소 완료"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "빵 고르기"
+     ]
+    }
+   ],
+   "end": "58ab174a73e71668e72e",
+   "hands": "82b0777f9364ed25b98e"
+  },
+  "sonnet-bread": {
+   "ok": true,
+   "secs": 21.7,
+   "hearts": 3,
+   "seen": [
+    "bakery",
+    "grandma_home",
+    "painter_home",
+    "fisher_home"
+   ],
+   "log": [
+    {
+     "t": 1.4,
+     "scene": "bakery",
+     "note": [
+      "got",
+      "빵 바구니"
+     ]
+    },
+    {
+     "t": 5.1,
+     "scene": "grandma_home",
+     "note": [
+      "scene",
+      "국화 할머니 댁"
+     ]
+    },
+    {
+     "t": 8.4,
+     "scene": "grandma_home",
+     "note": [
+      "got",
+      "할머니 댁 완료"
+     ]
+    },
+    {
+     "t": 8.4,
+     "scene": "grandma_home",
+     "note": [
+      "got",
+      "배달한 집"
+     ]
+    },
+    {
+     "t": 8.4,
+     "scene": "grandma_home",
+     "note": [
+      "appeared",
+      "bun"
+     ]
+    },
+    {
+     "t": 10.6,
+     "scene": "painter_home",
+     "note": [
+      "scene",
+      "화가 언니네"
+     ]
+    },
+    {
+     "t": 12.5,
+     "scene": "painter_home",
+     "note": [
+      "got",
+      "화가네 완료"
+     ]
+    },
+    {
+     "t": 12.5,
+     "scene": "painter_home",
+     "note": [
+      "got",
+      "배달한 집"
+     ]
+    },
+    {
+     "t": 12.5,
+     "scene": "painter_home",
+     "note": [
+      "appeared",
+      "cream"
+     ]
+    },
+    {
+     "t": 15.1,
+     "scene": "fisher_home",
+     "note": [
+      "scene",
+      "낚시꾼 아저씨네"
+     ]
+    },
+    {
+     "t": 17.3,
+     "scene": "fisher_home",
+     "note": [
+      "got",
+      "낚시꾼네 완료"
+     ]
+    },
+    {
+     "t": 17.3,
+     "scene": "fisher_home",
+     "note": [
+      "got",
+      "배달한 집"
+     ]
+    },
+    {
+     "t": 17.3,
+     "scene": "fisher_home",
+     "note": [
+      "appeared",
+      "rye"
+     ]
+    },
+    {
+     "t": 19.7,
+     "scene": "bakery",
+     "note": [
+      "scene",
+      "빵집 앞"
+     ]
+    },
+    {
+     "t": 21.7,
+     "scene": "bakery",
+     "note": [
+      "won",
+      "배달 끝! 갓 구운 빵 냄새와 함께 마을의 아침이 시작되었어요."
+     ]
+    }
+   ],
+   "seed": 7,
+   "end": "23e6ce1baeb1ba74b951",
+   "hands": "80034ddfd5e9762c21ba"
+  },
+  "sonnet-files": {
+   "ok": true,
+   "secs": 9.6,
+   "taps": 6,
+   "seen": [
+    "list",
+    "history"
+   ],
+   "log": [
+    {
+     "note": [
+      "screen",
+      "판 이력"
+     ]
+    },
+    {
+     "note": [
+      "told",
+      "판 9개를 지워 255MB를 확보했습니다"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "파일 목록"
+     ]
+    }
+   ],
+   "end": "e004cf6972462dacccd0",
+   "hands": "9e43074d1c2724edf4df"
+  },
+  "sonnet-station": {
+   "ok": true,
+   "secs": 18.6,
+   "hearts": 4,
+   "seen": [
+    "bay",
+    "hall",
+    "power"
+   ],
+   "log": [
+    {
+     "t": 3.3,
+     "scene": "bay",
+     "note": [
+      "got",
+      "전기 충격봉"
+     ]
+    },
+    {
+     "t": 7.2,
+     "scene": "hall",
+     "note": [
+      "scene",
+      "중앙 복도"
+     ]
+    },
+    {
+     "t": 10.3,
+     "scene": "hall",
+     "note": [
+      "beat",
+      "청소 로봇"
+     ]
+    },
+    {
+     "t": 12.6,
+     "scene": "hall",
+     "note": [
+      "beat",
+      "용접 로봇"
+     ]
+    },
+    {
+     "t": 12.6,
+     "scene": "hall",
+     "note": [
+      "appeared",
+      "발전실 열쇠"
+     ]
+    },
+    {
+     "t": 14,
+     "scene": "hall",
+     "note": [
+      "got",
+      "발전실 열쇠"
+     ]
+    },
+    {
+     "t": 15.5,
+     "scene": "hall",
+     "note": [
+      "unlocked"
+     ]
+    },
+    {
+     "t": 16.1,
+     "scene": "power",
+     "note": [
+      "scene",
+      "발전실"
+     ]
+    },
+    {
+     "t": 18.6,
+     "scene": "power",
+     "note": [
+      "won",
+      "발전기가 힘차게 돌아가고 정거장에 다시 불이 들어왔다."
+     ]
+    }
+   ],
+   "seed": 3518474805,
+   "end": "ff6c6be17bd948dc8c78",
+   "hands": "b7a5703d8b1613342273"
+  },
+  "guide-game-ko": {
+   "ok": true,
+   "secs": 11.6,
+   "hearts": 2.5,
+   "seen": [
+    "field",
+    "beach",
+    "tower"
+   ],
+   "log": [
+    {
+     "t": 0.5,
+     "scene": "field",
+     "note": [
+      "got",
+      "조개"
+     ]
+    },
+    {
+     "t": 1.7,
+     "scene": "field",
+     "note": [
+      "lost",
+      "조개"
+     ]
+    },
+    {
+     "t": 1.7,
+     "scene": "field",
+     "note": [
+      "got",
+      "나무 검"
+     ]
+    },
+    {
+     "t": 4.4,
+     "scene": "beach",
+     "note": [
+      "scene",
+      "바닷가"
+     ]
+    },
+    {
+     "t": 5.7,
+     "scene": "beach",
+     "note": [
+      "beat",
+      "모래게"
+     ]
+    },
+    {
+     "t": 5.7,
+     "scene": "beach",
+     "note": [
+      "appeared",
+      "열쇠"
+     ]
+    },
+    {
+     "t": 5.7,
+     "scene": "beach",
+     "note": [
+      "hurt",
+      "모래게"
+     ]
+    },
+    {
+     "t": 6.7,
+     "scene": "beach",
+     "note": [
+      "got",
+      "열쇠"
+     ]
+    },
+    {
+     "t": 8.7,
+     "scene": "field",
+     "note": [
+      "scene",
+      "들판"
+     ]
+    },
+    {
+     "t": 10.2,
+     "scene": "field",
+     "note": [
+      "unlocked"
+     ]
+    },
+    {
+     "t": 10.8,
+     "scene": "tower",
+     "note": [
+      "scene",
+      "등대"
+     ]
+    },
+    {
+     "t": 11.6,
+     "scene": "tower",
+     "note": [
+      "won",
+      "배들이 길을 찾았다"
+     ]
+    }
+   ],
+   "seed": 2098155156,
+   "end": "e43037010792185b3826",
+   "hands": "6b6957466f7f46c8afbf"
+  },
+  "guide-app-ko": {
+   "ok": true,
+   "secs": 11.2,
+   "taps": 6,
+   "seen": [
+    "shop",
+    "done"
+   ],
+   "log": [
+    {
+     "id": "memo",
+     "note": [
+      "typed",
+      "봉투는 둘로 주세요"
+     ]
+    },
+    {
+     "note": [
+      "told",
+      "주문했습니다"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "주문 끝"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "주문"
+     ]
+    }
+   ],
+   "end": "37aaaa2d4c167927a2bb",
+   "hands": "8906b4c609197654025a"
+  },
+  "guide-game-en": {
+   "ok": true,
+   "secs": 11.6,
+   "hearts": 2.5,
+   "seen": [
+    "field",
+    "beach",
+    "tower"
+   ],
+   "log": [
+    {
+     "t": 0.5,
+     "scene": "field",
+     "note": [
+      "got",
+      "shell"
+     ]
+    },
+    {
+     "t": 1.7,
+     "scene": "field",
+     "note": [
+      "lost",
+      "shell"
+     ]
+    },
+    {
+     "t": 1.7,
+     "scene": "field",
+     "note": [
+      "got",
+      "wooden sword"
+     ]
+    },
+    {
+     "t": 4.4,
+     "scene": "beach",
+     "note": [
+      "scene",
+      "Beach"
+     ]
+    },
+    {
+     "t": 5.7,
+     "scene": "beach",
+     "note": [
+      "beat",
+      "sand crab"
+     ]
+    },
+    {
+     "t": 5.7,
+     "scene": "beach",
+     "note": [
+      "appeared",
+      "key"
+     ]
+    },
+    {
+     "t": 5.7,
+     "scene": "beach",
+     "note": [
+      "hurt",
+      "sand crab"
+     ]
+    },
+    {
+     "t": 6.7,
+     "scene": "beach",
+     "note": [
+      "got",
+      "key"
+     ]
+    },
+    {
+     "t": 8.7,
+     "scene": "field",
+     "note": [
+      "scene",
+      "Field"
+     ]
+    },
+    {
+     "t": 10.2,
+     "scene": "field",
+     "note": [
+      "unlocked"
+     ]
+    },
+    {
+     "t": 10.8,
+     "scene": "tower",
+     "note": [
+      "scene",
+      "Lighthouse"
+     ]
+    },
+    {
+     "t": 11.6,
+     "scene": "tower",
+     "note": [
+      "won",
+      "The ships have found their way"
+     ]
+    }
+   ],
+   "seed": 2098155156,
+   "end": "b52db0c30a2c18f85132",
+   "hands": "ad160bb80400db9f24b3"
+  },
+  "guide-app-en": {
+   "ok": true,
+   "secs": 11.2,
+   "taps": 6,
+   "seen": [
+    "shop",
+    "done"
+   ],
+   "log": [
+    {
+     "id": "memo",
+     "note": [
+      "typed",
+      "Two bags, please"
+     ]
+    },
+    {
+     "note": [
+      "told",
+      "Ordered"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "Ordered"
+     ]
+    },
+    {
+     "note": [
+      "screen",
+      "Order"
+     ]
+    }
+   ],
+   "end": "9a409fe8593f8fd901dd",
+   "hands": "84055cbeea61f3e33bb3"
+  }
+ },
+ "moments": [
+  {
+   "name": "our-game",
+   "at": 1,
+   "state": {
+    "t": 3.7833333333333248,
+    "seed": 7,
+    "scene": "cave",
+    "seen": [
+     "field",
+     "cave"
+    ],
+    "has": {
+     "sword": false,
+     "key": 0
+    },
+    "hero": {
+     "x": 7.5,
+     "y": 4.286666666666697,
+     "dir": "up",
+     "hp": 3,
+     "max": 3,
+     "safe": 0,
+     "swing": 0,
+     "walk": 2.9833333333333276,
+     "struck": []
+    },
+    "foes": [],
+    "shots": [],
+    "things": [
+     {
+      "id": "elder",
+      "cast": "elder",
+      "look": "elder",
+      "x": 7.5,
+      "y": 3.5
+     }
+    ],
+    "gone": {},
+    "placed": {},
+    "looks": {},
+    "opened": {},
+    "done": {
+     "field": {
+      "0": true
+     },
+     "cave": {
+      "0": true
+     }
+    },
+    "count": {
+     "cave": {
+      "elder": 1
+     }
+    },
+    "near": {
+     "elder": {
+      "x": 7.5,
+      "y": 3.5,
+      "half": 0.5
+     }
+    },
+    "say": {
+     "text": "바깥은 거칠단다. 이 검을 가져가거라.",
+     "by": "elder",
+     "t": 0
+    },
+    "queue": [
+     {
+      "give": "sword"
+     },
+     {
+      "say": "나무 검을 얻었다! 이제 적을 물리칠 수 있다."
+     }
+    ],
+    "move": null,
+    "over": null,
+    "log": [
+     {
+      "t": 2.6,
+      "scene": "cave",
+      "note": [
+       "scene",
+       "할아버지의 동굴"
+      ]
+     }
+    ],
+    "fx": []
+   },
+   "end": {
+    "ok": true,
+    "secs": 34.4,
+    "end": "b6cd3bbcd884f7de47c3",
+    "hands": "05aa1deed71e78195b50"
+   }
+  },
+  {
+   "name": "our-game",
+   "at": 12,
+   "state": {
+    "t": 34.13333333333268,
+    "seed": 2490013090,
+    "scene": "lair",
+    "seen": [
+     "field",
+     "cave",
+     "beach",
+     "lake",
+     "hall",
+     "bats",
+     "lair"
+    ],
+    "has": {
+     "sword": true,
+     "key": 0
+    },
+    "hero": {
+     "x": 7.5,
+     "y": 4.976666666666693,
+     "dir": "up",
+     "hp": 2.5,
+     "max": 3,
+     "safe": 0,
+     "swing": 0.08000000000000007,
+     "walk": 6.716666666666648,
+     "struck": [
+      "dragon"
+     ]
+    },
+    "foes": [
+     {
+      "id": "dragon",
+      "cast": "dragon",
+      "look": "dragon",
+      "x": 6.70000000000001,
+      "y": 3,
+      "dir": "right",
+      "walk": 1.0000000000000013,
+      "hits": 5,
+      "hurt": 0.15000000000000002,
+      "go": 1.016666666666667,
+      "reload": 2.615701620541513
+     }
+    ],
+    "shots": [
+     {
+      "look": "flame",
+      "x": 6.748035512527034,
+      "y": 3.04622806486011,
+      "vx": 2.882130751621458,
+      "vy": 2.7736838916066,
+      "by": "유적의 용"
+     },
+     {
+      "look": "flame",
+      "x": 6.725010718559243,
+      "y": 3.0617973171067745,
+      "vx": 1.500643113554015,
+      "vy": 3.7078390264064747,
+      "by": "유적의 용"
+     },
+     {
+      "look": "flame",
+      "x": 6.697638508484386,
+      "y": 3.066624828722227,
+      "vx": -0.14168949093746108,
+      "vy": 3.9974897233336186,
+      "by": "유적의 용"
+     }
+    ],
+    "things": [],
+    "gone": {
+     "beach": {
+      "crab-1": true,
+      "crab-2": true,
+      "crab-3": true
+     },
+     "bats": {
+      "bat-3": true,
+      "bat-2": true,
+      "bat-1": true,
+      "key": true
+     }
+    },
+    "placed": {
+     "bats": {}
+    },
+    "looks": {
+     "bats": {}
+    },
+    "opened": {
+     "hall": {
+      "7,0": "D",
+      "8,0": "D"
+     }
+    },
+    "done": {
+     "field": {
+      "0": true
+     },
+     "cave": {
+      "0": true
+     },
+     "beach": {},
+     "lake": {},
+     "hall": {
+      "0": true
+     },
+     "bats": {
+      "0": true,
+      "1": true
+     },
+     "lair": {
+      "0": true
+     }
+    },
+    "count": {
+     "cave": {
+      "elder": 1
+     },
+     "bats": {
+      "key": 1
+     }
+    },
+    "near": {},
+    "say": null,
+    "queue": [],
+    "move": null,
+    "over": null,
+    "log": [
+     {
+      "t": 2.6,
+      "scene": "cave",
+      "note": [
+       "scene",
+       "할아버지의 동굴"
+      ]
+     },
+     {
+      "t": 4.1,
+      "scene": "cave",
+      "note": [
+       "got",
+       "나무 검"
+      ]
+     },
+     {
+      "t": 6.2,
+      "scene": "field",
+      "note": [
+       "scene",
+       "첫 들판"
+      ]
+     },
+     {
+      "t": 10,
+      "scene": "beach",
+      "note": [
+       "scene",
+       "바닷가 길"
+      ]
+     },
+     {
+      "t": 11.1,
+      "scene": "beach",
+      "note": [
+       "beat",
+       "모래게"
+      ]
+     },
+     {
+      "t": 11.3,
+      "scene": "beach",
+      "note": [
+       "hurt",
+       "모래게"
+      ]
+     },
+     {
+      "t": 13,
+      "scene": "beach",
+      "note": [
+       "beat",
+       "모래게"
+      ]
+     },
+     {
+      "t": 15,
+      "scene": "beach",
+      "note": [
+       "beat",
+       "모래게"
+      ]
+     },
+     {
+      "t": 17.9,
+      "scene": "lake",
+      "note": [
+       "scene",
+       "호수의 다리"
+      ]
+     },
+     {
+      "t": 20.4,
+      "scene": "hall",
+      "note": [
+       "scene",
+       "유적 첫 방"
+      ]
+     },
+     {
+      "t": 23.5,
+      "scene": "bats",
+      "note": [
+       "scene",
+       "박쥐의 방"
+      ]
+     },
+     {
+      "t": 24.6,
+      "scene": "bats",
+      "note": [
+       "beat",
+       "박쥐"
+      ]
+     },
+     {
+      "t": 25.4,
+      "scene": "bats",
+      "note": [
+       "beat",
+       "박쥐"
+      ]
+     },
+     {
+      "t": 25.8,
+      "scene": "bats",
+      "note": [
+       "beat",
+       "박쥐"
+      ]
+     },
+     {
+      "t": 25.8,
+      "scene": "bats",
+      "note": [
+       "appeared",
+       "열쇠"
+      ]
+     },
+     {
+      "t": 27.2,
+      "scene": "bats",
+      "note": [
+       "got",
+       "열쇠"
+      ]
+     },
+     {
+      "t": 29.8,
+      "scene": "hall",
+      "note": [
+       "scene",
+       "유적 첫 방"
+      ]
+     },
+     {
+      "t": 32,
+      "scene": "hall",
+      "note": [
+       "unlocked"
+      ]
+     },
+     {
+      "t": 32.6,
+      "scene": "lair",
+      "note": [
+       "scene",
+       "용의 방"
+      ]
+     }
+    ],
+    "fx": []
+   },
+   "end": {
+    "ok": true,
+    "secs": 4,
+    "end": "b6cd3bbcd884f7de47c3",
+    "hands": "52f835d3e3ccf6eea14e"
+   }
+  },
+  {
+   "name": "guide-game-ko",
+   "at": 1,
+   "state": {
+    "t": 1.6999999999999988,
+    "seed": 7,
+    "scene": "field",
+    "seen": [
+     "field"
+    ],
+    "has": {
+     "sword": true,
+     "shell": 0,
+     "key": 0
+    },
+    "hero": {
+     "x": 3.299999999999997,
+     "y": 2.5499999999999954,
+     "dir": "left",
+     "hp": 3,
+     "max": 3,
+     "safe": 0,
+     "swing": 0,
+     "walk": 1.6999999999999988,
+     "struck": []
+    },
+    "foes": [],
+    "shots": [],
+    "things": [
+     {
+      "id": "keeper",
+      "cast": "keeper",
+      "look": "keeper",
+      "x": 2.5,
+      "y": 2.5
+     }
+    ],
+    "gone": {
+     "field": {
+      "shell": true
+     }
+    },
+    "placed": {
+     "field": {}
+    },
+    "looks": {
+     "field": {}
+    },
+    "opened": {},
+    "done": {
+     "field": {
+      "0": true,
+      "2": true
+     }
+    },
+    "count": {
+     "field": {
+      "shell": 1,
+      "keeper": 1
+     }
+    },
+    "near": {
+     "keeper": {
+      "x": 2.5,
+      "y": 2.5,
+      "half": 0.5
+     }
+    },
+    "say": {
+     "text": "고맙구나. 이 검을 가져가거라.",
+     "by": "keeper",
+     "t": 0
+    },
+    "queue": [],
+    "move": null,
+    "over": null,
+    "log": [
+     {
+      "t": 0.5,
+      "scene": "field",
+      "note": [
+       "got",
+       "조개"
+      ]
+     },
+     {
+      "t": 1.7,
+      "scene": "field",
+      "note": [
+       "lost",
+       "조개"
+      ]
+     },
+     {
+      "t": 1.7,
+      "scene": "field",
+      "note": [
+       "got",
+       "나무 검"
+      ]
+     }
+    ],
+    "fx": [
+     {
+      "kind": "give",
+      "what": "sword",
+      "t": 0
+     }
+    ]
+   },
+   "end": {
+    "ok": true,
+    "secs": 9.9,
+    "end": "e43037010792185b3826",
+    "hands": "089d57db3345777e961c"
+   }
+  },
+  {
+   "name": "opus-library",
+   "at": 4,
+   "state": {
+    "t": 7.416666666666646,
+    "seed": 7,
+    "scene": "hall",
+    "seen": [
+     "hall",
+     "study"
+    ],
+    "has": {
+     "read": true,
+     "opened": false
+    },
+    "hero": {
+     "x": 9.449999999999987,
+     "y": 2.3000000000000007,
+     "dir": "up",
+     "hp": 3,
+     "max": 3,
+     "safe": 0,
+     "swing": 0,
+     "walk": 5.149999999999987,
+     "struck": []
+    },
+    "foes": [],
+    "shots": [],
+    "things": [
+     {
+      "id": "cat",
+      "cast": "cat",
+      "look": "cat",
+      "x": 9.5,
+      "y": 8.5
+     },
+     {
+      "id": "star_lit",
+      "cast": "star_on",
+      "look": "star_on",
+      "x": 9.5,
+      "y": 1.5
+     },
+     {
+      "id": "moon1",
+      "cast": "moon_off",
+      "look": "moon_off",
+      "x": 3.5,
+      "y": 1.5
+     },
+     {
+      "id": "sun1",
+      "cast": "sun_off",
+      "look": "sun_off",
+      "x": 6.5,
+      "y": 1.5
+     }
+    ],
+    "gone": {
+     "hall": {
+      "star0": true,
+      "moon0": true,
+      "sun0": true
+     }
+    },
+    "placed": {
+     "hall": {
+      "star_lit": {
+       "cast": "star_on",
+       "id": "star_lit",
+       "at": [
+        9,
+        1
+       ]
+      },
+      "moon1": {
+       "cast": "moon_off",
+       "id": "moon1",
+       "at": [
+        3,
+        1
+       ]
+      },
+      "sun1": {
+       "cast": "sun_off",
+       "id": "sun1",
+       "at": [
+        6,
+        1
+       ]
+      }
+     }
+    },
+    "looks": {
+     "hall": {}
+    },
+    "opened": {},
+    "done": {
+     "hall": {
+      "0": true,
+      "1": true,
+      "6": true
+     },
+     "study": {
+      "1": true
+     }
+    },
+    "count": {
+     "hall": {
+      "cat": 1,
+      "star0": 1
+     },
+     "study": {
+      "book": 1
+     }
+    },
+    "near": {
+     "star0": {
+      "x": 9.5,
+      "y": 1.5,
+      "half": 0.5
+     }
+    },
+    "say": {
+     "text": "별 등불이 켜졌다.",
+     "t": 0
+    },
+    "queue": [],
+    "move": null,
+    "over": null,
+    "log": [
+     {
+      "t": 2.3,
+      "scene": "study",
+      "note": [
+       "scene",
+       "낡은 서재"
+      ]
+     },
+     {
+      "t": 3.5,
+      "scene": "study",
+      "note": [
+       "got",
+       "등불의 차례"
+      ]
+     },
+     {
+      "t": 5.4,
+      "scene": "hall",
+      "note": [
+       "scene",
+       "큰 열람실"
+      ]
+     },
+     {
+      "t": 7.4,
+      "scene": "hall",
+      "note": [
+       "appeared",
+       "별 등불"
+      ]
+     },
+     {
+      "t": 7.4,
+      "scene": "hall",
+      "note": [
+       "appeared",
+       "달 등불"
+      ]
+     },
+     {
+      "t": 7.4,
+      "scene": "hall",
+      "note": [
+       "appeared",
+       "해 등불"
+      ]
+     }
+    ],
+    "fx": []
+   },
+   "end": {
+    "ok": true,
+    "secs": 8.8,
+    "end": "6d2d7f0a9fe3a9ad5084",
+    "hands": "c8a15340ad2b60484442"
+   }
+  },
+  {
+   "name": "our-app",
+   "at": 4,
+   "state": {
+    "screen": "board",
+    "seen": [
+     "flow",
+     "report",
+     "board"
+    ],
+    "data": {
+     "wait": 1,
+     "plan": "done",
+     "k1": "doing",
+     "k2": "review",
+     "open": true,
+     "ask": false,
+     "why": "",
+     "lane": "review",
+     "n_todo": 2,
+     "n_doing": 1,
+     "n_review": 1,
+     "n_done": 1,
+     "pct": "20%"
+    },
+    "toast": null,
+    "taps": 4,
+    "log": [
+     {
+      "note": [
+       "screen",
+       "Reports — 결제 v2 설계"
+      ]
+     },
+     {
+      "note": [
+       "told",
+       "리포트를 확정했습니다"
+      ]
+     },
+     {
+      "note": [
+       "screen",
+       "Flow — 내가 정할 것"
+      ]
+     },
+     {
+      "note": [
+       "screen",
+       "Kanban — 결제 v2 출시"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "ok": true,
+    "secs": 3.2,
+    "end": "fcf628fa43f654bd3bce",
+    "hands": "a2d53d6a8efd25e4e18d"
+   }
+  },
+  {
+   "name": "guide-app-ko",
+   "at": 3,
+   "state": {
+    "screen": "shop",
+    "seen": [
+     "shop"
+    ],
+    "data": {
+     "count": 2,
+     "price": 6000,
+     "memo": "봉투는 둘로 주세요",
+     "ask": false,
+     "wait": 1,
+     "orders": [
+      {
+       "what": "소금빵 2개",
+       "note": "봉투는 하나로",
+       "state": "준비 중"
+      }
+     ]
+    },
+    "toast": null,
+    "taps": 2,
+    "log": [
+     {
+      "id": "memo",
+      "note": [
+       "typed",
+       "봉투는 둘로 주세요"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "ok": true,
+    "secs": 6.4,
+    "end": "37aaaa2d4c167927a2bb",
+    "hands": "4c40119121728392dbf0"
+   }
+  }
+ ]
+}

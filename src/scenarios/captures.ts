@@ -24,7 +24,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const invalid = (why: string) => no(400, 'invalid_capture', why);
 export const tooLarge = () => no(413, 'capture_too_large', tr`캡처가 너무 큽니다 — 그림과 상태를 합쳐 ${CAPTURE_MAX_BYTES / 1024 / 1024}MB, 상태는 글자 ${MAX_STATE}자까지입니다.`);
 
-type Kind = 'number' | 'string' | 'list' | 'object' | 'string or null' | 'object or null';
+type Kind = 'number' | 'string' | 'boolean' | 'list' | 'object' | 'string or null' | 'object or null';
 /** What a moment consists of. A field the engine gets one day has to be written down here too: the types see to it. */
 const GAME: Record<keyof GameState, Kind> = {
   t: 'number',
@@ -49,8 +49,21 @@ const GAME: Record<keyof GameState, Kind> = {
   over: 'object or null',
   log: 'list',
   fx: 'list',
+  demo: 'boolean',
+  miss: 'number',
+  waits: 'list',
+  used: 'object',
+  rest: 'object',
+  clear: 'boolean',
 };
 const APP: Record<keyof AppState, Kind> = { screen: 'string', seen: 'list', data: 'object', toast: 'string or null', taps: 'number', log: 'list' };
+/** What the engine got later. A page that was opened before the hub was brought up to date sends moments without it, and so are those that were
+ *  captured before — the types see to it that every such field is in here. */
+type Later<T> = { [K in keyof T]-?: object extends Pick<T, K> ? K : never }[keyof T];
+const LATER: { game: Record<Later<GameState>, true>; app: Record<Later<AppState>, true> } = {
+  game: { demo: true, miss: true, waits: true, used: true, rest: true, clear: true },
+  app: {},
+};
 const isA = (v: unknown, kind: Kind): boolean =>
   v === null ? kind.endsWith('or null') : Array.isArray(v) ? kind === 'list' : kind.startsWith(typeof v);
 
@@ -58,8 +71,8 @@ const isA = (v: unknown, kind: Kind): boolean =>
 function momentOf(doc: ScenarioDoc, v: unknown): GameState | AppState | null {
   if (!isObject(v)) return null;
   const fields = Object.entries<Kind>(doc.kind === 'game' ? GAME : APP);
-  if (!fields.every(([k, kind]) => Object.hasOwn(v, k) && isA(v[k], kind))) return null;
-  const st = Object.fromEntries(fields.map(([k]) => [k, v[k]])) as unknown as GameState | AppState;
+  if (!fields.every(([k, kind]) => (Object.hasOwn(v, k) ? isA(v[k], kind) : Object.hasOwn(LATER[doc.kind], k)))) return null;
+  const st = Object.fromEntries(fields.filter(([k]) => Object.hasOwn(v, k)).map(([k]) => [k, v[k]])) as unknown as GameState | AppState;
   try {
     // what opening it does — a state that cannot be read now could not be read by any agent later
     for (const l of st.log) tell(l.note);

@@ -27,13 +27,15 @@ interface Broken {
   warn?: string[];
 }
 const shop = (d: Loose): Loose => d.screens[0].body.col;
+/** Waits inside each other, this many */
+const deep = (n: number): Loose => ({ wait: 1, do: n > 1 ? [deep(n - 1)] : [] });
 const TABLE: Broken[] = [
   // ── the shape ──
   { game: (d) => (d.kind = 'movie'), bad: ['kind: "game" 이나 "app" 이어야 한다'] },
   { game: (d) => delete d.title, bad: ['title: 없다(꼭 있어야 한다)'] },
   { game: (d) => (d.title = 7), bad: ['title: 글이어야 한다'] },
   { game: (d) => (d.title = 'x'.repeat(101)), bad: ['title: 글은 100자까지다 — 101자'] },
-  { game: (d) => (d.sound = 'bell'), bad: ['scenario: 모르는 칸 sound — 쓸 수 있는 것: kind · title · about · demo · size · tiles · solid · names · cast · has · start · scenes · goal'] },
+  { game: (d) => (d.sound = 'bell'), bad: ['scenario: 모르는 칸 sound — 쓸 수 있는 것: kind · title · about · demo · size · tiles · solid · names · cast · has · use · start · scenes · goal'] },
   { game: (d) => (d.scenes[0].thing = []), bad: ['scenes.field: 모르는 칸 thing — 쓸 수 있는 것: id · name · about · map · doors · sides · things · rules'] },
   { game: (d) => (d.size = [30, 7]), bad: ['size[0]: 8에서 24 사이의 정수여야 한다'] },
   { game: (d) => (d.size = 'big'), bad: ['size: 칸은 [가로, 세로] 정수 둘이어야 한다'] },
@@ -51,7 +53,7 @@ const TABLE: Broken[] = [
   { game: (d) => (d.scenes[0].rules[0].on = 'click shell'), bad: ['scenes.field.rules[0].on: on 은 "enter" · "clear" · "touch <id>" 만 — "click shell"'] },
   { game: (d) => (d.scenes[0].rules[0].if = {}), bad: ['scenes.field.rules[0].if: 조건이 비었다'] },
   { game: (d) => (d.scenes[0].rules[0].if = { shell: null }), bad: ['scenes.field.rules[0].if.shell: 글 · 수 · true · false 중 하나여야 한다'] },
-  { game: (d) => (d.scenes[0].rules[0].do[0] = { play: 'song' }), bad: ['scenes.field.rules[0].do[0]: 모르는 일 "play" — 쓸 수 있는 것: say · give · take · heal · open · look · put · remove · win'] },
+  { game: (d) => (d.scenes[0].rules[0].do[0] = { play: 'song' }), bad: ['scenes.field.rules[0].do[0]: 모르는 일 "play" — 쓸 수 있는 것: say · give · take · heal · speed · strike · open · look · put · remove · win · lose · wait · chance'] },
   { game: (d) => (d.scenes[0].rules[0].do = [{ give: 'shell', remove: 'shell' }]), bad: ['scenes.field.rules[0].do[0]: 한 번에 한 가지만 적는다 — give · remove 을(를) 따로 적는다'] },
   { app: (d) => (shop(d)[0].tone = 'red'), bad: [`screens.shop.body.col[0].tone: 모르는 색 이름 "red" — 쓸 수 있는 것: ${E.TONES.join(' · ')}`] },
   { app: (d) => (shop(d)[0].fill = '#ff0000'), bad: [`screens.shop.body.col[0].fill: 모르는 색 이름 "#ff0000" — 쓸 수 있는 것: ${E.TONES.join(' · ')}`] },
@@ -92,6 +94,20 @@ const TABLE: Broken[] = [
   { game: (d) => (d.scenes[1].rules[1].on = 'touch gem'), bad: ['scenes.beach.rules[1]: 이 장면에 없는 id "gem"'] },
   { game: (d) => (d.scenes[1].rules[1].do[1].remove = 'gem'), bad: ['scenes.beach.rules[1].do[1]: 이 장면에 없는 id "gem"'] },
   { game: (d) => (d.scenes[0].rules[0].do[0] = { give: 'pearl', count: 3 }), bad: ['scenes.field.rules[0].do[0]: count 는 has 에 수로 적은 것에만 쓴다 — "pearl": 0 을 has 에 더한다'] },
+  // later, by chance, and what is used
+  { game: (d) => d.scenes[0].rules[0].do.push({ wait: 0, do: [] }), bad: ['scenes.field.rules[0].do[2].wait: 0.1에서 600 사이의 수여야 한다'] },
+  { game: (d) => d.scenes[0].rules[0].do.push({ wait: 3 }), bad: ['scenes.field.rules[0].do[2].do: 없다(꼭 있어야 한다)'] },
+  { game: (d) => d.scenes[0].rules[0].do.push({ wait: 3, do: [{ remove: 'gem' }], if: { gold: 1 } }), bad: ['scenes.field.rules[0].do[2]: has 에 없고 give 로 주지도 않는 "gold"', 'scenes.field.rules[0].do[2].do[0]: 이 장면에 없는 id "gem"'] },
+  { game: (d) => d.scenes[0].rules[0].do.push({ wait: 3, do: [], if: Object.fromEntries(Array.from({ length: 21 }, () => 'shell').map((k, i) => [k + i, 1])) }), bad: ['scenes.field.rules[0].do[2].if: 20개까지다 — 21개', ...Array.from({ length: 21 }, (_, i) => `scenes.field.rules[0].do[2]: has 에 없고 give 로 주지도 않는 "shell${i}"`)] },
+  { game: (d) => d.scenes[0].rules[0].do.push({ chance: 1, do: [] }), bad: ['scenes.field.rules[0].do[2].chance: 0 보다 크고 1 보다 작은 수여야 한다 — 0.75 = 네 번에 세 번'] },
+  { game: (d) => d.scenes[0].rules[0].do.push({ chance: 0.5, do: [], else: [{ take: 'gold' }] }), bad: ['scenes.field.rules[0].do[2].else[0]: has 에 없고 give 로 주지도 않는 "gold"'] },
+  { game: (d) => d.scenes[0].rules[0].do.push(deep(5)), bad: [`scenes.field.rules[0].do[2]${'.do[0]'.repeat(4)}.do: 일 안에 일은 4겹까지 적는다`] },
+  { game: (d) => d.scenes[0].rules[0].do.push(...Array.from({ length: 4 }, () => ({ wait: 1, do: Array.from({ length: 51 }, () => ({ heal: 1 })) }))), bad: ['scenes.field.rules[0].do: wait 과 chance 안에 적는 일은 모두 200개까지다 — 204개'] },
+  { game: (d) => d.scenes[0].rules[0].do.push({ strike: 9 }, { speed: 0 }), bad: ['scenes.field.rules[0].do[2].strike: 0.5에서 5 사이의 수여야 한다', 'scenes.field.rules[0].do[3].speed: 0.2에서 10 사이의 수여야 한다'] },
+  { game: (d) => (d.use = [{ id: 'eat', label: 'Eat', needs: { gold: 1 }, do: [{ wait: 1, do: [{ remove: 'shell' }, { look: 'keeper', as: 'x' }, { look: 'hero', as: 'x' }] }] }]), bad: ['use[0].needs: has 에 없고 give 로 주지도 않는 "gold"', 'use[0].do[0].do[0]: remove 은(는) 장면에 매인 일이라 use 에 쓸 수 없다 — 그 장면의 rules 에 적는다', 'use[0].do[0].do[1]: look 은(는) 장면에 매인 일이라 use 에 쓸 수 없다(주인공 = "hero" 만) — 그 장면의 rules 에 적는다'] },
+  { game: (d) => (d.use = [{ id: 'eat', do: [] }, { id: 'eat', label: 'Eat', do: [] }]), bad: ['use[0].label: 없다(꼭 있어야 한다)', 'use: "eat"이(가) 두 번 나온다'] },
+  { game: (d) => (d.use = Array.from({ length: 4 }, (_, i) => ({ id: `u${i}`, label: 'x', do: [] }))), bad: ['use: 3개까지다 — 4개'] },
+  { game: (d) => (d.scenes[0].rules[0].do[0].count = 2e9), bad: ['scenes.field.rules[0].do[0].count: 1에서 1000000000 사이의 정수여야 한다'] },
   { game: (d) => Object.assign(d.scenes[2], { map: ['###LL#####', ...d.scenes[2].map.slice(1)], doors: [...d.scenes[2].doors, { at: [3, 0], to: 'beach', arrive: [2, 2] }] }), warn: ['scenes.tower.doors[1]: 닫힌 문인데 여는 규칙(open)이 없다'] },
   { game: (d) => (d.scenes[0].map[2] = '#.........'), warn: ['field: 동쪽 끝의 빈 칸 가운데 일부는 "beach"에서 막혀 있어 지나갈 수 없다'] },
   { game: (d) => d.scenes.push({ id: 'attic', map: d.scenes[1].map.map((r: string) => r.replace('.........#', '#........#')) }), warn: ['attic: 갈 수 없다', 'demo: 시연이 지나지 않는 장면: attic'] },
@@ -221,6 +237,31 @@ describe('② the limits', () => {
     assert.deepEqual(E.check(crabs(21)).bad, [{ at: 'room', note: ['tooManyFoes', 20, 21] }]);
     assert.deepEqual(E.check(crabs(18, [{ on: 'enter', do: [put('a'), put('b')] }, { on: 'clear', do: [put('a')] }])).bad, []);
     assert.deepEqual(E.check(crabs(18, [{ on: 'enter', do: [put('a'), put('b'), put('c')] }])).bad, [{ at: 'room', note: ['tooManyFoes', 20, 21] }]);
+  });
+
+  test('what is only there to be looked at may stand on a blocked cell — what is touched and what fights may not', () => {
+    const wall: E.Cell = [0, 3];
+    const at = (thing: Partial<E.Thing>, rules: E.Rule[] = []) => E.check(room(rules, { things: [{ cast: 'coin', id: 'moss', at: wall, ...thing }] })).bad.map((p) => E.tellProblem(p));
+    const no = 'scenes.room.things[0]: moss 이(가) 막힌 칸 위에 있다';
+    assert.deepEqual(at({}), []);
+    assert.deepEqual(at({}, [{ on: 'touch moss', do: [] }]), [no]);
+    assert.deepEqual(at({ cast: 'crab' }), [no]);
+    assert.deepEqual(at({ at: [0, 9] }), ['scenes.room.things[0].at: 지도 밖의 칸 [0, 9]'], 'it has to be on the map all the same');
+    // what a rule puts there, now or later, is judged alike
+    const put = (more: E.Rule[] = []) => E.check(room([{ on: 'enter', do: [{ wait: 1, do: [{ put: { cast: 'coin', id: 'moss', at: wall } }] }] }, ...more])).bad.map((p) => E.tellProblem(p));
+    assert.deepEqual([put(), put([{ on: 'touch moss', do: [] }])], [[], ['scenes.room.rules[0].do[0].do[0]: moss 이(가) 막힌 칸 위에 있다']]);
+    // a cell that a rule opens is open enough, however deep inside the rule that stands
+    assert.deepEqual(E.check(room([{ on: 'touch moss', do: [] }, { on: 'enter', do: [{ chance: 0.5, do: [{ wait: 1, do: [{ open: wall, as: '.' }] }] }] }], { things: [{ cast: 'coin', id: 'moss', at: wall }] })).bad, []);
+  });
+
+  test('whoever goes through a document looks inside every step', () => {
+    const inside = (e: E.Effect): E.Effect[] => [{ wait: 1, do: [{ chance: 0.5, do: [], else: [{ chance: 0.5, do: [e] }] }] }];
+    const crab = { put: { cast: 'crab', id: 'new', at: [2, 2] } } as E.Effect;
+    // an enemy that comes counts, what it gives can be asked for, and what it turns into has to be drawn
+    assert.deepEqual(E.check(crabs(20, [{ on: 'enter', do: inside(crab) }])).bad, [{ at: 'room', note: ['tooManyFoes', 20, 21] }]);
+    const doc = room([{ on: 'enter', do: inside({ give: 'pearl' }) }, { on: 'enter', if: { pearl: true }, do: inside({ look: 'lamp', as: 'lamp_blue' }) }], {}, { use: [{ id: 'u', label: 'u', needs: { pearl: true, ruby: true }, do: inside({ give: 'ruby' }) }, { id: 'v', label: 'v', do: inside({ look: 'hero', as: 'hero_blue' }) }] });
+    assert.deepEqual(E.check(doc).bad, []);
+    assert.deepEqual(E.looksOf(doc).slice(-2), ['lamp_blue', 'hero_blue']);
   });
 
   test('three minutes of demo — a longer one is refused, at the line where the time ran out', () => {
@@ -543,7 +584,7 @@ describe('⑥ every mistake in one answer', () => {
   test('a name in something that could not be read is not called missing elsewhere', () => {
     const cases: [E.ScenarioDoc, (d: Loose) => void, string[]][] = [
       [guideGame(), (d) => (d.scenes[0].thing = d.scenes[0].things.splice(1)), ['scenes.field: 모르는 칸 thing — 쓸 수 있는 것: id · name · about · map · doors · sides · things · rules']],
-      [guideGame(), (d) => delete Object.assign(d, { hass: d.has }).has, ['scenario: 모르는 칸 hass — 쓸 수 있는 것: kind · title · about · demo · size · tiles · solid · names · cast · has · start · scenes · goal']],
+      [guideGame(), (d) => delete Object.assign(d, { hass: d.has }).has, ['scenario: 모르는 칸 hass — 쓸 수 있는 것: kind · title · about · demo · size · tiles · solid · names · cast · has · use · start · scenes · goal']],
       [guideApp(), (d) => delete Object.assign(d, { values: d.data }).data, ['scenario: 모르는 칸 values — 쓸 수 있는 것: kind · title · about · demo · device · workspace · data · names · badges · start · screens · goal']],
       [guideApp(), (d) => (shop(d)[0].row[2] = { button: 'x', on_tap: [], dim: { count: 0 } }), ['screens.shop.body.col[0].row[2]: 모르는 칸 on_tap']],
     ];

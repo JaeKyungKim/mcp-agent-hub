@@ -3,8 +3,10 @@
 //
 // ⛔ Arithmetic, Math.abs · floor · max · min · round · sign · sqrt, and nothing else of Math: browsers may disagree about the last digit of a
 //   sine or a hypot, and a minute later that is a different game.
-import { from, holds } from './values';
-import type { Cell, Dir, Effect, Foe, GameDoc, GameState, Input, Scene, Side, Thing } from './types';
+import { comesTrue, rand } from './chance';
+import { everyStep } from './steps';
+import { from, holds, suits } from './values';
+import type { Cell, Dir, Due, Effect, Foe, GameDoc, GameState, Input, Scene, Side, Thing } from './types';
 import type { Note } from './words';
 
 export const HZ = 60;
@@ -14,19 +16,18 @@ export const DIRS: Record<Dir, Cell> = { up: [0, -1], down: [0, 1], left: [-1, 0
 export const WATER = '~';
 /** Older lines are dropped, so that a moment stays small enough to store however long someone plays */
 const LOG_LINES = 300;
-/** The oldest thrown things vanish beyond this many, so that a step always takes about as long */
+/** The oldest thrown things vanish beyond this many, so that a step always takes about as long — and so do the marks for the drawing */
 const MOST_SHOTS = 200;
-
-function rand(st: GameState): number {
-  let s = st.seed;
-  s ^= s << 13;
-  s >>>= 0;
-  s ^= s >>> 17;
-  s ^= s << 5;
-  s >>>= 0;
-  st.seed = s || 1;
-  return st.seed / 4294967296;
-}
+const MOST_MARKS = 200;
+/** This much can be put off at once */
+export const MOST_WAITS = 40;
+/** Nobody carries more than this of anything */
+export const MOST_HELD = 1e9;
+/** When this much has happened in one step, whatever else is due waits for the next one */
+const MOST_AT_ONCE = 200;
+/** Something put off happens a step early: an order "wait 2" of the demo is at times one step short of two seconds, and is meant to be long
+ *  enough for a wait of two */
+const SOON = 1.5 * DT;
 
 const scenes = new WeakMap<GameDoc, Map<string, Scene>>();
 export function sceneOf(doc: GameDoc, id: string): Scene {
@@ -62,8 +63,11 @@ export const cellsFrom = ([x, y]: Cell, size = 1): Cell[] => Array.from({ length
 
 // ─── start and change of scene ─────────────────────────────
 
-export function newGame(doc: GameDoc, seed = 7): GameState {
+/** `demo` = it is going to be played by the orders of its demo: from the first rule on nothing is left to chance. Whoever takes it over sets
+ *  `st.demo` to false. */
+export function newGame(doc: GameDoc, seed = 7, demo = false): GameState {
   const st = untouched(doc, seed);
+  st.demo = demo;
   fire(doc, st, 'enter');
   return st;
 }
@@ -74,6 +78,8 @@ function untouched(doc: GameDoc, seed: number): GameState {
   const st: GameState = {
     t: 0,
     seed,
+    demo: false,
+    miss: 0,
     scene: doc.start.scene,
     seen: [],
     has: { ...doc.has },
@@ -90,6 +96,10 @@ function untouched(doc: GameDoc, seed: number): GameState {
     near: {},
     say: null,
     queue: [],
+    waits: [],
+    used: {},
+    rest: {},
+    clear: false,
     move: null,
     over: null,
     log: [],
@@ -111,8 +121,9 @@ function place(doc: GameDoc, st: GameState, id: string, at: Cell): void {
   st.foes = [];
   st.things = [];
   st.near = {};
-  for (const [i, t] of (sceneOf(doc, id).things ?? []).entries()) spawn(doc, st, { ...t, id: idOf(t, i) });
-  for (const t of Object.values(st.placed[id] ?? {})) spawn(doc, st, t);
+  const put = st.placed[id] ?? {};
+  for (const [i, t] of (sceneOf(doc, id).things ?? []).entries()) if (!put[idOf(t, i)]?.instead) spawn(doc, st, { ...t, id: idOf(t, i) });
+  for (const t of Object.values(put)) spawn(doc, st, t);
 }
 
 function spawn(doc: GameDoc, st: GameState, t: Thing): void {
@@ -159,36 +170,58 @@ export const SIDE_DIR: Record<Side, Dir> = { north: 'up', south: 'down', west: '
 
 // ─── rules ─────────────────────────────────────────────
 
-const log = (st: GameState, note: Note): void => {
-  st.log.push({ t: Math.round(st.t * 10) / 10, scene: st.scene, note });
+/** `scene` = where it happened, when that is not where the hero is */
+const log = (st: GameState, note: Note, scene = st.scene): void => {
+  st.log.push({ t: Math.round(st.t * 10) / 10, scene, note });
   if (st.log.length > LOG_LINES) st.log.shift();
 };
 
 /**
  * Something happened: every rule of the scene that waits for it is looked at, in the order they are written. All of them are judged by what
  * the hero carries at that moment — what one rule gives is seen by the next event, not by the next rule. A rule whose condition does not
- * hold has not been used up.
+ * hold has not been used up. `late` = it happened by itself: what comes of it counts as something that was put off.
  */
-function fire(doc: GameDoc, st: GameState, on: string): void {
+function fire(doc: GameDoc, st: GameState, on: string, late = false): void {
   const done = kept(st.done, st.scene);
   const get = from(st.has);
   for (const [i, r] of (sceneOf(doc, st.scene).rules ?? []).entries()) {
     if (r.on !== on || (r.once !== false && done[i])) continue;
     if (!holds(r.if, get) || (r.unless !== undefined && holds(r.unless, get))) continue;
     done[i] = true;
-    st.queue.push(...r.do);
+    st.queue.push(...(late ? due(r.do, st.scene) : r.do));
   }
   drain(doc, st);
 }
 
+/** The hero, as the id of what `look` changes — unless the scene has something of its own that is called that: then the word means that thing */
+const HERO = 'hero';
+const heroes = new WeakMap<Scene, boolean>();
+function ownsHero(s: Scene): boolean {
+  let own = heroes.get(s);
+  if (own === undefined) {
+    own = (s.things ?? []).some((t) => t.id === HERO) || (s.rules ?? []).some((r) => everyStep(r.do).some((e) => 'put' in e && e.put.id === HERO));
+    heroes.set(s, own);
+  }
+  return own;
+}
+
+/** How much has happened in a game that is being played, and how much of it was put off or happened by itself — for the hub, which plays demos
+ *  between answering others (./rehearse). No part of the moment: it changes nothing. */
+const done = new WeakMap<GameState, { all: number; late: number }>();
+export const doneIn = (st: GameState): { all: number; late: number } => done.get(st) ?? { all: 0, late: 0 };
+
 /** Works through what the rules asked for. A line of speech stops it until it has been read. */
 function drain(doc: GameDoc, st: GameState): void {
+  const { all, late } = doneIn(st);
+  const n = { all, late };
   while (st.queue.length && !st.say && !st.move && !st.over) {
-    const e = st.queue.shift() as Effect;
-    const here = st.scene;
+    const e = st.queue.shift() as Due;
+    const here = e.scene ?? st.scene;
+    n.all += 1;
+    if (e.scene !== undefined) n.late += 1;
     if ('say' in e) st.say = { text: e.say, by: e.by, t: 0 };
     else if ('give' in e) {
-      st.has[e.give] = typeof doc.has?.[e.give] === 'number' ? Number(st.has[e.give] ?? 0) + (e.count ?? 1) : true;
+      st.has[e.give] = typeof doc.has?.[e.give] === 'number' ? Math.min(MOST_HELD, Number(st.has[e.give] ?? 0) + (e.count ?? 1)) : true;
       st.fx.push({ kind: 'give', what: e.give, t: 0 });
       log(st, ['got', nameOf(doc, e.give)]);
     } else if ('take' in e) {
@@ -200,32 +233,129 @@ function drain(doc: GameDoc, st: GameState): void {
       log(st, ['healed']);
     } else if ('open' in e) {
       kept(st.opened, here)[`${e.open[0]},${e.open[1]}`] = e.as;
-      log(st, ['opened']);
+      log(st, ['opened'], here);
     } else if ('look' in e) {
-      kept(st.looks, here)[e.look] = e.as;
-      for (const x of [...st.things, ...st.foes]) if (x.id === e.look) x.look = e.as;
+      if (e.look === HERO && (!here || !ownsHero(sceneOf(doc, here)))) st.hero.look = e.as;
+      else {
+        kept(st.looks, here)[e.look] = e.as;
+        if (here === st.scene) for (const x of [...st.things, ...st.foes]) if (x.id === e.look) x.look = e.as;
+      }
     } else if ('put' in e) {
       const t = { ...e.put, id: e.put.id ?? e.put.cast };
-      clear(st, t.id);
-      kept(st.placed, here)[t.id] = t;
-      spawn(doc, st, t);
-      log(st, ['appeared', nameOf(doc, t.cast)]);
+      clear(st, here, t.id);
+      // what a wait or a chance puts back is the one that was there. A `put` that stands in a rule by itself leaves the scene with both of them
+      // once the hero comes back — it always has, and stored scenarios are played as they always were.
+      kept(st.placed, here)[t.id] = e.scene === undefined ? t : { ...t, instead: true };
+      if (here === st.scene) spawn(doc, st, t);
+      log(st, ['appeared', nameOf(doc, t.cast)], here);
     } else if ('remove' in e) {
-      clear(st, e.remove);
+      clear(st, here, e.remove);
       kept(st.gone, here)[e.remove] = true;
     } else if ('win' in e) {
       st.over = { win: true, text: e.win, t: 0 };
       log(st, ['won', e.win]);
-    }
+    } else if ('lose' in e) {
+      st.over = { win: false, text: e.lose, t: 0 };
+      log(st, ['gaveOut', e.lose]);
+    } else if ('speed' in e) st.hero.speed = e.speed;
+    else if ('strike' in e) strikeAround(doc, st, e.strike);
+    else if ('chance' in e) {
+      const hit = comesTrue(st, e.chance);
+      log(st, [hit ? 'cameTrue' : 'cameNot', Math.round(e.chance * 1000) / 10]);
+      st.queue.unshift(...due(hit ? e.do : (e.else ?? []), here));
+    } else if ('wait' in e) putOff(st, e, here);
   }
+  done.set(st, n);
+  if (st.fx.length > MOST_MARKS) st.fx.splice(0, st.fx.length - MOST_MARKS);
+  judge(st);
 }
 
-/** Forgets a thing of this scene and everything a rule did to it */
-function clear(st: GameState, id: string): void {
-  for (const all of [st.gone, st.placed, st.looks]) delete kept<unknown>(all, st.scene)[id];
+/** Forgets a thing of a scene and everything a rule did to it */
+function clear(st: GameState, scene: string, id: string): void {
+  for (const all of [st.gone, st.placed, st.looks]) delete kept<unknown>(all, scene)[id];
+  if (scene !== st.scene) return;
   st.things = st.things.filter((x) => x.id !== id);
   st.foes = st.foes.filter((x) => x.id !== id);
 }
+
+// ─── later ─────────────────────────────────────────────
+
+const due = (steps: Effect[], scene: string): Due[] => steps.map((e) => ({ ...e, scene }));
+
+function putOff(st: GameState, { wait, show, if: only, unless, do: steps }: Extract<Effect, { wait: number }>, scene: string): void {
+  st.waits ??= [];
+  if (st.waits.length >= MOST_WAITS) return log(st, ['waitsFull', MOST_WAITS]);
+  st.waits.push({ scene, left: wait, secs: wait, ...(show === undefined ? {} : { show }), ...(only === undefined ? {} : { if: only }), ...(unless === undefined ? {} : { unless }), do: steps });
+}
+
+/** The moment its condition does not hold any more, nothing comes of a wait. Looked at whenever something else is carried than before. */
+function judge(st: GameState): void {
+  if (!st.waits?.length) return;
+  const get = from(st.has);
+  st.waits = st.waits.filter((w) => suits(w, get));
+}
+
+/** One step of the clock for what is put off and what was used. Nobody comes here while somebody speaks or the scene changes: it stands still. */
+function tick(doc: GameDoc, st: GameState): void {
+  const rest = st.rest ?? {};
+  for (const id of Object.keys(rest)) if ((rest[id] -= DT) < SOON) delete rest[id];
+  const waits = st.waits ?? [];
+  for (const w of waits) w.left -= DT;
+  const before = doneIn(st).all;
+  for (const w of waits) {
+    if (w.left >= SOON || !st.waits?.includes(w)) continue;
+    // somebody speaks, or a lot has happened already: the others have their turn after that
+    if (st.say || st.over || doneIn(st).all - before > MOST_AT_ONCE) return;
+    st.waits = st.waits.filter((x) => x !== w);
+    st.queue.push(...due(w.do, w.scene));
+    drain(doc, st);
+  }
+}
+
+// ─── what is carried ─────────────────────────────────────────────
+
+type Needs = Record<string, number | boolean>;
+/** What is missing of it */
+export const lacking = (st: GameState, needs: Needs = {}): string[] =>
+  Object.entries(needs).flatMap(([k, v]) => ((typeof v === 'number' ? Number(st.has[k] ?? 0) >= v : Boolean(st.has[k]) === v) ? [] : [k]));
+/** A number is used up, true only has to be there */
+function pay(st: GameState, needs: Needs = {}): void {
+  for (const [k, v] of Object.entries(needs)) if (typeof v === 'number') st.has[k] = Number(st.has[k]) - v;
+}
+
+/** Seconds until something can be used again */
+export const restOf = (st: GameState, id: string): number => (st.rest && Object.hasOwn(st.rest, id) ? st.rest[id] : 0);
+
+function useIt(doc: GameDoc, st: GameState, id: string): void {
+  const u = doc.use?.find((x) => x.id === id);
+  if (!u || restOf(st, id) > 0 || lacking(st, u.needs).length) return;
+  pay(st, u.needs);
+  if (u.every !== undefined) (st.rest ??= {})[id] = u.every;
+  const used = (st.used ??= {});
+  used[id] = (Object.hasOwn(used, id) ? used[id] : 0) + 1;
+  log(st, ['used', u.label]);
+  st.queue.push(...due(u.do, ''));
+  drain(doc, st);
+}
+
+/** Something of `use` as its button shows it */
+export interface UseSeen {
+  id: string;
+  label: string;
+  /** pressing it would do something now */
+  ready: boolean;
+  /** seconds until it can be used again */
+  rest: number;
+  /** names of what the hero has not enough of */
+  lacks: string[];
+}
+export const usesNow = (doc: GameDoc, st: GameState): UseSeen[] =>
+  (doc.use ?? []).map(({ id, label, needs }) => {
+    const [rest, lacks] = [restOf(st, id), lacking(st, needs)];
+    return { id, label, ready: !rest && !lacks.length && !st.say && !st.move && !st.over, rest, lacks };
+  });
+/** What has been put off and says so on the screen, with the whole seconds that are left */
+export const countdowns = (st: GameState): { text: string; secs: number }[] => (st.waits ?? []).flatMap((w) => (w.show === undefined ? [] : [{ text: w.show, secs: Math.max(0, Math.floor(w.left - SOON) + 1) }]));
 
 // ─── one step ─────────────────────────────────────────────
 
@@ -259,6 +389,14 @@ export function step(doc: GameDoc, st: GameState, input: Input): GameState {
     return st;
   }
 
+  if (input.miss && st.demo) st.miss = (st.miss ?? 0) + 1;
+  if (st.clear) {
+    // A strike has felled the last enemy. Its rules may well strike again: one round of that a step, and nobody leaves the scene in between.
+    st.clear = false;
+    if (!st.foes.length) fire(doc, st, 'clear', true);
+    if (st.say || st.over || st.clear) return st;
+  }
+
   const h = st.hero;
   const me = doc.cast.hero;
   h.safe = Math.max(0, h.safe - DT);
@@ -273,7 +411,7 @@ export function step(doc: GameDoc, st: GameState, input: Input): GameState {
   if (h.swing === 0 && (dx || dy)) {
     h.dir = dx ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
     h.walk += DT;
-    const v = (me.speed ?? 4.5) * DT;
+    const v = (h.speed ?? me.speed ?? 4.5) * DT;
     walk(doc, st, dx * v, dy * v);
     if (leave(doc, st)) return st;
   } else if (h.swing === 0) h.walk = 0;
@@ -300,6 +438,8 @@ export function step(doc: GameDoc, st: GameState, input: Input): GameState {
     count[t.id] = (count[t.id] ?? 0) + 1;
     fire(doc, st, `touch ${t.id}`);
   }
+  if (input.use !== undefined && !st.say && !st.over) useIt(doc, st, input.use);
+  if (!st.say && !st.over) tick(doc, st);
   return st;
 }
 
@@ -376,11 +516,11 @@ function unlock(doc: GameDoc, st: GameState, dx: number, dy: number): void {
   const doors = sceneOf(doc, st.scene).doors ?? [];
   for (const d of doors) {
     if (!d.needs || !d.as || d.at[0] !== tx || d.at[1] !== ty || !solidAt(doc, st, tx, ty)) continue;
-    const needs = Object.entries(d.needs);
-    if (!needs.every(([k, v]) => (typeof v === 'number' ? Number(st.has[k] ?? 0) >= v : Boolean(st.has[k]) === v))) continue;
-    for (const [k, v] of needs) if (typeof v === 'number') st.has[k] = Number(st.has[k]) - v;
+    if (lacking(st, d.needs).length) continue;
+    pay(st, d.needs);
     for (const e of doors) if (e.to === d.to) kept(st.opened, st.scene)[`${e.at[0]},${e.at[1]}`] = d.as;
     log(st, ['unlocked']);
+    judge(st);
   }
 }
 
@@ -487,15 +627,35 @@ function strike(doc: GameDoc, st: GameState): void {
       f.y = ky;
     }
   }
+  if (felled(doc, st)) fire(doc, st, 'clear');
+}
+
+/** Takes away the enemies that have no hits left. True when there were some, and none is left standing. */
+function felled(doc: GameDoc, st: GameState): boolean {
   const down = st.foes.filter((f) => f.hits <= 0);
-  if (!down.length) return;
+  if (!down.length) return false;
   for (const f of down) {
     kept(st.gone, st.scene)[f.id] = true;
     st.fx.push({ kind: 'puff', x: f.x, y: f.y, size: sizeOf(doc, f.cast), t: 0 });
     log(st, ['beat', nameOf(doc, f.cast)]);
   }
   st.foes = st.foes.filter((f) => f.hits > 0);
-  if (!st.foes.length) fire(doc, st, 'clear');
+  return !st.foes.length;
+}
+
+/** Hits every enemy that is no more than `r` cells from the hero, once and without pushing it away. That the last one fell is for the next
+ *  step: were it told now, a rule that strikes when the scene is clear could go on for ever within this one. */
+function strikeAround(doc: GameDoc, st: GameState, r: number): void {
+  const h = st.hero;
+  st.fx.push({ kind: 'strike', x: h.x, y: h.y, r, t: 0 });
+  for (const f of st.foes) {
+    // from the hero to the nearest side of the enemy
+    const half = sizeOf(doc, f.cast) / 2;
+    if (far2(Math.max(0, Math.abs(f.x - h.x) - half), Math.max(0, Math.abs(f.y - h.y) - half), 0, 0) > r * r) continue;
+    f.hits -= 1;
+    f.hurt = 0.35;
+  }
+  if (felled(doc, st)) st.clear = true;
 }
 
 function moveShots(doc: GameDoc, st: GameState): void {

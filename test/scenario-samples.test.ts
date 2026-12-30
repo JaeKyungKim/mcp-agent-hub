@@ -3,12 +3,18 @@
 //   ① accepted without a remark, played through every scene, and with the result they have always had
 //   ② the other way through our app: a refusal with typed words
 //   ③ the hub reviews them in turns — the same answer, with room for other work in between, one after the other
+//   ④ word for word what the engine did before the words of version 0.8 came in: every demo with all that happened in it, pressing keys at random,
+//     and going on from a moment that was captured then
+//   ⑤ two that use every word that came in then: right as they are, drawn whole, and their demos go through
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import * as E from '../src/scenarios/engine';
-import type { AppDoc, GameDoc } from '../src/scenarios/engine';
+import type { AppDoc, AppState, GameDoc, GameState } from '../src/scenarios/engine';
 import { reviewInTurns } from '../src/scenarios/review-in-turns';
-import { sample, SAMPLES } from './scenario-kit';
+import { example, GUIDES, sample, SAMPLES, WORDS, words } from './scenario-kit';
+import { playedOn, runOf, type Run } from './scenario-past';
 
 /** Seconds, then hearts left (games) or taps (apps), then lines of the log. Saved scenarios are played again by newer versions of the engine:
  *  when a number here changes, theirs changes too. */
@@ -107,4 +113,54 @@ describe('③ in turns', () => {
     assert.deepEqual(all.map((r) => r.status), ['fulfilled', 'rejected', 'fulfilled']);
     assert.equal(all[2].status === 'fulfilled' && all[2].value.demo?.ok, true);
   });
+});
+
+describe('④ as it always was', () => {
+  /** Taken with the engine of main 2ddbf0f by the functions of ./scenario-past.ts. A stored scenario is played by every later engine: this file is
+   *  never taken again, unless the example of a guide has been written anew. */
+  const PAST: { runs: Record<string, Run>; moments: { name: string; at: number; state: GameState | AppState; end: ReturnType<typeof playedOn> }[] } = JSON.parse(
+    readFileSync(join(__dirname, 'fixtures', 'scenario-past.json'), 'utf8'),
+  );
+  const docOf = (name: string): AppDoc | GameDoc => {
+    const [, kind, lang] = /^guide-(game|app)-(ko|en)$/.exec(name) ?? [];
+    return kind ? (example(GUIDES[lang as 'ko'][kind as 'game']) as GameDoc) : (sample(name).scenario as GameDoc);
+  };
+
+  test('every sample and every example of the guides is in it', () => {
+    assert.deepEqual(Object.keys(PAST.runs), [...SAMPLES, 'guide-game-ko', 'guide-app-ko', 'guide-game-en', 'guide-app-en']);
+    assert.ok(Object.values(PAST.runs).every((r) => r.ok && r.log.length));
+  });
+
+  for (const [name, was] of Object.entries(PAST.runs))
+    test(name, () => assert.deepEqual(runOf(docOf(name)), was));
+
+  test('a moment that was captured then goes on to the same end', () => {
+    assert.ok(PAST.moments.length > 5 && PAST.moments.some((m) => 'queue' in m.state && m.state.queue.length));
+    for (const { name, at, state, end } of PAST.moments) {
+      for (const k of ['demo', 'waits', 'miss', 'used', 'rest', 'clear']) assert.ok(!(k in state), `${name}: there was no ${k} then`);
+      assert.deepEqual(playedOn(docOf(name), state, at), end, `${name} from order ${at + 1} on`);
+    }
+  });
+});
+
+describe('⑤ every new word', () => {
+  /** Every key of a document, and the verbs of its demo with a colon behind them */
+  const keysOf = (v: unknown): string[] =>
+    Array.isArray(v) ? v.flatMap(keysOf) : typeof v === 'object' && v !== null ? Object.entries(v).flatMap(([k, x]) => [k, ...(k === 'demo' ? (x as string[]).map((c) => `${c.split(' ')[0]}:`) : keysOf(x))]) : [];
+  const NEW: Record<string, string[]> = {
+    game: ['wait', 'show', 'if', 'unless', 'lose', 'chance', 'else', 'use', 'label', 'needs', 'every', 'strike', 'speed', 'wait:', 'miss:', 'use:'],
+  };
+  /** secs, hearts, places seen */
+  const RESULTS: Record<string, [number, number | undefined, number]> = { 'night-meadow': [21.3, 4, 2] };
+
+  for (const name of WORDS)
+    test(name, () => {
+      const { scenario: doc, objects } = words(name);
+      const r = E.review(doc, objects);
+      assert.deepEqual([r.ok, r.bad, r.warn, r.missing], [true, [], [], []]);
+      assert.ok(r.demo?.ok, r.demo && !r.demo.ok ? E.tellStop(r.demo) : 'no demo');
+      assert.deepEqual([r.demo.secs, r.demo.hearts, r.demo.seen.length], RESULTS[name]);
+      const used = new Set(keysOf(doc));
+      assert.deepEqual(NEW[doc.kind].filter((w) => !used.has(w)), []);
+    });
 });

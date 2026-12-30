@@ -2,7 +2,7 @@
 //   ① the number leads to the same picture, scene and state — with the file tools and with get_scenario
 //   ② without a picture the moment is the file; the hub draws a game itself
 //   ③ whose file it is, and that a person captured it, in the language of the hub
-//   ④ the state is whole: playing on from it ends where the demo ends
+//   ④ the state is whole: playing on from it ends where the demo ends — also from one that was captured before the engine got new fields
 //   ⑤ what is no moment of that scene, or too large, or has no room, leaves nothing behind
 //   ⑥ what was typed goes when the person deletes the file
 import './setup-testdb';
@@ -20,6 +20,7 @@ import { show } from '../src/scenarios/shown';
 import type { CaptureReply, CaptureRequest } from '../src/scenarios/wire';
 import { callsIn, type Json } from './scenario-client';
 import { guideApp, sample } from './scenario-kit';
+import { playedOn } from './scenario-past';
 import { tempDir } from './temp-dir';
 
 const dir = tempDir('mcphub-captures-');
@@ -180,6 +181,23 @@ test('④ playing on from what was kept ends where the demo ends', async () => {
   const kept = JSON.parse((sqlite.prepare('SELECT state FROM scenario_captures WHERE file_id = ?').get(c.fileId) as { state: string }).state) as GameState;
   const rest = { ...doc, demo: doc.demo!.slice(4) };
   assert.deepEqual(JSON.parse(JSON.stringify(played(rest, 99, kept))), JSON.parse(JSON.stringify(played(doc, 99))));
+});
+
+test('④ a moment as an older page sends it is taken, opened and played on', async () => {
+  const past = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'scenario-past.json'), 'utf8')) as { moments: { name: string; at: number; state: GameState; end: { end: string } }[] };
+  const { state, at, end } = past.moments.find((m) => m.name === 'our-game' && m.state.queue.length)!;
+  const doc = sample('our-game').scenario as GameDoc;
+  await good('create_scenario', { from_agent_id: ANN, name: 'harbour', scenario: doc });
+  const c = await captured('harbour', { version: 1, place: state.scene, state, png: null });
+  const { texts, images } = await good('get_scenario', { capture: c.fileId });
+  assert.equal(images.length, 1);
+  const { log: _log, ...rest } = state;
+  assert.deepEqual(JSON.parse(texts[0].split('\n# state\n')[1]), rest);
+  const kept = JSON.parse((sqlite.prepare('SELECT state FROM scenario_captures WHERE file_id = ?').get(c.fileId) as { state: string }).state) as GameState;
+  assert.equal(playedOn(doc, kept, at).end, end.end);
+  // what the engine has always had is not optional, and what it got later is looked at when it is there
+  for (const wrong of [{ ...state, seed: undefined }, { ...state, waits: {} }, { ...state, demo: 'yes' }, { ...state, waits: [null] }])
+    assert.equal((await post('harbour', { version: 1, place: state.scene, state: wrong, png: null })).statusCode, 400, JSON.stringify(Object.keys(wrong)));
 });
 
 test('an archived scenario can still be captured', async () => {

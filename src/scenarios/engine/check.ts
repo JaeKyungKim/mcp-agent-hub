@@ -6,8 +6,9 @@
 // a complaint that may only be the consequence of another one is not made. After both the engine may play the document without looking at it
 // again: the test throws broken documents at this file and lets the engine play whatever it accepts.
 import { MOST_ROWS } from './app';
-import { cellsFrom, idOf, SIDE_DIR } from './game';
+import { cellsFrom, idOf, MOST_HELD, SIDE_DIR } from './game';
 import { partsIn, placesOf, startOf } from './map';
+import { eachStep, everyStep } from './steps';
 import { slotName, SLOT } from './values';
 import { DEVICES, HUB_TABS, ICONS, TONES } from './types';
 import type { Act, AppDoc, Cell, Cond, Effect, GameDoc, Part, Row, ScenarioDoc, Scene, Screen, Side, Thing } from './types';
@@ -42,6 +43,13 @@ export const MOST = {
   drawn: 50_000,
   /** values that one tap changes */
   writes: 200,
+  /** steps inside steps: how deep, and how many of them all in one rule */
+  nested: 4,
+  inside: 200,
+  /** names in the condition of a wait: it is looked at whenever something changes */
+  asked: 20,
+  /** things a hero can use: as many as there is room for buttons beside the pad of a phone */
+  uses: 3,
   /** points across and down of one drawing, and how many drawings one pose has */
   points: 64,
   frames: 60,
@@ -61,6 +69,8 @@ class Report {
   private blank = new Set<string>();
   /** objects with a key nobody knows — it may be the one that seems to be missing beside it */
   private odd = new WeakSet<object>();
+  /** how many steps the one that is looked at stands inside of */
+  inside = 0;
   /** enough is enough: a document can hold a hundred thousand mistakes */
   get full(): boolean {
     return this.bad.length >= MOST.mistakes;
@@ -242,20 +252,49 @@ const verbs = (all: Verbs): Check => {
   };
 };
 
+/** The steps inside a step. `steps` is asked for only when there are some: they can be of the same kind as the one around them. */
+const inner =
+  (steps: () => Check): Check =>
+  (v, at, r) => {
+    if (r.inside >= MOST.nested) return r.drop(at, ['nestedTooDeep', MOST.nested], v);
+    r.inside += 1;
+    const out = steps()(v, at, r);
+    r.inside -= 1;
+    return out;
+  };
+/** What may stand beside `if` and `unless` of a wait: a condition with not too many names in it */
+const asked: Check = (v, at, r) => {
+  const out = cond(v, at, r);
+  const n = condNames(out as Rough<Cond>).length;
+  if (n > MOST.asked) r.no(at, ['listTooLong', MOST.asked, n]);
+  return out;
+};
+const share: Check = (v, at, r) => (typeof v === 'number' && v > 0 && v < 1 ? v : r.drop(at, ['notShare'], v));
+const later = (steps: () => Check, more: Record<string, Field> = {}): Verbs => ({
+  wait: { check: num(0.1, 600), with: { ...more, if: may(asked), unless: may(asked), do: need(inner(steps)) } },
+  chance: { check: share, with: { do: need(inner(steps)), else: may(inner(steps)) } },
+});
+
 const DIR = Object.values(SIDE_DIR);
 const THING = { cast: need(name), id: may(name), at: need(cell) };
-const count = { count: may(num(1, 999, true)) };
+const howMany = num(1, MOST_HELD, true);
+const count = { count: may(howMany) };
 const EFFECTS: Verbs = {
   say: { check: text(200), with: { by: may(name) } },
   give: { check: name, with: count },
   take: { check: name, with: count },
   heal: { check: num(0, 20), with: { more: may(num(0, 10, true)) } },
+  speed: { check: num(0.2, 10) },
+  strike: { check: num(0.5, 5) },
   open: { check: cell, with: { as: need(letter) } },
   look: { check: name, with: { as: need(name) } },
   put: { check: shape(THING) },
   remove: { check: name },
   win: { check: text(200) },
+  lose: { check: text(200) },
+  ...later(() => effects, { show: may(text(60)) }),
 };
+const effects: Check = list(verbs(EFFECTS), 60);
 const billions = num(-1e9, 1e9);
 const ACTS: Verbs = {
   go: { check: name },
@@ -281,12 +320,15 @@ const CAST = {
   shot: may(num(2, 15)),
   spread: may(num(1, 5, true)),
 };
+/** What a door or something to use asks for */
+const NEEDS = record(name, (v, at, r) => (typeof v === 'boolean' ? v : howMany(v, at, r)));
+const USE = { id: need(name), label: need(text(30)), needs: may(NEEDS), every: may(num(0.1, 600)), do: need(effects) };
 const DOOR = {
   at: need(cell),
   to: need(name),
   arrive: need(cell),
   face: may(oneOf(DIR)),
-  needs: may(record(name, (v, at, r) => (typeof v === 'boolean' ? v : num(1, 999, true)(v, at, r)))),
+  needs: may(NEEDS),
   as: may(letter),
 };
 const RULE = {
@@ -294,7 +336,7 @@ const RULE = {
   once: may(flag),
   if: may(cond),
   unless: may(cond),
-  do: need(list(verbs(EFFECTS), 60)),
+  do: need(effects),
 };
 /** A row of letters: what they mean is looked up later */
 const line: Check = (v, at, r) => (typeof v === 'string' ? v : r.drop(at, ['notText'], v));
@@ -324,7 +366,8 @@ const GAME = {
   solid: need((v, at, r) => (typeof v === 'string' && v.length > MOST.letters ? r.drop(at, ['textTooLong', MOST.letters, v.length], v) : text(MOST.letters)(v, at, r))),
   names: may(record(name, text(60))),
   cast: need(record(name, shape(CAST))),
-  has: may(record(name, (v, at, r) => (typeof v === 'boolean' ? v : num(0, 1e6)(v, at, r)))),
+  has: may(record(name, (v, at, r) => (typeof v === 'boolean' ? v : num(0, MOST_HELD)(v, at, r)))),
+  use: may(list(shape(USE), MOST.uses)),
   start: need(shape({ scene: need(name), at: need(cell) })),
   scenes: need(places(SCENE)),
   goal: may(text(300)),
@@ -404,7 +447,7 @@ const APP = {
 
 /** Every word a document can use — the guides have to explain them all (test/scenario-guide.test.ts) */
 export const VOCABULARY = {
-  game: [GAME, CAST, DOOR, RULE, SCENE, THING, EFFECTS, ...Object.values(EFFECTS).map((e) => e.with ?? {})].flatMap((x) => Object.keys(x)),
+  game: [GAME, CAST, DOOR, RULE, SCENE, THING, USE, EFFECTS, ...Object.values(EFFECTS).map((e) => e.with ?? {})].flatMap((x) => Object.keys(x)),
   app: [APP, SCREEN, PART, ACTS].flatMap((x) => Object.keys(x)),
 };
 
@@ -517,7 +560,8 @@ const own = (o: object | undefined, k: string): boolean => o !== undefined && Ob
 /** It was written, but nobody can read it */
 const unread = <T extends object>(o: T, k: keyof T): boolean => k in o && o[k] === undefined;
 
-const effectsOf = (s: Rough<Scene>): Rough<Effect>[] => (s.rules ?? []).flatMap((x) => x?.do ?? []).filter(isThere);
+const effectsOf = (s: Rough<Scene>): Rough<Effect>[] => (s.rules ?? []).flatMap((x) => everyStep(x?.do));
+const usesOf = (doc: Rough<GameDoc>): Rough<Effect>[] => (doc.use ?? []).flatMap((x) => everyStep(x?.do));
 /** The names of the objects a document is drawn with, each once: the letters of the maps, the cast with what it throws and swings, and what a
  *  rule turns something into. An app is drawn without objects. Of a document that is not right yet: those that can be read. */
 export function looksOf(doc: Rough<ScenarioDoc>): string[] {
@@ -525,7 +569,7 @@ export function looksOf(doc: Rough<ScenarioDoc>): string[] {
   const used = [
     ...Object.values(doc.tiles ?? {}),
     ...Object.values(doc.cast ?? {}).flatMap((c) => [c?.look, c?.throws, c?.blade]),
-    ...(doc.scenes ?? []).filter(isThere).flatMap((s) => effectsOf(s).flatMap((e) => ('look' in e ? [e.as] : []))),
+    ...[...(doc.scenes ?? []).filter(isThere).flatMap(effectsOf), ...usesOf(doc)].flatMap((e) => ('look' in e ? [e.as] : [])),
   ];
   return [...new Set(used.filter(isThere))];
 }
@@ -561,11 +605,18 @@ function checkGame(doc: Rough<GameDoc>, r: Report): void {
   // at least which names it is about; anything else may have been called anything.
   const scenesKnown = doc.scenes !== undefined && doc.scenes.every((s) => s?.id !== undefined) && room.size === rooms.length;
   const noScene = (id: string) => scenesKnown && !room.has(id) && !r.mentions(id);
-  const doneKnown = (all: (Rough<Effect> | undefined)[] | undefined, at: string): boolean => all !== undefined && all.every((e, i) => e !== undefined || !r.isBlank(`${at}[${i}]`));
+  const doneKnown = (all: (Rough<Effect> | undefined)[] | undefined, at: string): boolean =>
+    all !== undefined &&
+    all.every((e, i) => {
+      const here = `${at}[${i}]`;
+      if (!e) return !r.isBlank(here);
+      return (!('do' in e) || doneKnown(e.do, `${here}.do`)) && (!('else' in e) || doneKnown(e.else, `${here}.else`));
+    });
   const rulesKnown = ({ s, here }: Room) => !unread(s, 'rules') && (s.rules ?? []).every((x, i) => x !== undefined && doneKnown(x.do, `${here}.rules[${i}].do`));
+  const useKnown = !unread(doc, 'use') && (doc.use ?? []).every((x, i) => x !== undefined && doneKnown(x.do, `use[${i}].do`));
 
-  const carried = new Set([...Object.keys(doc.has ?? {}), ...rooms.flatMap(({ s }) => effectsOf(s).flatMap((e) => ('give' in e ? [e.give] : [])))]);
-  const giftsKnown = !unread(doc, 'has') && !carried.has(undefined) && doc.scenes !== undefined && rooms.length === doc.scenes.length && rooms.every(rulesKnown);
+  const carried = new Set([...Object.keys(doc.has ?? {}), ...[...rooms.flatMap(({ s }) => effectsOf(s)), ...usesOf(doc)].flatMap((e) => ('give' in e ? [e.give] : []))]);
+  const giftsKnown = !unread(doc, 'has') && !carried.has(undefined) && doc.scenes !== undefined && rooms.length === doc.scenes.length && rooms.every(rulesKnown) && useKnown;
   const carries = (names: string[], at: string) => {
     if (giftsKnown) for (const k of names) if (!carried.has(k) && !r.mentions(k)) r.no(at, ['notCarried', k]);
   };
@@ -591,6 +642,14 @@ function checkGame(doc: Rough<GameDoc>, r: Report): void {
   if (cast && !own(cast, 'hero')) r.no('cast.hero', ['noHero']);
   else if (cast?.hero?.needs !== undefined) carries([cast.hero.needs], 'cast.hero.needs');
   for (const c of new Set(solid)) if (noLetter(c)) r.no('solid', ['unknownLetter', c]);
+  for (const [u, at] of placed(doc.use, 'use')) {
+    carries(Object.keys(u.needs ?? {}), `${at}.needs`);
+    steps(u.do, `${at}.do`, (e, place) => {
+      const word = (['open', 'put', 'remove', 'look'] as const).find((k) => k in e);
+      if (word && !('look' in e && (e.look === 'hero' || e.look === undefined))) r.no(place, ['needsScene', word]);
+    });
+  }
+  sameIds((doc.use ?? []).flatMap((u) => u?.id ?? []), 'use', r);
   const { start } = doc;
   if (start?.scene !== undefined && noScene(start.scene)) r.no('start.scene', ['noScene', start.scene]);
 
@@ -619,6 +678,8 @@ function checkGame(doc: Rough<GameDoc>, r: Report): void {
     const ids = new Set([...things, ...put].map((t) => t.id));
     const thingsKnown = !unread(s, 'things') && !ids.has(undefined) && rulesKnown(x);
     const noThing = (id: string) => thingsKnown && !ids.has(id) && !r.mentions(id);
+    /** what a rule waits for the hero to touch */
+    const touched = new Set((s.rules ?? []).flatMap((y) => /^touch (.+)$/.exec(y?.on ?? '')?.[1] ?? []));
 
     for (const [d, at] of placed(s.doors, `${here}.doors`)) {
       if (d.at) {
@@ -645,7 +706,7 @@ function checkGame(doc: Rough<GameDoc>, r: Report): void {
       const id = /^touch (.+)$/.exec(rule.on ?? '')?.[1];
       if (id !== undefined && noThing(id)) r.no(at, ['notInThisScene', id]);
       carries([...condNames(rule.if), ...condNames(rule.unless)], at);
-      for (const [e, place] of placed(rule.do, `${at}.do`)) checkEffect(e, place);
+      steps(rule.do, `${at}.do`, checkInScene);
     }
     const foes = new Set([...things, ...put].filter((t) => t.cast !== undefined && own(cast, t.cast) && cast?.[t.cast]?.role === 'enemy').map((t) => t.id));
     if (foes.size > MOST.foes) r.no(call, ['tooManyFoes', MOST.foes, foes.size]);
@@ -656,21 +717,33 @@ function checkGame(doc: Rough<GameDoc>, r: Report): void {
       const c = cast?.[t.cast];
       if (!c || !t.at || ('size' in c && c.size === undefined)) return;
       if (!inside(t.at, c.size)) return r.no(`${at}.at`, ['outOfMap', t.at.join(', ')]);
-      if (!('flies' in c && c.flies !== false) && cellsFrom(t.at, c.size).some((y) => shut(x, y) && !opened.has(String(y)))) r.no(at, ['onBlocked', t.id ?? t.cast]);
+      // what is only there to be looked at may stand where nobody can walk
+      const met = c.role === 'enemy' || (t.id !== undefined && touched.has(t.id));
+      if (met && !('flies' in c && c.flies !== false) && cellsFrom(t.at, c.size).some((y) => shut(x, y) && !opened.has(String(y)))) r.no(at, ['onBlocked', t.id ?? t.cast]);
     }
-    function checkEffect(e: Rough<Effect>, at: string): void {
-      if ('say' in e && e.by !== undefined) inCast(e.by, at);
-      if ('take' in e && e.take !== undefined) carries([e.take], at);
-      const k = 'give' in e ? e.give : 'take' in e ? e.take : undefined;
-      if (k !== undefined && 'count' in e && typeof doc.has?.[k] !== 'number' && !unclear(k)) r.no(at, ['countNeedsNumber', k]);
+    function checkInScene(e: Rough<Effect>, at: string): void {
       if ('open' in e) {
         if (e.open && !inside(e.open)) r.no(at, ['outOfMap', e.open.join(', ')]);
         if (e.as !== undefined && noLetter(e.as)) r.no(at, ['unknownLetter', e.as]);
       }
       if ('put' in e && e.put) checkThing({ ...e.put, id: e.put.id ?? e.put.cast }, at);
-      const target = 'remove' in e ? e.remove : 'look' in e ? e.look : undefined;
+      const target = 'remove' in e ? e.remove : 'look' in e && e.look !== 'hero' ? e.look : undefined;
       if (target !== undefined && noThing(target)) r.no(at, ['notInThisScene', target]);
     }
+  }
+
+  /** Looks at the steps of a rule or a use, with all that stand inside them: what is the same for every one, and `more` */
+  function steps(all: (Rough<Effect> | undefined)[] | undefined, at: string, more: (e: Rough<Effect>, at: string) => void): void {
+    const inside = everyStep(all).length - (all ?? []).filter(isThere).length;
+    if (inside > MOST.inside) r.no(at, ['tooManyInside', MOST.inside, inside]);
+    eachStep(all, at, (e, here) => {
+      if ('say' in e && e.by !== undefined) inCast(e.by, here);
+      if ('take' in e && e.take !== undefined) carries([e.take], here);
+      const k = 'give' in e ? e.give : 'take' in e ? e.take : undefined;
+      if (k !== undefined && 'count' in e && typeof doc.has?.[k] !== 'number' && !unclear(k)) r.no(here, ['countNeedsNumber', k]);
+      if ('wait' in e) carries([...condNames(e.if), ...condNames(e.unless)], here);
+      more(e, here);
+    });
   }
 
   function letterOpen(c: string, at: string): void {
